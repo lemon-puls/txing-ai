@@ -32,7 +32,7 @@
           v-model="form.contentMd"
           :rows="26"
           placeholder="开始写作… 支持 Markdown、代码高亮、mermaid 与 [[wiki:slug|双链]]"
-          :on-ai-rewrite="openAiRewrite"
+          :ai-rewrite-handler="openAiRewrite"
           @update:model-value="markDirty"
         />
       </main>

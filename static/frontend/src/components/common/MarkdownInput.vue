@@ -38,7 +38,7 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   // 选区改写回调：{ empty: true } 或 { text, replace(nextText) }
   // Selection-rewrite callback: either { empty: true } or { text, replace(nextText) }
-  onAiRewrite: { type: Function, default: null }
+  aiRewriteHandler: { type: Function, default: null }
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -134,25 +134,28 @@ async function renderMermaidCharts(markdownBody, nodes) {
 // Selection rewrite action: the host page opens a panel and calls replace() on accept
 const aiRewritePlugin = () => ({
   actions: [
-    { type: 'divider' },
     {
-      type: 'action',
       title: 'AI 改写',
+      // 工具栏图标（16x16 inline SVG）
       icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2zm6 12l.9 2.6L21 17.5l-2.1.9L18 21l-.9-2.6L15 17.5l2.1-.9L18 14z"/></svg>',
-      click: (ctx) => {
-        if (!props.onAiRewrite) return
-        const text = ctx.editor.getSelection()
-        if (!text || !text.trim()) {
-          props.onAiRewrite({ empty: true })
-          return
-        }
-        props.onAiRewrite({
-          text,
-          replace: (nextText) => {
-            ctx.editor.replaceSelection(nextText)
-            ctx.editor.focus()
+      // 注意：bytemd 的 action 是 { title, icon, handler }，click 必须放在 handler 内
+      handler: {
+        type: 'action',
+        click: (ctx) => {
+          if (!props.aiRewriteHandler) return
+          const text = ctx.editor.getSelection()
+          if (!text || !text.trim()) {
+            props.aiRewriteHandler({ empty: true })
+            return
           }
-        })
+          props.aiRewriteHandler({
+            text,
+            replace: (nextText) => {
+              ctx.editor.replaceSelection(nextText)
+              ctx.editor.focus()
+            }
+          })
+        }
       }
     }
   ]
@@ -162,7 +165,7 @@ const plugins = [
   gfm({ locale: { strike: '删除线', strikeText: '删除文本', task: '任务列表', taskText: '任务' } }),
   breaks(),
   mermaidPreview(),
-  ...(props.onAiRewrite ? [aiRewritePlugin()] : [])
+  ...(props.aiRewriteHandler ? [aiRewritePlugin()] : [])
 ]
 
 // ==================== 全屏（以 bytemd 内置按钮为唯一真值源） ====================
