@@ -194,14 +194,18 @@
 
   .blog-code-lang {
     position: absolute;
-    top: 10px;
-    right: 64px;
+    top: 7px;
+    right: 62px;
+    z-index: 1;
+    padding: 1px 7px;
+    border-radius: 6px;
     font-family: var(--blog-font-code);
-    font-size: 11px;
+    font-size: 10.5px;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--blog-muted);
-    opacity: 0.75;
+    background: var(--blog-code-bg);
+    opacity: 0.85;
     pointer-events: none;
   }
 
@@ -343,8 +347,6 @@
   --blog-font-size: 16px;
   --blog-line-height: 1.8;
   --blog-accent: #2563eb;
-  --blog-code-bg: #0f172a;
-  --blog-code-text: #e2e8f0;
   --blog-inline-code-bg: rgba(37, 99, 235, 0.08);
   --blog-inline-code-text: #1d4ed8;
   --blog-heading-weight: 700;
@@ -352,6 +354,42 @@
   h2 {
     letter-spacing: -0.01em;
   }
+}
+
+.blog-theme-warm {
+  --blog-font-heading: Georgia, 'Songti SC', 'Noto Serif SC', serif;
+  --blog-accent: #b45309;
+  --blog-quote-bg: rgba(180, 83, 9, 0.06);
+  --blog-quote-border: #d97706;
+  --blog-font-size: 17px;
+  --blog-line-height: 1.9;
+
+  a {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--blog-accent) 35%, transparent);
+    text-underline-offset: 3px;
+    border-bottom: none;
+  }
+}
+
+// --- 暗色适配（html.dark 写法，避免 scoped 全局选择器坍缩） ---
+
+html.dark .blog-article {
+  --blog-code-bg: #0f172a;
+  --blog-code-text: #e2e8f0;
+  --blog-inline-code-bg: rgba(148, 163, 184, 0.14);
+  --blog-inline-code-text: #fca5a5;
+  --blog-quote-bg: rgba(148, 163, 184, 0.08);
+}
+
+html.dark .blog-article .blog-mermaid-chart {
+  background: #f8fafc;
+}
+
+html.dark .blog-theme-technical {
+  --blog-inline-code-text: #93c5fd;
+  --blog-code-bg: #0f172a;
+  --blog-code-text: #e2e8f0;
 
   .blog-code-lang {
     color: #94a3b8;
@@ -407,40 +445,6 @@
   .hljs-built_in {
     color: #86efac;
   }
-}
-
-.blog-theme-warm {
-  --blog-font-heading: Georgia, 'Songti SC', 'Noto Serif SC', serif;
-  --blog-accent: #b45309;
-  --blog-quote-bg: rgba(180, 83, 9, 0.06);
-  --blog-quote-border: #d97706;
-  --blog-font-size: 17px;
-  --blog-line-height: 1.9;
-
-  a {
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--blog-accent) 35%, transparent);
-    text-underline-offset: 3px;
-    border-bottom: none;
-  }
-}
-
-// --- 暗色适配（html.dark 写法，避免 scoped 全局选择器坍缩） ---
-
-html.dark .blog-article {
-  --blog-code-bg: #0f172a;
-  --blog-code-text: #e2e8f0;
-  --blog-inline-code-bg: rgba(148, 163, 184, 0.14);
-  --blog-inline-code-text: #fca5a5;
-  --blog-quote-bg: rgba(148, 163, 184, 0.08);
-}
-
-html.dark .blog-article .blog-mermaid-chart {
-  background: #f8fafc;
-}
-
-html.dark .blog-theme-technical {
-  --blog-inline-code-text: #93c5fd;
 }
 
 html.dark .blog-theme-warm {
