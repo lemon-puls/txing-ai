@@ -289,6 +289,15 @@ func (s *Service) loadSourceContent(ctx context.Context, src *domain.WikiSource)
 			return "", err
 		}
 		return string(b), nil
+	case domain.WikiSourceTypeBlog:
+		var article domain.BlogArticle
+		if err := s.db.WithContext(ctx).
+			Where("id = ? AND status = ? AND visibility = ?", src.SourceRefId,
+				domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+			First(&article).Error; err != nil {
+			return "", fmt.Errorf("博客文章不存在或不可汇入: %w", err)
+		}
+		return article.ContentMD, nil
 	case domain.WikiSourceTypeURL:
 		resp, err := mytool.ScrapeWebPage(ctx, &mytool.WebScrapingRequest{
 			URL:           src.URL,

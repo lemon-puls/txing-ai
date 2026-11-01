@@ -71,6 +71,28 @@
 
         <MarkdownViewer :content="article.contentMd" :theme="theme" @toc="onToc" />
 
+        <section
+          v-if="(article.relatedWiki && article.relatedWiki.length) || (article.relatedPosts && article.relatedPosts.length)"
+          class="related-section"
+        >
+          <div v-if="article.relatedWiki && article.relatedWiki.length" class="related-block">
+            <div class="related-title">相关知识页</div>
+            <div class="related-chips">
+              <span v-for="item in article.relatedWiki" :key="item.slug" class="related-chip" :title="item.summary">
+                {{ item.title }}
+              </span>
+            </div>
+          </div>
+          <div v-if="article.relatedPosts && article.relatedPosts.length" class="related-block">
+            <div class="related-title">相关文章</div>
+            <div class="related-posts">
+              <router-link v-for="item in article.relatedPosts" :key="item.slug" :to="`/blog/${item.slug}`" class="related-post">
+                {{ item.title }} <span>→</span>
+              </router-link>
+            </div>
+          </div>
+        </section>
+
         <footer class="article-footer">
           <div class="footer-rule"></div>
           <div class="footer-row">
@@ -424,6 +446,63 @@ onBeforeUnmount(() => {
   object-fit: cover;
   border-radius: 16px;
   margin-bottom: 40px;
+}
+
+.related-section {
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.related-title {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--el-text-color-placeholder);
+  margin-bottom: 10px;
+}
+
+.related-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.related-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+}
+
+.related-posts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.related-post {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.related-post:hover {
+  color: var(--el-color-primary);
+}
+
+.related-post span {
+  opacity: 0.5;
 }
 
 .article-footer {

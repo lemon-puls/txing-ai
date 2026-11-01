@@ -104,6 +104,8 @@ export default {
 
   publish: (id) => call(`/api/admin/blog/articles/${id}/publish`, 'POST'),
   unpublish: (id) => call(`/api/admin/blog/articles/${id}/unpublish`, 'POST'),
+  ingestWiki: (id) => call(`/api/admin/blog/articles/${id}/ingest-wiki`, 'POST'),
+  byWiki: (slug) => call(`/api/admin/blog/by-wiki/${encodeURIComponent(slug)}`, 'GET'),
   versions: (id) => call(`/api/admin/blog/articles/${id}/versions`, 'GET'),
   restoreVersion: (id, versionId) => call(`/api/admin/blog/articles/${id}/versions/${versionId}/restore`, 'POST'),
 

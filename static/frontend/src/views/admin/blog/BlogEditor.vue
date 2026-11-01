@@ -9,6 +9,14 @@
       </div>
       <div class="topbar-actions">
         <el-button v-if="isEdit" round @click="openVersions">版本</el-button>
+        <el-button
+          v-if="isEdit && form.status === 'published' && form.visibility === 'public'"
+          round
+          :loading="aiLoading === 'ingest'"
+          @click="ingestWiki"
+        >
+          汇入知识库
+        </el-button>
         <el-button round @click="triggerImport">导入 .md</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
@@ -532,6 +540,33 @@ async function runDraft() {
   } catch (e) {
     console.error('[blog-editor] ai draft failed', e)
     ElMessage.error('生成初稿失败')
+  } finally {
+    aiLoading.value = ''
+  }
+}
+
+async function ingestWiki() {
+  try {
+    await ElMessageBox.confirm('将把当前文章提交到知识库编译，编译完成后需在知识库后台审核草稿。是否继续？', '汇入知识库', {
+      type: 'warning',
+      confirmButtonText: '汇入',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  aiLoading.value = 'ingest'
+  try {
+    const res = await blogApi.ingestWiki(articleId.value)
+    if (res.code === 0) {
+      if (res.data?.skipped) ElMessage.info(res.data?.message || '内容未变化，无需重复汇入')
+      else ElMessage.success(res.data?.message || '已提交知识库编译')
+    } else {
+      ElMessage.error(res.msg || '汇入失败')
+    }
+  } catch (e) {
+    console.error('[blog-editor] ingest failed', e)
+    ElMessage.error('汇入失败')
   } finally {
     aiLoading.value = ''
   }

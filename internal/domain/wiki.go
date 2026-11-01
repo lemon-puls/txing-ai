@@ -18,8 +18,9 @@ const (
 
 // 来源类型
 const (
-	WikiSourceTypeMD  = "md"  // 管理端上传的 markdown 原文（COS 存 key）
-	WikiSourceTypeURL = "url" // 网页 URL（ingest 时抓取正文）
+	WikiSourceTypeMD   = "md"   // 管理端上传的 markdown 原文（COS 存 key）
+	WikiSourceTypeURL  = "url"  // 网页 URL（ingest 时抓取正文）
+	WikiSourceTypeBlog = "blog" // 博客文章（正文从 blog_articles 读取）
 )
 
 // 页面状态
@@ -37,6 +38,7 @@ type WikiSource struct {
 	SourceType  string     `gorm:"type:varchar(16);not null;comment:来源类型 md/url" json:"sourceType"`
 	COSKey      string     `gorm:"type:varchar(512);comment:markdown 原文的 COS key" json:"cosKey"`
 	URL         string     `gorm:"type:varchar(1024);comment:网页地址(source_type=url)" json:"url"`
+	SourceRefId int64      `gorm:"column:source_ref_id;type:bigint;default:0;index;comment:关联业务ID(source_type=blog 时为文章ID)" json:"sourceRefId"`
 	ContentHash string     `gorm:"type:varchar(64);comment:正文 sha256，重复上传/变更检测" json:"contentHash"`
 	Status      string     `gorm:"type:varchar(16);not null;default:'pending';index;comment:pending/ingesting/ingested/failed" json:"status"`
 	ErrorMsg    string     `gorm:"type:varchar(1024);comment:最近一次 ingest 失败原因" json:"errorMsg"`
@@ -56,14 +58,14 @@ type WikiSourceRef struct {
 // Core wiki page table; generic by design (D1), "about me" is just content
 type WikiPage struct {
 	BaseModel
-	Slug     string `gorm:"type:varchar(128);not null;index;comment:页面标识，跨版本稳定" json:"slug"`
-	Title    string `gorm:"type:varchar(255);not null;comment:页面标题" json:"title"`
-	PageType string `gorm:"type:varchar(32);not null;default:'concept';comment:页面类型 summary/entity/concept/..." json:"pageType"`
-	Aliases  []string `gorm:"type:json;serializer:json;comment:别名列表(提升搜索命中)" json:"aliases"`
-	Summary  string `gorm:"type:varchar(512);comment:一句话摘要(index 渲染用)" json:"summary"`
-	Content  string `gorm:"type:mediumtext;comment:markdown 正文" json:"content"`
-	Status   string `gorm:"type:varchar(16);not null;default:'draft';index;comment:draft/published/archived" json:"status"`
-	Version  int    `gorm:"type:int;not null;default:1;comment:修订号" json:"version"`
+	Slug       string          `gorm:"type:varchar(128);not null;index;comment:页面标识，跨版本稳定" json:"slug"`
+	Title      string          `gorm:"type:varchar(255);not null;comment:页面标题" json:"title"`
+	PageType   string          `gorm:"type:varchar(32);not null;default:'concept';comment:页面类型 summary/entity/concept/..." json:"pageType"`
+	Aliases    []string        `gorm:"type:json;serializer:json;comment:别名列表(提升搜索命中)" json:"aliases"`
+	Summary    string          `gorm:"type:varchar(512);comment:一句话摘要(index 渲染用)" json:"summary"`
+	Content    string          `gorm:"type:mediumtext;comment:markdown 正文" json:"content"`
+	Status     string          `gorm:"type:varchar(16);not null;default:'draft';index;comment:draft/published/archived" json:"status"`
+	Version    int             `gorm:"type:int;not null;default:1;comment:修订号" json:"version"`
 	SourceRefs []WikiSourceRef `gorm:"type:json;serializer:json;comment:溯源[sourceId,note]" json:"sourceRefs"`
 	// 草稿更新已有页时指向目标页（同一 slug 的 draft 与 published 可并存）
 	TargetPageId int64 `gorm:"type:bigint;default:0;comment:草稿关联的目标页ID(更新场景)" json:"targetPageId"`

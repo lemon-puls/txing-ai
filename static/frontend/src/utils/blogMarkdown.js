@@ -10,6 +10,8 @@ import hljs from 'highlight.js'
 // - 输出统一经 DOMPurify 清洗
 
 const LINK_RE = /\[\[(?:([a-z]+):)?([0-9a-z][0-9a-z-]*)(?:\|([^\]]*))?\]\]/g
+// 生产环境 SPA base 为 /dash/，站内链接需要带上 base
+const ROUTER_BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
 
 let headingSeq = 0
 
@@ -68,7 +70,7 @@ function expandLinks(markdown) {
   return String(markdown || '').replace(LINK_RE, (_, type, slug, label) => {
     const display = (label || slug).trim()
     if (type === 'post') {
-      return `<a class="blog-inline-ref" href="/blog/${slug}">${display}</a>`
+      return `<a class="blog-inline-ref" href="${ROUTER_BASE}/blog/${slug}">${display}</a>`
     }
     // wiki 与裸 slug 统一解析为知识库引用（公开 wiki 页面尚未开放，先渲染为 chip）
     return `<span class="blog-inline-ref blog-wiki-ref" data-slug="${slug}">${display}</span>`

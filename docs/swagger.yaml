@@ -115,6 +115,8 @@ definitions:
         type: integer
       ingestedAt:
         type: string
+      sourceRefId:
+        type: integer
       sourceType:
         type: string
       status:
@@ -1638,6 +1640,14 @@ definitions:
         type: string
       readingMinutes:
         type: integer
+      relatedPosts:
+        items:
+          $ref: '#/definitions/vo.BlogRelatedPostVO'
+        type: array
+      relatedWiki:
+        items:
+          $ref: '#/definitions/vo.BlogRelatedWikiVO'
+        type: array
       series:
         $ref: '#/definitions/vo.BlogSeriesBriefVO'
       seriesId:
@@ -1681,6 +1691,22 @@ definitions:
         type: string
       version:
         type: integer
+    type: object
+  vo.BlogRelatedPostVO:
+    properties:
+      slug:
+        type: string
+      title:
+        type: string
+    type: object
+  vo.BlogRelatedWikiVO:
+    properties:
+      slug:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
     type: object
   vo.BlogSeriesBriefVO:
     properties:
@@ -3249,6 +3275,25 @@ paths:
       summary: 更新文章（管理端）
       tags:
       - 博客管理
+  /api/admin/blog/articles/{id}/ingest-wiki:
+    post:
+      description: 仅已发布、公开且开启 allowIngest 的文章可汇入；内容未变化时跳过
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 汇入知识库（管理端）
+      tags:
+      - 博客管理
   /api/admin/blog/articles/{id}/publish:
     post:
       parameters:
@@ -3346,6 +3391,24 @@ paths:
                   $ref: '#/definitions/vo.BlogArticleVO'
               type: object
       summary: 恢复文章快照（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/by-wiki/{slug}:
+    get:
+      parameters:
+      - description: 知识页 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 知识页相关文章（管理端）
       tags:
       - 博客管理
   /api/admin/blog/series:

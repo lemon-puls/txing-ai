@@ -90,15 +90,30 @@ type BlogArticleBriefVO struct {
 	UpdateTime     time.Time          `json:"updateTime"`
 }
 
+// BlogRelatedWikiVO 文章关联的知识页
+type BlogRelatedWikiVO struct {
+	Slug    string `json:"slug"`
+	Title   string `json:"title"`
+	Summary string `json:"summary,omitempty"`
+}
+
+// BlogRelatedPostVO 文章关联的其他文章
+type BlogRelatedPostVO struct {
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+}
+
 // BlogArticleVO 文章详情（公开接口不会填充 Status/Visibility）
 type BlogArticleVO struct {
 	BlogArticleBriefVO
-	ContentMD   string    `json:"contentMd"`
-	SeriesID    int64     `json:"seriesId,omitempty"`
-	SeriesOrder int       `json:"seriesOrder,omitempty"`
-	AllowIngest bool      `json:"allowIngest,omitempty"`
-	Status      string    `json:"status,omitempty"`
-	Visibility  string    `json:"visibility,omitempty"`
-	CreateTime  time.Time `json:"createTime"`
-	UpdateTime  time.Time `json:"updateTime"`
+	ContentMD    string              `json:"contentMd"`
+	SeriesID     int64               `json:"seriesId,omitempty"`
+	SeriesOrder  int                 `json:"seriesOrder,omitempty"`
+	AllowIngest  bool                `json:"allowIngest,omitempty"`
+	Status       string              `json:"status,omitempty"`
+	Visibility   string              `json:"visibility,omitempty"`
+	CreateTime   time.Time           `json:"createTime"`
+	UpdateTime   time.Time           `json:"updateTime"`
+	RelatedWiki  []BlogRelatedWikiVO `json:"relatedWiki,omitempty"`
+	RelatedPosts []BlogRelatedPostVO `json:"relatedPosts,omitempty"`
 }

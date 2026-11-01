@@ -444,6 +444,9 @@ func (s *Service) Create(ctx context.Context, authorID int64, req *dto.BlogSaveR
 	if err := s.replaceTags(ctx, article.Id, req.Tags); err != nil {
 		return nil, err
 	}
+	if err := s.rebuildLinks(ctx, article.Id, article.ContentMD); err != nil {
+		return nil, err
+	}
 	return s.toDetailVO(article, true), nil
 }
 
@@ -500,6 +503,9 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 		return nil, err
 	}
 	if err := s.replaceTags(ctx, article.Id, req.Tags); err != nil {
+		return nil, err
+	}
+	if err := s.rebuildLinks(ctx, article.Id, article.ContentMD); err != nil {
 		return nil, err
 	}
 	return s.toDetailVO(article, true), nil
@@ -560,6 +566,9 @@ func (s *Service) Publish(ctx context.Context, id int64) (*vo.BlogArticleVO, err
 		}
 		return tx.Save(&article).Error
 	}); err != nil {
+		return nil, err
+	}
+	if err := s.rebuildLinks(ctx, article.Id, article.ContentMD); err != nil {
 		return nil, err
 	}
 	return s.toDetailVO(article, true), nil
@@ -642,6 +651,9 @@ func (s *Service) RestoreVersion(ctx context.Context, articleID, versionID int64
 		return tx.Save(&article).Error
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := s.rebuildLinks(ctx, article.Id, article.ContentMD); err != nil {
 		return nil, err
 	}
 	return s.toDetailVO(article, true), nil
@@ -1010,6 +1022,7 @@ func (s *Service) toDetailVO(a domain.BlogArticle, admin bool) *vo.BlogArticleVO
 	if tags := s.loadTags([]domain.BlogArticle{a}); tags[a.Id] != nil {
 		detail.Tags = tags[a.Id]
 	}
+	detail.RelatedWiki, detail.RelatedPosts = s.loadRelated(context.Background(), a.Id)
 	return detail
 }
 

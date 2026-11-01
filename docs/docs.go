@@ -1431,6 +1431,35 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/blog/articles/{id}/ingest-wiki": {
+            "post": {
+                "description": "仅已发布、公开且开启 allowIngest 的文章可汇入；内容未变化时跳过",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "汇入知识库（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文章 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/articles/{id}/publish": {
             "post": {
                 "produces": [
@@ -1596,6 +1625,34 @@ const docTemplate = `{
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/by-wiki/{slug}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "知识页相关文章（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "知识页 slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
                         }
                     }
                 }
@@ -6462,6 +6519,9 @@ const docTemplate = `{
                 "ingestedAt": {
                     "type": "string"
                 },
+                "sourceRefId": {
+                    "type": "integer"
+                },
                 "sourceType": {
                     "type": "string"
                 },
@@ -8643,6 +8703,18 @@ const docTemplate = `{
                 "readingMinutes": {
                     "type": "integer"
                 },
+                "relatedPosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.BlogRelatedPostVO"
+                    }
+                },
+                "relatedWiki": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.BlogRelatedWikiVO"
+                    }
+                },
                 "series": {
                     "$ref": "#/definitions/vo.BlogSeriesBriefVO"
                 },
@@ -8707,6 +8779,31 @@ const docTemplate = `{
                 },
                 "version": {
                     "type": "integer"
+                }
+            }
+        },
+        "vo.BlogRelatedPostVO": {
+            "type": "object",
+            "properties": {
+                "slug": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BlogRelatedWikiVO": {
+            "type": "object",
+            "properties": {
+                "slug": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
                 }
             }
         },

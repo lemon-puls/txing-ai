@@ -30,7 +30,7 @@
     </div>
 
     <!-- 页面列表（展开行直接查看全文，无需弹窗） -->
-    <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table">
+    <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table" @expand-change="onExpandChange">
       <el-table-column type="expand">
         <template #default="{ row }">
           <div class="page-expand">
@@ -49,6 +49,18 @@
               </div>
             </div>
             <div class="expand-content" v-html="renderRow(row)"></div>
+            <div v-if="relatedMap[row.slug] && relatedMap[row.slug].length" class="related-articles">
+              <span class="related-label">相关文章</span>
+              <router-link
+                v-for="item in relatedMap[row.slug]"
+                :key="item.slug"
+                :to="`/blog/${item.slug}`"
+                target="_blank"
+                class="related-link"
+              >
+                {{ item.title }}
+              </router-link>
+            </div>
           </div>
         </template>
       </el-table-column>
@@ -97,11 +109,12 @@
 </template>
 
 <script setup name="WikiPagePanel">
-import { ref, onMounted } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Download, Refresh } from '@element-plus/icons-vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
+import blogApi from '@/api/blog'
 import PageEditDialog from './PageEditDialog.vue'
 
 // 页面类型的展示文案与标签配色（与草稿面板保持一致）
@@ -119,6 +132,22 @@ const exporting = ref(false)
 
 const editVisible = ref(false)
 const editing = ref(null)
+const relatedMap = reactive({})
+const relatedLoading = reactive({})
+
+async function onExpandChange(row, expandedRows) {
+  const expanded = Array.isArray(expandedRows) ? expandedRows.includes(row) : expandedRows
+  if (!expanded || relatedMap[row.slug] || relatedLoading[row.slug]) return
+  relatedLoading[row.slug] = true
+  try {
+    const response = await blogApi.byWiki(row.slug)
+    if (response.code === 0) relatedMap[row.slug] = response.data || []
+  } catch (e) {
+    console.error('[wiki] load related blog articles failed', e)
+  } finally {
+    relatedLoading[row.slug] = false
+  }
+}
 
 const formatTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 19) : '—')
 
@@ -258,6 +287,34 @@ defineExpose({ refresh: fetchList })
       margin-left: auto;
       display: flex;
       gap: 8px;
+    }
+  }
+
+  .related-articles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 10px 20px;
+
+    .related-label {
+      font-size: 12px;
+      color: var(--el-text-color-placeholder);
+      letter-spacing: 0.08em;
+    }
+
+    .related-link {
+      font-size: 13px;
+      color: var(--el-color-primary);
+      text-decoration: none;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+
+      &:hover {
+        background: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+      }
     }
   }
 

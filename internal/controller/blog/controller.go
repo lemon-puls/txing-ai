@@ -17,6 +17,7 @@ import (
 	"txing-ai/internal/dto"
 	"txing-ai/internal/global"
 	blogsvc "txing-ai/internal/service/blog"
+	wikisvc "txing-ai/internal/service/wiki"
 	"txing-ai/internal/utils"
 )
 
@@ -607,6 +608,61 @@ func AdminRestoreVersion(ctx *gin.Context) {
 		return
 	}
 	utils.OkWithData(ctx, detail)
+}
+
+// AdminIngestToWiki 将文章汇入知识库
+// @Summary 汇入知识库（管理端）
+// @Description 仅已发布、公开且开启 allowIngest 的文章可汇入；内容未变化时跳过
+// @Tags 博客管理
+// @Produce json
+// @Param id path int true "文章 ID"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/articles/{id}/ingest-wiki [post]
+func AdminIngestToWiki(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的文章 ID", err)
+		return
+	}
+	svc := newService(ctx)
+	src, skipped, err := svc.CreateWikiSourceForArticle(ctx, id)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	if skipped {
+		utils.OkWithData(ctx, gin.H{"sourceId": src.Id, "skipped": true, "message": "内容未变化，无需重复汇入"})
+		return
+	}
+
+	db := utils.GetDBFromContext[*gorm.DB](ctx)
+	cosClient := utils.GetCosClientFromContext[*utils.COSClient](ctx)
+	wikiService, err := wikisvc.NewService(db, cosClient)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "知识库服务初始化失败", err)
+		return
+	}
+	if err := wikiService.TriggerIngest(src.Id); err != nil {
+		utils.ErrorWithMsg(ctx, "触发知识库编译失败", err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"sourceId": src.Id, "skipped": false, "message": "已提交知识库编译，请到知识库后台审核草稿"})
+}
+
+// AdminArticlesByWiki 查询引用了某个知识页的文章
+// @Summary 知识页相关文章（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param slug path string true "知识页 slug"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/by-wiki/{slug} [get]
+func AdminArticlesByWiki(ctx *gin.Context) {
+	data, err := newService(ctx).ArticlesByWikiSlug(ctx, ctx.Param("slug"))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
 }
 
 // AdminStatsOverview 博客总览统计
