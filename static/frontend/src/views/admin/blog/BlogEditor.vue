@@ -46,7 +46,7 @@
             <el-button round size="small" :loading="aiLoading === 'titles'" @click="generateTitles">生成标题</el-button>
             <el-button round size="small" @click="openDraft">从知识库生成初稿</el-button>
           </div>
-          <p class="hint">选中文本后点击工具栏「AI 改写」；结果会以行内对比呈现在正文里（红=原文，绿=改写），在编辑器中点击「接受 / 拒绝」完成或撤销。</p>
+          <p class="hint">选中文本后点击工具栏「AI 改写」；生成后直接以行内对比呈现在正文里（红=被修改的原文行，绿=新增行，未改动的行保持原样），在编辑器右下角点「接受 / 拒绝」。</p>
         </el-card>
 
         <el-card shadow="never" class="side-card">
@@ -161,20 +161,13 @@
     <el-dialog
       v-model="rewriteVisible"
       title="AI 改写选中内容"
-      width="860px"
-      top="6vh"
+      width="620px"
       align-center
       :close-on-click-modal="false"
     >
-      <div class="rewrite-body">
-        <div class="rewrite-pane">
-          <div class="rewrite-label">原文</div>
-          <div class="rewrite-text">{{ rewriteSelection }}</div>
-        </div>
-        <div v-if="rewritePhase === 'result'" class="rewrite-pane">
-          <div class="rewrite-label">改写结果</div>
-          <div class="rewrite-text result">{{ rewriteResult }}</div>
-        </div>
+      <div class="rewrite-pane">
+        <div class="rewrite-label">选中内容</div>
+        <div class="rewrite-text">{{ rewriteSelection }}</div>
       </div>
       <el-form label-position="top" class="rewrite-form">
         <el-form-item label="修改要求">
@@ -189,13 +182,7 @@
       </el-form>
       <template #footer>
         <el-button round @click="rewriteVisible = false">取消</el-button>
-        <template v-if="rewritePhase === 'input'">
-          <el-button type="primary" round :loading="rewriteLoading" @click="runRewrite">生成改写</el-button>
-        </template>
-        <template v-else>
-          <el-button round @click="runRewrite" :loading="rewriteLoading">重新生成</el-button>
-          <el-button type="primary" round @click="applyRewrite">应用到编辑器</el-button>
-        </template>
+        <el-button type="primary" round :loading="rewriteLoading" @click="runRewrite">生成改写</el-button>
       </template>
     </el-dialog>
 
@@ -278,9 +265,7 @@ const polishing = ref(false)
 const rewriteVisible = ref(false)
 const rewriteSelection = ref('')
 const rewriteInstruction = ref('')
-const rewriteResult = ref('')
 const rewriteLoading = ref(false)
-const rewritePhase = ref('input')
 let rewriteApply = null
 const draftVisible = ref(false)
 const wikiPages = ref([])
@@ -518,8 +503,6 @@ function openAiRewrite(payload) {
   rewriteSelection.value = payload.text
   rewriteApply = payload.apply
   rewriteInstruction.value = ''
-  rewriteResult.value = ''
-  rewritePhase.value = 'input'
   rewriteVisible.value = true
 }
 
@@ -535,34 +518,26 @@ async function runRewrite() {
       instruction: rewriteInstruction.value.trim(),
       title: form.title
     })
-    if (res.code === 0) {
-      rewriteResult.value = res.data?.text || ''
-      rewritePhase.value = 'result'
-    } else {
+    if (res.code !== 0) {
       ElMessage.error(res.msg || '改写失败')
+      return
+    }
+    // 生成成功后直接应用到编辑器，行内 diff 里决定去留
+    const applyFn = rewriteApply
+    const text = res.data?.text || ''
+    rewriteVisible.value = false
+    const mode = await applyFn(text)
+    if (mode === 'accepted') {
+      dirty.value = true
+      ElMessage.success('已应用改写')
+    } else {
+      ElMessage.info('已拒绝本次改写，原文已还原')
     }
   } catch (e) {
     console.error('[blog-editor] ai rewrite failed', e)
     ElMessage.error('改写失败')
   } finally {
     rewriteLoading.value = false
-  }
-}
-
-async function applyRewrite() {
-  if (!rewriteResult.value || typeof rewriteApply !== 'function') return
-  try {
-    const mode = await rewriteApply(rewriteResult.value)
-    rewriteVisible.value = false
-    if (mode === 'accepted') {
-      dirty.value = true
-      ElMessage.success('已应用改写')
-    } else {
-      ElMessage.info('已拒绝本次改写')
-    }
-  } catch (e) {
-    console.error('[blog-editor] apply rewrite failed', e)
-    ElMessage.error('应用改写失败')
   }
 }
 

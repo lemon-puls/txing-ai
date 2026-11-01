@@ -13,6 +13,15 @@
         mode="split"
         @change="(v) => emit('update:modelValue', v)"
       />
+      <!-- AI 改写行内 diff 的接受/拒绝悬浮条：固定在编辑器右下角，不会被裁剪；
+           不加过渡动画——后台标签页不触发 transitionend 会导致 v-if 元素残留 -->
+      <!-- Accept/reject bar for inline rewrite diff, docked bottom-right so it never clips;
+           no transition — background tabs never fire transitionend and the node would stick -->
+      <div v-if="rewritePending" class="ai-rewrite-bar">
+        <span class="ai-rewrite-bar-label">AI 改写预览<span class="ai-rewrite-bar-legend">红=原文 绿=改写</span></span>
+        <button type="button" class="ai-rewrite-btn is-reject" @click="finishPending(false)">拒绝</button>
+        <button type="button" class="ai-rewrite-btn is-accept" @click="finishPending(true)">接受</button>
+      </div>
       <!-- 全屏时右下角操作提示 -->
       <!-- floating hint while in fullscreen -->
       <Transition name="el-fade-in">
@@ -130,34 +139,74 @@ async function renderMermaidCharts(markdownBody, nodes) {
   }
 }
 
-// ==================== 选区改写行内 diff（Trae/Cursor 式） ====================
-// Inline rewrite diff: old text shows red, new text green; user accepts/rejects inline.
+// ==================== 选区改写行内 diff（Trae/Cursor 式，行级精细对比） ====================
+// Inline rewrite diff at line granularity: only removed/changed old lines turn red,
+// added/changed new lines turn green; unchanged lines keep their normal look.
 
-let pendingRewrite = null // { oldMarker, newMarker, widget, resolve }
+const rewritePending = ref(false)
+let pendingRewrite = null // { editor, oldMarkers, newMarkers, sepRanges, resolve }
+
+// 位置比较（CM5 的 cmpPos 在构造器上，实例不可用）
+const posCmp = (a, b) => a.line - b.line || a.ch - b.ch
+
+// 行级 LCS diff：返回 [{t:'eq'|'del'|'add', l:行文本}]；过大时返回 null 走整块回退
+function diffLines(a, b) {
+  const n = a.length
+  const m = b.length
+  if (n * m > 1000000) return null
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1))
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
+    }
+  }
+  const ops = []
+  let i = 0
+  let j = 0
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      ops.push({ t: 'eq', l: a[i] })
+      i++
+      j++
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      ops.push({ t: 'del', l: a[i] })
+      i++
+    } else {
+      ops.push({ t: 'add', l: b[j] })
+      j++
+    }
+  }
+  while (i < n) ops.push({ t: 'del', l: a[i++] })
+  while (j < m) ops.push({ t: 'add', l: b[j++] })
+  return ops
+}
+
+// 按索引降序删除区间，避免位置漂移
+function deleteRanges(editor, ranges) {
+  const sorted = [...ranges].sort((a, b) => editor.indexFromPos(b.from) - editor.indexFromPos(a.from))
+  for (const r of sorted) {
+    editor.replaceRange('', r.from, r.to, '+aiRewriteResolve')
+  }
+}
 
 function finishPending(accept) {
-  if (!pendingRewrite) return
   const pending = pendingRewrite
   pendingRewrite = null
+  rewritePending.value = false
+  if (!pending) return
   const editor = pending.editor
   try {
-    if (accept) {
-      // 接受：移除原文（新文已在缓冲区中）
-      const m = pending.oldMarker.find()
-      if (m) editor.replaceRange('', m.from, m.to)
-    } else {
-      // 拒绝：移除新文，保留原文
-      const m = pending.newMarker.find()
-      if (m) editor.replaceRange('', m.from, m.to)
-    }
-    pending.oldMarker.clear()
-    pending.newMarker.clear()
-    pending.widget.remove()
+    // 接受：删红色原文行；拒绝：删绿色改写行；合成换行符两者都要清
+    const targets = accept ? pending.oldMarkers : pending.newMarkers
+    const ranges = targets.map((m) => m.find()).filter(Boolean)
+    deleteRanges(editor, [...ranges, ...pending.sepRanges])
+    ;[...pending.oldMarkers, ...pending.newMarkers].forEach((m) => {
+      try { m.clear() } catch {}
+    })
   } catch (e) {
-    // 编辑器已销毁等场景：仅清理标记
-    try { pending.oldMarker.clear() } catch {}
-    try { pending.newMarker.clear() } catch {}
-    try { pending.widget.remove() } catch {}
+    // 编辑器已销毁等场景：仅尝试清理标记
+    try { pending.oldMarkers.forEach((m) => m.clear()) } catch {}
+    try { pending.newMarkers.forEach((m) => m.clear()) } catch {}
   }
   pending.resolve?.(accept ? 'accepted' : 'rejected')
 }
@@ -167,39 +216,69 @@ function showInlineDiff(ctx, nextText) {
   // 已有待处理的改写：先按拒绝收尾，避免叠加
   finishPending(false)
 
-  // 归一化选区首尾（CM5 的 cmpPos 在构造器上，实例不可用，这里本地比较）
-  const posCmp = (a, b) => a.line - b.line || a.ch - b.ch
   const sel = editor.listSelections()[0]
   const ordered = posCmp(sel.anchor, sel.head) <= 0 ? [sel.anchor, sel.head] : [sel.head, sel.anchor]
   const [from, to] = ordered
-  const idxTo = editor.indexFromPos(to)
-  // 新文插入到原选区之后，原文与新文同时可见
-  editor.replaceRange(nextText, to, to, '+aiRewrite')
-  const newFrom = editor.posFromIndex(idxTo)
-  const newTo = editor.posFromIndex(idxTo + nextText.length)
+  const orig = editor.getRange(from, to)
 
-  const oldMarker = editor.markText(from, to, { className: 'blog-rewrite-old' })
-  const newMarker = editor.markText(newFrom, newTo, { className: 'blog-rewrite-new' })
+  // 行级 diff → 连续同类型合并为 run
+  const ops = diffLines(orig.split('\n'), String(nextText ?? '').split('\n'))
+  const runs = []
+  const pushRun = (type, text) => {
+    const last = runs[runs.length - 1]
+    if (last && last.type === type) last.text += text
+    else runs.push({ type, text })
+  }
+  if (ops) {
+    for (const op of ops) pushRun(op.t, op.l + '\n')
+  } else {
+    // 超长文本回退：整块红 + 整块绿
+    pushRun('del', orig.endsWith('\n') ? orig : orig + '\n')
+    pushRun('add', String(nextText ?? ''))
+  }
 
-  const widget = document.createElement('span')
-  widget.className = 'blog-rewrite-widget'
-  const rejectBtn = document.createElement('button')
-  rejectBtn.type = 'button'
-  rejectBtn.textContent = '拒绝'
-  rejectBtn.className = 'is-reject'
-  const acceptBtn = document.createElement('button')
-  acceptBtn.type = 'button'
-  acceptBtn.textContent = '接受'
-  acceptBtn.className = 'is-accept'
-  widget.append(rejectBtn, acceptBtn)
-  acceptBtn.addEventListener('click', () => finishPending(true))
-  rejectBtn.addEventListener('click', () => finishPending(false))
+  // 组装替换文本：eq/del 行保持原文原样，add 行追加在后；
+  // add 前若上一行未以换行结束，补一个合成换行（接受/拒绝时一并清除）
+  let combined = ''
+  const marked = []
+  const seps = []
+  for (const run of runs) {
+    if (run.type === 'add') {
+      if (combined.length && !combined.endsWith('\n')) {
+        seps.push({ start: combined.length, end: combined.length + 1 })
+        combined += '\n'
+      }
+      marked.push({ type: 'new', start: combined.length, end: combined.length + run.text.length })
+    } else if (run.type === 'del') {
+      marked.push({ type: 'old', start: combined.length, end: combined.length + run.text.length })
+    }
+    combined += run.text
+  }
 
-  editor.addWidget(newTo, widget, false)
-  editor.scrollIntoView({ from: newFrom, to: newTo })
+  editor.replaceRange(combined, from, to, '+aiRewrite')
+  const base = editor.indexFromPos(from)
+  const toPos = (off) => editor.posFromIndex(base + off)
+
+  const oldMarkers = marked
+    .filter((s) => s.type === 'old')
+    .map((s) => editor.markText(toPos(s.start), toPos(s.end), { className: 'blog-rewrite-old' }))
+  const newMarkers = marked
+    .filter((s) => s.type === 'new')
+    .map((s) => editor.markText(toPos(s.start), toPos(s.end), { className: 'blog-rewrite-new' }))
+
+  const first = marked[0]
+  if (first) editor.scrollIntoView({ from: toPos(first.start), to: toPos(first.end) })
+  else editor.scrollIntoView({ from, to })
 
   return new Promise((resolve) => {
-    pendingRewrite = { oldMarker, newMarker, widget, editor, resolve }
+    pendingRewrite = {
+      editor,
+      oldMarkers,
+      newMarkers,
+      sepRanges: seps.map((s) => ({ from: toPos(s.start), to: toPos(s.end) })),
+      resolve
+    }
+    rewritePending.value = true
   })
 }
 
@@ -564,29 +643,40 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
   background: var(--el-bg-color);
   box-shadow: var(--el-box-shadow-light);
 }
-</style>
 
-<!-- 行内 diff 标记与操作按钮：注入的 span 没有 scoped 属性，必须用非 scoped 样式 -->
-<!-- Inline diff markers are injected without scoped attrs; keep these styles unscoped -->
-<style>
-.blog-rewrite-old {
-  background: rgba(239, 68, 68, 0.16);
+// AI 改写接受/拒绝悬浮条：固定在编辑器容器右下角（不受 CodeMirror 滚动裁剪）
+.ai-rewrite-bar {
+  position: absolute;
+  right: 18px;
+  bottom: 44px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  box-shadow: var(--el-box-shadow-light);
 }
 
-.blog-rewrite-new {
-  background: rgba(34, 197, 94, 0.18);
+.ai-rewrite-bar-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
 }
 
-.blog-rewrite-widget {
-  display: inline-flex;
-  gap: 4px;
-  margin: 0 8px;
-  vertical-align: middle;
-  z-index: 10;
+.ai-rewrite-bar-legend {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
+  background: var(--el-fill-color);
 }
 
-.blog-rewrite-widget button {
-  padding: 2px 12px;
+.ai-rewrite-btn {
+  padding: 3px 14px;
   font-size: 12px;
   line-height: 1.6;
   color: #fff;
@@ -594,21 +684,45 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
+
+  &.is-accept {
+    background: #16a34a;
+
+    &:hover {
+      background: #15803d;
+    }
+  }
+
+  &.is-reject {
+    background: #ef4444;
+
+    &:hover {
+      background: #dc2626;
+    }
+  }
 }
 
-.blog-rewrite-widget .is-accept {
-  background: #16a34a;
+// 全屏时悬浮条也跟随视口
+.markdown-input.is-fullscreen .ai-rewrite-bar {
+  position: fixed;
+  right: 30px;
+  bottom: 64px;
+  z-index: 3001;
+}
+</style>
+
+<!-- 行内 diff 标记：注入的 span 没有 scoped 属性，必须用非 scoped 样式 -->
+<!-- Inline diff markers are injected without scoped attrs; keep these styles unscoped -->
+<style>
+.markdown-input {
+  position: relative;
 }
 
-.blog-rewrite-widget .is-accept:hover {
-  background: #15803d;
+.blog-rewrite-old {
+  background: rgba(239, 68, 68, 0.16);
 }
 
-.blog-rewrite-widget .is-reject {
-  background: #ef4444;
-}
-
-.blog-rewrite-widget .is-reject:hover {
-  background: #dc2626;
+.blog-rewrite-new {
+  background: rgba(34, 197, 94, 0.18);
 }
 </style>
