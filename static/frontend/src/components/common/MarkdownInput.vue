@@ -136,8 +136,8 @@ const aiRewritePlugin = () => ({
   actions: [
     {
       title: 'AI 改写',
-      // 工具栏图标（16x16 inline SVG）
-      icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2zm6 12l.9 2.6L21 17.5l-2.1.9L18 21l-.9-2.6L15 17.5l2.1-.9L18 14z"/></svg>',
+      // 工具栏图标：直接显示「AI」字样，避免纯图标不易发现
+      icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"><text x="12" y="16.5" text-anchor="middle" font-size="10" font-family="-apple-system,BlinkMacSystemFont,Arial,sans-serif" font-weight="700" fill="currentColor">AI</text></svg>',
       // 注意：bytemd 的 action 是 { title, icon, handler }，click 必须放在 handler 内
       handler: {
         type: 'action',
