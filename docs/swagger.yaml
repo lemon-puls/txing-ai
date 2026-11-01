@@ -1706,6 +1706,23 @@ definitions:
       title:
         type: string
     type: object
+  vo.BlogStatsOverviewVO:
+    properties:
+      archived:
+        type: integer
+      drafts:
+        type: integer
+      published:
+        type: integer
+      qaCount:
+        type: integer
+      totalArticles:
+        type: integer
+      totalViews:
+        type: integer
+      viewsLast7Days:
+        type: integer
+    type: object
   vo.BlogTagVO:
     properties:
       articleCount:
@@ -1727,6 +1744,17 @@ definitions:
         type: string
       name:
         type: string
+    type: object
+  vo.BlogTopArticleVO:
+    properties:
+      id:
+        type: integer
+      slug:
+        type: string
+      title:
+        type: string
+      views:
+        type: integer
     type: object
   vo.ChannelVO:
     properties:
@@ -3412,6 +3440,47 @@ paths:
       summary: 更新系列（管理端）
       tags:
       - 博客管理
+  /api/admin/blog/stats/articles:
+    get:
+      parameters:
+      - description: 数量，默认 10
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogTopArticleVO'
+                  type: array
+              type: object
+      summary: 文章阅读排行（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/stats/overview:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogStatsOverviewVO'
+              type: object
+      summary: 博客总览统计（管理端）
+      tags:
+      - 博客管理
   /api/admin/blog/themes:
     get:
       produces:
@@ -4809,6 +4878,18 @@ paths:
           schema:
             $ref: '#/definitions/utils.Response'
       summary: 记录文章阅读
+      tags:
+      - 博客
+  /api/blog/rss.xml:
+    get:
+      produces:
+      - application/rss+xml
+      responses:
+        "200":
+          description: RSS feed
+          schema:
+            type: string
+      summary: 博客 RSS（公开）
       tags:
       - 博客
   /api/blog/series:
@@ -6212,6 +6293,18 @@ paths:
       summary: 校验工作流拓扑
       tags:
       - 工作流管理
+  /sitemap.xml:
+    get:
+      produces:
+      - application/xml
+      responses:
+        "200":
+          description: sitemap
+          schema:
+            type: string
+      summary: 站点地图（公开）
+      tags:
+      - 博客
 schemes:
 - http
 swagger: "2.0"

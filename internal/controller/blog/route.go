@@ -18,6 +18,7 @@ func Register(router gin.IRouter) {
 	router.GET("/blog/series", ListSeries)
 	router.GET("/blog/archive", ListArchive)
 	router.GET("/blog/themes", ListThemesPublic)
+	router.GET("/blog/rss.xml", RSS)
 
 	// 管理端接口
 	adminRouter := router.Group("/admin", middleware.AuthMiddleware())
@@ -44,6 +45,10 @@ func Register(router gin.IRouter) {
 		adminRouter.POST("/blog/series", AdminCreateSeries)
 		adminRouter.PUT("/blog/series/:id", AdminUpdateSeries)
 		adminRouter.DELETE("/blog/series/:id", AdminDeleteSeries)
+
+		// 统计
+		adminRouter.GET("/blog/stats/overview", AdminStatsOverview)
+		adminRouter.GET("/blog/stats/articles", AdminTopArticles)
 
 		// 自定义主题
 		adminRouter.GET("/blog/themes", AdminListThemes)

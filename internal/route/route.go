@@ -92,6 +92,9 @@ func Register(router gin.IRouter, res iface.ResourceProvider) {
 		})
 	}
 
+	// 站点地图（根路径，供搜索引擎抓取）
+	router.GET("/sitemap.xml", blog.Sitemap)
+
 	// 注册Swagger
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))
 }

@@ -37,6 +37,25 @@ type BlogArticleVersionVO struct {
 	CreateTime time.Time `json:"createTime"`
 }
 
+// BlogStatsOverviewVO 博客总览统计
+type BlogStatsOverviewVO struct {
+	TotalArticles  int64 `json:"totalArticles"`
+	Published      int64 `json:"published"`
+	Drafts         int64 `json:"drafts"`
+	Archived       int64 `json:"archived"`
+	TotalViews     int64 `json:"totalViews"`
+	QACount        int64 `json:"qaCount"`
+	ViewsLast7Days int64 `json:"viewsLast7Days"`
+}
+
+// BlogTopArticleVO 阅读排行项
+type BlogTopArticleVO struct {
+	Id    int64  `json:"id"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+	Views int64  `json:"views"`
+}
+
 // BlogThemeVO 自定义主题视图
 type BlogThemeVO struct {
 	Id   int64  `json:"id"`

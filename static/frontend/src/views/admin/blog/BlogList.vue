@@ -15,6 +15,29 @@
       </div>
     </div>
 
+    <div class="stats-row">
+      <div class="stat-card">
+        <span class="stat-label">已发布</span>
+        <strong class="stat-value">{{ stats.published }}</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">草稿</span>
+        <strong class="stat-value">{{ stats.drafts }}</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">总阅读</span>
+        <strong class="stat-value">{{ stats.totalViews }}</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">近 7 日阅读</span>
+        <strong class="stat-value">{{ stats.viewsLast7Days }}</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">AI 问答</span>
+        <strong class="stat-value">{{ stats.qaCount }}</strong>
+      </div>
+    </div>
+
     <el-card class="filter-card" shadow="never">
       <el-input
         v-model="keyword"
@@ -114,6 +137,13 @@ const page = ref(1)
 const pageSize = 10
 const keyword = ref('')
 const status = ref('')
+const stats = ref({
+  published: 0,
+  drafts: 0,
+  totalViews: 0,
+  viewsLast7Days: 0,
+  qaCount: 0
+})
 
 function statusText(value) {
   return { draft: '草稿', published: '已发布', archived: '已归档' }[value] || value
@@ -147,6 +177,17 @@ async function loadList() {
     ElMessage.error('加载文章列表失败')
   } finally {
     loading.value = false
+  }
+}
+
+async function loadStats() {
+  try {
+    const res = await blogApi.statsOverview()
+    if (res.code === 0 && res.data) {
+      stats.value = { ...stats.value, ...res.data }
+    }
+  } catch (e) {
+    console.error('[blog-admin] load stats failed', e)
   }
 }
 
@@ -227,7 +268,10 @@ async function onDelete(row) {
   }
 }
 
-onMounted(loadList)
+onMounted(() => {
+  loadList()
+  loadStats()
+})
 </script>
 
 <style scoped>
@@ -269,6 +313,35 @@ onMounted(loadList)
 .header-actions {
   display: flex;
   gap: 8px;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color);
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.stat-value {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--el-text-color-primary);
 }
 
 .filter-card {

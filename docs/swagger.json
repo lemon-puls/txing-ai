@@ -1753,6 +1753,79 @@
                 }
             }
         },
+        "/api/admin/blog/stats/articles": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "文章阅读排行（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "数量，默认 10",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.BlogTopArticleVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/stats/overview": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "博客总览统计（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BlogStatsOverviewVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/themes": {
             "get": {
                 "produces": [
@@ -3976,6 +4049,25 @@
                 }
             }
         },
+        "/api/blog/rss.xml": {
+            "get": {
+                "produces": [
+                    "application/rss+xml"
+                ],
+                "tags": [
+                    "博客"
+                ],
+                "summary": "博客 RSS（公开）",
+                "responses": {
+                    "200": {
+                        "description": "RSS feed",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/api/blog/series": {
             "get": {
                 "produces": [
@@ -6180,6 +6272,25 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/sitemap.xml": {
+            "get": {
+                "produces": [
+                    "application/xml"
+                ],
+                "tags": [
+                    "博客"
+                ],
+                "summary": "站点地图（公开）",
+                "responses": {
+                    "200": {
+                        "description": "sitemap",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -8633,6 +8744,32 @@
                 }
             }
         },
+        "vo.BlogStatsOverviewVO": {
+            "type": "object",
+            "properties": {
+                "archived": {
+                    "type": "integer"
+                },
+                "drafts": {
+                    "type": "integer"
+                },
+                "published": {
+                    "type": "integer"
+                },
+                "qaCount": {
+                    "type": "integer"
+                },
+                "totalArticles": {
+                    "type": "integer"
+                },
+                "totalViews": {
+                    "type": "integer"
+                },
+                "viewsLast7Days": {
+                    "type": "integer"
+                }
+            }
+        },
         "vo.BlogTagVO": {
             "type": "object",
             "properties": {
@@ -8664,6 +8801,23 @@
                 },
                 "name": {
                     "type": "string"
+                }
+            }
+        },
+        "vo.BlogTopArticleVO": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
                 }
             }
         },

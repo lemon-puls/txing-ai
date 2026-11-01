@@ -22,6 +22,7 @@
           </template>
         </el-input>
         <router-link to="/blog/archive" class="toolbar-link">归档 →</router-link>
+        <a href="/api/blog/rss.xml" target="_blank" rel="noopener" class="toolbar-link">RSS</a>
       </div>
 
       <div v-if="year" class="active-filter">

@@ -49,36 +49,52 @@ func NewService(db *gorm.DB) *Service {
 // ListPublic 公开文章列表
 func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.PageVo[vo.BlogArticleBriefVO], error) {
 	pageNum, pageSize := normalizePage(req.Page, req.PageSize, 10)
+	keyword := strings.TrimSpace(req.Keyword)
 
-	q := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).
-		Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
+	// 关键词优先走 MySQL ngram FULLTEXT；索引缺失时自动降级 LIKE
+	buildQuery := func(useFulltext bool) *gorm.DB {
+		q := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).
+			Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
 
-	if req.Tag != "" {
-		q = q.Joins("JOIN blog_article_tags AS bat ON bat.article_id = blog_articles.id").
-			Joins("JOIN blog_tags AS bt ON bt.id = bat.tag_id").
-			Where("bt.slug = ?", req.Tag)
-	}
-	if req.Series != "" {
-		q = q.Joins("JOIN blog_series AS bs ON bs.id = blog_articles.series_id").
-			Where("bs.slug = ?", req.Series)
-	}
-	if req.Year > 0 {
-		start := time.Date(req.Year, 1, 1, 0, 0, 0, 0, time.Local)
-		end := start.AddDate(1, 0, 0)
-		if req.Month >= 1 && req.Month <= 12 {
-			start = time.Date(req.Year, time.Month(req.Month), 1, 0, 0, 0, 0, time.Local)
-			end = start.AddDate(0, 1, 0)
+		if req.Tag != "" {
+			q = q.Joins("JOIN blog_article_tags AS bat ON bat.article_id = blog_articles.id").
+				Joins("JOIN blog_tags AS bt ON bt.id = bat.tag_id").
+				Where("bt.slug = ?", req.Tag)
 		}
-		q = q.Where("published_at >= ? AND published_at < ?", start, end)
-	}
-	if kw := strings.TrimSpace(req.Keyword); kw != "" {
-		like := "%" + escapeLike(kw) + "%"
-		q = q.Where("(title LIKE ? OR summary LIKE ? OR content_md LIKE ?)", like, like, like)
+		if req.Series != "" {
+			q = q.Joins("JOIN blog_series AS bs ON bs.id = blog_articles.series_id").
+				Where("bs.slug = ?", req.Series)
+		}
+		if req.Year > 0 {
+			start := time.Date(req.Year, 1, 1, 0, 0, 0, 0, time.Local)
+			end := start.AddDate(1, 0, 0)
+			if req.Month >= 1 && req.Month <= 12 {
+				start = time.Date(req.Year, time.Month(req.Month), 1, 0, 0, 0, 0, time.Local)
+				end = start.AddDate(0, 1, 0)
+			}
+			q = q.Where("published_at >= ? AND published_at < ?", start, end)
+		}
+		if keyword != "" {
+			if useFulltext {
+				q = q.Where("MATCH(title, summary, content_md) AGAINST(? IN NATURAL LANGUAGE MODE)", keyword)
+			} else {
+				like := "%" + escapeLike(keyword) + "%"
+				q = q.Where("(title LIKE ? OR summary LIKE ? OR content_md LIKE ?)", like, like, like)
+			}
+		}
+		return q
 	}
 
+	q := buildQuery(keyword != "")
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
-		return nil, err
+		if keyword == "" {
+			return nil, err
+		}
+		q = buildQuery(false)
+		if err := q.Count(&total).Error; err != nil {
+			return nil, err
+		}
 	}
 
 	order := "published_at DESC, id DESC"
@@ -524,6 +540,11 @@ func (s *Service) Publish(ctx context.Context, id int64) (*vo.BlogArticleVO, err
 		now := time.Now()
 		article.PublishedAt = &now
 	}
+	contentHTML, err := renderMarkdownHTML(article.ContentMD)
+	if err != nil {
+		return nil, err
+	}
+	article.ContentHTML = contentHTML
 
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 保存本次发布内容快照，供后续恢复
@@ -613,6 +634,11 @@ func (s *Service) RestoreVersion(ctx context.Context, articleID, versionID int64
 		article.ContentMD = version.ContentMD
 		article.WordCount = countWords(article.ContentMD)
 		article.ReadingMinutes = readingMinutes(article.WordCount)
+		contentHTML, renderErr := renderMarkdownHTML(article.ContentMD)
+		if renderErr != nil {
+			return renderErr
+		}
+		article.ContentHTML = contentHTML
 		return tx.Save(&article).Error
 	})
 	if err != nil {

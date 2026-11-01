@@ -113,6 +113,10 @@ export default {
   updateSeries: (id, data) => call(`/api/admin/blog/series/${id}`, 'PUT', { body: data }),
   removeSeries: (id) => call(`/api/admin/blog/series/${id}`, 'DELETE'),
 
+  // --- 统计 ---
+  statsOverview: () => call('/api/admin/blog/stats/overview', 'GET'),
+  statsArticles: (limit = 10) => call('/api/admin/blog/stats/articles', 'GET', { query: { limit } }),
+
   // --- 自定义主题 ---
   adminThemes: () => call('/api/admin/blog/themes', 'GET'),
   createTheme: (data) => call('/api/admin/blog/themes', 'POST', { body: data }),

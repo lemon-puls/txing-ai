@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -199,6 +200,48 @@ func ListThemesPublic(ctx *gin.Context) {
 		return
 	}
 	utils.OkWithData(ctx, data)
+}
+
+// siteBaseURL 站点对外地址（优先配置，回退请求 Host）
+func siteBaseURL(ctx *gin.Context) string {
+	if cfg := global.LoadConfig().BlogConfig; cfg != nil && strings.TrimSpace(cfg.SiteURL) != "" {
+		return strings.TrimRight(strings.TrimSpace(cfg.SiteURL), "/")
+	}
+	scheme := "http"
+	if ctx.Request.TLS != nil || strings.EqualFold(ctx.GetHeader("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	return scheme + "://" + ctx.Request.Host
+}
+
+// RSS 全文 RSS
+// @Summary 博客 RSS（公开）
+// @Tags 博客
+// @Produce application/rss+xml
+// @Success 200 {string} string "RSS feed"
+// @Router /api/blog/rss.xml [get]
+func RSS(ctx *gin.Context) {
+	content, err := newService(ctx).RSS(ctx, siteBaseURL(ctx))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	ctx.Data(http.StatusOK, "application/rss+xml; charset=utf-8", []byte(content))
+}
+
+// Sitemap 站点地图
+// @Summary 站点地图（公开）
+// @Tags 博客
+// @Produce application/xml
+// @Success 200 {string} string "sitemap"
+// @Router /sitemap.xml [get]
+func Sitemap(ctx *gin.Context) {
+	content, err := newService(ctx).Sitemap(ctx, siteBaseURL(ctx))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	ctx.Data(http.StatusOK, "application/xml; charset=utf-8", []byte(content))
 }
 
 // AskCompanion 文章阅读伴侣（SSE）
@@ -564,6 +607,38 @@ func AdminRestoreVersion(ctx *gin.Context) {
 		return
 	}
 	utils.OkWithData(ctx, detail)
+}
+
+// AdminStatsOverview 博客总览统计
+// @Summary 博客总览统计（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=vo.BlogStatsOverviewVO}
+// @Router /api/admin/blog/stats/overview [get]
+func AdminStatsOverview(ctx *gin.Context) {
+	data, err := newService(ctx).StatsOverview(ctx)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminTopArticles 阅读排行
+// @Summary 文章阅读排行（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param limit query int false "数量，默认 10"
+// @Success 200 {object} utils.Response{data=[]vo.BlogTopArticleVO}
+// @Router /api/admin/blog/stats/articles [get]
+func AdminTopArticles(ctx *gin.Context) {
+	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "10"))
+	data, err := newService(ctx).TopArticles(ctx, limit)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
 }
 
 // AdminListSeries 系列列表（管理端）
