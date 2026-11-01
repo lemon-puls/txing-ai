@@ -46,7 +46,7 @@
             <el-button round size="small" :loading="aiLoading === 'titles'" @click="generateTitles">生成标题</el-button>
             <el-button round size="small" @click="openDraft">从知识库生成初稿</el-button>
           </div>
-          <p class="hint">在正文中选中文本后，点击编辑器工具栏的「AI 改写」即可按指令修改并选择是否接受。</p>
+          <p class="hint">选中文本后点击工具栏「AI 改写」；结果会以行内对比呈现在正文里（红=原文，绿=改写），在编辑器中点击「接受 / 拒绝」完成或撤销。</p>
         </el-card>
 
         <el-card shadow="never" class="side-card">
@@ -194,8 +194,7 @@
         </template>
         <template v-else>
           <el-button round @click="runRewrite" :loading="rewriteLoading">重新生成</el-button>
-          <el-button type="danger" plain round @click="rewriteVisible = false">拒绝</el-button>
-          <el-button type="primary" round @click="acceptRewrite">接受并替换</el-button>
+          <el-button type="primary" round @click="applyRewrite">应用到编辑器</el-button>
         </template>
       </template>
     </el-dialog>
@@ -282,7 +281,7 @@ const rewriteInstruction = ref('')
 const rewriteResult = ref('')
 const rewriteLoading = ref(false)
 const rewritePhase = ref('input')
-let rewriteReplace = null
+let rewriteApply = null
 const draftVisible = ref(false)
 const wikiPages = ref([])
 const wikiLoading = ref(false)
@@ -517,7 +516,7 @@ function openAiRewrite(payload) {
     return
   }
   rewriteSelection.value = payload.text
-  rewriteReplace = payload.replace
+  rewriteApply = payload.apply
   rewriteInstruction.value = ''
   rewriteResult.value = ''
   rewritePhase.value = 'input'
@@ -550,13 +549,21 @@ async function runRewrite() {
   }
 }
 
-function acceptRewrite() {
-  if (typeof rewriteReplace === 'function' && rewriteResult.value) {
-    rewriteReplace(rewriteResult.value)
-    dirty.value = true
-    ElMessage.success('已替换选中内容')
+async function applyRewrite() {
+  if (!rewriteResult.value || typeof rewriteApply !== 'function') return
+  try {
+    const mode = await rewriteApply(rewriteResult.value)
+    rewriteVisible.value = false
+    if (mode === 'accepted') {
+      dirty.value = true
+      ElMessage.success('已应用改写')
+    } else {
+      ElMessage.info('已拒绝本次改写')
+    }
+  } catch (e) {
+    console.error('[blog-editor] apply rewrite failed', e)
+    ElMessage.error('应用改写失败')
   }
-  rewriteVisible.value = false
 }
 
 function openPolish() {

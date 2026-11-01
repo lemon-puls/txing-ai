@@ -130,8 +130,83 @@ async function renderMermaidCharts(markdownBody, nodes) {
   }
 }
 
-// 选区改写动作：交给宿主页面弹出改写面板，确认后调用 replace 替换选区
-// Selection rewrite action: the host page opens a panel and calls replace() on accept
+// ==================== 选区改写行内 diff（Trae/Cursor 式） ====================
+// Inline rewrite diff: old text shows red, new text green; user accepts/rejects inline.
+
+let pendingRewrite = null // { oldMarker, newMarker, widget, resolve }
+
+function finishPending(accept) {
+  if (!pendingRewrite) return
+  const pending = pendingRewrite
+  pendingRewrite = null
+  const editor = pending.editor
+  try {
+    if (accept) {
+      // 接受：移除原文（新文已在缓冲区中）
+      const m = pending.oldMarker.find()
+      if (m) editor.replaceRange('', m.from, m.to)
+    } else {
+      // 拒绝：移除新文，保留原文
+      const m = pending.newMarker.find()
+      if (m) editor.replaceRange('', m.from, m.to)
+    }
+    pending.oldMarker.clear()
+    pending.newMarker.clear()
+    pending.widget.remove()
+  } catch (e) {
+    // 编辑器已销毁等场景：仅清理标记
+    try { pending.oldMarker.clear() } catch {}
+    try { pending.newMarker.clear() } catch {}
+    try { pending.widget.remove() } catch {}
+  }
+  pending.resolve?.(accept ? 'accepted' : 'rejected')
+}
+
+function showInlineDiff(ctx, nextText) {
+  const editor = ctx.editor
+  // 已有待处理的改写：先按拒绝收尾，避免叠加
+  finishPending(false)
+
+  // 归一化选区首尾（CM5 的 cmpPos 在构造器上，实例不可用，这里本地比较）
+  const posCmp = (a, b) => a.line - b.line || a.ch - b.ch
+  const sel = editor.listSelections()[0]
+  const ordered = posCmp(sel.anchor, sel.head) <= 0 ? [sel.anchor, sel.head] : [sel.head, sel.anchor]
+  const [from, to] = ordered
+  const idxTo = editor.indexFromPos(to)
+  // 新文插入到原选区之后，原文与新文同时可见
+  editor.replaceRange(nextText, to, to, '+aiRewrite')
+  const newFrom = editor.posFromIndex(idxTo)
+  const newTo = editor.posFromIndex(idxTo + nextText.length)
+
+  const oldMarker = editor.markText(from, to, { className: 'blog-rewrite-old' })
+  const newMarker = editor.markText(newFrom, newTo, { className: 'blog-rewrite-new' })
+
+  const widget = document.createElement('span')
+  widget.className = 'blog-rewrite-widget'
+  const rejectBtn = document.createElement('button')
+  rejectBtn.type = 'button'
+  rejectBtn.textContent = '拒绝'
+  rejectBtn.className = 'is-reject'
+  const acceptBtn = document.createElement('button')
+  acceptBtn.type = 'button'
+  acceptBtn.textContent = '接受'
+  acceptBtn.className = 'is-accept'
+  widget.append(rejectBtn, acceptBtn)
+  acceptBtn.addEventListener('click', () => finishPending(true))
+  rejectBtn.addEventListener('click', () => finishPending(false))
+
+  editor.addWidget(newTo, widget, false)
+  editor.scrollIntoView({ from: newFrom, to: newTo })
+
+  return new Promise((resolve) => {
+    pendingRewrite = { oldMarker, newMarker, widget, editor, resolve }
+  })
+}
+
+onBeforeUnmount(() => finishPending(false))
+
+// 选区改写动作：宿主页面收到 { text, apply(nextText) }；
+// apply 返回 Promise<'accepted'|'rejected'>，结果以行内 diff 呈现
 const aiRewritePlugin = () => ({
   actions: [
     {
@@ -150,10 +225,7 @@ const aiRewritePlugin = () => ({
           }
           props.aiRewriteHandler({
             text,
-            replace: (nextText) => {
-              ctx.editor.replaceSelection(nextText)
-              ctx.editor.focus()
-            }
+            apply: (nextText) => showInlineDiff(ctx, String(nextText ?? ''))
           })
         }
       }
@@ -491,5 +563,52 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
   z-index: 3001;
   background: var(--el-bg-color);
   box-shadow: var(--el-box-shadow-light);
+}
+</style>
+
+<!-- 行内 diff 标记与操作按钮：注入的 span 没有 scoped 属性，必须用非 scoped 样式 -->
+<!-- Inline diff markers are injected without scoped attrs; keep these styles unscoped -->
+<style>
+.blog-rewrite-old {
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.blog-rewrite-new {
+  background: rgba(34, 197, 94, 0.18);
+}
+
+.blog-rewrite-widget {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 8px;
+  vertical-align: middle;
+  z-index: 10;
+}
+
+.blog-rewrite-widget button {
+  padding: 2px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.blog-rewrite-widget .is-accept {
+  background: #16a34a;
+}
+
+.blog-rewrite-widget .is-accept:hover {
+  background: #15803d;
+}
+
+.blog-rewrite-widget .is-reject {
+  background: #ef4444;
+}
+
+.blog-rewrite-widget .is-reject:hover {
+  background: #dc2626;
 }
 </style>
