@@ -1,0 +1,64 @@
+package vo
+
+import "time"
+
+// BlogTagVO 标签视图
+type BlogTagVO struct {
+	Id           int64  `json:"id"`
+	Slug         string `json:"slug"`
+	Name         string `json:"name"`
+	ArticleCount int64  `json:"articleCount,omitempty"`
+}
+
+// BlogSeriesVO 系列视图
+type BlogSeriesVO struct {
+	Id           int64  `json:"id"`
+	Slug         string `json:"slug"`
+	Title        string `json:"title"`
+	Description  string `json:"description,omitempty"`
+	SortOrder    int    `json:"sortOrder"`
+	ArticleCount int64  `json:"articleCount,omitempty"`
+}
+
+// BlogSeriesBriefVO 文章所属系列摘要
+type BlogSeriesBriefVO struct {
+	Id    int64  `json:"id"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+}
+
+// BlogArchiveVO 归档分组
+type BlogArchiveVO struct {
+	Year  int   `json:"year"`
+	Month int   `json:"month"`
+	Count int64 `json:"count"`
+}
+
+// BlogArticleBriefVO 文章列表项
+type BlogArticleBriefVO struct {
+	Id             int64              `json:"id"`
+	Slug           string             `json:"slug"`
+	Title          string             `json:"title"`
+	Summary        string             `json:"summary"`
+	CoverURL       string             `json:"coverUrl,omitempty"`
+	ThemeKey       string             `json:"themeKey,omitempty"`
+	PublishedAt    *time.Time         `json:"publishedAt"`
+	ReadingMinutes int                `json:"readingMinutes"`
+	WordCount      int                `json:"wordCount"`
+	Views          int64              `json:"views"`
+	Tags           []BlogTagVO        `json:"tags"`
+	Series         *BlogSeriesBriefVO `json:"series,omitempty"`
+}
+
+// BlogArticleVO 文章详情（公开接口不会填充 Status/Visibility）
+type BlogArticleVO struct {
+	BlogArticleBriefVO
+	ContentMD   string    `json:"contentMd"`
+	SeriesID    int64     `json:"seriesId,omitempty"`
+	SeriesOrder int       `json:"seriesOrder,omitempty"`
+	AllowIngest bool      `json:"allowIngest,omitempty"`
+	Status      string    `json:"status,omitempty"`
+	Visibility  string    `json:"visibility,omitempty"`
+	CreateTime  time.Time `json:"createTime"`
+	UpdateTime  time.Time `json:"updateTime"`
+}

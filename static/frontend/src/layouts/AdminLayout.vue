@@ -64,6 +64,11 @@
             <template #title>知识库管理</template>
           </el-menu-item>
 
+          <el-menu-item index="/admin/blog">
+            <el-icon><Document /></el-icon>
+            <template #title>博客管理</template>
+          </el-menu-item>
+
           <el-menu-item index="/admin/ops-assistant">
             <el-icon><MagicStick /></el-icon>
             <template #title>运营助手</template>
@@ -204,7 +209,8 @@ import {
   Share,
   UserFilled,
   MagicStick,
-  Collection
+  Collection,
+  Document
 } from '@element-plus/icons-vue'
 import ThemeDrawer from '@/components/common/ThemeDrawer.vue'
 const route = useRoute()

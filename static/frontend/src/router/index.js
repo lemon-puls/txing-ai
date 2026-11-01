@@ -1,10 +1,18 @@
-import {createRouter, createWebHashHistory} from 'vue-router'
+import {createRouter, createWebHistory} from 'vue-router'
 import {ElMessage} from "element-plus";
 import {hasRole} from "@/utils/auth.js";
 import { useUserStore } from '@/stores/user'
 
+// 旧 hash 链接兼容：/dash/#/about -> /dash/about
+// Legacy hash URL redirect; keep old bookmarks working after switching to history mode.
+if (window.location.hash.startsWith('#/')) {
+  const legacyPath = window.location.hash.slice(1)
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+  window.history.replaceState(null, '', `${base}${legacyPath}`)
+}
+
 const router = createRouter({
-  history: createWebHashHistory(import.meta.env.BASE_URL),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
@@ -145,6 +153,53 @@ const router = createRouter({
             title: 'AI 应用',
             icon: 'Share'
           }
+        },
+        {
+          path: 'blog',
+          component: () => import('@/layouts/HeaderLayout.vue'),
+          children: [
+            {
+              path: '',
+              name: 'BlogList',
+              component: () => import('@/views/blog/index.vue'),
+              meta: {
+                title: '博客',
+                icon: 'Document'
+              }
+            },
+            {
+              path: 'archive',
+              name: 'BlogArchive',
+              component: () => import('@/views/blog/Archive.vue'),
+              meta: {
+                title: '博客归档'
+              }
+            },
+            {
+              path: 'series/:slug',
+              name: 'BlogSeries',
+              component: () => import('@/views/blog/Series.vue'),
+              meta: {
+                title: '博客系列'
+              }
+            },
+            {
+              path: 'tags/:slug',
+              name: 'BlogTag',
+              component: () => import('@/views/blog/Tag.vue'),
+              meta: {
+                title: '博客标签'
+              }
+            },
+            {
+              path: ':slug',
+              name: 'BlogDetail',
+              component: () => import('@/views/blog/Detail.vue'),
+              meta: {
+                title: '博客文章'
+              }
+            }
+          ]
         }
       ]
     },
@@ -271,6 +326,44 @@ const router = createRouter({
           meta: {
             title: '知识库管理',
             icon: 'Collection',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog',
+          name: 'AdminBlog',
+          component: () => import('@/views/admin/blog/BlogList.vue'),
+          meta: {
+            title: '博客管理',
+            icon: 'Document',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog/editor/:id?',
+          name: 'AdminBlogEditor',
+          component: () => import('@/views/admin/blog/BlogEditor.vue'),
+          meta: {
+            title: '博客编辑',
+            roles: ['admin'],
+            fullscreen: true // 沉浸式编辑：隐藏后台侧边栏与顶栏
+          }
+        },
+        {
+          path: 'blog/series',
+          name: 'AdminBlogSeries',
+          component: () => import('@/views/admin/blog/BlogSeries.vue'),
+          meta: {
+            title: '博客系列管理',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog/themes',
+          name: 'AdminBlogThemes',
+          component: () => import('@/views/admin/blog/BlogThemes.vue'),
+          meta: {
+            title: '博客主题管理',
             roles: ['admin']
           }
         }

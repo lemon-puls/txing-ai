@@ -172,6 +172,47 @@ definitions:
     required:
     - ids
     type: object
+  dto.BlogSaveReq:
+    properties:
+      allowIngest:
+        type: boolean
+      contentMd:
+        type: string
+      coverUrl:
+        maxLength: 1024
+        type: string
+      password:
+        maxLength: 128
+        type: string
+      seriesId:
+        type: integer
+      seriesOrder:
+        type: integer
+      slug:
+        maxLength: 160
+        type: string
+      summary:
+        maxLength: 500
+        type: string
+      tags:
+        items:
+          type: string
+        type: array
+      themeKey:
+        maxLength: 64
+        type: string
+      title:
+        maxLength: 200
+        type: string
+      visibility:
+        enum:
+        - public
+        - private
+        - password
+        type: string
+    required:
+    - title
+    type: object
   dto.CloneTemplateReq:
     properties:
       name:
@@ -1478,6 +1519,95 @@ definitions:
         description: 文件 URL
         type: string
     type: object
+  vo.BlogArchiveVO:
+    properties:
+      count:
+        type: integer
+      month:
+        type: integer
+      year:
+        type: integer
+    type: object
+  vo.BlogArticleVO:
+    properties:
+      allowIngest:
+        type: boolean
+      contentMd:
+        type: string
+      coverUrl:
+        type: string
+      createTime:
+        type: string
+      id:
+        type: integer
+      publishedAt:
+        type: string
+      readingMinutes:
+        type: integer
+      series:
+        $ref: '#/definitions/vo.BlogSeriesBriefVO'
+      seriesId:
+        type: integer
+      seriesOrder:
+        type: integer
+      slug:
+        type: string
+      status:
+        type: string
+      summary:
+        type: string
+      tags:
+        items:
+          $ref: '#/definitions/vo.BlogTagVO'
+        type: array
+      themeKey:
+        type: string
+      title:
+        type: string
+      updateTime:
+        type: string
+      views:
+        type: integer
+      visibility:
+        type: string
+      wordCount:
+        type: integer
+    type: object
+  vo.BlogSeriesBriefVO:
+    properties:
+      id:
+        type: integer
+      slug:
+        type: string
+      title:
+        type: string
+    type: object
+  vo.BlogSeriesVO:
+    properties:
+      articleCount:
+        type: integer
+      description:
+        type: string
+      id:
+        type: integer
+      slug:
+        type: string
+      sortOrder:
+        type: integer
+      title:
+        type: string
+    type: object
+  vo.BlogTagVO:
+    properties:
+      articleCount:
+        type: integer
+      id:
+        type: integer
+      name:
+        type: string
+      slug:
+        type: string
+    type: object
   vo.ChannelVO:
     properties:
       create_at:
@@ -2742,6 +2872,176 @@ paths:
       summary: 成长轨迹列表
       tags:
       - 关于我管理
+  /api/admin/blog/articles:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: draft/published/archived
+        in: query
+        name: status
+        type: string
+      - description: 标题或 slug 关键词
+        in: query
+        name: keyword
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 文章列表（管理端）
+      tags:
+      - 博客管理
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章内容
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogArticleVO'
+              type: object
+      summary: 新建文章（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/articles/{id}:
+    delete:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 删除文章（管理端）
+      tags:
+      - 博客管理
+    get:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogArticleVO'
+              type: object
+      summary: 文章详情（管理端）
+      tags:
+      - 博客管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 文章内容
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogArticleVO'
+              type: object
+      summary: 更新文章（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/articles/{id}/publish:
+    post:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogArticleVO'
+              type: object
+      summary: 发布文章（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/articles/{id}/unpublish:
+    post:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogArticleVO'
+              type: object
+      summary: 下线文章（管理端）
+      tags:
+      - 博客管理
   /api/admin/channel:
     post:
       consumes:
@@ -3895,6 +4195,144 @@ paths:
       summary: 基于 SSE 调用智能体
       tags:
       - agent
+  /api/blog/archive:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogArchiveVO'
+                  type: array
+              type: object
+      summary: 博客归档（公开）
+      tags:
+      - 博客
+  /api/blog/articles:
+    get:
+      description: 匿名可读，仅返回已发布且公开的文章；支持标签/系列/年份/关键词筛选
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 标签 slug
+        in: query
+        name: tag
+        type: string
+      - description: 系列 slug
+        in: query
+        name: series
+        type: string
+      - description: 年份
+        in: query
+        name: year
+        type: integer
+      - description: 关键词
+        in: query
+        name: keyword
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 博客文章列表（公开）
+      tags:
+      - 博客
+  /api/blog/articles/{slug}:
+    get:
+      description: 匿名可读；仅 public + published 的正文可访问
+      parameters:
+      - description: 文章 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogArticleVO'
+              type: object
+      summary: 博客文章详情（公开）
+      tags:
+      - 博客
+  /api/blog/articles/{slug}/view:
+    post:
+      description: 按 IP + 日期去重，公开文章有效
+      parameters:
+      - description: 文章 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 记录文章阅读
+      tags:
+      - 博客
+  /api/blog/series:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogSeriesVO'
+                  type: array
+              type: object
+      summary: 博客系列列表（公开）
+      tags:
+      - 博客
+  /api/blog/tags:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogTagVO'
+                  type: array
+              type: object
+      summary: 博客标签列表（公开）
+      tags:
+      - 博客
   /api/captcha:
     get:
       consumes:

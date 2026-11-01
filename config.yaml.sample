@@ -97,6 +97,29 @@ wiki:
   # 全站每日提问总量上限（可选，默认 200）
   daily_quota: 200
 
+# 博客模块（docs/blog_design.md）
+blog:
+  # 总开关：false 时阅读伴侣等公开 AI 能力下线
+  enabled: true
+  # 阅读伴侣模型名，留空走默认渠道解析
+  qa_model: ""
+  # 阅读伴侣上下文预算（rune）
+  qa_max_context_runes: 30000
+  # 多轮历史窗口条数
+  qa_history_limit: 10
+  # 单 IP 每小时提问上限
+  rate_limit_per_ip_per_hour: 10
+  # 全站每日提问总量上限
+  daily_quota: 200
+  # 密码文章访问令牌有效期（分钟）
+  access_token_ttl_minutes: 30
+  # 发布后是否自动汇入知识库
+  auto_ingest: false
+  # 站点对外地址（RSS/sitemap/OG 使用）
+  site_url: "https://example.com"
+  # 缺省封面
+  default_cover: ""
+
 # 可插拔可观测性（docs/observability_design.md）
 observability:
   # 总开关：false 时所有埋点即时 no-op（热生效，无需重启）

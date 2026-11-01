@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"txing-ai/internal/controller/aboutme"
 	"txing-ai/internal/controller/agent"
+	"txing-ai/internal/controller/blog"
 	"txing-ai/internal/controller/captcha"
 	"txing-ai/internal/controller/channel"
 	"txing-ai/internal/controller/chat"
@@ -72,6 +73,9 @@ func Register(router gin.IRouter, res iface.ResourceProvider) {
 
 	// LLM Wiki 知识库（公开问答 + 管理后台）
 	wiki.Register(group)
+
+	// 博客（公开阅读 + 管理后台）
+	blog.Register(group)
 
 	// 管理后台控制台（可观测性 + 运营统计）
 	dashboard.Register(group)

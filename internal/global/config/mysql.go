@@ -106,6 +106,17 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.WikiKV{})
 	db.AutoMigrate(&model.WikiQALog{})
 
+	// 博客（blog_articles 的 FULLTEXT ngram 索引需手写迁移：sql/blog_fulltext.sql）
+	db.AutoMigrate(&model.BlogArticle{})
+	db.AutoMigrate(&model.BlogSeries{})
+	db.AutoMigrate(&model.BlogTag{})
+	db.AutoMigrate(&model.BlogArticleTag{})
+	db.AutoMigrate(&model.BlogArticleVersion{})
+	db.AutoMigrate(&model.BlogView{})
+	db.AutoMigrate(&model.BlogLink{})
+	db.AutoMigrate(&model.BlogQALog{})
+	db.AutoMigrate(&model.BlogTheme{})
+
 	// 设置 GORM 的 JSON 序列化器
 	db.Config.PrepareStmt = true
 	db.Config.DisableForeignKeyConstraintWhenMigrating = true

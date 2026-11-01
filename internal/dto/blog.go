@@ -1,0 +1,46 @@
+package dto
+
+// BlogListReq 博客列表查询参数（公开列表与后台列表共用）
+type BlogListReq struct {
+	Page     int    `form:"page" json:"page"`
+	PageSize int    `form:"pageSize" json:"pageSize"`
+	Tag      string `form:"tag" json:"tag"`
+	Series   string `form:"series" json:"series"`
+	Year     int    `form:"year" json:"year"`
+	Keyword  string `form:"keyword" json:"keyword"`
+	Status   string `form:"status" json:"status"` // 仅后台列表使用
+}
+
+// BlogSaveReq 新建/更新文章
+type BlogSaveReq struct {
+	Title       string   `json:"title" binding:"required,max=200"`
+	Slug        string   `json:"slug" binding:"omitempty,max=160"`
+	Summary     string   `json:"summary" binding:"omitempty,max=500"`
+	CoverURL    string   `json:"coverUrl" binding:"omitempty,max=1024"`
+	ContentMD   string   `json:"contentMd"`
+	Visibility  string   `json:"visibility" binding:"omitempty,oneof=public private password"`
+	Password    string   `json:"password" binding:"omitempty,max=128"`
+	SeriesID    int64    `json:"seriesId"`
+	SeriesOrder int      `json:"seriesOrder"`
+	ThemeKey    string   `json:"themeKey" binding:"omitempty,max=64"`
+	AllowIngest bool     `json:"allowIngest"`
+	Tags        []string `json:"tags"`
+}
+
+// BlogPasswordReq 密码文章校验请求
+type BlogPasswordReq struct {
+	Password string `json:"password" binding:"required,max=128"`
+}
+
+// BlogQAHistoryItem 阅读伴侣多轮历史项
+type BlogQAHistoryItem struct {
+	Role    string `json:"role" binding:"required,oneof=user assistant"`
+	Content string `json:"content" binding:"required,max=8000"`
+}
+
+// BlogQAReq 阅读伴侣提问请求
+type BlogQAReq struct {
+	SessionId string              `json:"sessionId" binding:"required,max=64"`
+	Question  string              `json:"question" binding:"required,max=4000"`
+	History   []BlogQAHistoryItem `json:"history,omitempty"`
+}

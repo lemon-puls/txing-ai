@@ -24,20 +24,21 @@ var (
 )
 
 type AppConfig struct {
-	*ServerConfig      `mapstructure:"server"`
-	*LogConfig         `mapstructure:"log"`
-	*MysqlConfig       `mapstructure:"mysql"`
-	*RedisConfig       `mapstructure:"redis"`
-	*SnowflakeConfig   `mapstructure:"snowflake"`
-	*AuthConfig        `mapstructure:"auth"`
-	*CosConfig         `mapstructure:"cos"`
-	*AmapConfig        `mapstructure:"amap"`
-	*AWSConfig         `mapstructure:"aws"`
-	*SearchAPIConfig   `mapstructure:"searchapi"`
-	*ImageSearchConfig `mapstructure:"image_search"`
-	*LocalUploadConfig `mapstructure:"local_upload"`
-	*OpsAgentConfig    `mapstructure:"ops_agent"`
-	*WikiConfig        `mapstructure:"wiki"`
+	*ServerConfig        `mapstructure:"server"`
+	*LogConfig           `mapstructure:"log"`
+	*MysqlConfig         `mapstructure:"mysql"`
+	*RedisConfig         `mapstructure:"redis"`
+	*SnowflakeConfig     `mapstructure:"snowflake"`
+	*AuthConfig          `mapstructure:"auth"`
+	*CosConfig           `mapstructure:"cos"`
+	*AmapConfig          `mapstructure:"amap"`
+	*AWSConfig           `mapstructure:"aws"`
+	*SearchAPIConfig     `mapstructure:"searchapi"`
+	*ImageSearchConfig   `mapstructure:"image_search"`
+	*LocalUploadConfig   `mapstructure:"local_upload"`
+	*OpsAgentConfig      `mapstructure:"ops_agent"`
+	*WikiConfig          `mapstructure:"wiki"`
+	*BlogConfig          `mapstructure:"blog"`
 	*ObservabilityConfig `mapstructure:"observability"`
 }
 
@@ -157,6 +158,30 @@ type WikiConfig struct {
 	RateLimitPerIPPerHour int `mapstructure:"rate_limit_per_ip_per_hour"`
 	// 全站每日问答总量上限，<=0 时使用默认值
 	DailyQuota int `mapstructure:"daily_quota"`
+}
+
+// BlogConfig 博客模块配置（docs/blog_design.md §13）
+type BlogConfig struct {
+	// 总开关：false 时公开 AI 能力（阅读伴侣）直接下线
+	Enabled bool `mapstructure:"enabled"`
+	// 阅读伴侣模型名，留空走默认渠道解析
+	QAModel string `mapstructure:"qa_model"`
+	// 阅读伴侣上下文预算（rune），<=0 时使用默认值
+	QAMaxContextRunes int `mapstructure:"qa_max_context_runes"`
+	// 多轮历史窗口条数，<=0 时使用默认值
+	QAHistoryLimit int `mapstructure:"qa_history_limit"`
+	// 单 IP 每小时问答上限，<=0 时使用默认值
+	RateLimitPerIPPerHour int `mapstructure:"rate_limit_per_ip_per_hour"`
+	// 全站每日问答总量上限，<=0 时使用默认值
+	DailyQuota int `mapstructure:"daily_quota"`
+	// 密码文章访问令牌有效期（分钟），<=0 时使用默认值
+	AccessTokenTTLMinutes int `mapstructure:"access_token_ttl_minutes"`
+	// 发布后是否自动汇入知识库（默认关闭）
+	AutoIngest bool `mapstructure:"auto_ingest"`
+	// 站点对外地址（RSS/sitemap/OG 使用）
+	SiteURL string `mapstructure:"site_url"`
+	// 缺省封面
+	DefaultCover string `mapstructure:"default_cover"`
 }
 
 // ObservabilityConfig 可观测性配置（docs/observability_design.md）
