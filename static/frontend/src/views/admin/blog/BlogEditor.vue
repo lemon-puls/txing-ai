@@ -18,6 +18,7 @@
           汇入知识库
         </el-button>
         <el-button round @click="triggerImport">导入 .md</el-button>
+        <el-button round :loading="uploadingImage" @click="triggerImage">插入图片</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
         <el-button type="primary" round :loading="saving" @click="save(true)">保存并发布</el-button>
@@ -135,6 +136,7 @@
     </div>
 
     <input ref="fileInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="onFileChange" />
+    <input ref="imageInput" type="file" accept="image/*" hidden @change="onImageChange" />
 
     <el-dialog v-model="versionsVisible" title="发布快照" width="640px" align-center>
       <el-table :data="versions" v-loading="versionsLoading" style="width: 100%">
@@ -210,7 +212,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import blogApi from '@/api/blog'
@@ -218,6 +220,7 @@ import wikiApi from '@/api/wiki'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
+import { uploadFileToOSS } from '@/utils/ossUpload'
 
 defineOptions({ name: 'AdminBlogEditor' })
 
@@ -226,10 +229,14 @@ const router = useRouter()
 
 const articleId = computed(() => Number(route.params.id) || 0)
 const isEdit = computed(() => articleId.value > 0)
+const autosaveKey = computed(() => `blog_autosave:${articleId.value || 'new'}`)
 
 const saving = ref(false)
 const dirty = ref(false)
 const fileInput = ref(null)
+const imageInput = ref(null)
+const uploadingImage = ref(false)
+let autosaveTimer = null
 const seriesList = ref([])
 const tagOptions = ref([])
 const customThemes = ref([])
@@ -376,6 +383,11 @@ async function save(publish) {
     form.slug = final?.slug || form.slug
     form.password = ''
     dirty.value = false
+    try {
+      localStorage.removeItem(autosaveKey.value)
+    } catch {
+      // 忽略
+    }
     ElMessage.success(publish ? '已保存并发布' : '已保存')
     if (!isEdit.value && id) {
       router.replace(`/admin/blog/editor/${id}`)
@@ -617,6 +629,78 @@ function triggerImport() {
   fileInput.value?.click()
 }
 
+function triggerImage() {
+  imageInput.value?.click()
+}
+
+async function onImageChange(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  if (file.size > 10 * 1024 * 1024) {
+    ElMessage.warning('图片不能超过 10MB')
+    event.target.value = ''
+    return
+  }
+  uploadingImage.value = true
+  try {
+    const { url } = await uploadFileToOSS(file, { keyPrefix: 'blog/content' })
+    const alt = (file.name || 'image').replace(/\.[^.]+$/, '')
+    form.contentMd = `${form.contentMd.trimEnd()}\n\n![${alt}](${url})\n`
+    dirty.value = true
+    ElMessage.success('图片已插入正文末尾')
+  } catch (e) {
+    console.error('[blog-editor] upload image failed', e)
+    ElMessage.error(e?.message || '图片上传失败')
+  } finally {
+    uploadingImage.value = false
+    event.target.value = ''
+  }
+}
+
+function saveLocalDraft() {
+  if (!dirty.value) return
+  try {
+    const snapshot = { ...form }
+    delete snapshot.password
+    localStorage.setItem(autosaveKey.value, JSON.stringify({ form: snapshot, savedAt: Date.now() }))
+  } catch {
+    // localStorage 不可用时忽略
+  }
+}
+
+async function restoreLocalDraft() {
+  let raw = null
+  try {
+    raw = localStorage.getItem(autosaveKey.value)
+  } catch {
+    return
+  }
+  if (!raw) return
+  let parsed
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return
+  }
+  if (!parsed?.form || (!parsed.form.title && !parsed.form.contentMd)) return
+  try {
+    await ElMessageBox.confirm('发现本地未保存的草稿，是否恢复？', '恢复草稿', {
+      type: 'info',
+      confirmButtonText: '恢复',
+      cancelButtonText: '丢弃'
+    })
+    Object.assign(form, parsed.form, { password: '' })
+    dirty.value = true
+    ElMessage.success('已恢复本地草稿')
+  } catch {
+    try {
+      localStorage.removeItem(autosaveKey.value)
+    } catch {
+      // 忽略
+    }
+  }
+}
+
 async function onFileChange(event) {
   const file = event.target.files?.[0]
   if (!file) return
@@ -673,6 +757,13 @@ function exportMarkdown() {
 onMounted(async () => {
   await loadOptions()
   await loadArticle()
+  await restoreLocalDraft()
+  autosaveTimer = setInterval(saveLocalDraft, 30000)
+})
+
+onBeforeUnmount(() => {
+  if (autosaveTimer) clearInterval(autosaveTimer)
+  saveLocalDraft()
 })
 </script>
 
