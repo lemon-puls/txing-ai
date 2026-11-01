@@ -286,7 +286,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .detail-page {
   flex: 1;
+  min-height: calc(100vh - 64px);
   padding: 56px 24px 120px;
+  background-color: var(--el-bg-color);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--el-fill-color-light) 35%, transparent), transparent 260px);
 }
 
 .reading-progress {

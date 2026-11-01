@@ -58,6 +58,13 @@ type BlogAIPolishReq struct {
 	Text string `json:"text" binding:"required,max=8000"`
 }
 
+// BlogAIRewriteReq 编辑器选区改写请求
+type BlogAIRewriteReq struct {
+	Text        string `json:"text" binding:"required,max=8000"`
+	Instruction string `json:"instruction" binding:"required,max=1000"`
+	Title       string `json:"title" binding:"omitempty,max=200"`
+}
+
 // BlogAIDraftReq 从知识库生成初稿
 type BlogAIDraftReq struct {
 	PageIDs []int64 `json:"pageIds" binding:"required,min=1,max=10"`

@@ -68,7 +68,9 @@ onMounted(async () => {
 <style scoped>
 .archive-page {
   flex: 1;
+  min-height: calc(100vh - 64px);
   padding: 64px 24px 110px;
+  background-color: var(--el-bg-color);
 }
 
 .archive-container {

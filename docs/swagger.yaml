@@ -193,6 +193,21 @@ definitions:
     required:
     - text
     type: object
+  dto.BlogAIRewriteReq:
+    properties:
+      instruction:
+        maxLength: 1000
+        type: string
+      text:
+        maxLength: 8000
+        type: string
+      title:
+        maxLength: 200
+        type: string
+    required:
+    - instruction
+    - text
+    type: object
   dto.BlogAIWritingReq:
     properties:
       contentMd:
@@ -3086,6 +3101,27 @@ paths:
           schema:
             $ref: '#/definitions/utils.Response'
       summary: 润色文本（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/rewrite:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 选中文本与修改要求
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogAIRewriteReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 改写选中文本（管理端）
       tags:
       - 博客管理
   /api/admin/blog/ai/summary:

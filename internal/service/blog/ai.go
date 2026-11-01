@@ -134,6 +134,17 @@ func (s *Service) Polish(ctx context.Context, text string) (string, error) {
 	return s.runLLM(ctx, system, truncateRunes(text, polishMaxRunes), 4096)
 }
 
+// Rewrite 按用户要求改写选中文本（编辑器内选区改写）
+func (s *Service) Rewrite(ctx context.Context, text, instruction, title string) (string, error) {
+	system := `你是中文技术写作编辑。请根据用户的修改要求改写给定文本。
+要求：
+- 只输出改写后的文本，不要任何解释、标记或前后缀；
+- 保持原有的 Markdown 结构与语气；
+- 不编造事实；修改要求不明确时，按最保守的方式调整。`
+	input := "文章标题：" + title + "\n\n修改要求：" + instruction + "\n\n待改写文本：\n" + truncateRunes(text, polishMaxRunes)
+	return s.runLLM(ctx, system, input, 4096)
+}
+
 // DraftFromWiki 从知识库页面生成博客初稿
 func (s *Service) DraftFromWiki(ctx context.Context, pageIDs []int64) (string, error) {
 	if len(pageIDs) == 0 {

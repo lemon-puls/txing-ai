@@ -35,7 +35,10 @@ import 'github-markdown-css/github-markdown.css'
 const props = defineProps({
   modelValue: { type: String, default: '' },
   rows: { type: Number, default: 8 },
-  placeholder: { type: String, default: '' }
+  placeholder: { type: String, default: '' },
+  // 选区改写回调：{ empty: true } 或 { text, replace(nextText) }
+  // Selection-rewrite callback: either { empty: true } or { text, replace(nextText) }
+  onAiRewrite: { type: Function, default: null }
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -127,7 +130,40 @@ async function renderMermaidCharts(markdownBody, nodes) {
   }
 }
 
-const plugins = [gfm({ locale: { strike: '删除线', strikeText: '删除文本', task: '任务列表', taskText: '任务' } }), breaks(), mermaidPreview()]
+// 选区改写动作：交给宿主页面弹出改写面板，确认后调用 replace 替换选区
+// Selection rewrite action: the host page opens a panel and calls replace() on accept
+const aiRewritePlugin = () => ({
+  actions: [
+    { type: 'divider' },
+    {
+      type: 'action',
+      title: 'AI 改写',
+      icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2l1.9 5.1L19 9l-5.1 1.9L12 16l-1.9-5.1L5 9l5.1-1.9L12 2zm6 12l.9 2.6L21 17.5l-2.1.9L18 21l-.9-2.6L15 17.5l2.1-.9L18 14z"/></svg>',
+      click: (ctx) => {
+        if (!props.onAiRewrite) return
+        const text = ctx.editor.getSelection()
+        if (!text || !text.trim()) {
+          props.onAiRewrite({ empty: true })
+          return
+        }
+        props.onAiRewrite({
+          text,
+          replace: (nextText) => {
+            ctx.editor.replaceSelection(nextText)
+            ctx.editor.focus()
+          }
+        })
+      }
+    }
+  ]
+})
+
+const plugins = [
+  gfm({ locale: { strike: '删除线', strikeText: '删除文本', task: '任务列表', taskText: '任务' } }),
+  breaks(),
+  mermaidPreview(),
+  ...(props.onAiRewrite ? [aiRewritePlugin()] : [])
+]
 
 // ==================== 全屏（以 bytemd 内置按钮为唯一真值源） ====================
 // bytemd 1.22 的全屏按钮只切自身 .bytemd-fullscreen class、不对外发事件（vue-next 包装层也只转发 change），

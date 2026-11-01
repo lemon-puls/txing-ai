@@ -1128,6 +1128,39 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/blog/ai/rewrite": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "改写选中文本（管理端）",
+                "parameters": [
+                    {
+                        "description": "选中文本与修改要求",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogAIRewriteReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/ai/summary": {
             "post": {
                 "consumes": [
@@ -6633,6 +6666,27 @@ const docTemplate = `{
                 "text": {
                     "type": "string",
                     "maxLength": 8000
+                }
+            }
+        },
+        "dto.BlogAIRewriteReq": {
+            "type": "object",
+            "required": [
+                "instruction",
+                "text"
+            ],
+            "properties": {
+                "instruction": {
+                    "type": "string",
+                    "maxLength": 1000
+                },
+                "text": {
+                    "type": "string",
+                    "maxLength": 8000
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 200
                 }
             }
         },

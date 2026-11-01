@@ -425,6 +425,28 @@ func AdminAIPolish(ctx *gin.Context) {
 	utils.OkWithData(ctx, gin.H{"text": out})
 }
 
+// AdminAIRewrite 选区改写
+// @Summary 改写选中文本（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogAIRewriteReq true "选中文本与修改要求"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/ai/rewrite [post]
+func AdminAIRewrite(ctx *gin.Context) {
+	var req dto.BlogAIRewriteReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	out, err := newService(ctx).Rewrite(ctx, req.Text, req.Instruction, req.Title)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"text": out})
+}
+
 // AdminAIDraftFromWiki 从知识库生成初稿
 // @Summary 从知识库生成博客初稿（管理端）
 // @Tags 博客管理

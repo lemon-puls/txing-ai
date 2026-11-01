@@ -40,6 +40,7 @@ func Register(router gin.IRouter) {
 		adminRouter.POST("/blog/ai/tags", AdminAITags)
 		adminRouter.POST("/blog/ai/titles", AdminAITitles)
 		adminRouter.POST("/blog/ai/polish", AdminAIPolish)
+		adminRouter.POST("/blog/ai/rewrite", AdminAIRewrite)
 		adminRouter.POST("/blog/ai/draft-from-wiki", AdminAIDraftFromWiki)
 
 		// 系列

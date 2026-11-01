@@ -345,8 +345,9 @@ ALTER TABLE blog_articles
 
 ### 9.1 写作侧（admin）
 
-- 能力：生成摘要、标签、标题候选、选区润色。
-- 输入：标题 + 正文（可截断）；输出直接回填到表单，用户可改。
+- 能力：生成摘要、标签、标题候选；**编辑器内选区改写**（选中文本 + 修改要求 → 预览原文/改写结果 → 接受并替换或拒绝）。
+- 输入：标题 + 正文（可截断）；普通生成直接回填表单，改写结果需用户确认后才替换选区。
+- 交互：bytemd 自定义 action 读取 CodeMirror 选区，宿主页面弹窗调用 `/api/admin/blog/ai/rewrite`。
 - 模型：复用 `resolver.NewChannelModelResolver` + `workflow.ExecuteLLM`；模型可配置。
 - 不做自动保存、不自动发布。
 

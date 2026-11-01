@@ -32,6 +32,7 @@
           v-model="form.contentMd"
           :rows="26"
           placeholder="开始写作… 支持 Markdown、代码高亮、mermaid 与 [[wiki:slug|双链]]"
+          :on-ai-rewrite="openAiRewrite"
           @update:model-value="markDirty"
         />
       </main>
@@ -43,10 +44,9 @@
             <el-button round size="small" :loading="aiLoading === 'summary'" @click="generateSummary">生成摘要</el-button>
             <el-button round size="small" :loading="aiLoading === 'tags'" @click="generateTags">生成标签</el-button>
             <el-button round size="small" :loading="aiLoading === 'titles'" @click="generateTitles">生成标题</el-button>
-            <el-button round size="small" @click="openPolish">润色文本</el-button>
             <el-button round size="small" @click="openDraft">从知识库生成初稿</el-button>
           </div>
-          <p class="hint">生成结果仅回填到表单，发布前请人工校对。</p>
+          <p class="hint">在正文中选中文本后，点击编辑器工具栏的「AI 改写」即可按指令修改并选择是否接受。</p>
         </el-card>
 
         <el-card shadow="never" class="side-card">
@@ -158,6 +158,48 @@
       <el-empty v-if="!versionsLoading && !versions.length" description="还没有发布快照" />
     </el-dialog>
 
+    <el-dialog
+      v-model="rewriteVisible"
+      title="AI 改写选中内容"
+      width="860px"
+      top="6vh"
+      align-center
+      :close-on-click-modal="false"
+    >
+      <div class="rewrite-body">
+        <div class="rewrite-pane">
+          <div class="rewrite-label">原文</div>
+          <div class="rewrite-text">{{ rewriteSelection }}</div>
+        </div>
+        <div v-if="rewritePhase === 'result'" class="rewrite-pane">
+          <div class="rewrite-label">改写结果</div>
+          <div class="rewrite-text result">{{ rewriteResult }}</div>
+        </div>
+      </div>
+      <el-form label-position="top" class="rewrite-form">
+        <el-form-item label="修改要求">
+          <el-input
+            v-model="rewriteInstruction"
+            type="textarea"
+            :rows="3"
+            placeholder="例如：改得更简洁、补充一个例子、调整为更口语化的表达、保留技术细节但降低语气强度…"
+            @keydown.ctrl.enter.prevent="runRewrite"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button round @click="rewriteVisible = false">取消</el-button>
+        <template v-if="rewritePhase === 'input'">
+          <el-button type="primary" round :loading="rewriteLoading" @click="runRewrite">生成改写</el-button>
+        </template>
+        <template v-else>
+          <el-button round @click="runRewrite" :loading="rewriteLoading">重新生成</el-button>
+          <el-button type="danger" plain round @click="rewriteVisible = false">拒绝</el-button>
+          <el-button type="primary" round @click="acceptRewrite">接受并替换</el-button>
+        </template>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="titlesVisible" title="标题候选" width="520px" align-center>
       <div class="candidate-list">
         <button v-for="(item, index) in titleCandidates" :key="index" type="button" class="candidate-item" @click="applyTitle(item)">
@@ -165,22 +207,6 @@
         </button>
       </div>
       <el-empty v-if="!titleCandidates.length" description="暂无候选标题" />
-    </el-dialog>
-
-    <el-dialog v-model="polishVisible" title="润色文本" width="620px" align-center>
-      <el-form label-position="top">
-        <el-form-item label="原文">
-          <el-input v-model="polishInput" type="textarea" :rows="6" placeholder="粘贴需要润色的段落" />
-        </el-form-item>
-        <el-form-item v-if="polishResult" label="润色结果">
-          <el-input v-model="polishResult" type="textarea" :rows="6" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button round @click="polishVisible = false">关闭</el-button>
-        <el-button type="primary" round :loading="polishing" @click="runPolish">润色</el-button>
-        <el-button v-if="polishResult" round type="success" @click="applyPolish">插入正文</el-button>
-      </template>
     </el-dialog>
 
     <el-dialog v-model="draftVisible" title="从知识库生成初稿" width="620px" align-center>
@@ -250,6 +276,13 @@ const polishVisible = ref(false)
 const polishInput = ref('')
 const polishResult = ref('')
 const polishing = ref(false)
+const rewriteVisible = ref(false)
+const rewriteSelection = ref('')
+const rewriteInstruction = ref('')
+const rewriteResult = ref('')
+const rewriteLoading = ref(false)
+const rewritePhase = ref('input')
+let rewriteReplace = null
 const draftVisible = ref(false)
 const wikiPages = ref([])
 const wikiLoading = ref(false)
@@ -476,6 +509,54 @@ function applyTitle(title) {
   form.title = title
   dirty.value = true
   titlesVisible.value = false
+}
+
+function openAiRewrite(payload) {
+  if (payload?.empty) {
+    ElMessage.warning('请先在编辑器中选中要修改的文本')
+    return
+  }
+  rewriteSelection.value = payload.text
+  rewriteReplace = payload.replace
+  rewriteInstruction.value = ''
+  rewriteResult.value = ''
+  rewritePhase.value = 'input'
+  rewriteVisible.value = true
+}
+
+async function runRewrite() {
+  if (!rewriteInstruction.value.trim()) {
+    ElMessage.warning('请填写修改要求')
+    return
+  }
+  rewriteLoading.value = true
+  try {
+    const res = await blogApi.aiRewrite({
+      text: rewriteSelection.value,
+      instruction: rewriteInstruction.value.trim(),
+      title: form.title
+    })
+    if (res.code === 0) {
+      rewriteResult.value = res.data?.text || ''
+      rewritePhase.value = 'result'
+    } else {
+      ElMessage.error(res.msg || '改写失败')
+    }
+  } catch (e) {
+    console.error('[blog-editor] ai rewrite failed', e)
+    ElMessage.error('改写失败')
+  } finally {
+    rewriteLoading.value = false
+  }
+}
+
+function acceptRewrite() {
+  if (typeof rewriteReplace === 'function' && rewriteResult.value) {
+    rewriteReplace(rewriteResult.value)
+    dirty.value = true
+    ElMessage.success('已替换选中内容')
+  }
+  rewriteVisible.value = false
 }
 
 function openPolish() {
@@ -897,6 +978,49 @@ onBeforeUnmount(() => {
   margin-left: 0;
 }
 
+.rewrite-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.rewrite-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rewrite-label {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--el-text-color-placeholder);
+}
+
+.rewrite-text {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font-size: 13.5px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rewrite-text.result {
+  background: color-mix(in srgb, var(--el-color-primary) 5%, var(--el-bg-color));
+  border-color: color-mix(in srgb, var(--el-color-primary) 25%, transparent);
+  color: var(--el-text-color-primary);
+}
+
+.rewrite-form {
+  margin-top: 16px;
+}
+
 .candidate-list {
   display: flex;
   flex-direction: column;
@@ -937,6 +1061,10 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1100px) {
+  .rewrite-body {
+    grid-template-columns: 1fr;
+  }
+
   .editor-body {
     flex-direction: column;
     overflow-y: auto;
