@@ -27,6 +27,24 @@ type BlogSeriesBriefVO struct {
 	Title string `json:"title"`
 }
 
+// BlogArticleVersionVO 文章发布快照
+type BlogArticleVersionVO struct {
+	Id         int64     `json:"id"`
+	ArticleId  int64     `json:"articleId"`
+	Title      string    `json:"title"`
+	Summary    string    `json:"summary"`
+	Version    int       `json:"version"`
+	CreateTime time.Time `json:"createTime"`
+}
+
+// BlogThemeVO 自定义主题视图
+type BlogThemeVO struct {
+	Id   int64  `json:"id"`
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	CSS  string `json:"css,omitempty"`
+}
+
 // BlogArchiveVO 归档分组
 type BlogArchiveVO struct {
 	Year  int   `json:"year"`
@@ -48,6 +66,9 @@ type BlogArticleBriefVO struct {
 	Views          int64              `json:"views"`
 	Tags           []BlogTagVO        `json:"tags"`
 	Series         *BlogSeriesBriefVO `json:"series,omitempty"`
+	Status         string             `json:"status,omitempty"`
+	Visibility     string             `json:"visibility,omitempty"`
+	UpdateTime     time.Time          `json:"updateTime"`
 }
 
 // BlogArticleVO 文章详情（公开接口不会填充 Status/Visibility）

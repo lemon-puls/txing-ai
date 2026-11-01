@@ -3,11 +3,14 @@ package blog
 import (
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
 	"txing-ai/internal/dto"
+	"txing-ai/internal/global"
 	blogsvc "txing-ai/internal/service/blog"
 	"txing-ai/internal/utils"
 )
@@ -17,10 +20,18 @@ func newService(ctx *gin.Context) *blogsvc.Service {
 	return blogsvc.NewService(db)
 }
 
+func getRedis(ctx *gin.Context) *redis.Client {
+	return utils.GetFromContext[*redis.Client](ctx, "redis")
+}
+
 func fail(ctx *gin.Context, err error) {
 	switch {
 	case errors.Is(err, blogsvc.ErrNotFound):
-		utils.ErrorWithMsg(ctx, "文章不存在", nil)
+		utils.ErrorWithCode(ctx, global.CodeNotFound, nil)
+	case errors.Is(err, blogsvc.ErrPasswordRequired):
+		utils.ErrorWithCode(ctx, global.CodeBlogPasswordRequired, nil)
+	case errors.Is(err, blogsvc.ErrPasswordInvalid):
+		utils.ErrorWithCode(ctx, global.CodeBlogPasswordInvalid, nil)
 	default:
 		utils.ErrorWithMsg(ctx, err.Error(), err)
 	}
@@ -64,12 +75,48 @@ func ListPublic(ctx *gin.Context) {
 // @Success 200 {object} utils.Response{data=vo.BlogArticleVO}
 // @Router /api/blog/articles/{slug} [get]
 func GetPublic(ctx *gin.Context) {
-	detail, err := newService(ctx).GetPublicBySlug(ctx, ctx.Param("slug"))
+	detail, err := newService(ctx).GetPublicBySlugWithAccess(
+		ctx, ctx.Param("slug"), ctx.GetHeader("X-Blog-Access"), getRedis(ctx),
+	)
 	if err != nil {
 		fail(ctx, err)
 		return
 	}
 	utils.OkWithData(ctx, detail)
+}
+
+// AccessPassword 校验密码文章访问密码
+// @Summary 密码文章访问校验
+// @Description 校验成功后返回短期访问令牌，后续请求放在 X-Blog-Access 头
+// @Tags 博客
+// @Accept json
+// @Produce json
+// @Param slug path string true "文章 slug"
+// @Param data body dto.BlogPasswordReq true "访问密码"
+// @Success 200 {object} utils.Response
+// @Router /api/blog/articles/{slug}/access [post]
+func AccessPassword(ctx *gin.Context) {
+	var req dto.BlogPasswordReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	svc := newService(ctx)
+	rdb := getRedis(ctx)
+	if err := svc.CheckAccessLimit(ctx, rdb, ctx.ClientIP()); err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), nil)
+		return
+	}
+	ttl := 30 * time.Minute
+	if cfg := global.LoadConfig().BlogConfig; cfg != nil && cfg.AccessTokenTTLMinutes > 0 {
+		ttl = time.Duration(cfg.AccessTokenTTLMinutes) * time.Minute
+	}
+	token, err := svc.VerifyAccess(ctx, ctx.Param("slug"), req.Password, rdb, ttl)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"token": token})
 }
 
 // RecordView 记录一次阅读
@@ -81,7 +128,9 @@ func GetPublic(ctx *gin.Context) {
 // @Success 200 {object} utils.Response
 // @Router /api/blog/articles/{slug}/view [post]
 func RecordView(ctx *gin.Context) {
-	if err := newService(ctx).RecordViewBySlug(ctx, ctx.Param("slug"), ctx.ClientIP()); err != nil {
+	if err := newService(ctx).RecordViewBySlug(
+		ctx, ctx.Param("slug"), ctx.GetHeader("X-Blog-Access"), ctx.ClientIP(), getRedis(ctx),
+	); err != nil {
 		fail(ctx, err)
 		return
 	}
@@ -126,6 +175,21 @@ func ListSeries(ctx *gin.Context) {
 // @Router /api/blog/archive [get]
 func ListArchive(ctx *gin.Context) {
 	data, err := newService(ctx).ListArchive(ctx)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// ListThemesPublic 自定义主题列表
+// @Summary 博客自定义主题（公开）
+// @Tags 博客
+// @Produce json
+// @Success 200 {object} utils.Response{data=[]vo.BlogThemeVO}
+// @Router /api/blog/themes [get]
+func ListThemesPublic(ctx *gin.Context) {
+	data, err := newService(ctx).ListThemes(ctx)
 	if err != nil {
 		fail(ctx, err)
 		return
@@ -244,6 +308,224 @@ func AdminDelete(ctx *gin.Context) {
 		return
 	}
 	if err := newService(ctx).Delete(ctx, id); err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"ok": true})
+}
+
+// AdminListVersions 发布快照列表
+// @Summary 文章发布快照列表（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param id path int true "文章 ID"
+// @Success 200 {object} utils.Response{data=[]vo.BlogArticleVersionVO}
+// @Router /api/admin/blog/articles/{id}/versions [get]
+func AdminListVersions(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的文章 ID", err)
+		return
+	}
+	data, err := newService(ctx).ListVersions(ctx, id)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminRestoreVersion 恢复发布快照
+// @Summary 恢复文章快照（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param id path int true "文章 ID"
+// @Param versionId path int true "快照 ID"
+// @Success 200 {object} utils.Response{data=vo.BlogArticleVO}
+// @Router /api/admin/blog/articles/{id}/versions/{versionId}/restore [post]
+func AdminRestoreVersion(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的文章 ID", err)
+		return
+	}
+	versionID, err := strconv.ParseInt(ctx.Param("versionId"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的快照 ID", err)
+		return
+	}
+	detail, err := newService(ctx).RestoreVersion(ctx, id, versionID)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, detail)
+}
+
+// AdminListSeries 系列列表（管理端）
+// @Summary 系列列表（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=[]vo.BlogSeriesVO}
+// @Router /api/admin/blog/series [get]
+func AdminListSeries(ctx *gin.Context) {
+	data, err := newService(ctx).AdminListSeries(ctx)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminCreateSeries 新建系列
+// @Summary 新建系列（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogSeriesSaveReq true "系列信息"
+// @Success 200 {object} utils.Response{data=vo.BlogSeriesVO}
+// @Router /api/admin/blog/series [post]
+func AdminCreateSeries(ctx *gin.Context) {
+	var req dto.BlogSeriesSaveReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	data, err := newService(ctx).CreateSeries(ctx, &req)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminUpdateSeries 更新系列
+// @Summary 更新系列（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param id path int true "系列 ID"
+// @Param data body dto.BlogSeriesSaveReq true "系列信息"
+// @Success 200 {object} utils.Response{data=vo.BlogSeriesVO}
+// @Router /api/admin/blog/series/{id} [put]
+func AdminUpdateSeries(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的系列 ID", err)
+		return
+	}
+	var req dto.BlogSeriesSaveReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	data, err := newService(ctx).UpdateSeries(ctx, id, &req)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminDeleteSeries 删除系列
+// @Summary 删除系列（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param id path int true "系列 ID"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/series/{id} [delete]
+func AdminDeleteSeries(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的系列 ID", err)
+		return
+	}
+	if err := newService(ctx).DeleteSeries(ctx, id); err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"ok": true})
+}
+
+// AdminListThemes 自定义主题列表（管理端）
+// @Summary 自定义主题列表（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=[]vo.BlogThemeVO}
+// @Router /api/admin/blog/themes [get]
+func AdminListThemes(ctx *gin.Context) {
+	data, err := newService(ctx).ListThemes(ctx)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminCreateTheme 新建自定义主题
+// @Summary 新建自定义主题（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogThemeSaveReq true "主题信息"
+// @Success 200 {object} utils.Response{data=vo.BlogThemeVO}
+// @Router /api/admin/blog/themes [post]
+func AdminCreateTheme(ctx *gin.Context) {
+	var req dto.BlogThemeSaveReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	data, err := newService(ctx).CreateTheme(ctx, utils.GetUIDFromContext(ctx), &req)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminUpdateTheme 更新自定义主题
+// @Summary 更新自定义主题（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param id path int true "主题 ID"
+// @Param data body dto.BlogThemeSaveReq true "主题信息"
+// @Success 200 {object} utils.Response{data=vo.BlogThemeVO}
+// @Router /api/admin/blog/themes/{id} [put]
+func AdminUpdateTheme(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的主题 ID", err)
+		return
+	}
+	var req dto.BlogThemeSaveReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	data, err := newService(ctx).UpdateTheme(ctx, id, &req)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminDeleteTheme 删除自定义主题
+// @Summary 删除自定义主题（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param id path int true "主题 ID"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/themes/{id} [delete]
+func AdminDeleteTheme(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的主题 ID", err)
+		return
+	}
+	if err := newService(ctx).DeleteTheme(ctx, id); err != nil {
 		fail(ctx, err)
 		return
 	}

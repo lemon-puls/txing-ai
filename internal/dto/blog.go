@@ -7,6 +7,7 @@ type BlogListReq struct {
 	Tag      string `form:"tag" json:"tag"`
 	Series   string `form:"series" json:"series"`
 	Year     int    `form:"year" json:"year"`
+	Month    int    `form:"month" json:"month"`
 	Keyword  string `form:"keyword" json:"keyword"`
 	Status   string `form:"status" json:"status"` // 仅后台列表使用
 }
@@ -25,6 +26,20 @@ type BlogSaveReq struct {
 	ThemeKey    string   `json:"themeKey" binding:"omitempty,max=64"`
 	AllowIngest bool     `json:"allowIngest"`
 	Tags        []string `json:"tags"`
+}
+
+// BlogSeriesSaveReq 新建/更新系列
+type BlogSeriesSaveReq struct {
+	Title       string `json:"title" binding:"required,max=200"`
+	Slug        string `json:"slug" binding:"omitempty,max=160"`
+	Description string `json:"description" binding:"omitempty,max=500"`
+	SortOrder   int    `json:"sortOrder"`
+}
+
+// BlogThemeSaveReq 新建/更新自定义主题
+type BlogThemeSaveReq struct {
+	Name string `json:"name" binding:"required,max=96"`
+	CSS  string `json:"css" binding:"required,max=200000"`
 }
 
 // BlogPasswordReq 密码文章校验请求

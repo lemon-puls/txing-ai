@@ -11,10 +11,12 @@ func Register(router gin.IRouter) {
 	// 公开接口
 	router.GET("/blog/articles", ListPublic)
 	router.GET("/blog/articles/:slug", GetPublic)
+	router.POST("/blog/articles/:slug/access", AccessPassword)
 	router.POST("/blog/articles/:slug/view", RecordView)
 	router.GET("/blog/tags", ListTags)
 	router.GET("/blog/series", ListSeries)
 	router.GET("/blog/archive", ListArchive)
+	router.GET("/blog/themes", ListThemesPublic)
 
 	// 管理端接口
 	adminRouter := router.Group("/admin", middleware.AuthMiddleware())
@@ -26,5 +28,19 @@ func Register(router gin.IRouter) {
 		adminRouter.DELETE("/blog/articles/:id", AdminDelete)
 		adminRouter.POST("/blog/articles/:id/publish", AdminPublish)
 		adminRouter.POST("/blog/articles/:id/unpublish", AdminUnpublish)
+		adminRouter.GET("/blog/articles/:id/versions", AdminListVersions)
+		adminRouter.POST("/blog/articles/:id/versions/:versionId/restore", AdminRestoreVersion)
+
+		// 系列
+		adminRouter.GET("/blog/series", AdminListSeries)
+		adminRouter.POST("/blog/series", AdminCreateSeries)
+		adminRouter.PUT("/blog/series/:id", AdminUpdateSeries)
+		adminRouter.DELETE("/blog/series/:id", AdminDeleteSeries)
+
+		// 自定义主题
+		adminRouter.GET("/blog/themes", AdminListThemes)
+		adminRouter.POST("/blog/themes", AdminCreateTheme)
+		adminRouter.PUT("/blog/themes/:id", AdminUpdateTheme)
+		adminRouter.DELETE("/blog/themes/:id", AdminDeleteTheme)
 	}
 }

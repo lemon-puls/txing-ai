@@ -2,6 +2,7 @@ package blog
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/mozillazg/go-pinyin"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -28,6 +30,9 @@ var (
 	ErrPasswordRequired  = errors.New("密码文章必须设置访问密码")
 	ErrVisibilityInvalid = errors.New("可见性取值不合法")
 	ErrTitleRequired     = errors.New("标题不能为空")
+	ErrThemeCSSInvalid   = errors.New("自定义主题 CSS 不合法（禁止 @import 与 javascript:）")
+	ErrPasswordInvalid   = errors.New("访问密码错误")
+	ErrAccessRateLimited = errors.New("尝试次数过多，请稍后再试")
 )
 
 // Service 博客业务逻辑
@@ -59,7 +64,12 @@ func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.P
 	}
 	if req.Year > 0 {
 		start := time.Date(req.Year, 1, 1, 0, 0, 0, 0, time.Local)
-		q = q.Where("published_at >= ? AND published_at < ?", start, start.AddDate(1, 0, 0))
+		end := start.AddDate(1, 0, 0)
+		if req.Month >= 1 && req.Month <= 12 {
+			start = time.Date(req.Year, time.Month(req.Month), 1, 0, 0, 0, 0, time.Local)
+			end = start.AddDate(0, 1, 0)
+		}
+		q = q.Where("published_at >= ? AND published_at < ?", start, end)
 	}
 	if kw := strings.TrimSpace(req.Keyword); kw != "" {
 		like := "%" + escapeLike(kw) + "%"
@@ -71,14 +81,19 @@ func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.P
 		return nil, err
 	}
 
+	order := "published_at DESC, id DESC"
+	if req.Series != "" {
+		// 系列页按作者指定的顺序阅读
+		order = "series_order ASC, published_at ASC, id ASC"
+	}
 	var records []domain.BlogArticle
-	if err := q.Order("published_at DESC, id DESC").
+	if err := q.Order(order).
 		Limit(pageSize).Offset((pageNum - 1) * pageSize).
 		Find(&records).Error; err != nil {
 		return nil, err
 	}
 
-	items := s.toBriefList(records)
+	items := s.toBriefList(records, false)
 	return &page.PageVo[vo.BlogArticleBriefVO]{
 		Total:   total,
 		Page:    pageNum,
@@ -102,17 +117,115 @@ func (s *Service) GetPublicBySlug(ctx context.Context, slug string) (*vo.BlogArt
 	return s.toDetailVO(article, false), nil
 }
 
-// RecordViewBySlug 按 slug 记录一次公开文章阅读
-func (s *Service) RecordViewBySlug(ctx context.Context, slug, ip string) error {
+// 访问令牌在 Redis 中的 key 前缀
+const blogAccessKeyPrefix = "blog:access:"
+
+// GetPublicBySlugWithAccess 按可见性返回文章；密码文章需要有效访问令牌
+func (s *Service) GetPublicBySlugWithAccess(ctx context.Context, slug, token string, rdb *redis.Client) (*vo.BlogArticleVO, error) {
 	var article domain.BlogArticle
 	err := s.db.WithContext(ctx).
-		Where("slug = ? AND status = ? AND visibility = ?", slug, domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		Where("slug = ? AND status = ?", slug, domain.BlogStatusPublished).
+		First(&article).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	switch article.Visibility {
+	case domain.BlogVisibilityPublic:
+		return s.toDetailVO(article, false), nil
+	case domain.BlogVisibilityPassword:
+		if !s.checkAccessToken(ctx, article.Id, token, rdb) {
+			return nil, ErrPasswordRequired
+		}
+		return s.toDetailVO(article, false), nil
+	default:
+		// 仅自己可见的文章在公开接口中不暴露存在性
+		return nil, ErrNotFound
+	}
+}
+
+// VerifyAccess 校验密码并签发短期访问令牌（存 Redis）
+func (s *Service) VerifyAccess(ctx context.Context, slug, password string, rdb *redis.Client, ttl time.Duration) (string, error) {
+	var article domain.BlogArticle
+	err := s.db.WithContext(ctx).
+		Where("slug = ? AND status = ? AND visibility = ?", slug, domain.BlogStatusPublished, domain.BlogVisibilityPassword).
+		First(&article).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	if article.PasswordHash == "" || !utils.VerifyPasswd(password, article.PasswordHash) {
+		return "", ErrPasswordInvalid
+	}
+	if rdb == nil {
+		return "", errors.New("redis unavailable")
+	}
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	token := hex.EncodeToString(raw)
+	if ttl <= 0 {
+		ttl = 30 * time.Minute
+	}
+	if err := rdb.Set(ctx, blogAccessKeyPrefix+token, article.Id, ttl).Err(); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// CheckAccessLimit 密码尝试限流（按 IP + 小时）
+func (s *Service) CheckAccessLimit(ctx context.Context, rdb *redis.Client, ip string) error {
+	if rdb == nil {
+		return nil
+	}
+	key := fmt.Sprintf("blog:access:rate:%s:%s", hashIP(ip), time.Now().Format("2006010215"))
+	count, err := rdb.Incr(ctx, key).Result()
+	if err != nil {
+		return nil // Redis 异常时放行，可用性优先
+	}
+	if count == 1 {
+		rdb.Expire(ctx, key, time.Hour)
+	}
+	if count > 10 {
+		return ErrAccessRateLimited
+	}
+	return nil
+}
+
+func (s *Service) checkAccessToken(ctx context.Context, articleID int64, token string, rdb *redis.Client) bool {
+	if token == "" || rdb == nil {
+		return false
+	}
+	id, err := rdb.Get(ctx, blogAccessKeyPrefix+token).Int64()
+	return err == nil && id == articleID
+}
+
+// RecordViewBySlug 按 slug 记录一次阅读（密码文章需有效令牌）
+func (s *Service) RecordViewBySlug(ctx context.Context, slug, token, ip string, rdb *redis.Client) error {
+	var article domain.BlogArticle
+	err := s.db.WithContext(ctx).
+		Where("slug = ? AND status = ?", slug, domain.BlogStatusPublished).
 		First(&article).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
+	}
+	switch article.Visibility {
+	case domain.BlogVisibilityPublic:
+	case domain.BlogVisibilityPassword:
+		if !s.checkAccessToken(ctx, article.Id, token, rdb) {
+			return ErrPasswordRequired
+		}
+	default:
+		return ErrNotFound
 	}
 	return s.RecordView(ctx, article.Id, ip)
 }
@@ -253,7 +366,7 @@ func (s *Service) AdminList(ctx context.Context, req *dto.BlogListReq) (*page.Pa
 		Total:   total,
 		Page:    pageNum,
 		Limit:   pageSize,
-		Records: s.toBriefList(records),
+		Records: s.toBriefList(records, true),
 	}, nil
 }
 
@@ -447,6 +560,284 @@ func (s *Service) Unpublish(ctx context.Context, id int64) (*vo.BlogArticleVO, e
 	return s.toDetailVO(article, true), nil
 }
 
+// ListVersions 发布快照列表
+func (s *Service) ListVersions(ctx context.Context, articleID int64) ([]vo.BlogArticleVersionVO, error) {
+	var versions []domain.BlogArticleVersion
+	if err := s.db.WithContext(ctx).
+		Where("article_id = ?", articleID).
+		Order("version DESC, id DESC").
+		Find(&versions).Error; err != nil {
+		return nil, err
+	}
+	items := make([]vo.BlogArticleVersionVO, 0, len(versions))
+	for _, v := range versions {
+		items = append(items, vo.BlogArticleVersionVO{
+			Id: v.Id, ArticleId: v.ArticleId, Title: v.Title,
+			Summary: v.Summary, Version: v.Version, CreateTime: v.CreateTime,
+		})
+	}
+	return items, nil
+}
+
+// RestoreVersion 恢复指定快照（恢复前先保存当前内容为快照）
+func (s *Service) RestoreVersion(ctx context.Context, articleID, versionID int64) (*vo.BlogArticleVO, error) {
+	var article domain.BlogArticle
+	if err := s.db.WithContext(ctx).First(&article, articleID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	var version domain.BlogArticleVersion
+	if err := s.db.WithContext(ctx).Where("id = ? AND article_id = ?", versionID, articleID).First(&version).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 恢复前把当前内容留档
+		current := domain.BlogArticleVersion{
+			ArticleId: article.Id,
+			Title:     article.Title,
+			Summary:   article.Summary,
+			ContentMD: article.ContentMD,
+			Version:   s.nextVersion(ctx, article.Id),
+		}
+		if err := tx.Create(&current).Error; err != nil {
+			return err
+		}
+		article.Title = version.Title
+		article.Summary = version.Summary
+		article.ContentMD = version.ContentMD
+		article.WordCount = countWords(article.ContentMD)
+		article.ReadingMinutes = readingMinutes(article.WordCount)
+		return tx.Save(&article).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.toDetailVO(article, true), nil
+}
+
+// --- 系列管理 ---
+
+// AdminListSeries 管理端系列列表（统计全部文章）
+func (s *Service) AdminListSeries(ctx context.Context) ([]vo.BlogSeriesVO, error) {
+	var rows []struct {
+		Id           int64  `gorm:"column:id"`
+		Slug         string `gorm:"column:slug"`
+		Title        string `gorm:"column:title"`
+		Description  string `gorm:"column:description"`
+		SortOrder    int    `gorm:"column:sort_order"`
+		ArticleCount int64  `gorm:"column:article_count"`
+	}
+	err := s.db.WithContext(ctx).Table("blog_series AS bs").
+		Select("bs.id, bs.slug, bs.title, bs.description, bs.sort_order, COUNT(a.id) AS article_count").
+		Joins("LEFT JOIN blog_articles AS a ON a.series_id = bs.id AND a.delete_time IS NULL").
+		Where("bs.delete_time IS NULL").
+		Group("bs.id, bs.slug, bs.title, bs.description, bs.sort_order").
+		Order("bs.sort_order ASC, bs.id ASC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	items := make([]vo.BlogSeriesVO, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, vo.BlogSeriesVO{
+			Id: r.Id, Slug: r.Slug, Title: r.Title, Description: r.Description,
+			SortOrder: r.SortOrder, ArticleCount: r.ArticleCount,
+		})
+	}
+	return items, nil
+}
+
+// CreateSeries 新建系列
+func (s *Service) CreateSeries(ctx context.Context, req *dto.BlogSeriesSaveReq) (*vo.BlogSeriesVO, error) {
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		return nil, ErrTitleRequired
+	}
+	slug, err := s.uniqueSeriesSlug(slugOrTitle(req.Slug, title), 0)
+	if err != nil {
+		return nil, err
+	}
+	series := domain.BlogSeries{Slug: slug, Title: title, Description: req.Description, SortOrder: req.SortOrder}
+	if err := s.db.WithContext(ctx).Create(&series).Error; err != nil {
+		return nil, err
+	}
+	return &vo.BlogSeriesVO{Id: series.Id, Slug: series.Slug, Title: series.Title, Description: series.Description, SortOrder: series.SortOrder}, nil
+}
+
+// UpdateSeries 更新系列
+func (s *Service) UpdateSeries(ctx context.Context, id int64, req *dto.BlogSeriesSaveReq) (*vo.BlogSeriesVO, error) {
+	var series domain.BlogSeries
+	if err := s.db.WithContext(ctx).First(&series, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		return nil, ErrTitleRequired
+	}
+	if req.Slug != "" && req.Slug != series.Slug {
+		slug, err := s.uniqueSeriesSlug(req.Slug, id)
+		if err != nil {
+			return nil, err
+		}
+		series.Slug = slug
+	}
+	series.Title = title
+	series.Description = req.Description
+	series.SortOrder = req.SortOrder
+	if err := s.db.WithContext(ctx).Save(&series).Error; err != nil {
+		return nil, err
+	}
+	return &vo.BlogSeriesVO{Id: series.Id, Slug: series.Slug, Title: series.Title, Description: series.Description, SortOrder: series.SortOrder}, nil
+}
+
+// DeleteSeries 删除系列（文章保留，解除关联）
+func (s *Service) DeleteSeries(ctx context.Context, id int64) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&domain.BlogArticle{}).Where("series_id = ?", id).Update("series_id", 0).Error; err != nil {
+			return err
+		}
+		res := tx.Delete(&domain.BlogSeries{}, id)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
+}
+
+func (s *Service) uniqueSeriesSlug(base string, excludeID int64) (string, error) {
+	base = strings.Trim(base, "-")
+	if base == "" {
+		base = "series"
+	}
+	if len(base) > 140 {
+		base = base[:140]
+	}
+	for i := 1; i <= 200; i++ {
+		candidate := base
+		if i > 1 {
+			candidate = fmt.Sprintf("%s-%d", base, i)
+		}
+		q := s.db.Model(&domain.BlogSeries{}).Where("slug = ?", candidate)
+		if excludeID > 0 {
+			q = q.Where("id <> ?", excludeID)
+		}
+		var count int64
+		if err := q.Count(&count).Error; err != nil {
+			return "", err
+		}
+		if count == 0 {
+			return candidate, nil
+		}
+	}
+	return fmt.Sprintf("%s-%d", base, time.Now().UnixNano()), nil
+}
+
+// --- 自定义主题 ---
+
+// ListThemes 自定义主题列表（公开与后台共用）
+func (s *Service) ListThemes(ctx context.Context) ([]vo.BlogThemeVO, error) {
+	var themes []domain.BlogTheme
+	if err := s.db.WithContext(ctx).Order("id ASC").Find(&themes).Error; err != nil {
+		return nil, err
+	}
+	items := make([]vo.BlogThemeVO, 0, len(themes))
+	for _, t := range themes {
+		items = append(items, vo.BlogThemeVO{Id: t.Id, Key: t.Key, Name: t.Name, CSS: t.CSS})
+	}
+	return items, nil
+}
+
+// CreateTheme 新建自定义主题
+func (s *Service) CreateTheme(ctx context.Context, userID int64, req *dto.BlogThemeSaveReq) (*vo.BlogThemeVO, error) {
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, ErrTitleRequired
+	}
+	if err := validateThemeCSS(req.CSS); err != nil {
+		return nil, err
+	}
+	key := s.uniqueThemeKey("custom-" + Slugify(name))
+	theme := domain.BlogTheme{Key: key, Name: name, CSS: req.CSS, CreatedBy: userID}
+	if err := s.db.WithContext(ctx).Create(&theme).Error; err != nil {
+		return nil, err
+	}
+	return &vo.BlogThemeVO{Id: theme.Id, Key: theme.Key, Name: theme.Name, CSS: theme.CSS}, nil
+}
+
+// UpdateTheme 更新自定义主题
+func (s *Service) UpdateTheme(ctx context.Context, id int64, req *dto.BlogThemeSaveReq) (*vo.BlogThemeVO, error) {
+	var theme domain.BlogTheme
+	if err := s.db.WithContext(ctx).First(&theme, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		return nil, ErrTitleRequired
+	}
+	if err := validateThemeCSS(req.CSS); err != nil {
+		return nil, err
+	}
+	theme.Name = name
+	theme.CSS = req.CSS
+	if err := s.db.WithContext(ctx).Save(&theme).Error; err != nil {
+		return nil, err
+	}
+	return &vo.BlogThemeVO{Id: theme.Id, Key: theme.Key, Name: theme.Name, CSS: theme.CSS}, nil
+}
+
+// DeleteTheme 删除自定义主题（文章自动回退到内置主题）
+func (s *Service) DeleteTheme(ctx context.Context, id int64) error {
+	res := s.db.WithContext(ctx).Delete(&domain.BlogTheme{}, id)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Service) uniqueThemeKey(base string) string {
+	for i := 1; i <= 200; i++ {
+		candidate := base
+		if i > 1 {
+			candidate = fmt.Sprintf("%s-%d", base, i)
+		}
+		var count int64
+		s.db.Model(&domain.BlogTheme{}).Where("key = ?", candidate).Count(&count)
+		if count == 0 {
+			return candidate
+		}
+	}
+	return fmt.Sprintf("%s-%d", base, time.Now().UnixNano())
+}
+
+func validateThemeCSS(css string) error {
+	lower := strings.ToLower(css)
+	if strings.Contains(lower, "@import") {
+		return ErrThemeCSSInvalid
+	}
+	if strings.Contains(lower, "javascript:") {
+		return ErrThemeCSSInvalid
+	}
+	return nil
+}
+
 // --- 内部工具 ---
 
 func (s *Service) nextVersion(ctx context.Context, articleID int64) int {
@@ -525,7 +916,7 @@ func (s *Service) uniqueSlug(base string, excludeID int64) (string, error) {
 	return fmt.Sprintf("%s-%d", base, time.Now().UnixNano()), nil
 }
 
-func (s *Service) toBriefList(records []domain.BlogArticle) []vo.BlogArticleBriefVO {
+func (s *Service) toBriefList(records []domain.BlogArticle, admin bool) []vo.BlogArticleBriefVO {
 	if len(records) == 0 {
 		return []vo.BlogArticleBriefVO{}
 	}
@@ -534,7 +925,7 @@ func (s *Service) toBriefList(records []domain.BlogArticle) []vo.BlogArticleBrie
 
 	items := make([]vo.BlogArticleBriefVO, 0, len(records))
 	for _, a := range records {
-		items = append(items, vo.BlogArticleBriefVO{
+		item := vo.BlogArticleBriefVO{
 			Id:             a.Id,
 			Slug:           a.Slug,
 			Title:          a.Title,
@@ -547,7 +938,13 @@ func (s *Service) toBriefList(records []domain.BlogArticle) []vo.BlogArticleBrie
 			Views:          a.Views,
 			Tags:           tagMap[a.Id],
 			Series:         seriesMap[a.SeriesId],
-		})
+			UpdateTime:     a.UpdateTime,
+		}
+		if admin {
+			item.Status = a.Status
+			item.Visibility = a.Visibility
+		}
+		items = append(items, item)
 	}
 	return items
 }

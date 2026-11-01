@@ -172,6 +172,14 @@ definitions:
     required:
     - ids
     type: object
+  dto.BlogPasswordReq:
+    properties:
+      password:
+        maxLength: 128
+        type: string
+    required:
+    - password
+    type: object
   dto.BlogSaveReq:
     properties:
       allowIngest:
@@ -212,6 +220,34 @@ definitions:
         type: string
     required:
     - title
+    type: object
+  dto.BlogSeriesSaveReq:
+    properties:
+      description:
+        maxLength: 500
+        type: string
+      slug:
+        maxLength: 160
+        type: string
+      sortOrder:
+        type: integer
+      title:
+        maxLength: 200
+        type: string
+    required:
+    - title
+    type: object
+  dto.BlogThemeSaveReq:
+    properties:
+      css:
+        maxLength: 200000
+        type: string
+      name:
+        maxLength: 96
+        type: string
+    required:
+    - css
+    - name
     type: object
   dto.CloneTemplateReq:
     properties:
@@ -1573,6 +1609,21 @@ definitions:
       wordCount:
         type: integer
     type: object
+  vo.BlogArticleVersionVO:
+    properties:
+      articleId:
+        type: integer
+      createTime:
+        type: string
+      id:
+        type: integer
+      summary:
+        type: string
+      title:
+        type: string
+      version:
+        type: integer
+    type: object
   vo.BlogSeriesBriefVO:
     properties:
       id:
@@ -1606,6 +1657,17 @@ definitions:
       name:
         type: string
       slug:
+        type: string
+    type: object
+  vo.BlogThemeVO:
+    properties:
+      css:
+        type: string
+      id:
+        type: integer
+      key:
+        type: string
+      name:
         type: string
     type: object
   vo.ChannelVO:
@@ -3042,6 +3104,243 @@ paths:
       summary: 下线文章（管理端）
       tags:
       - 博客管理
+  /api/admin/blog/articles/{id}/versions:
+    get:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogArticleVersionVO'
+                  type: array
+              type: object
+      summary: 文章发布快照列表（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/articles/{id}/versions/{versionId}/restore:
+    post:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 快照 ID
+        in: path
+        name: versionId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogArticleVO'
+              type: object
+      summary: 恢复文章快照（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/series:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogSeriesVO'
+                  type: array
+              type: object
+      summary: 系列列表（管理端）
+      tags:
+      - 博客管理
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 系列信息
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogSeriesSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogSeriesVO'
+              type: object
+      summary: 新建系列（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/series/{id}:
+    delete:
+      parameters:
+      - description: 系列 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 删除系列（管理端）
+      tags:
+      - 博客管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 系列 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 系列信息
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogSeriesSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogSeriesVO'
+              type: object
+      summary: 更新系列（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/themes:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogThemeVO'
+                  type: array
+              type: object
+      summary: 自定义主题列表（管理端）
+      tags:
+      - 博客管理
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主题信息
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogThemeSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogThemeVO'
+              type: object
+      summary: 新建自定义主题（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/themes/{id}:
+    delete:
+      parameters:
+      - description: 主题 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 删除自定义主题（管理端）
+      tags:
+      - 博客管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 主题 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 主题信息
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogThemeSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogThemeVO'
+              type: object
+      summary: 更新自定义主题（管理端）
+      tags:
+      - 博客管理
   /api/admin/channel:
     post:
       consumes:
@@ -4276,6 +4575,33 @@ paths:
       summary: 博客文章详情（公开）
       tags:
       - 博客
+  /api/blog/articles/{slug}/access:
+    post:
+      consumes:
+      - application/json
+      description: 校验成功后返回短期访问令牌，后续请求放在 X-Blog-Access 头
+      parameters:
+      - description: 文章 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: 访问密码
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 密码文章访问校验
+      tags:
+      - 博客
   /api/blog/articles/{slug}/view:
     post:
       description: 按 IP + 日期去重，公开文章有效
@@ -4331,6 +4657,25 @@ paths:
                   type: array
               type: object
       summary: 博客标签列表（公开）
+      tags:
+      - 博客
+  /api/blog/themes:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogThemeVO'
+                  type: array
+              type: object
+      summary: 博客自定义主题（公开）
       tags:
       - 博客
   /api/captcha:

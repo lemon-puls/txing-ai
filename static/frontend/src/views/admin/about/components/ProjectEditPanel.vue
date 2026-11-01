@@ -89,7 +89,7 @@ import CoverMediaListEditor from './editors/CoverMediaListEditor.vue'
 import MediaListEditor from './editors/MediaListEditor.vue'
 import TechStackEditor from './editors/TechStackEditor.vue'
 import FeatureEditor from './editors/FeatureEditor.vue'
-import MarkdownInput from './editors/MarkdownInput.vue'
+import MarkdownInput from '@/components/common/MarkdownInput.vue'
 
 // 表单对象由 Section 持有（open 时以详情接口重建），此处直接绑定字段
 // the reactive form is owned by the section and rebuilt from the detail API on open

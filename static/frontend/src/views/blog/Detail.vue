@@ -1,26 +1,518 @@
 <template>
-  <div class="blog-page">
-    <div class="blog-container">
-      <el-empty description="文章详情建设中" />
+  <div class="detail-page">
+    <div class="reading-progress" :style="{ width: `${progress}%` }"></div>
+
+    <div v-if="loading" class="detail-container">
+      <el-skeleton :rows="8" animated />
     </div>
+
+    <div v-else-if="needsPassword" class="detail-container password-wrap">
+      <el-card class="password-card" shadow="never">
+        <div class="lock-icon">🔒</div>
+        <h2>这篇文章需要访问密码</h2>
+        <p>请输入作者提供的密码以继续阅读。</p>
+        <el-input
+          v-model="passwordInput"
+          type="password"
+          show-password
+          placeholder="访问密码"
+          class="password-input"
+          @keyup.enter="submitPassword"
+        />
+        <p v-if="passwordError" class="password-error">{{ passwordError }}</p>
+        <el-button type="primary" round class="unlock-btn" :loading="submitting" @click="submitPassword">
+          解锁阅读
+        </el-button>
+      </el-card>
+    </div>
+
+    <div v-else-if="error" class="detail-container error-wrap">
+      <el-empty :description="error">
+        <el-button round type="primary" @click="$router.push('/blog')">返回博客</el-button>
+      </el-empty>
+    </div>
+
+    <div v-else-if="article" class="detail-container">
+      <article class="article-main">
+        <header class="article-header">
+          <div class="article-meta">
+            <span>{{ formatDate(article.publishedAt) }}</span>
+            <span class="dot">·</span>
+            <span>{{ article.readingMinutes }} 分钟</span>
+            <span class="dot">·</span>
+            <span>{{ formatViews(article.views) }} 阅读</span>
+            <span v-if="article.series" class="series-link">
+              <router-link :to="`/blog/series/${article.series.slug}`">{{ article.series.title }}</router-link>
+            </span>
+          </div>
+          <h1 class="article-title">{{ article.title }}</h1>
+          <p v-if="article.summary" class="article-summary">{{ article.summary }}</p>
+          <div class="article-actions">
+            <div v-if="article.tags && article.tags.length" class="article-tags">
+              <router-link
+                v-for="tag in article.tags"
+                :key="tag.id"
+                :to="`/blog/tags/${tag.slug}`"
+                class="article-tag"
+              >
+                #{{ tag.name }}
+              </router-link>
+            </div>
+            <div class="theme-picker">
+              <span class="theme-label">主题</span>
+              <el-select v-model="theme" size="small" class="theme-select">
+                <el-option v-for="item in themeOptions" :key="item.key" :label="item.name" :value="item.key" />
+              </el-select>
+            </div>
+          </div>
+        </header>
+
+        <img v-if="article.coverUrl" :src="article.coverUrl" :alt="article.title" class="article-cover" />
+
+        <MarkdownViewer :content="article.contentMd" :theme="theme" @toc="onToc" />
+
+        <footer class="article-footer">
+          <div class="footer-rule"></div>
+          <div class="footer-row">
+            <router-link to="/blog" class="back-link">← 返回博客</router-link>
+            <span class="footer-note">本文由作者以 Markdown 撰写</span>
+          </div>
+        </footer>
+      </article>
+
+      <aside v-if="toc.length" class="toc-aside">
+        <div class="toc-title">目录</div>
+        <button
+          v-for="item in toc"
+          :key="item.id"
+          type="button"
+          class="toc-item"
+          :class="`level-${item.level}`"
+          @click="jump(item.id)"
+        >
+          {{ item.text }}
+        </button>
+      </aside>
+    </div>
+
+    <!-- 自定义主题 CSS：用 @scope 限定在对应 data-theme 容器内；不支持的浏览器会安全忽略 -->
+    <component :is="'style'" v-if="customThemeCss" v-html="customThemeCss"></component>
   </div>
 </template>
 
 <script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import blogApi from '@/api/blog'
+import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
+import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 
 defineOptions({ name: 'BlogDetail' })
+
 const route = useRoute()
+
+const CODE_PASSWORD_REQUIRED = 6
+const CODE_PASSWORD_INVALID = 7
+
+const article = ref(null)
+const loading = ref(true)
+const error = ref('')
+const toc = ref([])
+const progress = ref(0)
+const needsPassword = ref(false)
+const passwordInput = ref('')
+const passwordError = ref('')
+const submitting = ref(false)
+const customThemes = ref([])
+const theme = ref('minimal')
+
+const themeOptions = computed(() => [
+  ...BUILT_IN_THEMES,
+  ...customThemes.value.map((t) => ({ key: t.key, name: t.name }))
+])
+
+const customThemeCss = computed(() => {
+  const custom = customThemes.value.find((t) => t.key === theme.value)
+  if (!custom?.css) return ''
+  return `@scope (.blog-article[data-theme="${custom.key}"]) { ${custom.css} }`
+})
+
+const storageKey = computed(() => `blog_theme:${route.params.slug}`)
+const accessStorageKey = computed(() => `blog_access:${route.params.slug}`)
+
+function onToc(items) {
+  toc.value = items
+}
+
+function jump(id) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function updateProgress() {
+  const doc = document.documentElement
+  const max = doc.scrollHeight - window.innerHeight
+  progress.value = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0
+}
+
+async function loadThemes() {
+  try {
+    const res = await blogApi.themes()
+    if (res.code === 0) customThemes.value = res.data || []
+  } catch (e) {
+    console.error('[blog] load themes failed', e)
+  }
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  article.value = null
+  toc.value = []
+  needsPassword.value = false
+  try {
+    const accessToken = sessionStorage.getItem(accessStorageKey.value) || ''
+    const res = await blogApi.get(route.params.slug, accessToken)
+    if (res.code === CODE_PASSWORD_REQUIRED) {
+      sessionStorage.removeItem(accessStorageKey.value)
+      needsPassword.value = true
+      document.title = '需要密码 - 博客'
+      return
+    }
+    if (res.code !== 0) {
+      error.value = res.msg || '文章不存在'
+      return
+    }
+    article.value = res.data
+    const saved = localStorage.getItem(storageKey.value)
+    theme.value = saved || article.value.themeKey || 'minimal'
+    document.title = `${article.value.title} - 博客`
+    blogApi.recordView(route.params.slug, accessToken).catch(() => {})
+  } catch (e) {
+    console.error('[blog] load article failed', e)
+    error.value = '加载文章失败，请稍后重试'
+  } finally {
+    loading.value = false
+    requestAnimationFrame(updateProgress)
+  }
+}
+
+async function submitPassword() {
+  if (!passwordInput.value) {
+    passwordError.value = '请输入访问密码'
+    return
+  }
+  submitting.value = true
+  passwordError.value = ''
+  try {
+    const res = await blogApi.access(route.params.slug, passwordInput.value)
+    if (res.code === 0) {
+      sessionStorage.setItem(accessStorageKey.value, res.data.token)
+      passwordInput.value = ''
+      needsPassword.value = false
+      await load()
+      return
+    }
+    if (res.code === CODE_PASSWORD_INVALID) {
+      passwordError.value = '密码错误，请重试'
+    } else {
+      passwordError.value = res.msg || '验证失败'
+    }
+  } catch (e) {
+    console.error('[blog] access failed', e)
+    passwordError.value = '验证失败，请稍后重试'
+  } finally {
+    submitting.value = false
+  }
+}
+
+watch(theme, (value) => {
+  try {
+    localStorage.setItem(storageKey.value, value)
+  } catch {
+    // localStorage 不可用时忽略
+  }
+})
+
+watch(() => route.params.slug, () => {
+  window.scrollTo({ top: 0 })
+  load()
+})
+
+onMounted(() => {
+  window.addEventListener('scroll', updateProgress, { passive: true })
+  loadThemes()
+  load()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', updateProgress)
+  document.title = 'Txing AI'
+})
 </script>
 
 <style scoped>
-.blog-page {
+.detail-page {
   flex: 1;
-  padding: 56px 24px 96px;
+  padding: 56px 24px 120px;
 }
 
-.blog-container {
-  max-width: 760px;
+.reading-progress {
+  position: fixed;
+  top: 64px;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--el-color-primary), color-mix(in srgb, var(--el-color-primary) 35%, transparent));
+  z-index: 20;
+  transition: width 0.1s linear;
+}
+
+.detail-container {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 56px;
+  max-width: 1120px;
   margin: 0 auto;
+}
+
+.article-main {
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+}
+
+.error-wrap {
+  display: block;
+  max-width: 760px;
+}
+
+.password-wrap {
+  display: block;
+  max-width: 460px;
+}
+
+.password-card {
+  border-radius: 18px;
+  text-align: center;
+  padding: 18px 8px;
+}
+
+.lock-icon {
+  font-size: 34px;
+  margin-top: 6px;
+}
+
+.password-card h2 {
+  margin: 12px 0 0;
+  font-size: 22px;
+  color: var(--el-text-color-primary);
+}
+
+.password-card p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+}
+
+.password-input {
+  margin-top: 22px;
+}
+
+.password-error {
+  color: var(--el-color-danger) !important;
+  font-size: 13px !important;
+}
+
+.unlock-btn {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.article-header {
+  margin-bottom: 40px;
+}
+
+.article-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--el-text-color-placeholder);
+}
+
+.dot {
+  opacity: 0.5;
+}
+
+.series-link a {
+  color: var(--el-color-primary);
+  text-decoration: none;
+}
+
+.article-title {
+  margin: 16px 0 0;
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  color: var(--el-text-color-primary);
+}
+
+.article-summary {
+  margin: 18px 0 0;
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--el-text-color-secondary);
+}
+
+.article-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+
+.article-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.article-tag {
+  font-size: 12.5px;
+  color: var(--el-text-color-placeholder);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.article-tag:hover {
+  color: var(--el-color-primary);
+}
+
+.theme-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-label {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.theme-select {
+  width: 108px;
+}
+
+.article-cover {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: 16px;
+  margin-bottom: 40px;
+}
+
+.article-footer {
+  margin-top: 64px;
+}
+
+.footer-rule {
+  height: 1px;
+  background: var(--el-border-color-lighter);
+}
+
+.footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 22px;
+}
+
+.back-link {
+  color: var(--el-text-color-secondary);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.back-link:hover {
+  color: var(--el-color-primary);
+}
+
+.footer-note {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.toc-aside {
+  position: sticky;
+  top: 96px;
+  width: 220px;
+  flex-shrink: 0;
+  padding: 4px 0 4px 20px;
+  border-left: 1px solid var(--el-border-color-lighter);
+}
+
+.toc-title {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--el-text-color-placeholder);
+  margin-bottom: 12px;
+}
+
+.toc-item {
+  display: block;
+  width: 100%;
+  padding: 5px 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.toc-item:hover {
+  color: var(--el-color-primary);
+}
+
+.toc-item.level-1 {
+  display: none;
+}
+
+.toc-item.level-2 {
+  padding-left: 0;
+}
+
+.toc-item.level-3 {
+  padding-left: 14px;
+  font-size: 12.5px;
+  color: var(--el-text-color-placeholder);
+}
+
+@media (max-width: 1024px) {
+  .toc-aside {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .detail-page {
+    padding: 36px 16px 90px;
+  }
+
+  .reading-progress {
+    top: 56px;
+  }
+
+  .article-actions {
+    align-items: flex-start;
+  }
 }
 </style>

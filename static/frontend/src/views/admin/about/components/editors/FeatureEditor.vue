@@ -21,7 +21,7 @@
 // 核心功能编辑器：features[{icon, title, desc, detail(Markdown)}]
 // Feature editor; detail is expanded on the front page with Markdown/Mermaid rendering
 import { Plus, Delete } from '@element-plus/icons-vue'
-import MarkdownInput from './MarkdownInput.vue'
+import MarkdownInput from '@/components/common/MarkdownInput.vue'
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] }

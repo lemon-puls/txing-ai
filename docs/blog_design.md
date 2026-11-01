@@ -322,9 +322,9 @@ ALTER TABLE blog_articles
 - 主题变量：通过主题作用域内的 CSS 变量控制字体、行高、代码块、引用、表格、间距；不得依赖页面级变量。
 - 自定义主题：
   - 仅 admin 可写；
-  - CSS 经 PostCSS 解析后为每条选择器加 `.blog-article[data-theme="custom-<id>"]` 前缀；
-  - 禁止 `@import` 与外部 `url()`（仅允许 `data:` 与 COS/CDN 域名）；
-  - 保存时做语法校验，失败拒绝。
+  - 存储原始 CSS，渲染时用 CSS `@scope (.blog-article[data-theme="<key>"]) { ... }` 限定作用域（不支持的浏览器安全忽略）；
+  - 服务端拒绝 `@import` 与 `javascript:`；
+  - 保存时做基础校验，失败拒绝。
 - 读者切换：key 为 `blog_theme:<slug>`，仅存 localStorage；未切换时使用文章 `theme_key`。
 
 ### 8.4 Markdown 渲染约束
@@ -447,7 +447,7 @@ ALTER TABLE blog_articles
 |---|---|
 | XSS | Markdown 渲染统一 DOMPurify；禁止原始 HTML 直出 |
 | 自定义 CSS | 仅 admin；PostCSS 作用域前缀；禁 `@import`/外部 `url()` |
-| 密码访问 | bcrypt 存储；访问令牌短期有效（默认 30 分钟），绑定文章 id |
+| 密码访问 | 复用 `utils.EncryptPasswd`（sha512 + 盐）；访问令牌为随机串，存 Redis（默认 30 分钟，可配置），绑定文章 id |
 | 私有内容 | 统一可见性判定；公开接口不暴露存在性；搜索/RSS/sitemap/QA 同步过滤 |
 | 限流 | QA 按 IP + 全站额度；密码尝试按 IP 限制；依赖现有 Redis |
 | 浏览防刷 | IP hash + 日粒度去重；IP 不明时不计数 |

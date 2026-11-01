@@ -47,7 +47,15 @@ func spaFallback(dist fs.FS) gin.HandlerFunc {
 		}
 
 		if _, err := fs.Stat(dist, strings.TrimPrefix(requestPath, "/")); err != nil {
-			ctx.Request.URL.Path = "/dash/index.html"
+			// 直接返回 index.html，避免 FileServer 对 /index.html 做 301 重定向。
+			indexHTML, readErr := fs.ReadFile(dist, "index.html")
+			if readErr != nil {
+				ctx.Next()
+				return
+			}
+			ctx.Data(http.StatusOK, "text/html; charset=utf-8", indexHTML)
+			ctx.Abort()
+			return
 		}
 		ctx.Next()
 	}
