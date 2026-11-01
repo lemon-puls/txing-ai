@@ -15,6 +15,65 @@ const call = async (path, method, { query, body, headers } = {}) => {
   return res
 }
 
+/**
+ * 阅读伴侣 SSE 请求（公开接口，可选密码访问令牌）
+ * 返回 AbortController；调用方可通过 signal 中止。
+ */
+export async function askCompanion(slug, payload, { accessToken, onMessage, onError, onComplete } = {}) {
+  const controller = new AbortController()
+  const headers = {
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream'
+  }
+  if (accessToken) headers['X-Blog-Access'] = accessToken
+
+  try {
+    const response = await fetch(`/api/blog/articles/${encodeURIComponent(slug)}/qa`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    })
+    const contentType = response.headers.get('content-type') || ''
+    if (!contentType.includes('text/event-stream')) {
+      const data = await response.json().catch(() => ({}))
+      throw new Error(data.msg || `请求失败（HTTP ${response.status}）`)
+    }
+    if (!response.body) throw new Error('当前浏览器不支持流式响应')
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+
+    const handleFrame = (frame) => {
+      const line = frame.split('\n').find((l) => l.startsWith('data:'))
+      if (!line) return
+      try {
+        onMessage?.(JSON.parse(line.slice(5).trim()))
+      } catch (e) {
+        console.error('[blog] invalid SSE frame', e)
+      }
+    }
+
+    const pump = ({ done, value }) => {
+      if (done) {
+        if (buffer.trim()) handleFrame(buffer.trim())
+        onComplete?.()
+        return
+      }
+      buffer += decoder.decode(value, { stream: true })
+      const frames = buffer.split('\n\n')
+      buffer = frames.pop() || ''
+      frames.forEach(handleFrame)
+      reader.read().then(pump).catch((e) => onError?.(e))
+    }
+    reader.read().then(pump).catch((e) => onError?.(e))
+  } catch (e) {
+    if (e?.name !== 'AbortError') onError?.(e)
+  }
+  return controller
+}
+
 export default {
   // --- 公开接口 ---
   list: (params = {}) => call('/api/blog/articles', 'GET', { query: params }),
@@ -37,6 +96,12 @@ export default {
   create: (data) => call('/api/admin/blog/articles', 'POST', { body: data }),
   update: (id, data) => call(`/api/admin/blog/articles/${id}`, 'PUT', { body: data }),
   remove: (id) => call(`/api/admin/blog/articles/${id}`, 'DELETE'),
+  aiSummary: (title, contentMd) => call('/api/admin/blog/ai/summary', 'POST', { body: { title, contentMd } }),
+  aiTags: (title, contentMd) => call('/api/admin/blog/ai/tags', 'POST', { body: { title, contentMd } }),
+  aiTitles: (contentMd) => call('/api/admin/blog/ai/titles', 'POST', { body: { contentMd } }),
+  aiPolish: (text) => call('/api/admin/blog/ai/polish', 'POST', { body: { text } }),
+  aiDraftFromWiki: (pageIds) => call('/api/admin/blog/ai/draft-from-wiki', 'POST', { body: { pageIds } }),
+
   publish: (id) => call(`/api/admin/blog/articles/${id}/publish`, 'POST'),
   unpublish: (id) => call(`/api/admin/blog/articles/${id}/unpublish`, 'POST'),
   versions: (id) => call(`/api/admin/blog/articles/${id}/versions`, 'GET'),

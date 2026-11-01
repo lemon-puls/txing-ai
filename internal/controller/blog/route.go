@@ -13,6 +13,7 @@ func Register(router gin.IRouter) {
 	router.GET("/blog/articles/:slug", GetPublic)
 	router.POST("/blog/articles/:slug/access", AccessPassword)
 	router.POST("/blog/articles/:slug/view", RecordView)
+	router.POST("/blog/articles/:slug/qa", AskCompanion)
 	router.GET("/blog/tags", ListTags)
 	router.GET("/blog/series", ListSeries)
 	router.GET("/blog/archive", ListArchive)
@@ -30,6 +31,13 @@ func Register(router gin.IRouter) {
 		adminRouter.POST("/blog/articles/:id/unpublish", AdminUnpublish)
 		adminRouter.GET("/blog/articles/:id/versions", AdminListVersions)
 		adminRouter.POST("/blog/articles/:id/versions/:versionId/restore", AdminRestoreVersion)
+
+		// AI 写作助手
+		adminRouter.POST("/blog/ai/summary", AdminAISummary)
+		adminRouter.POST("/blog/ai/tags", AdminAITags)
+		adminRouter.POST("/blog/ai/titles", AdminAITitles)
+		adminRouter.POST("/blog/ai/polish", AdminAIPolish)
+		adminRouter.POST("/blog/ai/draft-from-wiki", AdminAIDraftFromWiki)
 
 		// 系列
 		adminRouter.GET("/blog/series", AdminListSeries)

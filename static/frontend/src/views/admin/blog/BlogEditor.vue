@@ -28,6 +28,18 @@
       </main>
 
       <aside class="editor-side">
+        <el-card shadow="never" class="side-card ai-card">
+          <template #header><span class="side-title">AI 写作助手</span></template>
+          <div class="ai-actions">
+            <el-button round size="small" :loading="aiLoading === 'summary'" @click="generateSummary">生成摘要</el-button>
+            <el-button round size="small" :loading="aiLoading === 'tags'" @click="generateTags">生成标签</el-button>
+            <el-button round size="small" :loading="aiLoading === 'titles'" @click="generateTitles">生成标题</el-button>
+            <el-button round size="small" @click="openPolish">润色文本</el-button>
+            <el-button round size="small" @click="openDraft">从知识库生成初稿</el-button>
+          </div>
+          <p class="hint">生成结果仅回填到表单，发布前请人工校对。</p>
+        </el-card>
+
         <el-card shadow="never" class="side-card">
           <template #header><span class="side-title">发布设置</span></template>
           <el-form label-position="top" class="side-form">
@@ -135,6 +147,57 @@
       </el-table>
       <el-empty v-if="!versionsLoading && !versions.length" description="还没有发布快照" />
     </el-dialog>
+
+    <el-dialog v-model="titlesVisible" title="标题候选" width="520px" align-center>
+      <div class="candidate-list">
+        <button v-for="(item, index) in titleCandidates" :key="index" type="button" class="candidate-item" @click="applyTitle(item)">
+          {{ item }}
+        </button>
+      </div>
+      <el-empty v-if="!titleCandidates.length" description="暂无候选标题" />
+    </el-dialog>
+
+    <el-dialog v-model="polishVisible" title="润色文本" width="620px" align-center>
+      <el-form label-position="top">
+        <el-form-item label="原文">
+          <el-input v-model="polishInput" type="textarea" :rows="6" placeholder="粘贴需要润色的段落" />
+        </el-form-item>
+        <el-form-item v-if="polishResult" label="润色结果">
+          <el-input v-model="polishResult" type="textarea" :rows="6" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button round @click="polishVisible = false">关闭</el-button>
+        <el-button type="primary" round :loading="polishing" @click="runPolish">润色</el-button>
+        <el-button v-if="polishResult" round type="success" @click="applyPolish">插入正文</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="draftVisible" title="从知识库生成初稿" width="620px" align-center>
+      <el-form label-position="top">
+        <el-form-item label="选择知识库页面（仅已发布）">
+          <el-select
+            v-model="selectedWikiIds"
+            multiple
+            filterable
+            class="full"
+            :loading="wikiLoading"
+            placeholder="选择页面"
+          >
+            <el-option v-for="page in wikiPages" :key="page.id" :label="page.title" :value="page.id">
+              <span>{{ page.title }}</span>
+              <span class="option-type">{{ page.pageType }}</span>
+            </el-option>
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button round @click="draftVisible = false">取消</el-button>
+        <el-button type="primary" round :loading="aiLoading === 'draft'" :disabled="!selectedWikiIds.length" @click="runDraft">
+          生成初稿
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -143,6 +206,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import blogApi from '@/api/blog'
+import wikiApi from '@/api/wiki'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
@@ -164,6 +228,17 @@ const customThemes = ref([])
 const versionsVisible = ref(false)
 const versionsLoading = ref(false)
 const versions = ref([])
+const aiLoading = ref('')
+const titlesVisible = ref(false)
+const titleCandidates = ref([])
+const polishVisible = ref(false)
+const polishInput = ref('')
+const polishResult = ref('')
+const polishing = ref(false)
+const draftVisible = ref(false)
+const wikiPages = ref([])
+const wikiLoading = ref(false)
+const selectedWikiIds = ref([])
 const form = reactive({
   title: '',
   slug: '',
@@ -302,6 +377,163 @@ async function save(publish) {
     ElMessage.error('保存失败')
   } finally {
     saving.value = false
+  }
+}
+
+async function generateSummary() {
+  if (!form.contentMd.trim()) {
+    ElMessage.warning('请先填写正文')
+    return
+  }
+  aiLoading.value = 'summary'
+  try {
+    const res = await blogApi.aiSummary(form.title, form.contentMd)
+    if (res.code === 0) {
+      form.summary = res.data?.summary || ''
+      dirty.value = true
+      ElMessage.success('已生成摘要')
+    } else {
+      ElMessage.error(res.msg || '生成失败')
+    }
+  } catch (e) {
+    console.error('[blog-editor] ai summary failed', e)
+    ElMessage.error('生成摘要失败')
+  } finally {
+    aiLoading.value = ''
+  }
+}
+
+async function generateTags() {
+  if (!form.contentMd.trim()) {
+    ElMessage.warning('请先填写正文')
+    return
+  }
+  aiLoading.value = 'tags'
+  try {
+    const res = await blogApi.aiTags(form.title, form.contentMd)
+    if (res.code === 0) {
+      const merged = [...form.tags]
+      for (const tag of res.data?.tags || []) {
+        if (!merged.includes(tag) && merged.length < 8) merged.push(tag)
+      }
+      form.tags = merged
+      dirty.value = true
+      ElMessage.success('已追加标签')
+    } else {
+      ElMessage.error(res.msg || '生成失败')
+    }
+  } catch (e) {
+    console.error('[blog-editor] ai tags failed', e)
+    ElMessage.error('生成标签失败')
+  } finally {
+    aiLoading.value = ''
+  }
+}
+
+async function generateTitles() {
+  if (!form.contentMd.trim()) {
+    ElMessage.warning('请先填写正文')
+    return
+  }
+  aiLoading.value = 'titles'
+  try {
+    const res = await blogApi.aiTitles(form.contentMd)
+    if (res.code === 0) {
+      titleCandidates.value = res.data?.titles || []
+      titlesVisible.value = true
+    } else {
+      ElMessage.error(res.msg || '生成失败')
+    }
+  } catch (e) {
+    console.error('[blog-editor] ai titles failed', e)
+    ElMessage.error('生成标题失败')
+  } finally {
+    aiLoading.value = ''
+  }
+}
+
+function applyTitle(title) {
+  form.title = title
+  dirty.value = true
+  titlesVisible.value = false
+}
+
+function openPolish() {
+  polishInput.value = ''
+  polishResult.value = ''
+  polishVisible.value = true
+}
+
+async function runPolish() {
+  if (!polishInput.value.trim()) {
+    ElMessage.warning('请粘贴需要润色的文本')
+    return
+  }
+  polishing.value = true
+  try {
+    const res = await blogApi.aiPolish(polishInput.value)
+    if (res.code === 0) polishResult.value = res.data?.text || ''
+    else ElMessage.error(res.msg || '润色失败')
+  } catch (e) {
+    console.error('[blog-editor] ai polish failed', e)
+    ElMessage.error('润色失败')
+  } finally {
+    polishing.value = false
+  }
+}
+
+function applyPolish() {
+  if (!polishResult.value) return
+  form.contentMd = `${form.contentMd.trimEnd()}\n\n${polishResult.value}\n`
+  dirty.value = true
+  polishVisible.value = false
+  ElMessage.success('已插入正文')
+}
+
+async function openDraft() {
+  draftVisible.value = true
+  if (wikiPages.value.length) return
+  wikiLoading.value = true
+  try {
+    const res = await wikiApi.listPublished(1, 200, '', '')
+    if (res.code === 0) wikiPages.value = res.data?.list || []
+  } catch (e) {
+    console.error('[blog-editor] load wiki pages failed', e)
+    ElMessage.error('加载知识库页面失败')
+  } finally {
+    wikiLoading.value = false
+  }
+}
+
+async function runDraft() {
+  if (!selectedWikiIds.value.length) return
+  if (form.contentMd.trim()) {
+    try {
+      await ElMessageBox.confirm('生成初稿会替换当前正文，是否继续？', '确认生成', {
+        type: 'warning',
+        confirmButtonText: '继续',
+        cancelButtonText: '取消'
+      })
+    } catch {
+      return
+    }
+  }
+  aiLoading.value = 'draft'
+  try {
+    const res = await blogApi.aiDraftFromWiki(selectedWikiIds.value)
+    if (res.code === 0) {
+      form.contentMd = res.data?.markdown || ''
+      dirty.value = true
+      draftVisible.value = false
+      ElMessage.success('已生成初稿，请人工校对')
+    } else {
+      ElMessage.error(res.msg || '生成失败')
+    }
+  } catch (e) {
+    console.error('[blog-editor] ai draft failed', e)
+    ElMessage.error('生成初稿失败')
+  } finally {
+    aiLoading.value = ''
   }
 }
 
@@ -522,6 +754,51 @@ onMounted(async () => {
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 1.6;
+  color: var(--el-text-color-placeholder);
+}
+
+.ai-card :deep(.el-card__body) {
+  padding-top: 14px;
+}
+
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ai-actions .el-button {
+  margin-left: 0;
+}
+
+.candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.candidate-item {
+  padding: 10px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  text-align: left;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.candidate-item:hover {
+  color: var(--el-color-primary);
+  border-color: color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color));
+}
+
+.option-type {
+  float: right;
+  margin-left: 12px;
+  font-size: 11px;
   color: var(--el-text-color-placeholder);
 }
 

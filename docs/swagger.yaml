@@ -172,6 +172,34 @@ definitions:
     required:
     - ids
     type: object
+  dto.BlogAIDraftReq:
+    properties:
+      pageIds:
+        items:
+          type: integer
+        maxItems: 10
+        minItems: 1
+        type: array
+    required:
+    - pageIds
+    type: object
+  dto.BlogAIPolishReq:
+    properties:
+      text:
+        maxLength: 8000
+        type: string
+    required:
+    - text
+    type: object
+  dto.BlogAIWritingReq:
+    properties:
+      contentMd:
+        maxLength: 200000
+        type: string
+      title:
+        maxLength: 200
+        type: string
+    type: object
   dto.BlogPasswordReq:
     properties:
       password:
@@ -179,6 +207,36 @@ definitions:
         type: string
     required:
     - password
+    type: object
+  dto.BlogQAHistoryItem:
+    properties:
+      content:
+        maxLength: 8000
+        type: string
+      role:
+        enum:
+        - user
+        - assistant
+        type: string
+    required:
+    - content
+    - role
+    type: object
+  dto.BlogQAReq:
+    properties:
+      history:
+        items:
+          $ref: '#/definitions/dto.BlogQAHistoryItem'
+        type: array
+      question:
+        maxLength: 4000
+        type: string
+      sessionId:
+        maxLength: 64
+        type: string
+    required:
+    - question
+    - sessionId
     type: object
   dto.BlogSaveReq:
     properties:
@@ -2934,6 +2992,111 @@ paths:
       summary: 成长轨迹列表
       tags:
       - 关于我管理
+  /api/admin/blog/ai/draft-from-wiki:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 知识库页面 ID
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogAIDraftReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 从知识库生成博客初稿（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/polish:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 待润色文本
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogAIPolishReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 润色文本（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/summary:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 标题与正文
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogAIWritingReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 生成文章摘要（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/tags:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 标题与正文
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogAIWritingReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 生成文章标签（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/titles:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 正文
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogAIWritingReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 生成文章标题候选（管理端）
+      tags:
+      - 博客管理
   /api/admin/blog/articles:
     get:
       parameters:
@@ -4600,6 +4763,33 @@ paths:
           schema:
             $ref: '#/definitions/utils.Response'
       summary: 密码文章访问校验
+      tags:
+      - 博客
+  /api/blog/articles/{slug}/qa:
+    post:
+      consumes:
+      - application/json
+      description: 基于当前文章全文与相关知识页摘要回答；SSE 流式；匿名限流；密码文章需先通过访问校验
+      parameters:
+      - description: 文章 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: 问题与历史
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogQAReq'
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE stream
+          schema:
+            type: string
+      summary: 文章 AI 阅读伴侣
       tags:
       - 博客
   /api/blog/articles/{slug}/view:

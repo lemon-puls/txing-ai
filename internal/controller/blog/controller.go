@@ -1,8 +1,12 @@
 package blog
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -197,7 +201,207 @@ func ListThemesPublic(ctx *gin.Context) {
 	utils.OkWithData(ctx, data)
 }
 
+// AskCompanion 文章阅读伴侣（SSE）
+// @Summary 文章 AI 阅读伴侣
+// @Description 基于当前文章全文与相关知识页摘要回答；SSE 流式；匿名限流；密码文章需先通过访问校验
+// @Tags 博客
+// @Accept json
+// @Produce text/event-stream
+// @Param slug path string true "文章 slug"
+// @Param data body dto.BlogQAReq true "问题与历史"
+// @Success 200 {string} string "SSE stream"
+// @Router /api/blog/articles/{slug}/qa [post]
+func AskCompanion(ctx *gin.Context) {
+	if !blogsvc.QAEnabled() {
+		utils.ErrorWithMsg(ctx, "阅读伴侣暂未开放", nil)
+		return
+	}
+	var req dto.BlogQAReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+
+	svc := newService(ctx)
+	rdb := getRedis(ctx)
+	if err := svc.CheckQALimit(ctx, rdb, ctx.ClientIP()); err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), nil)
+		return
+	}
+	article, err := svc.GetPublicBySlugWithAccess(ctx, ctx.Param("slug"), ctx.GetHeader("X-Blog-Access"), rdb)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+
+	ctx.Writer.Header().Set("Content-Type", "text/event-stream")
+	ctx.Writer.Header().Set("Cache-Control", "no-cache")
+	ctx.Writer.Header().Set("Connection", "keep-alive")
+	ctx.Writer.Header().Set("Transfer-Encoding", "chunked")
+	ctx.Writer.Header().Set("X-Accel-Buffering", "no")
+
+	ctxWithCancel, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	writeFrame := func(data map[string]interface{}) error {
+		jsonData, err := json.Marshal(data)
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(ctx.Writer, "data: %s\n\n", jsonData); err != nil {
+			cancel()
+			return err
+		}
+		ctx.Writer.Flush()
+		return nil
+	}
+
+	_ = writeFrame(map[string]interface{}{"type": "start"})
+
+	callback := func(chunk *global.Chunk) error {
+		if chunk.Content != "" || chunk.ReasoningContent != "" {
+			return writeFrame(map[string]interface{}{
+				"type":             "content",
+				"content":          chunk.Content,
+				"reasoningContent": chunk.ReasoningContent,
+			})
+		}
+		if chunk.ShowMsg != "" {
+			return writeFrame(map[string]interface{}{"type": "show_msg", "showMsg": chunk.ShowMsg})
+		}
+		return nil
+	}
+
+	if _, err := svc.AskCompanion(ctxWithCancel, article, &req, ctx.ClientIP(), callback); err != nil {
+		_ = writeFrame(map[string]interface{}{"type": "error", "error": err.Error(), "end": true})
+		return
+	}
+	_ = writeFrame(map[string]interface{}{"type": "end", "end": true})
+}
+
 // --- 管理端 ---
+
+// AdminAISummary 生成摘要
+// @Summary 生成文章摘要（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogAIWritingReq true "标题与正文"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/ai/summary [post]
+func AdminAISummary(ctx *gin.Context) {
+	var req dto.BlogAIWritingReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	if strings.TrimSpace(req.ContentMD) == "" {
+		utils.ErrorWithMsg(ctx, "正文为空，无法生成摘要", nil)
+		return
+	}
+	out, err := newService(ctx).GenerateSummary(ctx, req.Title, req.ContentMD)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"summary": out})
+}
+
+// AdminAITags 生成标签
+// @Summary 生成文章标签（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogAIWritingReq true "标题与正文"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/ai/tags [post]
+func AdminAITags(ctx *gin.Context) {
+	var req dto.BlogAIWritingReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	if strings.TrimSpace(req.ContentMD) == "" {
+		utils.ErrorWithMsg(ctx, "正文为空，无法生成标签", nil)
+		return
+	}
+	tags, err := newService(ctx).GenerateTags(ctx, req.Title, req.ContentMD)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"tags": tags})
+}
+
+// AdminAITitles 生成标题候选
+// @Summary 生成文章标题候选（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogAIWritingReq true "正文"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/ai/titles [post]
+func AdminAITitles(ctx *gin.Context) {
+	var req dto.BlogAIWritingReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	if strings.TrimSpace(req.ContentMD) == "" {
+		utils.ErrorWithMsg(ctx, "正文为空，无法生成标题", nil)
+		return
+	}
+	titles, err := newService(ctx).GenerateTitles(ctx, req.ContentMD)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"titles": titles})
+}
+
+// AdminAIPolish 润色选区文本
+// @Summary 润色文本（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogAIPolishReq true "待润色文本"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/ai/polish [post]
+func AdminAIPolish(ctx *gin.Context) {
+	var req dto.BlogAIPolishReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	out, err := newService(ctx).Polish(ctx, req.Text)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"text": out})
+}
+
+// AdminAIDraftFromWiki 从知识库生成初稿
+// @Summary 从知识库生成博客初稿（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogAIDraftReq true "知识库页面 ID"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/ai/draft-from-wiki [post]
+func AdminAIDraftFromWiki(ctx *gin.Context) {
+	var req dto.BlogAIDraftReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	markdown, err := newService(ctx).DraftFromWiki(ctx, req.PageIDs)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"markdown": markdown})
+}
 
 // AdminList 管理端文章列表
 // @Summary 文章列表（管理端）

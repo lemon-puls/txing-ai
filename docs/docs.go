@@ -1062,6 +1062,171 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/blog/ai/draft-from-wiki": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "从知识库生成博客初稿（管理端）",
+                "parameters": [
+                    {
+                        "description": "知识库页面 ID",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogAIDraftReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/polish": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "润色文本（管理端）",
+                "parameters": [
+                    {
+                        "description": "待润色文本",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogAIPolishReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/summary": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "生成文章摘要（管理端）",
+                "parameters": [
+                    {
+                        "description": "标题与正文",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogAIWritingReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/tags": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "生成文章标签（管理端）",
+                "parameters": [
+                    {
+                        "description": "标题与正文",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogAIWritingReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/titles": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "生成文章标题候选（管理端）",
+                "parameters": [
+                    {
+                        "description": "正文",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogAIWritingReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/articles": {
             "get": {
                 "produces": [
@@ -3744,6 +3909,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/blog/articles/{slug}/qa": {
+            "post": {
+                "description": "基于当前文章全文与相关知识页摘要回答；SSE 流式；匿名限流；密码文章需先通过访问校验",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "博客"
+                ],
+                "summary": "文章 AI 阅读伴侣",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "文章 slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "问题与历史",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogQAReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SSE stream",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/api/blog/articles/{slug}/view": {
             "post": {
                 "description": "按 IP + 日期去重，公开文章有效",
@@ -6231,6 +6437,47 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.BlogAIDraftReq": {
+            "type": "object",
+            "required": [
+                "pageIds"
+            ],
+            "properties": {
+                "pageIds": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "minItems": 1,
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "dto.BlogAIPolishReq": {
+            "type": "object",
+            "required": [
+                "text"
+            ],
+            "properties": {
+                "text": {
+                    "type": "string",
+                    "maxLength": 8000
+                }
+            }
+        },
+        "dto.BlogAIWritingReq": {
+            "type": "object",
+            "properties": {
+                "contentMd": {
+                    "type": "string",
+                    "maxLength": 200000
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 200
+                }
+            }
+        },
         "dto.BlogPasswordReq": {
             "type": "object",
             "required": [
@@ -6240,6 +6487,49 @@ const docTemplate = `{
                 "password": {
                     "type": "string",
                     "maxLength": 128
+                }
+            }
+        },
+        "dto.BlogQAHistoryItem": {
+            "type": "object",
+            "required": [
+                "content",
+                "role"
+            ],
+            "properties": {
+                "content": {
+                    "type": "string",
+                    "maxLength": 8000
+                },
+                "role": {
+                    "type": "string",
+                    "enum": [
+                        "user",
+                        "assistant"
+                    ]
+                }
+            }
+        },
+        "dto.BlogQAReq": {
+            "type": "object",
+            "required": [
+                "question",
+                "sessionId"
+            ],
+            "properties": {
+                "history": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.BlogQAHistoryItem"
+                    }
+                },
+                "question": {
+                    "type": "string",
+                    "maxLength": 4000
+                },
+                "sessionId": {
+                    "type": "string",
+                    "maxLength": 64
                 }
             }
         },

@@ -1,0 +1,377 @@
+package blog
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/cloudwego/eino/schema"
+	"github.com/redis/go-redis/v9"
+
+	"txing-ai/internal/agent/workflow"
+	"txing-ai/internal/agent/workflow/resolver"
+	"txing-ai/internal/domain"
+	"txing-ai/internal/dto"
+	"txing-ai/internal/global"
+	"txing-ai/internal/vo"
+)
+
+// 博客 AI 能力（写作侧 + 阅读伴侣）
+// 复用 workflow.ExecuteLLM 与渠道模型解析，与 wiki/ops 保持同一套 LLM 链路。
+
+const (
+	defaultAIModel     = "deepseek-v3"
+	defaultQAMaxRunes  = 30000
+	defaultQAHistory   = 10
+	defaultRatePerIP   = 10
+	defaultDailyQuota  = 200
+	writingMaxRunes    = 12000
+	polishMaxRunes     = 8000
+	wikiDraftPageRunes = 6000
+	companionWikiRunes = 800
+	companionWikiLimit = 5
+)
+
+var ErrQARateLimited = errors.New("提问次数已达上限，请稍后再试")
+
+func blogConfig() *global.BlogConfig {
+	return global.LoadConfig().BlogConfig
+}
+
+// QAEnabled 阅读伴侣总开关（配置缺失时默认开启）
+func QAEnabled() bool {
+	cfg := blogConfig()
+	return cfg == nil || cfg.Enabled
+}
+
+func aiModelName() string {
+	if cfg := blogConfig(); cfg != nil && cfg.QAModel != "" {
+		return cfg.QAModel
+	}
+	return defaultAIModel
+}
+
+func qaMaxRunes() int {
+	if cfg := blogConfig(); cfg != nil && cfg.QAMaxContextRunes > 0 {
+		return cfg.QAMaxContextRunes
+	}
+	return defaultQAMaxRunes
+}
+
+func qaHistoryLimit() int {
+	if cfg := blogConfig(); cfg != nil && cfg.QAHistoryLimit > 0 {
+		return cfg.QAHistoryLimit
+	}
+	return defaultQAHistory
+}
+
+// runLLM 一次性 LLM 调用（写作侧）
+func (s *Service) runLLM(ctx context.Context, systemPrompt, input string, maxTokens int) (string, error) {
+	out, err := workflow.ExecuteLLM(ctx, &workflow.LLMExecConfig{
+		NodeID:        "blog-writing",
+		NodeLabel:     "博客写作助手",
+		NodeType:      "llm",
+		ModelResolver: resolver.NewChannelModelResolver(s.db),
+		ModelName:     aiModelName(),
+		SystemPrompt:  systemPrompt,
+		MaxTokens:     maxTokens,
+		Temperature:   0.3,
+		Stream:        false,
+	}, input, nil)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// GenerateSummary 生成文章摘要
+func (s *Service) GenerateSummary(ctx context.Context, title, content string) (string, error) {
+	system := `你是资深技术博客编辑。请为给定文章生成一句中文摘要，用作列表与分享卡片描述。
+要求：
+- 60-120 个汉字；
+- 概括文章解决的问题与核心结论；
+- 只输出摘要正文，不要引号、前缀或解释。`
+	input := "标题：" + title + "\n\n正文：\n" + truncateRunes(content, writingMaxRunes)
+	out, err := s.runLLM(ctx, system, input, 512)
+	if err != nil {
+		return "", err
+	}
+	out = strings.Trim(out, "\"'“”‘’ \n")
+	return truncateRunes(out, 500), nil
+}
+
+// GenerateTags 生成标签
+func (s *Service) GenerateTags(ctx context.Context, title, content string) ([]string, error) {
+	system := `根据文章内容生成 3-6 个中文技术标签。
+要求：每个标签 2-8 个字；使用英文逗号分隔；只输出标签，不要解释。`
+	input := "标题：" + title + "\n\n正文：\n" + truncateRunes(content, writingMaxRunes)
+	out, err := s.runLLM(ctx, system, input, 128)
+	if err != nil {
+		return nil, err
+	}
+	return parseTagList(out), nil
+}
+
+// GenerateTitles 生成标题候选
+func (s *Service) GenerateTitles(ctx context.Context, content string) ([]string, error) {
+	system := `根据文章内容生成 5 个中文标题候选。
+要求：每个标题 15-30 个字；风格克制、具体，不使用夸张营销词；每行一个；只输出标题，不要编号或解释。`
+	out, err := s.runLLM(ctx, system, "正文：\n"+truncateRunes(content, writingMaxRunes), 512)
+	if err != nil {
+		return nil, err
+	}
+	return parseLineList(out, 5), nil
+}
+
+// Polish 润色选区文本
+func (s *Service) Polish(ctx context.Context, text string) (string, error) {
+	system := `你是一位中文技术写作编辑。请润色用户给出的 Markdown 文本：
+- 保持原意与事实，不新增信息；
+- 保留现有 Markdown 结构；
+- 只输出润色后的文本，不要解释。`
+	return s.runLLM(ctx, system, truncateRunes(text, polishMaxRunes), 4096)
+}
+
+// DraftFromWiki 从知识库页面生成博客初稿
+func (s *Service) DraftFromWiki(ctx context.Context, pageIDs []int64) (string, error) {
+	if len(pageIDs) == 0 {
+		return "", errors.New("请选择至少一个知识库页面")
+	}
+	var pages []domain.WikiPage
+	if err := s.db.WithContext(ctx).
+		Where("id IN ? AND status = ?", pageIDs, domain.WikiPageStatusPublished).
+		Find(&pages).Error; err != nil {
+		return "", err
+	}
+	if len(pages) == 0 {
+		return "", errors.New("没有找到可用的知识库页面")
+	}
+
+	var b strings.Builder
+	for _, page := range pages {
+		b.WriteString("### " + page.Title + "\n")
+		if page.Summary != "" {
+			b.WriteString("摘要：" + page.Summary + "\n")
+		}
+		b.WriteString(truncateRunes(page.Content, wikiDraftPageRunes) + "\n\n")
+	}
+
+	system := `你是一位技术作者。请根据提供的知识库页面素材，生成一篇 Markdown 博客初稿。
+要求：
+- 以一级标题开头；
+- 给出 3-6 个二级标题组成的大纲，并为每个小节写出初稿；
+- 开头写一段导语；
+- 只使用素材中的事实，不要编造；素材不足处标注「（待补充）」；
+- 直接输出 Markdown，不要解释。`
+	return s.runLLM(ctx, system, b.String(), 8192)
+}
+
+// CheckQALimit 阅读伴侣限流（按 IP + 小时、全站日配额）
+func (s *Service) CheckQALimit(ctx context.Context, rdb *redis.Client, ip string) error {
+	if rdb == nil {
+		return nil
+	}
+	perIP := defaultRatePerIP
+	quota := defaultDailyQuota
+	if cfg := blogConfig(); cfg != nil {
+		if cfg.RateLimitPerIPPerHour > 0 {
+			perIP = cfg.RateLimitPerIPPerHour
+		}
+		if cfg.DailyQuota > 0 {
+			quota = cfg.DailyQuota
+		}
+	}
+	ipHash := hashIP(ip)
+	now := time.Now()
+
+	ipKey := fmt.Sprintf("blog:qa:ip:%s:%s", ipHash, now.Format("2006010215"))
+	ipCount, err := rdb.Incr(ctx, ipKey).Result()
+	if err != nil {
+		return nil
+	}
+	if ipCount == 1 {
+		rdb.Expire(ctx, ipKey, time.Hour)
+	}
+	if ipCount > int64(perIP) {
+		return ErrQARateLimited
+	}
+
+	quotaKey := fmt.Sprintf("blog:qa:quota:%s", now.Format("20060102"))
+	dayCount, err := rdb.Incr(ctx, quotaKey).Result()
+	if err != nil {
+		return nil
+	}
+	if dayCount == 1 {
+		rdb.Expire(ctx, quotaKey, 24*time.Hour)
+	}
+	if dayCount > int64(quota) {
+		return ErrQARateLimited
+	}
+	return nil
+}
+
+// AskCompanion 文章阅读伴侣（SSE 流式）
+func (s *Service) AskCompanion(
+	ctx context.Context,
+	article *vo.BlogArticleVO,
+	req *dto.BlogQAReq,
+	ip string,
+	callback func(chunk *global.Chunk) error,
+) (string, error) {
+	start := time.Now()
+
+	history := make([]*schema.Message, 0, len(req.History))
+	limit := qaHistoryLimit()
+	historyItems := req.History
+	if len(historyItems) > limit {
+		historyItems = historyItems[len(historyItems)-limit:]
+	}
+	for _, h := range historyItems {
+		if h.Role == "assistant" {
+			history = append(history, schema.AssistantMessage(h.Content, nil))
+		} else {
+			history = append(history, schema.UserMessage(h.Content))
+		}
+	}
+
+	contextText := s.buildCompanionContext(ctx, article)
+	system := `你是这篇文章的 AI 阅读伴侣。你的唯一事实来源是下方提供的文章正文与相关知识页摘要。
+规则：
+1. 只基于提供的上下文回答，禁止编造；
+2. 回答时尽量指出答案所在的小节标题；
+3. 上下文没有答案时，明确回答「本文未涉及」，并建议读者查看相关知识页；
+4. 与文章无关的请求礼貌拒绝，并引导回文章内容；
+5. 使用 Markdown，简洁清晰。
+
+` + contextText
+
+	answer, err := workflow.ExecuteLLM(ctx, &workflow.LLMExecConfig{
+		NodeID:           "blog-companion",
+		NodeLabel:        "博客阅读伴侣",
+		NodeType:         "llm",
+		ModelResolver:    resolver.NewChannelModelResolver(s.db),
+		ModelName:        aiModelName(),
+		SystemPrompt:     system,
+		History:          history,
+		MaxTokens:        4096,
+		Temperature:      0.3,
+		Stream:           true,
+		EmitFinalContent: true,
+	}, req.Question, callback)
+
+	status := "completed"
+	errMsg := ""
+	if err != nil {
+		status = "failed"
+		errMsg = err.Error()
+	}
+	logEntry := domain.BlogQALog{
+		SessionId:  req.SessionId,
+		ArticleId:  article.Id,
+		Question:   req.Question,
+		AnswerMd:   answer,
+		IpHash:     hashIP("blog-qa:" + ip),
+		DurationMs: time.Since(start).Milliseconds(),
+		Status:     status,
+		ErrorMsg:   errMsg,
+	}
+	if logErr := s.db.WithContext(context.Background()).Create(&logEntry).Error; logErr != nil {
+		// 日志失败不影响主流程
+		_ = logErr
+	}
+
+	return answer, err
+}
+
+// buildCompanionContext 组装文章 + 相关知识页上下文
+func (s *Service) buildCompanionContext(ctx context.Context, article *vo.BlogArticleVO) string {
+	var b strings.Builder
+	b.WriteString("## 文章标题\n" + article.Title + "\n\n")
+	if article.Summary != "" {
+		b.WriteString("## 文章摘要\n" + article.Summary + "\n\n")
+	}
+	b.WriteString("## 文章正文\n" + truncateRunes(article.ContentMD, qaMaxRunes()) + "\n")
+
+	// 文章中显式引用的 wiki 页面
+	var links []domain.BlogLink
+	if err := s.db.WithContext(ctx).
+		Where("article_id = ? AND target_type = ?", article.Id, domain.BlogLinkTargetWiki).
+		Limit(companionWikiLimit).
+		Find(&links).Error; err != nil || len(links) == 0 {
+		return b.String()
+	}
+
+	slugs := make([]string, 0, len(links))
+	for _, link := range links {
+		slugs = append(slugs, link.TargetSlug)
+	}
+	var pages []domain.WikiPage
+	if err := s.db.WithContext(ctx).
+		Where("slug IN ? AND status = ?", slugs, domain.WikiPageStatusPublished).
+		Limit(companionWikiLimit).
+		Find(&pages).Error; err != nil || len(pages) == 0 {
+		return b.String()
+	}
+
+	b.WriteString("\n## 相关知识页\n")
+	for _, page := range pages {
+		b.WriteString("### " + page.Title + "\n")
+		if page.Summary != "" {
+			b.WriteString(page.Summary + "\n")
+		}
+		if page.Content != "" {
+			b.WriteString(truncateRunes(page.Content, companionWikiRunes) + "\n")
+		}
+	}
+	return b.String()
+}
+
+func truncateRunes(s string, n int) string {
+	if n <= 0 {
+		return s
+	}
+	runes := []rune(s)
+	if len(runes) <= n {
+		return s
+	}
+	return string(runes[:n])
+}
+
+func parseTagList(raw string) []string {
+	replacer := strings.NewReplacer("，", ",", "、", ",", "\n", ",", "；", ",", ";", ",")
+	parts := strings.Split(replacer.Replace(raw), ",")
+	result := make([]string, 0, len(parts))
+	seen := make(map[string]bool)
+	for _, part := range parts {
+		tag := strings.TrimSpace(strings.Trim(part, "#\"'“”‘’ "))
+		if tag == "" || seen[tag] {
+			continue
+		}
+		seen[tag] = true
+		result = append(result, tag)
+		if len(result) >= 8 {
+			break
+		}
+	}
+	return result
+}
+
+func parseLineList(raw string, max int) []string {
+	lines := strings.Split(raw, "\n")
+	result := make([]string, 0, max)
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		line = strings.TrimLeft(line, "-*•0123456789.、)） ")
+		line = strings.Trim(line, "\"'“”‘’ ")
+		if line == "" {
+			continue
+		}
+		result = append(result, line)
+		if len(result) >= max {
+			break
+		}
+	}
+	return result
+}

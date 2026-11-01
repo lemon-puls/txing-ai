@@ -47,6 +47,22 @@ type BlogPasswordReq struct {
 	Password string `json:"password" binding:"required,max=128"`
 }
 
+// BlogAIWritingReq 写作侧 AI 请求（摘要/标签/标题）
+type BlogAIWritingReq struct {
+	Title     string `json:"title" binding:"omitempty,max=200"`
+	ContentMD string `json:"contentMd" binding:"omitempty,max=200000"`
+}
+
+// BlogAIPolishReq 选区润色请求
+type BlogAIPolishReq struct {
+	Text string `json:"text" binding:"required,max=8000"`
+}
+
+// BlogAIDraftReq 从知识库生成初稿
+type BlogAIDraftReq struct {
+	PageIDs []int64 `json:"pageIds" binding:"required,min=1,max=10"`
+}
+
 // BlogQAHistoryItem 阅读伴侣多轮历史项
 type BlogQAHistoryItem struct {
 	Role    string `json:"role" binding:"required,oneof=user assistant"`

@@ -97,6 +97,13 @@
 
     <!-- 自定义主题 CSS：用 @scope 限定在对应 data-theme 容器内；不支持的浏览器会安全忽略 -->
     <component :is="'style'" v-if="customThemeCss" v-html="customThemeCss"></component>
+
+    <AiCompanion
+      v-if="article"
+      :slug="article.slug"
+      :title="article.title"
+      :access-token="currentAccessToken"
+    />
   </div>
 </template>
 
@@ -106,6 +113,7 @@ import { useRoute } from 'vue-router'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
+import AiCompanion from '@/components/blog/AiCompanion.vue'
 
 defineOptions({ name: 'BlogDetail' })
 
@@ -123,6 +131,7 @@ const needsPassword = ref(false)
 const passwordInput = ref('')
 const passwordError = ref('')
 const submitting = ref(false)
+const currentAccessToken = ref('')
 const customThemes = ref([])
 const theme = ref('minimal')
 
@@ -171,9 +180,11 @@ async function load() {
   needsPassword.value = false
   try {
     const accessToken = sessionStorage.getItem(accessStorageKey.value) || ''
+    currentAccessToken.value = accessToken
     const res = await blogApi.get(route.params.slug, accessToken)
     if (res.code === CODE_PASSWORD_REQUIRED) {
       sessionStorage.removeItem(accessStorageKey.value)
+      currentAccessToken.value = ''
       needsPassword.value = true
       document.title = '需要密码 - 博客'
       return
