@@ -4984,6 +4984,28 @@ paths:
       summary: 记录文章阅读
       tags:
       - 博客
+  /api/blog/ask:
+    post:
+      consumes:
+      - application/json
+      description: 在全站已发布公开文章与知识库页面中检索并回答；SSE 流式；匿名限流
+      parameters:
+      - description: 问题与历史
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogQAReq'
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE stream
+          schema:
+            type: string
+      summary: 博客与知识库联合问答（公开）
+      tags:
+      - 博客
   /api/blog/rss.xml:
     get:
       produces:

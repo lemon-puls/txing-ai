@@ -14,6 +14,7 @@ func Register(router gin.IRouter) {
 	router.POST("/blog/articles/:slug/access", AccessPassword)
 	router.POST("/blog/articles/:slug/view", RecordView)
 	router.POST("/blog/articles/:slug/qa", AskCompanion)
+	router.POST("/blog/ask", AskBlog)
 	router.GET("/blog/tags", ListTags)
 	router.GET("/blog/series", ListSeries)
 	router.GET("/blog/archive", ListArchive)

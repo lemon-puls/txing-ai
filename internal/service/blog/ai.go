@@ -15,6 +15,8 @@ import (
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
 	"txing-ai/internal/global"
+	blogtool "txing-ai/internal/tool/blog"
+	wikitool "txing-ai/internal/tool/wiki"
 	"txing-ai/internal/vo"
 )
 
@@ -293,6 +295,90 @@ func (s *Service) AskCompanion(
 		_ = logErr
 	}
 
+	return answer, err
+}
+
+// AskBlog 博客 + 知识库联合问答（全站 agentic retrieval，SSE 流式）
+func (s *Service) AskBlog(
+	ctx context.Context,
+	req *dto.BlogQAReq,
+	ip string,
+	callback func(chunk *global.Chunk) error,
+) (string, error) {
+	start := time.Now()
+
+	history := make([]*schema.Message, 0, len(req.History))
+	limit := qaHistoryLimit()
+	items := req.History
+	if len(items) > limit {
+		items = items[len(items)-limit:]
+	}
+	for _, h := range items {
+		if h.Role == "assistant" {
+			history = append(history, schema.AssistantMessage(h.Content, nil))
+		} else {
+			history = append(history, schema.UserMessage(h.Content))
+		}
+	}
+
+	tools := append(
+		blogtool.ProvideQATools(blogtool.QAToolDeps{DB: s.db}),
+		wikitool.ProvideQATools(wikitool.QAToolDeps{DB: s.db})...,
+	)
+	toolNames := []string{
+		blogtool.SearchArticlesToolName,
+		blogtool.ReadArticleToolName,
+		wikitool.SearchPagesToolName,
+		wikitool.ReadPageToolName,
+	}
+
+	system := `你是"博客 + 个人知识库"的 AI 助手，帮助读者在已发布的博客文章与知识库页面中查找答案。
+
+规则：
+1. 先使用检索工具（blog_search_articles / wiki_search_pages）定位内容，再用读取工具核实原文；
+2. 只基于工具返回的内容回答，禁止编造；没有找到时明确说明「博客与知识库暂未覆盖」；
+3. 引用来源时使用：
+   - 博客文章：[[post:slug|文章标题]]
+   - 知识库页面：[[wiki:slug|页面标题]]
+4. 回答使用中文 Markdown，简洁清晰，可先给结论再列依据；
+5. 与博客/知识库无关的请求礼貌拒绝。`
+
+	answer, err := workflow.ExecuteLLM(ctx, &workflow.LLMExecConfig{
+		NodeID:           "blog-global-qa",
+		NodeLabel:        "博客知识库问答",
+		NodeType:         "agent",
+		ModelResolver:    resolver.NewChannelModelResolver(s.db),
+		ModelName:        aiModelName(),
+		SystemPrompt:     system,
+		History:          history,
+		AllTools:         tools,
+		ToolNames:        toolNames,
+		MaxToolRounds:    6,
+		MaxTokens:        4096,
+		Temperature:      0.3,
+		Stream:           true,
+		EmitFinalContent: true,
+	}, req.Question, callback)
+
+	status := "completed"
+	errMsg := ""
+	if err != nil {
+		status = "failed"
+		errMsg = err.Error()
+	}
+	logEntry := domain.BlogQALog{
+		SessionId:  req.SessionId,
+		ArticleId:  0,
+		Question:   req.Question,
+		AnswerMd:   answer,
+		IpHash:     hashIP("blog-ask:" + ip),
+		DurationMs: time.Since(start).Milliseconds(),
+		Status:     status,
+		ErrorMsg:   errMsg,
+	}
+	if logErr := s.db.WithContext(context.Background()).Create(&logEntry).Error; logErr != nil {
+		_ = logErr
+	}
 	return answer, err
 }
 

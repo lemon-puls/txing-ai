@@ -1,0 +1,248 @@
+// Package blog 博客 AI 问答的 agent 工具集（按请求构造，非全局单例）。
+//
+// 工具：
+//   - blog_search_articles：公开已发布文章的全文检索（FULLTEXT，索引缺失时降级 LIKE）
+//   - blog_read_article：按 slug 读取文章正文（带输出预算）
+//
+// 与 internal/tool/wiki 的 QA 工具组合，支撑「博客 + 个人知识库」联合问答。
+package blog
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/cloudwego/eino/components/tool"
+	toolutils "github.com/cloudwego/eino/components/tool/utils"
+	"gorm.io/gorm"
+
+	"txing-ai/internal/domain"
+	mytool "txing-ai/internal/tool"
+)
+
+const (
+	SearchArticlesToolName = "blog_search_articles"
+	ReadArticleToolName    = "blog_read_article"
+)
+
+const (
+	searchLimit      = 8
+	snippetRunes     = 160
+	readMaxRunes     = 8000
+	relatedWikiLimit = 5
+)
+
+// QAToolDeps QA 工具依赖（按请求构造）
+type QAToolDeps struct {
+	DB *gorm.DB
+}
+
+// ProvideQATools 构建博客问答只读工具集
+func ProvideQATools(deps QAToolDeps) []tool.BaseTool {
+	search, err := toolutils.InferTool(
+		SearchArticlesToolName,
+		"Full-text search over published public blog articles (title, summary, content). "+
+			"Returns matched articles as [[post:slug|title]] lines with summaries and snippets. "+
+			"Use it to locate candidate articles before reading. If no hits, try different keywords "+
+			"once, then honestly say the blog does not cover the topic.",
+		deps.searchArticles)
+	if err != nil {
+		panic(err)
+	}
+
+	read, err := toolutils.InferTool(
+		ReadArticleToolName,
+		"Read one published public blog article by its slug. Returns the full markdown content "+
+			"(may be truncated by an output budget) plus related wiki page slugs. Use it to verify "+
+			"facts before answering; search results are routing hints, not evidence.",
+		deps.readArticle)
+	if err != nil {
+		panic(err)
+	}
+
+	return mytool.WrapSafeTools([]tool.BaseTool{search, read})
+}
+
+type searchParams struct {
+	Query string `json:"query" binding:"required"`
+}
+
+type searchItem struct {
+	Slug        string     `json:"slug"`
+	Title       string     `json:"title"`
+	Summary     string     `json:"summary,omitempty"`
+	Snippet     string     `json:"snippet,omitempty"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+}
+
+type searchResult struct {
+	Items []searchItem `json:"items"`
+	Note  string       `json:"note,omitempty"`
+}
+
+func (d *QAToolDeps) searchArticles(ctx context.Context, p *searchParams) (searchResult, error) {
+	query := strings.TrimSpace(p.Query)
+	if query == "" {
+		return searchResult{Note: "empty query"}, nil
+	}
+
+	var articles []domain.BlogArticle
+	db := d.DB.WithContext(ctx).Model(&domain.BlogArticle{}).
+		Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
+
+	err := db.Where("MATCH(title, summary, content_md) AGAINST(? IN NATURAL LANGUAGE MODE)", query).
+		Order("published_at DESC, id DESC").Limit(searchLimit).Find(&articles).Error
+	if err != nil {
+		// FULLTEXT 索引缺失时降级 LIKE
+		like := "%" + escapeLike(query) + "%"
+		articles = nil
+		err = d.DB.WithContext(ctx).Model(&domain.BlogArticle{}).
+			Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+			Where("(title LIKE ? OR summary LIKE ? OR content_md LIKE ?)", like, like, like).
+			Order("published_at DESC, id DESC").Limit(searchLimit).Find(&articles).Error
+	}
+	if err != nil {
+		return searchResult{}, err
+	}
+
+	items := make([]searchItem, 0, len(articles))
+	for _, a := range articles {
+		items = append(items, searchItem{
+			Slug:        a.Slug,
+			Title:       a.Title,
+			Summary:     a.Summary,
+			Snippet:     makeSnippet(a.ContentMD, query),
+			PublishedAt: a.PublishedAt,
+		})
+	}
+	res := searchResult{Items: items}
+	if len(items) == 0 {
+		res.Note = "no matching articles; try different keywords or tell the user the blog does not cover it"
+	}
+	return res, nil
+}
+
+type readParams struct {
+	Slug string `json:"slug" binding:"required"`
+}
+
+type readResult struct {
+	Slug          string     `json:"slug"`
+	Title         string     `json:"title"`
+	Summary       string     `json:"summary,omitempty"`
+	PublishedAt   *time.Time `json:"publishedAt,omitempty"`
+	Content       string     `json:"content"`
+	Truncated     bool       `json:"truncated,omitempty"`
+	RelatedWiki   []string   `json:"relatedWiki,omitempty"`
+	RelatedSeries string     `json:"relatedSeries,omitempty"`
+}
+
+func (d *QAToolDeps) readArticle(ctx context.Context, p *readParams) (readResult, error) {
+	var article domain.BlogArticle
+	err := d.DB.WithContext(ctx).
+		Where("slug = ? AND status = ? AND visibility = ?", p.Slug,
+			domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		First(&article).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return readResult{}, fmt.Errorf("no published public blog article with slug %q", p.Slug)
+		}
+		return readResult{}, err
+	}
+
+	content := article.ContentMD
+	truncated := false
+	if utf8.RuneCountInString(content) > readMaxRunes {
+		content = string([]rune(content)[:readMaxRunes])
+		truncated = true
+	}
+
+	res := readResult{
+		Slug:        article.Slug,
+		Title:       article.Title,
+		Summary:     article.Summary,
+		PublishedAt: article.PublishedAt,
+		Content:     content,
+		Truncated:   truncated,
+	}
+
+	// 文章里显式引用的知识页，方便模型继续用 wiki_read_page 核实
+	var links []domain.BlogLink
+	if err := d.DB.WithContext(ctx).
+		Where("article_id = ? AND target_type = ?", article.Id, domain.BlogLinkTargetWiki).
+		Limit(relatedWikiLimit).
+		Find(&links).Error; err == nil {
+		for _, link := range links {
+			res.RelatedWiki = append(res.RelatedWiki, link.TargetSlug)
+		}
+	}
+	if article.SeriesId > 0 {
+		var series domain.BlogSeries
+		if err := d.DB.WithContext(ctx).First(&series, article.SeriesId).Error; err == nil {
+			res.RelatedSeries = series.Title
+		}
+	}
+	return res, nil
+}
+
+func makeSnippet(content, query string) string {
+	text := strings.Join(strings.Fields(content), " ")
+	runes := []rune(text)
+	if len(runes) <= snippetRunes {
+		return text
+	}
+	lower := []rune(strings.ToLower(text))
+	q := []rune(strings.ToLower(strings.TrimSpace(query)))
+	idx := indexRunes(lower, q)
+	start := 0
+	if idx > 20 {
+		start = idx - 20
+	}
+	if start+42 > len(runes) {
+		start = len(runes) - 42
+	}
+	if start < 0 {
+		start = 0
+	}
+	end := start + snippetRunes
+	if end > len(runes) {
+		end = len(runes)
+	}
+	prefix := ""
+	if start > 0 {
+		prefix = "…"
+	}
+	suffix := ""
+	if end < len(runes) {
+		suffix = "…"
+	}
+	return prefix + string(runes[start:end]) + suffix
+}
+
+func indexRunes(haystack, needle []rune) int {
+	if len(needle) == 0 || len(haystack) < len(needle) {
+		return -1
+	}
+	for i := 0; i+len(needle) <= len(haystack); i++ {
+		match := true
+		for j := range needle {
+			if haystack[i+j] != needle[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return i
+		}
+	}
+	return -1
+}
+
+func escapeLike(s string) string {
+	s = strings.ReplaceAll(s, "\\", "\\\\")
+	s = strings.ReplaceAll(s, "%", "\\%")
+	s = strings.ReplaceAll(s, "_", "\\_")
+	return s
+}

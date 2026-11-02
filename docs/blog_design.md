@@ -45,7 +45,7 @@
 | D1 | 作者模型 | 单作者（admin），表结构预留 `author_id` 与 `visibility` |
 | D2 | 内容形态 | 长文为主 + 系列 + 标签 + `[[双链]]`，时间归档 |
 | D3 | 可见性 | 公开匿名可读；单篇 private / password；SEO 不阻塞首版 |
-| D4 | AI 定位 | 核心卖点：写作侧 + 阅读伴侣首版必做；跨库问答第二阶段 |
+| D4 | AI 定位 | 核心卖点：写作侧 + 阅读伴侣 + 博客/知识库联合问答（均已实现） |
 | D5 | 样式系统 | 文章级主题：内置 4 套 + 掘金社区主题 31 套（`juejin-markdown-themes`）+ 自定义 CSS；代码高亮主题独立可选（highlight.js 全量样式）；每篇可设默认，读者可临时切换正文主题 |
 | D6 | 写作形态 | 后台 bytemd CMS + Markdown 导入/导出 |
 | D7 | 视觉基调 | 产品感外壳（Linear/Vercel 式）+ 编辑式阅读（Medium/Quartz 式） |
@@ -383,10 +383,13 @@ ALTER TABLE blog_articles
 - 产出必须人改；不自动发布，不自动汇回 wiki。
 - 提示词要求注明素材来源页，便于作者核对。
 
-### 9.4 第二阶段（不在首版）
+### 9.4 全站问答（已实现）
 
-- 跨文章/全站问答：复用 wiki 的 `wiki_search_pages` 思路，为博客实现 `blog_search_articles` + `blog_read_article` 工具。
-- 语义检索：仅在引入向量库后评估，不预设。
+- `POST /api/blog/ask`：博客 + 个人知识库联合问答，SSE 流式，匿名限流并记录问答日志。
+- agentic 工具：新增 `blog_search_articles` / `blog_read_article`，与 wiki 的 `wiki_search_pages` / `wiki_read_page` 组合；博客检索优先 FULLTEXT，索引缺失时降级 LIKE，仅覆盖已发布公开内容。
+- 引用语法：文章用 `[[post:slug|标题]]`，知识页用 `[[wiki:slug|标题]]`。
+- 前端入口：博客列表页右下角「问博客」面板；文章页仍使用单文阅读伴侣。
+- 语义检索（向量库）仍不在当前范围。
 
 ---
 

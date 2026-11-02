@@ -323,6 +323,89 @@ func AskCompanion(ctx *gin.Context) {
 	_ = writeFrame(map[string]interface{}{"type": "end", "end": true})
 }
 
+// AskBlog 博客 + 知识库联合问答（SSE）
+// @Summary 博客与知识库联合问答（公开）
+// @Description 在全站已发布公开文章与知识库页面中检索并回答；SSE 流式；匿名限流
+// @Tags 博客
+// @Accept json
+// @Produce text/event-stream
+// @Param data body dto.BlogQAReq true "问题与历史"
+// @Success 200 {string} string "SSE stream"
+// @Router /api/blog/ask [post]
+func AskBlog(ctx *gin.Context) {
+	if !blogsvc.QAEnabled() {
+		utils.ErrorWithMsg(ctx, "AI 问答暂未开放", nil)
+		return
+	}
+	var req dto.BlogQAReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	svc := newService(ctx)
+	rdb := getRedis(ctx)
+	if err := svc.CheckQALimit(ctx, rdb, ctx.ClientIP()); err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), nil)
+		return
+	}
+
+	ctx.Writer.Header().Set("Content-Type", "text/event-stream")
+	ctx.Writer.Header().Set("Cache-Control", "no-cache")
+	ctx.Writer.Header().Set("Connection", "keep-alive")
+	ctx.Writer.Header().Set("Transfer-Encoding", "chunked")
+	ctx.Writer.Header().Set("X-Accel-Buffering", "no")
+
+	ctxWithCancel, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	writeFrame := func(data map[string]interface{}) error {
+		jsonData, err := json.Marshal(data)
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(ctx.Writer, "data: %s\n\n", jsonData); err != nil {
+			cancel()
+			return err
+		}
+		ctx.Writer.Flush()
+		return nil
+	}
+
+	_ = writeFrame(map[string]interface{}{"type": "start"})
+
+	callback := func(chunk *global.Chunk) error {
+		if chunk.ToolCallId != "" {
+			if chunk.ToolStatus == "running" {
+				return writeFrame(map[string]interface{}{
+					"type": "tool_call", "toolCallId": chunk.ToolCallId,
+					"toolName": chunk.ToolName, "toolParams": chunk.ToolParams,
+					"status": "running", "showMsg": chunk.ShowMsg,
+				})
+			}
+			return writeFrame(map[string]interface{}{
+				"type": "tool_result", "toolCallId": chunk.ToolCallId,
+				"toolName": chunk.ToolName, "toolResult": chunk.ToolResult,
+				"status": chunk.ToolStatus, "showMsg": chunk.ShowMsg,
+			})
+		}
+		if chunk.Content != "" || chunk.ReasoningContent != "" {
+			return writeFrame(map[string]interface{}{
+				"type": "content", "content": chunk.Content, "reasoningContent": chunk.ReasoningContent,
+			})
+		}
+		if chunk.ShowMsg != "" {
+			return writeFrame(map[string]interface{}{"type": "show_msg", "showMsg": chunk.ShowMsg})
+		}
+		return nil
+	}
+
+	if _, err := svc.AskBlog(ctxWithCancel, &req, ctx.ClientIP(), callback); err != nil {
+		_ = writeFrame(map[string]interface{}{"type": "error", "error": err.Error(), "end": true})
+		return
+	}
+	_ = writeFrame(map[string]interface{}{"type": "end", "end": true})
+}
+
 // --- 管理端 ---
 
 // AdminAISummary 生成摘要

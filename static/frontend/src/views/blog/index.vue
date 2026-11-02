@@ -106,6 +106,8 @@
         </aside>
       </div>
     </div>
+
+    <AiCompanion mode="global" />
   </div>
 </template>
 
@@ -116,6 +118,7 @@ import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { formatViews } from '@/utils/blogFormat'
+import AiCompanion from '@/components/blog/AiCompanion.vue'
 
 defineOptions({ name: 'BlogList' })
 

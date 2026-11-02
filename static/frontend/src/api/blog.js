@@ -16,21 +16,21 @@ const call = async (path, method, { query, body, headers } = {}) => {
 }
 
 /**
- * 阅读伴侣 SSE 请求（公开接口，可选密码访问令牌）
+ * 通用博客 SSE 请求（公开接口）
  * 返回 AbortController；调用方可通过 signal 中止。
  */
-export async function askCompanion(slug, payload, { accessToken, onMessage, onError, onComplete } = {}) {
+async function postSSE(path, payload, { headers, onMessage, onError, onComplete } = {}) {
   const controller = new AbortController()
-  const headers = {
+  const allHeaders = {
     'Content-Type': 'application/json',
-    Accept: 'text/event-stream'
+    Accept: 'text/event-stream',
+    ...(headers || {})
   }
-  if (accessToken) headers['X-Blog-Access'] = accessToken
 
   try {
-    const response = await fetch(`/api/blog/articles/${encodeURIComponent(slug)}/qa`, {
+    const response = await fetch(path, {
       method: 'POST',
-      headers,
+      headers: allHeaders,
       body: JSON.stringify(payload),
       signal: controller.signal
     })
@@ -72,6 +72,21 @@ export async function askCompanion(slug, payload, { accessToken, onMessage, onEr
     if (e?.name !== 'AbortError') onError?.(e)
   }
   return controller
+}
+
+/** 单篇文章阅读伴侣 */
+export function askCompanion(slug, payload, { accessToken, onMessage, onError, onComplete } = {}) {
+  return postSSE(`/api/blog/articles/${encodeURIComponent(slug)}/qa`, payload, {
+    headers: accessToken ? { 'X-Blog-Access': accessToken } : {},
+    onMessage,
+    onError,
+    onComplete
+  })
+}
+
+/** 博客 + 知识库联合问答 */
+export function askBlog(payload, options = {}) {
+  return postSSE('/api/blog/ask', payload, options)
 }
 
 export default {

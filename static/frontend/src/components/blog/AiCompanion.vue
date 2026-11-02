@@ -1,9 +1,9 @@
 <template>
   <div class="companion">
-    <el-tooltip content="AI 阅读伴侣" placement="left">
+    <el-tooltip :content="isGlobal ? '问博客 / 知识库' : 'AI 阅读伴侣'" placement="left">
       <button type="button" class="companion-trigger" @click="open = true">
         <el-icon class="trigger-icon"><MagicStick /></el-icon>
-        <span class="trigger-label">AI</span>
+        <span class="trigger-label">{{ isGlobal ? '问博客' : 'AI' }}</span>
       </button>
     </el-tooltip>
 
@@ -20,8 +20,8 @@
           <div class="panel-title">
             <span class="ai-dot"></span>
             <div>
-              <strong>AI 阅读伴侣</strong>
-              <p>{{ title }}</p>
+              <strong>{{ isGlobal ? 'AI 知识库助手' : 'AI 阅读伴侣' }}</strong>
+              <p>{{ isGlobal ? '博客 + 个人知识库' : title }}</p>
             </div>
           </div>
           <el-button text circle @click="open = false">✕</el-button>
@@ -29,8 +29,8 @@
 
         <div ref="bodyRef" class="panel-body">
           <div class="welcome">
-            <p>我是这篇文章的 AI 阅读伴侣。</p>
-            <p>可以基于本文内容回答问题，例如：</p>
+            <p>{{ isGlobal ? '我可以在已发布的博客文章与个人知识库中查找答案。' : '我是这篇文章的 AI 阅读伴侣。' }}</p>
+            <p>{{ isGlobal ? '试试这些问题：' : '可以基于本文内容回答问题，例如：' }}</p>
             <div class="suggestions">
               <button v-for="s in suggestions" :key="s" type="button" @click="useSuggestion(s)">{{ s }}</button>
             </div>
@@ -61,7 +61,7 @@
             @keydown.enter.exact.prevent="send"
           />
           <div class="footer-actions">
-            <span class="hint">回答仅基于本文内容</span>
+            <span class="hint">{{ toolStatus || (isGlobal ? '回答基于博客与知识库' : '回答仅基于本文内容') }}</span>
             <el-button v-if="streaming" round size="small" @click="stop">停止</el-button>
             <el-button v-else type="primary" round size="small" :disabled="!input.trim()" @click="send">发送</el-button>
           </div>
@@ -72,16 +72,21 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { MagicStick } from '@element-plus/icons-vue'
-import { askCompanion } from '@/api/blog'
+import { askCompanion, askBlog } from '@/api/blog'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 
 const props = defineProps({
-  slug: { type: String, required: true },
+  // article 模式必填；global 模式（博客 + 知识库问答）留空
+  slug: { type: String, default: '' },
   title: { type: String, default: '' },
-  accessToken: { type: String, default: '' }
+  accessToken: { type: String, default: '' },
+  // article：单篇文章阅读伴侣；global：全站 + 知识库联合问答
+  mode: { type: String, default: 'article' }
 })
+
+const isGlobal = computed(() => props.mode === 'global')
 
 const open = ref(false)
 const input = ref('')
@@ -91,9 +96,14 @@ const errorText = ref('')
 const bodyRef = ref(null)
 const sessionId = ref('')
 const drawerSize = ref('420px')
+const toolStatus = ref('')
 let controller = null
 
-const suggestions = ['用三句话总结本文', '这篇文章的核心结论是什么？', '文中有哪些关键概念？']
+const suggestions = computed(() =>
+  isGlobal.value
+    ? ['博客里有哪些关于 Docker 的文章？', '总结一下博客的核心主题', '知识库里有哪些内容？']
+    : ['用三句话总结本文', '这篇文章的核心结论是什么？', '文中有哪些关键概念？']
+)
 
 function initSession() {
   try {
@@ -134,37 +144,48 @@ async function send() {
   streaming.value = true
   scrollToBottom()
 
-  controller = await askCompanion(
-    props.slug,
-    { sessionId: sessionId.value, question, history },
-    {
-      accessToken: props.accessToken,
-      onMessage: (frame) => {
-        if (frame.type === 'content') {
-          assistant.content += frame.content || ''
-          scrollToBottom()
-        } else if (frame.type === 'error') {
-          errorText.value = frame.error || '回答失败'
-        }
-      },
-      onError: (e) => {
-        errorText.value = e?.message || '网络异常，请稍后重试'
-      },
-      onComplete: () => {
-        assistant.pending = false
-        streaming.value = false
-        controller = null
-        if (!assistant.content) assistant.content = '抱歉，本次没有生成回答，请重试。'
-        scrollToBottom()
+  const payload = { sessionId: sessionId.value, question, history }
+  const handlers = {
+    onMessage: (frame) => {
+      if (frame.type === 'tool_call' && frame.status === 'running') {
+        toolStatus.value = '正在检索博客与知识库…'
+        return
       }
+      if (frame.type === 'tool_result') {
+        toolStatus.value = ''
+        return
+      }
+      if (frame.type === 'content') {
+        toolStatus.value = ''
+        assistant.content += frame.content || ''
+        scrollToBottom()
+      } else if (frame.type === 'error') {
+        errorText.value = frame.error || '回答失败'
+      }
+    },
+    onError: (e) => {
+      errorText.value = e?.message || '网络异常，请稍后重试'
+    },
+    onComplete: () => {
+      assistant.pending = false
+      streaming.value = false
+      toolStatus.value = ''
+      controller = null
+      if (!assistant.content) assistant.content = '抱歉，本次没有生成回答，请重试。'
+      scrollToBottom()
     }
-  )
+  }
+
+  controller = isGlobal.value
+    ? await askBlog(payload, handlers)
+    : await askCompanion(props.slug, payload, { ...handlers, accessToken: props.accessToken })
 }
 
 function stop() {
   controller?.abort()
   controller = null
   streaming.value = false
+  toolStatus.value = ''
   const last = messages.value[messages.value.length - 1]
   if (last?.pending) {
     last.pending = false

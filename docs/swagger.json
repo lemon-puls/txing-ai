@@ -4139,6 +4139,40 @@
                 }
             }
         },
+        "/api/blog/ask": {
+            "post": {
+                "description": "在全站已发布公开文章与知识库页面中检索并回答；SSE 流式；匿名限流",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "博客"
+                ],
+                "summary": "博客与知识库联合问答（公开）",
+                "parameters": [
+                    {
+                        "description": "问题与历史",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogQAReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "SSE stream",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/api/blog/rss.xml": {
             "get": {
                 "produces": [
