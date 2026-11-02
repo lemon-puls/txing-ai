@@ -177,7 +177,7 @@
 
     pre {
       margin: 0;
-      padding: 1.1em 1.2em;
+      padding: 0;
       overflow-x: auto;
       background: transparent;
     }
@@ -188,28 +188,11 @@
   // Lower specificity via :where so the selected highlight theme's .hljs rules win
   :where(.blog-code-block) code {
     display: block;
-    padding: 0;
+    padding: 1.1em 1.2em;
     background: transparent;
     color: var(--blog-code-text);
     font-size: 0.88em;
     line-height: 1.7;
-  }
-
-  .blog-code-lang {
-    position: absolute;
-    top: 7px;
-    right: 62px;
-    z-index: 1;
-    padding: 1px 7px;
-    border-radius: 6px;
-    font-family: var(--blog-font-code);
-    font-size: 10.5px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--blog-muted);
-    background: var(--blog-code-bg);
-    opacity: 0.85;
-    pointer-events: none;
   }
 
   .blog-copy-btn {
@@ -393,6 +376,57 @@
   color: rgba(127, 127, 127, 0.85);
   text-transform: none;
   letter-spacing: 0.02em;
+}
+
+// --- 代码块标题栏（文章页与编辑器预览共用） ---
+.blog-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.18);
+  white-space: normal;
+}
+
+.blog-code-toggle {
+  display: inline-block;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 1;
+  color: rgba(127, 127, 127, 0.65);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.2s ease;
+}
+
+.blog-code-header .blog-code-lang {
+  position: static;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(127, 127, 127, 0.85);
+}
+
+pre.is-collapsed > code {
+  display: none !important;
+}
+
+pre.is-collapsed .blog-code-toggle {
+  transform: rotate(-90deg);
+}
+
+// 标题栏内的复制按钮改为流式布局
+.blog-code-header .blog-copy-btn {
+  position: static;
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 11px;
+  opacity: 0.85;
 }
 
 // --- 代码行号（文章页与编辑器预览共用） ---

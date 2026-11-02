@@ -503,20 +503,38 @@ const previewHighlightPlugin = () => ({
 })
 
 // 给预览代码块补语言标签，与前台文章页的 .blog-code-lang 保持一致
-const previewCodeLabelPlugin = () => ({
+// 代码块标题栏：左侧折叠三角 + 右侧语言标签（与文章页渲染器结构一致）
+const previewCodeHeaderPlugin = () => ({
   viewerEffect: ({ markdownBody }) => {
     markdownBody.querySelectorAll('pre').forEach((pre) => {
-      if (pre.querySelector('.bytemd-code-lang')) return
       const code = pre.querySelector('code')
       if (!code) return
-      const langClass = [...code.classList].find((c) => c.startsWith('language-'))
-      if (!langClass) return
-      const lang = langClass.replace('language-', '')
-      if (!lang || lang === 'mermaid') return
-      const label = document.createElement('span')
-      label.className = 'bytemd-code-lang'
-      label.textContent = lang
-      pre.appendChild(label)
+      if (!pre.querySelector('.blog-code-header')) {
+        const langClass = [...code.classList].find((c) => c.startsWith('language-'))
+        const lang = langClass ? langClass.replace('language-', '') : ''
+        if (lang === 'mermaid') return
+        const header = document.createElement('span')
+        header.className = 'blog-code-header'
+        header.innerHTML =
+          '<span class="blog-code-toggle" role="button" tabindex="0" aria-label="折叠代码">▾</span>' +
+          (lang ? `<span class="blog-code-lang">${lang}</span>` : '')
+        pre.insertBefore(header, code)
+      }
+      const toggle = pre.querySelector('.blog-code-toggle')
+      if (toggle && toggle.dataset.bound !== '1') {
+        toggle.dataset.bound = '1'
+        const toggleFn = (e) => {
+          e?.stopPropagation?.()
+          pre.classList.toggle('is-collapsed')
+        }
+        toggle.addEventListener('click', toggleFn)
+        toggle.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            toggleFn(e)
+          }
+        })
+      }
     })
   }
 })
@@ -527,7 +545,7 @@ const plugins = [
   mermaidPreview(),
   previewThemePlugin(),
   previewHighlightPlugin(),
-  previewCodeLabelPlugin(),
+  previewCodeHeaderPlugin(),
   ...(props.aiRewriteHandler ? [aiRewritePlugin()] : [])
 ]
 
@@ -953,25 +971,9 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
   background: rgba(34, 197, 94, 0.18);
 }
 
-/* 预览代码块的语言标签（与文章页 .blog-code-lang 对齐） */
+/* 预览代码块标题栏 */
 .bytemd-preview pre {
   position: relative;
-}
-
-.bytemd-code-lang {
-  position: absolute;
-  top: 6px;
-  right: 10px;
-  z-index: 1;
-  padding: 1px 7px;
-  border-radius: 6px;
-  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
-  font-size: 10.5px;
-  line-height: 1.6;
-  letter-spacing: 0.02em;
-  color: rgba(127, 127, 127, 0.85);
-  background: transparent;
-  pointer-events: none;
 }
 
 /* 悬停某个改动块时出现的单独接受/拒绝小窗（JS 创建，无 scoped 属性） */

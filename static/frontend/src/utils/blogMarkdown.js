@@ -45,7 +45,8 @@ const renderer = {
       highlighted = hljs.highlightAuto(text).value
     }
     const label = language ? `<span class="blog-code-lang">${escapeHtml(language)}</span>` : ''
-    return `<div class="blog-code-block">${label}<pre><code class="hljs${language ? ` language-${escapeHtml(language)}` : ''}">${highlighted}</code></pre></div>`
+    // 代码块标题栏：左侧折叠三角 + 右侧语言标签（与掘金主题结构一致）
+    return `<div class="blog-code-block"><pre><span class="blog-code-header"><span class="blog-code-toggle" role="button" tabindex="0" aria-label="折叠代码">▾</span>${label}</span><code class="hljs${language ? ` language-${escapeHtml(language)}` : ''}">${highlighted}</code></pre></div>`
   },
   heading({ tokens, depth }) {
     const text = this.parser.parseInline(tokens)
@@ -224,7 +225,28 @@ function addCopyButtons(root) {
         setTimeout(() => { button.textContent = '复制' }, 1500)
       }
     })
-    block.appendChild(button)
+    // 优先放进标题栏，避免遮住语言标签
+    const header = block.querySelector('.blog-code-header')
+    ;(header || block).appendChild(button)
+  })
+}
+
+// 绑定代码块折叠/展开
+function bindCodeToggles(root) {
+  root.querySelectorAll('.blog-code-toggle').forEach((toggle) => {
+    if (toggle.dataset.bound === '1') return
+    toggle.dataset.bound = '1'
+    const toggleFn = (e) => {
+      e?.stopPropagation?.()
+      toggle.closest('pre')?.classList.toggle('is-collapsed')
+    }
+    toggle.addEventListener('click', toggleFn)
+    toggle.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        toggleFn(e)
+      }
+    })
   })
 }
 
@@ -233,5 +255,6 @@ export async function enhanceBlogMarkdown(root) {
   if (!root) return
   root.querySelectorAll('.blog-code-block code').forEach(addCodeLineNumbers)
   addCopyButtons(root)
+  bindCodeToggles(root)
   await renderMermaidBlocks(root)
 }
