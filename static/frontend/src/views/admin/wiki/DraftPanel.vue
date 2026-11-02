@@ -105,7 +105,7 @@
 </template>
 
 <script setup name="WikiDraftPanel">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Select, Refresh, Search } from '@element-plus/icons-vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
@@ -115,6 +115,10 @@ import PageEditDialog from './PageEditDialog.vue'
 // 页面类型的展示文案与标签配色（草稿/已发布两面板共用同一约定）
 const TYPE_LABELS = { summary: '概览', entity: '实体', concept: '概念' }
 const TYPE_TAGS = { summary: 'warning', entity: 'success', concept: 'primary' }
+
+const props = defineProps({
+  kbId: { type: Number, default: null }
+})
 
 const list = ref([])
 const total = ref(0)
@@ -139,7 +143,7 @@ const renderRow = (row) => {
 const fetchList = async () => {
   loading.value = true
   try {
-    const response = await wikiApi.listDrafts(page.value, pageSize, keyword.value.trim(), pageType.value)
+    const response = await wikiApi.listDrafts(page.value, pageSize, keyword.value.trim(), pageType.value, props.kbId)
     if (response.code === 0) {
       list.value = response.data.list || []
       total.value = response.data.total || 0
@@ -176,7 +180,7 @@ const confirmOne = async (row) => {
     return
   }
   try {
-    const response = await wikiApi.confirmDraft(row.id)
+    const response = await wikiApi.confirmDraft(row.id, props.kbId)
     if (response.code === 0) {
       ElMessage.success('已发布')
       fetchList()
@@ -196,7 +200,7 @@ const confirmAll = async () => {
     return
   }
   try {
-    const response = await wikiApi.confirmAllDrafts()
+    const response = await wikiApi.confirmAllDrafts(props.kbId)
     if (response.code === 0) {
       ElMessage.success(`已确认 ${response.data?.confirmed ?? 0} 条`)
       fetchList()
@@ -216,7 +220,7 @@ const remove = async (row) => {
     return
   }
   try {
-    const response = await wikiApi.deleteDraft(row.id)
+    const response = await wikiApi.deleteDraft(row.id, props.kbId)
     if (response.code === 0) {
       ElMessage.success('已丢弃')
       fetchList()
@@ -228,6 +232,11 @@ const remove = async (row) => {
     ElMessage.error('丢弃失败')
   }
 }
+
+watch(() => props.kbId, () => {
+  page.value = 1
+  fetchList()
+})
 
 onMounted(fetchList)
 

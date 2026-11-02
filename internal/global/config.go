@@ -158,6 +158,10 @@ type WikiConfig struct {
 	RateLimitPerIPPerHour int `mapstructure:"rate_limit_per_ip_per_hour"`
 	// 全站每日问答总量上限，<=0 时使用默认值
 	DailyQuota int `mapstructure:"daily_quota"`
+	// 默认（个人）知识库 key，关于我页问答使用
+	DefaultKBKey string `mapstructure:"default_kb_key"`
+	// 公开知识库 key，前台 /wiki 浏览使用
+	PublicKBKey string `mapstructure:"public_kb_key"`
 }
 
 // BlogConfig 博客模块配置（docs/blog_design.md §13）
@@ -178,6 +182,8 @@ type BlogConfig struct {
 	AccessTokenTTLMinutes int `mapstructure:"access_token_ttl_minutes"`
 	// 发布后是否自动汇入知识库（默认关闭）
 	AutoIngest bool `mapstructure:"auto_ingest"`
+	// 博客场景绑定的知识库 key（汇入、双链、AI 问答使用）
+	WikiKBKey string `mapstructure:"wiki_kb_key"`
 	// 站点对外地址（RSS/sitemap/OG 使用）
 	SiteURL string `mapstructure:"site_url"`
 	// 缺省封面

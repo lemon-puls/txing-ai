@@ -106,6 +106,7 @@ type QARequest struct {
 	Question string          `json:"question"`
 	History  []QAHistoryItem `json:"history,omitempty"` // 近期对话（语言跟随提问的依据之一）
 	Index    string          `json:"index"`             // 已渲染的 index 目录（路由目录，非证据）
+	KBID     int64           `json:"kbId"`              // 知识库作用域（工具检索必须隔离）
 }
 
 // ErrNotImplemented 预留给尚未实现的引擎能力（如 P1 的 Lint）

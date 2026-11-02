@@ -2,9 +2,9 @@
   <div class="wiki-page">
     <div class="wiki-shell">
       <header class="wiki-hero">
-        <div class="hero-eyebrow">PERSONAL KNOWLEDGE BASE</div>
+        <div class="hero-eyebrow">KNOWLEDGE BASE</div>
         <h1>知识库<span class="hero-dot">.</span></h1>
-        <p>由博客与日常笔记持续编译而成的个人知识网络。</p>
+        <p>由博客文章持续编译而成的知识网络。</p>
       </header>
 
       <div class="wiki-toolbar">

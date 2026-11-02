@@ -19,7 +19,14 @@ const call = async (path, method, { query, body } = {}) => {
   return res
 }
 
+const kbQuery = (kbId) => (kbId ? { kbId } : {})
+
 export default {
+  // --- 知识库管理 ---
+  listKBs: () => call('/api/admin/wiki/kbs', 'GET'),
+  createKB: (data) => call('/api/admin/wiki/kbs', 'POST', { body: data }),
+  updateKB: (id, data) => call(`/api/admin/wiki/kbs/${id}`, 'PUT', { body: data }),
+
   // --- 公开知识库浏览 ---
   publicList: (page = 1, pageSize = 100, keyword = '', pageType = '') =>
     call('/api/wiki/pages', 'GET', {
@@ -29,51 +36,52 @@ export default {
     call(`/api/wiki/pages/${encodeURIComponent(slug)}`, 'GET'),
 
   // --- 源管理 ---
-  createMDSource: (title, content) =>
-    call('/api/admin/wiki/sources/md', 'POST', { body: { title, content } }),
-  createURLSource: (title, url) =>
-    call('/api/admin/wiki/sources/url', 'POST', { body: { title, url } }),
-  listSources: (page = 1, pageSize = 20) =>
-    call('/api/admin/wiki/sources/list', 'GET', { query: { page, pageSize } }),
-  deleteSource: (id) =>
-    call(`/api/admin/wiki/sources/${id}`, 'DELETE'),
-  triggerIngest: (id) =>
-    call(`/api/admin/wiki/sources/${id}/ingest`, 'POST'),
+  createMDSource: (title, content, kbId) =>
+    call('/api/admin/wiki/sources/md', 'POST', { query: kbQuery(kbId), body: { title, content } }),
+  createURLSource: (title, url, kbId) =>
+    call('/api/admin/wiki/sources/url', 'POST', { query: kbQuery(kbId), body: { title, url } }),
+  listSources: (page = 1, pageSize = 20, kbId) =>
+    call('/api/admin/wiki/sources/list', 'GET', { query: { page, pageSize, ...kbQuery(kbId) } }),
+  deleteSource: (id, kbId) =>
+    call(`/api/admin/wiki/sources/${id}`, 'DELETE', { query: kbQuery(kbId) }),
+  triggerIngest: (id, kbId) =>
+    call(`/api/admin/wiki/sources/${id}/ingest`, 'POST', { query: kbQuery(kbId) }),
 
   // --- 草稿审核 ---
-  listDrafts: (page = 1, pageSize = 50, keyword = '', pageType = '') =>
+  listDrafts: (page = 1, pageSize = 50, keyword = '', pageType = '', kbId) =>
     call('/api/admin/wiki/drafts/list', 'GET', {
-      query: { page, pageSize, keyword: keyword || undefined, pageType: pageType || undefined }
+      query: { page, pageSize, keyword: keyword || undefined, pageType: pageType || undefined, ...kbQuery(kbId) }
     }),
-  updateDraft: (id, data) =>
-    call(`/api/admin/wiki/drafts/${id}`, 'PUT', { body: data }),
-  confirmDraft: (id) =>
-    call(`/api/admin/wiki/drafts/${id}/confirm`, 'POST'),
-  confirmAllDrafts: () =>
-    call('/api/admin/wiki/drafts/confirm_all', 'POST'),
-  deleteDraft: (id) =>
-    call(`/api/admin/wiki/drafts/${id}`, 'DELETE'),
+  updateDraft: (id, data, kbId) =>
+    call(`/api/admin/wiki/drafts/${id}`, 'PUT', { query: kbQuery(kbId), body: data }),
+  confirmDraft: (id, kbId) =>
+    call(`/api/admin/wiki/drafts/${id}/confirm`, 'POST', { query: kbQuery(kbId) }),
+  confirmAllDrafts: (kbId) =>
+    call('/api/admin/wiki/drafts/confirm_all', 'POST', { query: kbQuery(kbId) }),
+  deleteDraft: (id, kbId) =>
+    call(`/api/admin/wiki/drafts/${id}`, 'DELETE', { query: kbQuery(kbId) }),
 
   // --- 已发布页管理 ---
-  listPublished: (page = 1, pageSize = 20, keyword = '', pageType = '') =>
+  listPublished: (page = 1, pageSize = 20, keyword = '', pageType = '', kbId) =>
     call('/api/admin/wiki/pages/list', 'GET', {
-      query: { page, pageSize, keyword: keyword || undefined, pageType: pageType || undefined }
+      query: { page, pageSize, keyword: keyword || undefined, pageType: pageType || undefined, ...kbQuery(kbId) }
     }),
-  getPublished: (id) =>
-    call(`/api/admin/wiki/pages/${id}`, 'GET'),
-  updatePublished: (id, data) =>
-    call(`/api/admin/wiki/pages/${id}`, 'PUT', { body: data }),
-  offlinePage: (id) =>
-    call(`/api/admin/wiki/pages/${id}/offline`, 'POST'),
+  getPublished: (id, kbId) =>
+    call(`/api/admin/wiki/pages/${id}`, 'GET', { query: kbQuery(kbId) }),
+  updatePublished: (id, data, kbId) =>
+    call(`/api/admin/wiki/pages/${id}`, 'PUT', { query: kbQuery(kbId), body: data }),
+  offlinePage: (id, kbId) =>
+    call(`/api/admin/wiki/pages/${id}/offline`, 'POST', { query: kbQuery(kbId) }),
 
   // --- 知识图谱 ---
-  graph: () =>
-    call('/api/admin/wiki/graph', 'GET'),
+  graph: (kbId) =>
+    call('/api/admin/wiki/graph', 'GET', { query: kbQuery(kbId) }),
 
   // --- 导出（带鉴权头拉取 zip 二进制） ---
-  async exportAll() {
+  async exportAll(kbId) {
     const authHeaders = (await import('./auth')).default.getAuthHeaders()
-    const response = await fetch('/api/admin/wiki/export', { headers: authHeaders })
+    const qs = kbId ? `?kbId=${encodeURIComponent(kbId)}` : ''
+    const response = await fetch(`/api/admin/wiki/export${qs}`, { headers: authHeaders })
     if (!response.ok) throw new Error(`导出失败（HTTP ${response.status}）`)
     const blob = await response.blob()
     const disposition = response.headers.get('Content-Disposition') || ''

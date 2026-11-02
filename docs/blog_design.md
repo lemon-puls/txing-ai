@@ -427,7 +427,21 @@ ALTER TABLE blog_articles
 - 前端新增 `/wiki` 列表页与 `/wiki/:slug` 详情页；正文中的 `[[slug]]` 与 `[[wiki:slug]]` 现在渲染为可点击链接（兼容编译器转义过的 `\|`）。
 - 博客详情页的「相关知识页」、知识页的「相关博客文章」均互相可跳转。
 
-### 10.5 隔离规则（硬性）
+### 10.5 多知识库隔离
+
+- 新增 `wiki_kbs`：`key / name / visibility(private|public) / scenario(personal|blog|custom)`。
+- `wiki_sources / wiki_pages / wiki_links / wiki_kv / wiki_qa_logs` 全部增加 `kb_id`；页面 slug、KV key 的唯一位于知识库内。
+- 启动时自动确保两个库存在：
+  - `personal`（private）：历史数据全部迁入，保持原有私有状态；
+  - `blog`（public）：博客场景专用，初始为空。
+- 配置：
+  - `wiki.default_kb_key`：关于我页 AI 问答使用的知识库（默认 `personal`）；
+  - `wiki.public_kb_key`：前台 `/wiki` 浏览使用的知识库（默认 `blog`，且必须 visibility=public）；
+  - `blog.wiki_kb_key`：博客汇入、双链、AI 问答绑定的知识库（默认 `blog`）。
+- 隔离点：Ingest、草稿/已发布页、双链重建、index 缓存、问答工具检索、Q&A 日志、图谱、导出全部按 `kb_id` 过滤。
+- 后台知识库管理支持切换与新建；新建一个场景只需创建 KB 并修改对应配置，无需改数据结构。
+
+### 10.6 隔离规则（硬性）
 
 - `visibility != public` 的文章永不汇入、永不被公开问答引用。
 - 只有 `status=published && visibility=public && allow_ingest=1` 才允许进入 ingest 流程。
@@ -480,6 +494,7 @@ ALTER TABLE blog_articles
 ```yaml
 blog:
   enabled: true
+  wiki_kb_key: "blog"           # 博客场景绑定的知识库
   qa_model: ""                  # 留空走默认渠道解析
   qa_max_context_runes: 30000
   qa_history_limit: 10
@@ -489,6 +504,10 @@ blog:
   auto_ingest: false
   site_url: "https://example.com"   # RSS/sitemap/OG 使用
   default_cover: ""
+
+wiki:
+  default_kb_key: "personal"    # 关于我页问答使用
+  public_kb_key: "blog"         # 前台 /wiki 浏览使用（必须 public）
 ```
 
 > 当前 `runtime/config.yaml` 缺少 wiki 段导致公开问答默认关闭；博客配置段需在部署时显式开启。

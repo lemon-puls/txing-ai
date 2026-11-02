@@ -47,7 +47,8 @@ func publishedScope() (string, []interface{}) {
 
 // QAToolDeps QA 工具依赖（按请求构造）
 type QAToolDeps struct {
-	DB *gorm.DB
+	DB   *gorm.DB
+	KBID int64 // 知识库作用域
 }
 
 // ProvideQATools 构建问答只读工具集
@@ -97,7 +98,7 @@ type readPageResult struct {
 func (d *QAToolDeps) readPage(ctx context.Context, p *readPageParams) (readPageResult, error) {
 	var page domain.WikiPage
 	err := d.DB.WithContext(ctx).
-		Where("slug = ? AND status = ?", p.Slug, domain.WikiPageStatusPublished).
+		Where("kb_id = ? AND slug = ? AND status = ?", d.KBID, p.Slug, domain.WikiPageStatusPublished).
 		First(&page).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -141,10 +142,11 @@ func (d *QAToolDeps) readPage(ctx context.Context, p *readPageParams) (readPageR
 		Title string
 	}
 	cond, args := publishedScope()
+	args = append(args, d.KBID)
 	d.DB.WithContext(ctx).Table("wiki_links").
 		Select("wiki_pages.slug as slug, wiki_pages.title as title").
-		Joins("JOIN wiki_pages ON wiki_pages.id = wiki_links.from_page_id AND "+cond, args...).
-		Where("wiki_links.to_slug = ? AND wiki_links.delete_time IS NULL", page.Slug).
+		Joins("JOIN wiki_pages ON wiki_pages.id = wiki_links.from_page_id AND "+cond+" AND wiki_pages.kb_id = ?", args...).
+		Where("wiki_links.to_slug = ? AND wiki_links.kb_id = ? AND wiki_links.delete_time IS NULL", page.Slug, d.KBID).
 		Limit(searchPageLimit).Scan(&inbound)
 	if len(inbound) > 0 {
 		parts := make([]string, 0, len(inbound))
@@ -187,6 +189,7 @@ func (d *QAToolDeps) searchPages(ctx context.Context, p *searchPagesParams) (sea
 	err := d.DB.WithContext(ctx).Table("wiki_pages").
 		Select("slug, title, page_type, summary, content").
 		Where(cond, args...).
+		Where("kb_id = ?", d.KBID).
 		Order(clause.Expr{SQL: "MATCH(title, content) AGAINST(? IN NATURAL LANGUAGE MODE) DESC", Vars: []interface{}{p.Keyword}}).
 		Limit(searchPageLimit).Scan(&rows).Error
 	if err != nil {
@@ -195,6 +198,7 @@ func (d *QAToolDeps) searchPages(ctx context.Context, p *searchPagesParams) (sea
 		d.DB.WithContext(ctx).Table("wiki_pages").
 			Select("slug, title, page_type, summary, content").
 			Where(cond, args...).
+			Where("kb_id = ?", d.KBID).
 			Where("title LIKE ? OR content LIKE ? OR summary LIKE ? OR aliases LIKE ?",
 				like, like, like, like).
 			Limit(searchPageLimit).Scan(&rows)

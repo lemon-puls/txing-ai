@@ -79,6 +79,8 @@ definitions:
         type: string
       id:
         type: integer
+      kbId:
+        type: integer
       pageType:
         type: string
       slug:
@@ -115,6 +117,8 @@ definitions:
         type: integer
       ingestedAt:
         type: string
+      kbId:
+        type: integer
       sourceRefId:
         type: integer
       sourceType:
@@ -1242,6 +1246,32 @@ definitions:
     required:
     - question
     - sessionId
+    type: object
+  dto.WikiKBSaveReq:
+    properties:
+      description:
+        maxLength: 512
+        type: string
+      key:
+        example: blog
+        maxLength: 64
+        type: string
+      name:
+        example: 博客知识库
+        maxLength: 128
+        type: string
+      scenario:
+        example: blog
+        maxLength: 32
+        type: string
+      visibility:
+        enum:
+        - private
+        - public
+        example: public
+        type: string
+    required:
+    - name
     type: object
   dto.WikiMDSourceReq:
     properties:
@@ -4604,6 +4634,64 @@ paths:
       summary: 获取已发布页知识图谱（节点=页面，边=[[slug]] 互链，含悬空目标）
       tags:
       - 知识库管理
+  /api/admin/wiki/kbs:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 知识库列表（管理端）
+      tags:
+      - 知识库管理
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 知识库信息
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.WikiKBSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 新建知识库（管理端）
+      tags:
+      - 知识库管理
+  /api/admin/wiki/kbs/{id}:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 知识库 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 知识库信息
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.WikiKBSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 更新知识库（管理端）
+      tags:
+      - 知识库管理
   /api/admin/wiki/pages/{id}:
     get:
       parameters:
@@ -5880,6 +5968,18 @@ paths:
           schema:
             type: string
       summary: 知识库问答（公开）
+      tags:
+      - 知识库
+  /api/wiki/kbs:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 公开知识库列表
       tags:
       - 知识库
   /api/wiki/pages:

@@ -100,6 +100,7 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.AboutMeContact{})
 
 	// LLM Wiki 知识库（wiki_pages 的 FULLTEXT ngram 索引需手写迁移：sql/wiki_fulltext.sql）
+	db.AutoMigrate(&model.WikiKB{})
 	db.AutoMigrate(&model.WikiSource{})
 	db.AutoMigrate(&model.WikiPage{})
 	db.AutoMigrate(&model.WikiLink{})

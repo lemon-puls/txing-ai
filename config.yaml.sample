@@ -96,6 +96,10 @@ wiki:
   rate_limit_per_ip_per_hour: 10
   # 全站每日提问总量上限（可选，默认 200）
   daily_quota: 200
+  # 默认（个人）知识库 key：关于我页 AI 问答使用
+  default_kb_key: "personal"
+  # 公开知识库 key：前台 /wiki 浏览使用
+  public_kb_key: "blog"
 
 # 博客模块（docs/blog_design.md）
 blog:
@@ -115,6 +119,8 @@ blog:
   access_token_ttl_minutes: 30
   # 发布后是否自动汇入知识库
   auto_ingest: false
+  # 博客场景绑定的知识库 key（汇入、双链、AI 问答使用）
+  wiki_kb_key: "blog"
   # 站点对外地址（RSS/sitemap/OG 使用）
   site_url: "https://example.com"
   # 缺省封面

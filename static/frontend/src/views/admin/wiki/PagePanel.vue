@@ -103,13 +103,14 @@
       v-model:visible="editVisible"
       :page="editing"
       :is-draft="false"
+      :kb-id="kbId"
       @saved="fetchList"
     />
   </div>
 </template>
 
 <script setup name="WikiPagePanel">
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Download, Refresh } from '@element-plus/icons-vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
@@ -120,6 +121,10 @@ import PageEditDialog from './PageEditDialog.vue'
 // 页面类型的展示文案与标签配色（与草稿面板保持一致）
 const TYPE_LABELS = { summary: '概览', entity: '实体', concept: '概念' }
 const TYPE_TAGS = { summary: 'warning', entity: 'success', concept: 'primary' }
+
+const props = defineProps({
+  kbId: { type: Number, default: null }
+})
 
 const list = ref([])
 const total = ref(0)
@@ -162,7 +167,7 @@ const renderRow = (row) => {
 const fetchList = async () => {
   loading.value = true
   try {
-    const response = await wikiApi.listPublished(page.value, pageSize, keyword.value.trim(), pageType.value)
+    const response = await wikiApi.listPublished(page.value, pageSize, keyword.value.trim(), pageType.value, props.kbId)
     if (response.code === 0) {
       list.value = response.data.list || []
       total.value = response.data.total || 0
@@ -197,7 +202,7 @@ const offline = async (row) => {
     return
   }
   try {
-    const response = await wikiApi.offlinePage(row.id)
+    const response = await wikiApi.offlinePage(row.id, props.kbId)
     if (response.code === 0) {
       ElMessage.success('已下线')
       fetchList()
@@ -213,7 +218,7 @@ const offline = async (row) => {
 const exportAll = async () => {
   exporting.value = true
   try {
-    const { blob, filename } = await wikiApi.exportAll()
+    const { blob, filename } = await wikiApi.exportAll(props.kbId)
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -228,6 +233,11 @@ const exportAll = async () => {
     exporting.value = false
   }
 }
+
+watch(() => props.kbId, () => {
+  page.value = 1
+  fetchList()
+})
 
 onMounted(fetchList)
 

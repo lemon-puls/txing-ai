@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"txing-ai/internal/domain"
+	wikisvc "txing-ai/internal/service/wiki"
 	"txing-ai/internal/vo"
 )
 
@@ -85,9 +86,10 @@ func (s *Service) loadRelated(ctx context.Context, articleID int64) ([]vo.BlogRe
 
 	var relatedWiki []vo.BlogRelatedWikiVO
 	if len(wikiSlugs) > 0 {
+		kbID, _ := wikisvc.ResolveKBID(ctx, s.db, wikisvc.BlogKBKey())
 		var pages []domain.WikiPage
 		if err := s.db.WithContext(ctx).
-			Where("slug IN ? AND status = ?", wikiSlugs, domain.WikiPageStatusPublished).
+			Where("kb_id = ? AND slug IN ? AND status = ?", kbID, wikiSlugs, domain.WikiPageStatusPublished).
 			Limit(8).
 			Find(&pages).Error; err == nil {
 			for _, page := range pages {
@@ -163,10 +165,15 @@ func (s *Service) CreateWikiSourceForArticle(ctx context.Context, articleID int6
 	sum := sha256.Sum256([]byte(article.ContentMD))
 	hash := hex.EncodeToString(sum[:])
 
+	kbID, err := wikisvc.ResolveKBID(ctx, s.db, wikisvc.BlogKBKey())
+	if err != nil {
+		return nil, false, err
+	}
+
 	var existing domain.WikiSource
-	err := s.db.WithContext(ctx).
-		Where("source_type = ? AND source_ref_id = ? AND content_hash = ? AND status <> ?",
-			domain.WikiSourceTypeBlog, article.Id, hash, domain.WikiSourceStatusFailed).
+	err = s.db.WithContext(ctx).
+		Where("kb_id = ? AND source_type = ? AND source_ref_id = ? AND content_hash = ? AND status <> ?",
+			kbID, domain.WikiSourceTypeBlog, article.Id, hash, domain.WikiSourceStatusFailed).
 		Order("id DESC").
 		First(&existing).Error
 	if err == nil {
@@ -177,6 +184,7 @@ func (s *Service) CreateWikiSourceForArticle(ctx context.Context, articleID int6
 	}
 
 	src := &domain.WikiSource{
+		KBID:        kbID,
 		Title:       article.Title,
 		SourceType:  domain.WikiSourceTypeBlog,
 		SourceRefId: article.Id,

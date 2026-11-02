@@ -15,6 +15,7 @@ import (
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
 	"txing-ai/internal/global"
+	wikisvc "txing-ai/internal/service/wiki"
 	blogtool "txing-ai/internal/tool/blog"
 	wikitool "txing-ai/internal/tool/wiki"
 	"txing-ai/internal/vo"
@@ -321,15 +322,15 @@ func (s *Service) AskBlog(
 		}
 	}
 
-	tools := append(
-		blogtool.ProvideQATools(blogtool.QAToolDeps{DB: s.db}),
-		wikitool.ProvideQATools(wikitool.QAToolDeps{DB: s.db})...,
-	)
+	tools := blogtool.ProvideQATools(blogtool.QAToolDeps{DB: s.db})
 	toolNames := []string{
 		blogtool.SearchArticlesToolName,
 		blogtool.ReadArticleToolName,
-		wikitool.SearchPagesToolName,
-		wikitool.ReadPageToolName,
+	}
+	// 博客场景只检索绑定的知识库；库不存在时退化为仅博客检索
+	if kbID, err := wikisvc.ResolveKBID(ctx, s.db, wikisvc.BlogKBKey()); err == nil && kbID > 0 {
+		tools = append(tools, wikitool.ProvideQATools(wikitool.QAToolDeps{DB: s.db, KBID: kbID})...)
+		toolNames = append(toolNames, wikitool.SearchPagesToolName, wikitool.ReadPageToolName)
 	}
 
 	system := `你是"博客 + 个人知识库"的 AI 助手，帮助读者在已发布的博客文章与知识库页面中查找答案。
@@ -404,9 +405,10 @@ func (s *Service) buildCompanionContext(ctx context.Context, article *vo.BlogArt
 	for _, link := range links {
 		slugs = append(slugs, link.TargetSlug)
 	}
+	kbID, _ := wikisvc.ResolveKBID(ctx, s.db, wikisvc.BlogKBKey())
 	var pages []domain.WikiPage
 	if err := s.db.WithContext(ctx).
-		Where("slug IN ? AND status = ?", slugs, domain.WikiPageStatusPublished).
+		Where("kb_id = ? AND slug IN ? AND status = ?", kbID, slugs, domain.WikiPageStatusPublished).
 		Limit(companionWikiLimit).
 		Find(&pages).Error; err != nil || len(pages) == 0 {
 		return b.String()

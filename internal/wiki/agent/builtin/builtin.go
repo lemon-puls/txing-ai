@@ -154,7 +154,7 @@ func (e *Engine) Lint(ctx context.Context, scope *wikiagent.LintScope) (*wikiage
 // --- QA（面试官问答） ---
 
 func (e *Engine) Answer(ctx context.Context, req *wikiagent.QARequest, callback func(chunk *global.Chunk) error) (string, error) {
-	tools := wiki.ProvideQATools(wiki.QAToolDeps{DB: e.DB})
+	tools := wiki.ProvideQATools(wiki.QAToolDeps{DB: e.DB, KBID: req.KBID})
 
 	history := make([]*schema.Message, 0, len(req.History))
 	for _, h := range req.History {

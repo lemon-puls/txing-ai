@@ -70,7 +70,8 @@ const props = defineProps({
   visible: Boolean,
   // 待编辑的草稿或已发布页记录
   page: { type: Object, default: null },
-  isDraft: { type: Boolean, default: true }
+  isDraft: { type: Boolean, default: true },
+  kbId: { type: Number, default: null }
 })
 const emit = defineEmits(['update:visible', 'saved'])
 
@@ -110,8 +111,8 @@ const save = async () => {
     const aliases = aliasesText.value.split(/[,，]/).map(s => s.trim()).filter(Boolean)
     if (aliases.length) data.aliases = aliases
     const response = isDraft.value
-      ? await wikiApi.updateDraft(form.value.id, data)
-      : await wikiApi.updatePublished(form.value.id, data)
+      ? await wikiApi.updateDraft(form.value.id, data, props.kbId)
+      : await wikiApi.updatePublished(form.value.id, data, props.kbId)
     if (response.code === 0) {
       ElMessage.success('保存成功')
       emit('update:visible', false)

@@ -131,10 +131,14 @@
 </template>
 
 <script setup name="WikiSourcePanel">
-import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled, Link, Refresh, Document, Loading } from '@element-plus/icons-vue'
 import wikiApi from '@/api/wiki'
+
+const props = defineProps({
+  kbId: { type: Number, default: null }
+})
 
 const list = ref([])
 const total = ref(0)
@@ -163,7 +167,7 @@ const loadSources = async (silent) => {
   // silent：轮询专用——不触发 loading 遮罩、不弹错误提示，状态列原地刷新，对使用者无感
   if (!silent) loading.value = true
   try {
-    const response = await wikiApi.listSources(page.value, pageSize)
+    const response = await wikiApi.listSources(page.value, pageSize, props.kbId)
     if (response.code === 0) {
       list.value = response.data.list || []
       total.value = response.data.total || 0
@@ -217,7 +221,7 @@ const createMD = async () => {
   }
   creating.value = true
   try {
-    const response = await wikiApi.createMDSource(mdForm.title.trim(), mdForm.content)
+    const response = await wikiApi.createMDSource(mdForm.title.trim(), mdForm.content, props.kbId)
     if (response.code === 0) {
       ElMessage.success('源已创建')
       mdDialogVisible.value = false
@@ -243,7 +247,7 @@ const createURL = async () => {
   }
   creating.value = true
   try {
-    const response = await wikiApi.createURLSource(urlForm.title.trim(), urlForm.url.trim())
+    const response = await wikiApi.createURLSource(urlForm.title.trim(), urlForm.url.trim(), props.kbId)
     if (response.code === 0) {
       ElMessage.success('源已创建')
       urlDialogVisible.value = false
@@ -264,7 +268,7 @@ const createURL = async () => {
 const ingest = async (row) => {
   ingestingId.value = row.id
   try {
-    const response = await wikiApi.triggerIngest(row.id)
+    const response = await wikiApi.triggerIngest(row.id, props.kbId)
     if (response.code === 0) {
       ElMessage.success('编译已开始，可稍后刷新查看进度')
       fetchList()
@@ -286,7 +290,7 @@ const remove = async (row) => {
     return
   }
   try {
-    const response = await wikiApi.deleteSource(row.id)
+    const response = await wikiApi.deleteSource(row.id, props.kbId)
     if (response.code === 0) {
       ElMessage.success('已删除')
       fetchList()
@@ -298,6 +302,11 @@ const remove = async (row) => {
     ElMessage.error('删除失败')
   }
 }
+
+watch(() => props.kbId, () => {
+  page.value = 1
+  fetchList()
+})
 
 onMounted(fetchList)
 onBeforeUnmount(() => {

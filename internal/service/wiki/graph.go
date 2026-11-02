@@ -39,7 +39,7 @@ type GraphData struct {
 func (s *Service) ListGraph(ctx context.Context) (*GraphData, error) {
 	// 已发布页 → 节点（slug 在已发布集合内唯一，confirm 按 slug 合并保证）
 	var pages []domain.WikiPage
-	if err := s.db.WithContext(ctx).
+	if err := s.scoped(ctx).
 		Select("id", "slug", "title", "page_type", "summary").
 		Where("status = ?", domain.WikiPageStatusPublished).
 		Find(&pages).Error; err != nil {
@@ -69,7 +69,8 @@ func (s *Service) ListGraph(ctx context.Context) (*GraphData, error) {
 	if err := s.db.WithContext(ctx).
 		Model(&domain.WikiLink{}).
 		Select("p.slug AS from_slug", "wiki_links.to_slug", "wiki_links.anchor_text").
-		Joins("JOIN wiki_pages p ON wiki_links.from_page_id = p.id AND p.status = ?", domain.WikiPageStatusPublished).
+		Joins("JOIN wiki_pages p ON wiki_links.from_page_id = p.id AND p.status = ? AND p.kb_id = ?", domain.WikiPageStatusPublished, s.kbID).
+		Where("wiki_links.kb_id = ?", s.kbID).
 		Scan(&links).Error; err != nil {
 		return nil, err
 	}

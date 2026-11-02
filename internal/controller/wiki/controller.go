@@ -13,6 +13,7 @@ import (
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 
+	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
 	"txing-ai/internal/global"
 	"txing-ai/internal/global/logging/log"
@@ -25,11 +26,39 @@ func getRedis(ctx *gin.Context) *redis.Client {
 	return utils.GetFromContext[*redis.Client](ctx, "redis")
 }
 
-// newService 按请求构造服务（DB/COS 来自 gin context，对齐 ops 范式）
+// newService 按请求构造服务（DB/COS 来自 gin context），并按 kbId 参数限定知识库；
+// 未指定时回退到配置的默认（个人）知识库，避免无作用域查询。
 func newService(ctx *gin.Context) (*wikisvc.Service, error) {
 	db := utils.GetDBFromContext[*gorm.DB](ctx)
 	cosClient := utils.GetCosClientFromContext[*utils.COSClient](ctx)
-	return wikisvc.NewService(db, cosClient)
+	svc, err := wikisvc.NewService(db, cosClient)
+	if err != nil {
+		return nil, err
+	}
+	kbID, _ := strconv.ParseInt(ctx.Query("kbId"), 10, 64)
+	if kbID <= 0 {
+		kbID, _ = wikisvc.ResolveKBID(ctx, db, wikisvc.DefaultKBKey())
+	}
+	if kbID > 0 {
+		svc = svc.WithKB(kbID)
+	}
+	return svc, nil
+}
+
+// newPublicService 构造公开浏览作用域（配置的公开知识库，且必须 visibility=public）
+func newPublicService(ctx *gin.Context) (*wikisvc.Service, error) {
+	svc, err := newService(ctx)
+	if err != nil {
+		return nil, err
+	}
+	kb, err := svc.GetKBByKey(ctx, wikisvc.PublicKBKey())
+	if err != nil {
+		return nil, err
+	}
+	if kb.Visibility != domain.WikiKBVisibilityPublic {
+		return nil, fmt.Errorf("公开知识库未开放")
+	}
+	return svc.WithKB(kb.Id), nil
 }
 
 // pageParams 解析分页参数
@@ -71,6 +100,12 @@ func Ask(ctx *gin.Context) {
 	svc, err := newService(ctx)
 	if err != nil {
 		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
+		return
+	}
+	// 匿名问答只允许：默认个人库（关于我 AI 分身）或公开库；自定义私有库不开放
+	if kb, kbErr := svc.GetKBByID(ctx, svc.KBID()); kbErr == nil &&
+		kb.Visibility != domain.WikiKBVisibilityPublic && kb.Scenario != domain.WikiKBScenarioPersonal {
+		utils.ErrorWithMsg(ctx, "该知识库未开放问答", nil)
 		return
 	}
 
@@ -396,6 +431,108 @@ func DeleteDraft(ctx *gin.Context) {
 	utils.Ok(ctx)
 }
 
+// --- 知识库管理 ---
+
+// PublicListKBs 公开知识库列表
+// @Summary 公开知识库列表
+// @Tags 知识库
+// @Produce json
+// @Success 200 {object} utils.Response
+// @Router /api/wiki/kbs [get]
+func PublicListKBs(ctx *gin.Context) {
+	svc, err := newService(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
+		return
+	}
+	list, err := svc.ListPublicKBs(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "查询知识库失败", err)
+		return
+	}
+	utils.OkWithData(ctx, list)
+}
+
+// ListKBs 知识库列表（管理端）
+// @Summary 知识库列表（管理端）
+// @Tags 知识库管理
+// @Produce json
+// @Success 200 {object} utils.Response
+// @Router /api/admin/wiki/kbs [get]
+func ListKBs(ctx *gin.Context) {
+	svc, err := newService(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
+		return
+	}
+	list, err := svc.ListKBs(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "查询知识库失败", err)
+		return
+	}
+	utils.OkWithData(ctx, list)
+}
+
+// CreateKB 新建知识库
+// @Summary 新建知识库（管理端）
+// @Tags 知识库管理
+// @Accept json
+// @Produce json
+// @Param data body dto.WikiKBSaveReq true "知识库信息"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/wiki/kbs [post]
+func CreateKB(ctx *gin.Context) {
+	var req dto.WikiKBSaveReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	svc, err := newService(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
+		return
+	}
+	kb, err := svc.CreateKB(ctx, req.Key, req.Name, req.Description, req.Visibility, req.Scenario)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), err)
+		return
+	}
+	utils.OkWithData(ctx, kb)
+}
+
+// UpdateKB 更新知识库
+// @Summary 更新知识库（管理端）
+// @Tags 知识库管理
+// @Accept json
+// @Produce json
+// @Param id path int true "知识库 ID"
+// @Param data body dto.WikiKBSaveReq true "知识库信息"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/wiki/kbs/{id} [put]
+func UpdateKB(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的知识库 ID", err)
+		return
+	}
+	var req dto.WikiKBSaveReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	svc, err := newService(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
+		return
+	}
+	kb, err := svc.UpdateKB(ctx, id, req.Name, req.Description, req.Visibility)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), err)
+		return
+	}
+	utils.OkWithData(ctx, kb)
+}
+
 // --- 公开知识库（只读已发布页） ---
 
 // PublicPageVO 公开知识页详情（不暴露内部溯源等字段）
@@ -423,7 +560,7 @@ type PublicPageVO struct {
 // @Success 200 {object} utils.Response
 // @Router /api/wiki/pages [get]
 func PublicListPages(ctx *gin.Context) {
-	svc, err := newService(ctx)
+	svc, err := newPublicService(ctx)
 	if err != nil {
 		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
 		return
@@ -446,7 +583,7 @@ func PublicListPages(ctx *gin.Context) {
 // @Success 200 {object} utils.Response{data=PublicPageVO}
 // @Router /api/wiki/pages/{slug} [get]
 func PublicGetPage(ctx *gin.Context) {
-	svc, err := newService(ctx)
+	svc, err := newPublicService(ctx)
 	if err != nil {
 		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
 		return

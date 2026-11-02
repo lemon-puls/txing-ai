@@ -3514,6 +3514,96 @@
                 }
             }
         },
+        "/api/admin/wiki/kbs": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "知识库管理"
+                ],
+                "summary": "知识库列表（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "知识库管理"
+                ],
+                "summary": "新建知识库（管理端）",
+                "parameters": [
+                    {
+                        "description": "知识库信息",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.WikiKBSaveReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/wiki/kbs/{id}": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "知识库管理"
+                ],
+                "summary": "更新知识库（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "知识库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "知识库信息",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.WikiKBSaveReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/wiki/pages/list": {
             "get": {
                 "produces": [
@@ -5525,6 +5615,25 @@
                 }
             }
         },
+        "/api/wiki/kbs": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "知识库"
+                ],
+                "summary": "公开知识库列表",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/wiki/pages": {
             "get": {
                 "description": "仅返回已发布页面，不包含正文",
@@ -6616,6 +6725,9 @@
                 "id": {
                     "type": "integer"
                 },
+                "kbId": {
+                    "type": "integer"
+                },
                 "pageType": {
                     "type": "string"
                 },
@@ -6669,6 +6781,9 @@
                 },
                 "ingestedAt": {
                     "type": "string"
+                },
+                "kbId": {
+                    "type": "integer"
                 },
                 "sourceRefId": {
                     "type": "integer"
@@ -8264,6 +8379,41 @@
                     "type": "string",
                     "maxLength": 64,
                     "example": "b7c8d9e0-..."
+                }
+            }
+        },
+        "dto.WikiKBSaveReq": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "maxLength": 512
+                },
+                "key": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "blog"
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "example": "博客知识库"
+                },
+                "scenario": {
+                    "type": "string",
+                    "maxLength": 32,
+                    "example": "blog"
+                },
+                "visibility": {
+                    "type": "string",
+                    "enum": [
+                        "private",
+                        "public"
+                    ],
+                    "example": "public"
                 }
             }
         },

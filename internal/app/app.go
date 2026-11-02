@@ -18,6 +18,7 @@ import (
 	"txing-ai/internal/utils"
 	"txing-ai/internal/utils/captcha"
 
+	wikisvc "txing-ai/internal/service/wiki"
 	workflowservice "txing-ai/internal/service/workflow"
 
 	"github.com/gin-gonic/gin"
@@ -108,6 +109,11 @@ func New(ctx context.Context, appConfig *global.AppConfig) Server {
 	}
 
 	factory := agent.NewSimpleAgentFactory(resProvider)
+
+	// 初始化知识库：确保个人库/博客库存在，并把历史数据迁入个人库
+	if err := wikisvc.SeedKBs(db); err != nil {
+		log.Error("初始化知识库失败", zap.Error(err))
+	}
 
 	// 初始化种子数据（旅游攻略工作流）
 	if err := workflowservice.SeedTravelWorkflow(db); err != nil {

@@ -115,7 +115,7 @@
 </template>
 
 <script setup name="WikiGraphPanel">
-import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, RefreshRight } from '@element-plus/icons-vue'
 import { use } from 'echarts/core'
@@ -152,6 +152,10 @@ const CATEGORY_INDEX = Object.fromEntries(CATEGORY_LIST.map((c, i) => [c.type, i
 const catOf = (n) => (n.dangling ? CATEGORY_INDEX.dangling : CATEGORY_INDEX[n.pageType] ?? CATEGORY_INDEX.dangling)
 
 const data = ref({ nodes: [], edges: [] })
+const props = defineProps({
+  kbId: { type: Number, default: null }
+})
+
 const loading = ref(false)
 const chartEl = ref(null)
 let chart = null
@@ -360,7 +364,7 @@ const viewFullContent = async () => {
   const node = focusNodeInfo.value
   if (!node || node.dangling) return
   try {
-    const response = await wikiApi.getPublished(node.id)
+    const response = await wikiApi.getPublished(node.id, props.kbId)
     if (response.code === 0) {
       viewing.value = response.data
       viewVisible.value = true
@@ -378,7 +382,7 @@ const viewFullContent = async () => {
 const fetchGraph = async () => {
   loading.value = true
   try {
-    const response = await wikiApi.graph()
+    const response = await wikiApi.graph(props.kbId)
     if (response.code === 0) {
       data.value = response.data || { nodes: [], edges: [] }
       drawerVisible.value = false
@@ -427,6 +431,8 @@ onBeforeUnmount(() => {
 })
 
 // 供父组件在 Tab 切换时触发刷新
+watch(() => props.kbId, () => fetchGraph())
+
 defineExpose({ refresh: fetchGraph })
 </script>
 

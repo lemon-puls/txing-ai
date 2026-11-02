@@ -12,12 +12,18 @@ func Register(router gin.IRouter) {
 	router.POST("/wiki/ask", Ask)
 
 	// 公开知识库浏览（只读已发布页）
+	router.GET("/wiki/kbs", PublicListKBs)
 	router.GET("/wiki/pages", PublicListPages)
 	router.GET("/wiki/pages/:slug", PublicGetPage)
 
 	// 管理端路由
 	adminRouter := router.Group("/admin", middleware.AuthMiddleware())
 	{
+		// 知识库管理
+		adminRouter.GET("/wiki/kbs", ListKBs)
+		adminRouter.POST("/wiki/kbs", CreateKB)
+		adminRouter.PUT("/wiki/kbs/:id", UpdateKB)
+
 		// 源管理（Raw 层）
 		adminRouter.POST("/wiki/sources/md", CreateMDSource)
 		adminRouter.POST("/wiki/sources/url", CreateURLSource)
