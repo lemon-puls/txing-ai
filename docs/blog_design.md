@@ -331,6 +331,8 @@ ALTER TABLE blog_articles
 
 ### 8.4 Markdown 渲染约束
 
+- **编辑器图片**：使用 bytemd 原生 `uploadImages`，工具栏选择文件、粘贴、拖拽图片都走同一条 COS 预签名上传链路；单图上限 10MB，上传成功后自动插入 Markdown。
+
 - 新组件使用独立类名 `md-body`，**禁止复用 `.markdown-body`**，避免与聊天页全局引入的 `github-markdown-css` 互相污染。
 - 代码高亮复用 `highlight.js`；mermaid 与 KaTeX 按需动态加载，避免首屏体积膨胀。
 - 渲染结果必须经 DOMPurify 清洗；不允许原始 HTML 直出。
