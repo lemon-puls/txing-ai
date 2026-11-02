@@ -46,7 +46,7 @@
             <el-button round size="small" :loading="aiLoading === 'titles'" @click="generateTitles">生成标题</el-button>
             <el-button round size="small" @click="openDraft">从知识库生成初稿</el-button>
           </div>
-          <p class="hint">选中文本后点击工具栏「AI 改写」；生成后直接以行内对比呈现在正文里（红=被修改的原文行，绿=新增行，未改动的行保持原样），在编辑器右下角点「接受 / 拒绝」。</p>
+          <p class="hint">选中文本后点击工具栏「AI 改写」；生成后以行内对比呈现在正文里（红=被修改的原文行，绿=新增行）。鼠标悬停改动行可在其右侧单独「接受 / 拒绝」，编辑器右下角支持「全部接受 / 全部拒绝」。</p>
         </el-card>
 
         <el-card shadow="never" class="side-card">

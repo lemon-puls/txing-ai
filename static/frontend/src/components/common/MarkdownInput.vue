@@ -13,14 +13,13 @@
         mode="split"
         @change="(v) => emit('update:modelValue', v)"
       />
-      <!-- AI 改写行内 diff 的接受/拒绝悬浮条：固定在编辑器右下角，不会被裁剪；
-           不加过渡动画——后台标签页不触发 transitionend 会导致 v-if 元素残留 -->
-      <!-- Accept/reject bar for inline rewrite diff, docked bottom-right so it never clips;
-           no transition — background tabs never fire transitionend and the node would stick -->
+      <!-- AI 改写行内 diff 的全局操作条：固定在编辑器右下角，不会被裁剪；
+           悬停某个改动块时会在其右侧出现单独的接受/拒绝小窗 -->
+      <!-- Global bar docked bottom-right; hovering a hunk shows its own accept/reject popover -->
       <div v-if="rewritePending" class="ai-rewrite-bar">
         <span class="ai-rewrite-bar-label">AI 改写预览<span class="ai-rewrite-bar-legend">红=原文 绿=改写</span></span>
-        <button type="button" class="ai-rewrite-btn is-reject" @click="finishPending(false)">拒绝</button>
-        <button type="button" class="ai-rewrite-btn is-accept" @click="finishPending(true)">接受</button>
+        <button type="button" class="ai-rewrite-btn is-reject" @click="resolveAll(false)">全部拒绝</button>
+        <button type="button" class="ai-rewrite-btn is-accept" @click="resolveAll(true)">全部接受</button>
       </div>
       <!-- 全屏时右下角操作提示 -->
       <!-- floating hint while in fullscreen -->
@@ -139,12 +138,13 @@ async function renderMermaidCharts(markdownBody, nodes) {
   }
 }
 
-// ==================== 选区改写行内 diff（Trae/Cursor 式，行级精细对比） ====================
-// Inline rewrite diff at line granularity: only removed/changed old lines turn red,
-// added/changed new lines turn green; unchanged lines keep their normal look.
+// ==================== 选区改写行内 diff（Trae/Cursor 式，行级 + 按块确认） ====================
+// Inline rewrite diff at line granularity. Hunks (contiguous changed regions) can be
+// accepted/rejected individually via a hover popover; the docked bar resolves all at once.
 
 const rewritePending = ref(false)
-let pendingRewrite = null // { editor, oldMarkers, newMarkers, sepRanges, resolve }
+// pendingRewrite = { editor, hunks:[{oldMarkers,newMarkers,seps}], popup, onMouseOver, activeHunk, acceptedCount, resolve }
+let pendingRewrite = null
 
 // 位置比较（CM5 的 cmpPos 在构造器上，实例不可用）
 const posCmp = (a, b) => a.line - b.line || a.ch - b.ch
@@ -189,26 +189,81 @@ function deleteRanges(editor, ranges) {
   }
 }
 
+function hideHunkPopup() {
+  const p = pendingRewrite
+  if (p?.popup) p.popup.style.display = 'none'
+}
+
+// 悬浮小窗定位到 hunk 末端右侧
+function showHunkPopup(hunk) {
+  const p = pendingRewrite
+  if (!p) return
+  const markers = hunk.newMarkers.length ? hunk.newMarkers : hunk.oldMarkers
+  const range = markers[markers.length - 1].find()
+  if (!range) return
+  const coords = p.editor.charCoords(range.to, 'window')
+  const popup = p.popup
+  popup.style.display = 'flex'
+  const maxLeft = window.innerWidth - popup.offsetWidth - 12
+  popup.style.left = Math.max(8, Math.min(coords.right + 8, maxLeft)) + 'px'
+  popup.style.top = Math.max(8, coords.top - 2) + 'px'
+  popup.__hunk = hunk
+}
+
+// 单独处理一个 hunk：接受删红色原文，拒绝删绿色改写
+function resolveHunk(hunk, accept) {
+  const p = pendingRewrite
+  if (!p || !p.hunks.includes(hunk)) return
+  const editor = p.editor
+  try {
+    const targets = accept ? hunk.oldMarkers : hunk.newMarkers
+    const ranges = targets.map((m) => m.find()).filter(Boolean)
+    deleteRanges(editor, [...ranges, ...hunk.seps])
+  } catch (e) {
+    console.error('[MarkdownInput] resolve hunk failed', e)
+  }
+  ;[...hunk.oldMarkers, ...hunk.newMarkers].forEach((m) => {
+    try { m.clear() } catch {}
+  })
+  p.hunks = p.hunks.filter((h) => h !== hunk)
+  if (p.activeHunk === hunk) hideHunkPopup()
+  if (accept) p.acceptedCount++
+  if (!p.hunks.length) finishPending(p.acceptedCount > 0 || accept)
+}
+
+// 全局：全部接受 / 全部拒绝
+function resolveAll(accept) {
+  const p = pendingRewrite
+  if (!p) return
+  const editor = p.editor
+  try {
+    const targets = accept
+      ? p.hunks.flatMap((h) => h.oldMarkers)
+      : p.hunks.flatMap((h) => h.newMarkers)
+    const ranges = targets.map((m) => m.find()).filter(Boolean)
+    const seps = p.hunks.flatMap((h) => h.seps)
+    deleteRanges(editor, [...ranges, ...seps])
+  } catch (e) {
+    console.error('[MarkdownInput] resolve all failed', e)
+  }
+  finishPending(accept || p.acceptedCount > 0)
+}
+
+// 收尾：清理标记与监听；accept 表示整体视作「已应用」
 function finishPending(accept) {
-  const pending = pendingRewrite
+  const p = pendingRewrite
   pendingRewrite = null
   rewritePending.value = false
-  if (!pending) return
-  const editor = pending.editor
+  if (!p) return
   try {
-    // 接受：删红色原文行；拒绝：删绿色改写行；合成换行符两者都要清
-    const targets = accept ? pending.oldMarkers : pending.newMarkers
-    const ranges = targets.map((m) => m.find()).filter(Boolean)
-    deleteRanges(editor, [...ranges, ...pending.sepRanges])
-    ;[...pending.oldMarkers, ...pending.newMarkers].forEach((m) => {
-      try { m.clear() } catch {}
-    })
-  } catch (e) {
-    // 编辑器已销毁等场景：仅尝试清理标记
-    try { pending.oldMarkers.forEach((m) => m.clear()) } catch {}
-    try { pending.newMarkers.forEach((m) => m.clear()) } catch {}
-  }
-  pending.resolve?.(accept ? 'accepted' : 'rejected')
+    p.editor.off('scroll', hideHunkPopup)
+    p.editor.getWrapperElement().removeEventListener('mouseover', p.onMouseOver)
+    p.popup.remove()
+  } catch {}
+  p.hunks.flatMap((h) => [...h.oldMarkers, ...h.newMarkers]).forEach((m) => {
+    try { m.clear() } catch {}
+  })
+  p.resolve?.(accept ? 'accepted' : 'rejected')
 }
 
 function showInlineDiff(ctx, nextText) {
@@ -237,20 +292,28 @@ function showInlineDiff(ctx, nextText) {
     pushRun('add', String(nextText ?? ''))
   }
 
-  // 组装替换文本：eq/del 行保持原文原样，add 行追加在后；
-  // add 前若上一行未以换行结束，补一个合成换行（接受/拒绝时一并清除）
+  // 组装替换文本并按改动块（hunk）分组：eq 行打断分组；add 行前的合成换行归属当前 hunk
   let combined = ''
-  const marked = []
-  const seps = []
+  const hunkBuild = []
+  let current = null
   for (const run of runs) {
+    if (run.type === 'eq') {
+      current = null
+      combined += run.text
+      continue
+    }
+    if (!current) {
+      current = { segs: [], seps: [] }
+      hunkBuild.push(current)
+    }
     if (run.type === 'add') {
       if (combined.length && !combined.endsWith('\n')) {
-        seps.push({ start: combined.length, end: combined.length + 1 })
+        current.seps.push({ start: combined.length, end: combined.length + 1 })
         combined += '\n'
       }
-      marked.push({ type: 'new', start: combined.length, end: combined.length + run.text.length })
-    } else if (run.type === 'del') {
-      marked.push({ type: 'old', start: combined.length, end: combined.length + run.text.length })
+      current.segs.push({ type: 'new', start: combined.length, end: combined.length + run.text.length })
+    } else {
+      current.segs.push({ type: 'old', start: combined.length, end: combined.length + run.text.length })
     }
     combined += run.text
   }
@@ -259,25 +322,50 @@ function showInlineDiff(ctx, nextText) {
   const base = editor.indexFromPos(from)
   const toPos = (off) => editor.posFromIndex(base + off)
 
-  const oldMarkers = marked
-    .filter((s) => s.type === 'old')
-    .map((s) => editor.markText(toPos(s.start), toPos(s.end), { className: 'blog-rewrite-old' }))
-  const newMarkers = marked
-    .filter((s) => s.type === 'new')
-    .map((s) => editor.markText(toPos(s.start), toPos(s.end), { className: 'blog-rewrite-new' }))
+  const hunks = hunkBuild.map((h) => ({
+    oldMarkers: h.segs
+      .filter((s) => s.type === 'old')
+      .map((s) => editor.markText(toPos(s.start), toPos(s.end), { className: 'blog-rewrite-old' })),
+    newMarkers: h.segs
+      .filter((s) => s.type === 'new')
+      .map((s) => editor.markText(toPos(s.start), toPos(s.end), { className: 'blog-rewrite-new' })),
+    seps: h.seps.map((s) => ({ from: toPos(s.start), to: toPos(s.end) }))
+  }))
 
-  const first = marked[0]
-  if (first) editor.scrollIntoView({ from: toPos(first.start), to: toPos(first.end) })
+  // 悬浮小窗（单例，hover 时复用）
+  const popup = document.createElement('div')
+  popup.className = 'ai-rewrite-pop'
+  popup.innerHTML =
+    '<span class="ai-rewrite-pop-label">此处改写</span>' +
+    '<button type="button" class="is-reject">拒绝</button>' +
+    '<button type="button" class="is-accept">接受</button>'
+  popup.querySelector('.is-accept').addEventListener('click', () => resolveHunk(popup.__hunk, true))
+  popup.querySelector('.is-reject').addEventListener('click', () => resolveHunk(popup.__hunk, false))
+  document.body.appendChild(popup)
+
+  // hover 命中任一标记区间 → 弹出该 hunk 的小窗
+  const onMouseOver = (e) => {
+    const t = e.target
+    if (!(t instanceof Element) || !t.closest('.blog-rewrite-new, .blog-rewrite-old')) return
+    const pos = editor.coordsChar({ left: e.clientX, top: e.clientY }, 'window')
+    const hunk = hunks.find((h) =>
+      [...h.oldMarkers, ...h.newMarkers].some((m) => {
+        const r = m.find()
+        return r && posCmp(pos, r.from) >= 0 && posCmp(pos, r.to) <= 0
+      })
+    )
+    if (hunk) showHunkPopup(hunk)
+    else hideHunkPopup()
+  }
+  editor.getWrapperElement().addEventListener('mouseover', onMouseOver)
+  editor.on('scroll', hideHunkPopup)
+
+  const firstSeg = hunkBuild[0]?.segs[0]
+  if (firstSeg) editor.scrollIntoView({ from: toPos(firstSeg.start), to: toPos(firstSeg.end) })
   else editor.scrollIntoView({ from, to })
 
   return new Promise((resolve) => {
-    pendingRewrite = {
-      editor,
-      oldMarkers,
-      newMarkers,
-      sepRanges: seps.map((s) => ({ from: toPos(s.start), to: toPos(s.end) })),
-      resolve
-    }
+    pendingRewrite = { editor, hunks, popup, onMouseOver, activeHunk: null, acceptedCount: 0, resolve }
     rewritePending.value = true
   })
 }
@@ -724,5 +812,52 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
 
 .blog-rewrite-new {
   background: rgba(34, 197, 94, 0.18);
+}
+
+/* 悬停某个改动块时出现的单独接受/拒绝小窗（JS 创建，无 scoped 属性） */
+.ai-rewrite-pop {
+  position: fixed;
+  z-index: 60;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.ai-rewrite-pop-label {
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
+  white-space: nowrap;
+}
+
+.ai-rewrite-pop button {
+  padding: 2px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ai-rewrite-pop button.is-accept {
+  background: #16a34a;
+}
+
+.ai-rewrite-pop button.is-accept:hover {
+  background: #15803d;
+}
+
+.ai-rewrite-pop button.is-reject {
+  background: #ef4444;
+}
+
+.ai-rewrite-pop button.is-reject:hover {
+  background: #dc2626;
 }
 </style>
