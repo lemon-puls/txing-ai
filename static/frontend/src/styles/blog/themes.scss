@@ -182,14 +182,17 @@
       background: transparent;
     }
 
-    code {
-      display: block;
-      padding: 0;
-      background: transparent;
-      color: var(--blog-code-text);
-      font-size: 0.88em;
-      line-height: 1.7;
-    }
+  }
+
+  // 用 :where 降低特异性，让「代码高亮主题」的 .hljs 规则可以覆盖基础色
+  // Lower specificity via :where so the selected highlight theme's .hljs rules win
+  :where(.blog-code-block) code {
+    display: block;
+    padding: 0;
+    background: transparent;
+    color: var(--blog-code-text);
+    font-size: 0.88em;
+    line-height: 1.7;
   }
 
   .blog-code-lang {

@@ -42,7 +42,8 @@ type BlogArticle struct {
 	PasswordHash   string     `gorm:"column:password_hash;type:varchar(255);comment:密码哈希" json:"-"`
 	SeriesId       int64      `gorm:"column:series_id;type:bigint;default:0;index;comment:系列ID" json:"seriesId"`
 	SeriesOrder    int        `gorm:"column:series_order;type:int;default:0;comment:系列内排序" json:"seriesOrder"`
-	ThemeKey       string     `gorm:"column:theme_key;type:varchar(64);comment:主题 key" json:"themeKey"`
+	ThemeKey       string     `gorm:"column:theme_key;type:varchar(64);comment:正文主题 key" json:"themeKey"`
+	CodeTheme      string     `gorm:"column:code_theme;type:varchar(64);comment:代码高亮主题(highlight.js style，空=跟随正文主题)" json:"codeTheme"`
 	AllowIngest    bool       `gorm:"column:allow_ingest;type:tinyint(1);default:0;comment:是否允许汇入知识库" json:"allowIngest"`
 	WordCount      int        `gorm:"column:word_count;type:int;default:0;comment:字数" json:"wordCount"`
 	ReadingMinutes int        `gorm:"column:reading_minutes;type:int;default:0;comment:阅读时长(分钟)" json:"readingMinutes"`

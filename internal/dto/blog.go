@@ -24,6 +24,7 @@ type BlogSaveReq struct {
 	SeriesID    int64    `json:"seriesId"`
 	SeriesOrder int      `json:"seriesOrder"`
 	ThemeKey    string   `json:"themeKey" binding:"omitempty,max=64"`
+	CodeTheme   string   `json:"codeTheme" binding:"omitempty,max=64"`
 	AllowIngest bool     `json:"allowIngest"`
 	Tags        []string `json:"tags"`
 }

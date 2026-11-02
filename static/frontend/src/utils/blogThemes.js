@@ -103,6 +103,37 @@ export function buildJuejinThemeCSS(themeKey) {
   return css
 }
 
+// ==================== 代码高亮样式（highlight.js 全量样式，按需加载） ====================
+// 通过 Vite glob 把 highlight.js 的样式文件变成懒加载模块，选中时才拉取对应 CSS。
+const codeThemeLoaders = import.meta.glob('/node_modules/highlight.js/styles/*.css', {
+  query: '?inline',
+  import: 'default'
+})
+
+const codeThemeByKey = new Map()
+for (const [path, loader] of Object.entries(codeThemeLoaders)) {
+  const key = path.split('/').pop().replace(/\.css$/, '')
+  // 跳过 *.min.css，避免同一主题出现重复项
+  if (key && !key.endsWith('.min')) codeThemeByKey.set(key, loader)
+}
+
+export const CODE_THEMES = [...codeThemeByKey.keys()]
+  .sort((a, b) => a.localeCompare(b))
+  .map((key) => ({ key, name: key }))
+
+const codeThemeCache = new Map()
+
+// 加载指定 highlight.js 样式的 CSS 文本（带缓存）
+export async function loadCodeThemeCSS(key) {
+  if (!key) return ''
+  if (codeThemeCache.has(key)) return codeThemeCache.get(key)
+  const loader = codeThemeByKey.get(key)
+  if (!loader) return ''
+  const css = await loader()
+  codeThemeCache.set(key, css || '')
+  return css || ''
+}
+
 const injectedStyles = new Map()
 
 // 向 document.head 注入一次主题样式（编辑器预览等非 Vue 控制的容器使用）

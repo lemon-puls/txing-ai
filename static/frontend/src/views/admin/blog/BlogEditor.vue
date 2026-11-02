@@ -35,6 +35,7 @@
           :ai-rewrite-handler="openAiRewrite"
           :preview-theme="form.themeKey"
           :preview-css="previewCustomCss"
+          :preview-code-theme="form.codeTheme"
           @update:model-value="markDirty"
         />
       </main>
@@ -120,6 +121,12 @@
                 <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
                   <el-option v-for="theme in group.options" :key="theme.key" :label="theme.name" :value="theme.key" />
                 </el-option-group>
+              </el-select>
+            </el-form-item>
+            <el-form-item label="代码高亮">
+              <el-select v-model="form.codeTheme" class="full" filterable clearable placeholder="跟随正文主题" @change="markDirty">
+                <el-option label="跟随正文主题" value="" />
+                <el-option v-for="item in codeThemes" :key="item.key" :label="item.name" :value="item.key" />
               </el-select>
             </el-form-item>
             <el-form-item label="知识库联动">
@@ -234,7 +241,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import blogApi from '@/api/blog'
 import wikiApi from '@/api/wiki'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
-import { JUEJIN_THEMES } from '@/utils/blogThemes'
+import { JUEJIN_THEMES, CODE_THEMES } from '@/utils/blogThemes'
 import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
 import { uploadFileToOSS } from '@/utils/ossUpload'
@@ -257,6 +264,7 @@ let autosaveTimer = null
 const seriesList = ref([])
 const tagOptions = ref([])
 const customThemes = ref([])
+const codeThemes = CODE_THEMES
 const versionsVisible = ref(false)
 const versionsLoading = ref(false)
 const versions = ref([])
@@ -287,6 +295,7 @@ const form = reactive({
   seriesId: 0,
   seriesOrder: 0,
   themeKey: 'minimal',
+  codeTheme: '',
   allowIngest: false,
   tags: [],
   status: '',
@@ -357,6 +366,7 @@ async function loadArticle() {
       seriesId: data.seriesId || 0,
       seriesOrder: data.seriesOrder || 0,
       themeKey: data.themeKey || 'minimal',
+      codeTheme: data.codeTheme || '',
       allowIngest: Boolean(data.allowIngest),
       tags: (data.tags || []).map((t) => t.name),
       status: data.status || '',
@@ -391,6 +401,7 @@ async function save(publish) {
       seriesId: form.seriesId || 0,
       seriesOrder: form.seriesOrder || 0,
       themeKey: form.themeKey,
+      codeTheme: form.codeTheme,
       allowIngest: form.allowIngest,
       tags: form.tags
     }

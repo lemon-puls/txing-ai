@@ -132,11 +132,11 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
-import { JUEJIN_THEMES, buildJuejinThemeCSS, isJuejinTheme } from '@/utils/blogThemes'
+import { JUEJIN_THEMES, buildJuejinThemeCSS, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 
@@ -177,6 +177,27 @@ const customThemeCss = computed(() => {
 
 const storageKey = computed(() => `blog_theme:${route.params.slug}`)
 const accessStorageKey = computed(() => `blog_access:${route.params.slug}`)
+
+// 代码高亮主题：作者在后台选择，读者切换正文主题时重新作用域注入
+let codeThemeSeq = 0
+async function applyArticleCodeTheme() {
+  const codeKey = article.value?.codeTheme || ''
+  const themeKey = theme.value || ''
+  const id = 'blog-code-theme-article'
+  const seq = ++codeThemeSeq
+  document.getElementById(id)?.remove()
+  if (!codeKey) return
+  const css = await loadCodeThemeCSS(codeKey)
+  if (seq !== codeThemeSeq) return
+  if (!css) return
+  const styleEl = document.createElement('style')
+  styleEl.id = id
+  // 追加到 body 末尾，保证在正文主题样式之后生效（作者选择的代码主题优先）
+  styleEl.textContent = `[data-theme="${themeKey}"] {\n${css}\n}`
+  document.body.appendChild(styleEl)
+}
+
+watch([theme, () => article.value?.codeTheme], () => nextTick(applyArticleCodeTheme))
 
 function onToc(items) {
   toc.value = items
@@ -287,6 +308,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateProgress)
   document.title = 'Txing AI'
+  document.getElementById('blog-code-theme-article')?.remove()
 })
 </script>
 

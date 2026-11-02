@@ -6767,6 +6767,10 @@ const docTemplate = `{
                 "allowIngest": {
                     "type": "boolean"
                 },
+                "codeTheme": {
+                    "type": "string",
+                    "maxLength": 64
+                },
                 "contentMd": {
                     "type": "string"
                 },
@@ -8738,6 +8742,9 @@ const docTemplate = `{
             "properties": {
                 "allowIngest": {
                     "type": "boolean"
+                },
+                "codeTheme": {
+                    "type": "string"
                 },
                 "contentMd": {
                     "type": "string"

@@ -430,6 +430,7 @@ func (s *Service) Create(ctx context.Context, authorID int64, req *dto.BlogSaveR
 		SeriesId:       req.SeriesID,
 		SeriesOrder:    req.SeriesOrder,
 		ThemeKey:       req.ThemeKey,
+		CodeTheme:      req.CodeTheme,
 		AllowIngest:    req.AllowIngest,
 		WordCount:      wordCount,
 		ReadingMinutes: readingMinutes(wordCount),
@@ -487,6 +488,7 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 	article.SeriesId = req.SeriesID
 	article.SeriesOrder = req.SeriesOrder
 	article.ThemeKey = req.ThemeKey
+	article.CodeTheme = req.CodeTheme
 	article.AllowIngest = req.AllowIngest
 	article.WordCount = countWords(req.ContentMD)
 	article.ReadingMinutes = readingMinutes(article.WordCount)
@@ -1003,6 +1005,7 @@ func (s *Service) toDetailVO(a domain.BlogArticle, admin bool) *vo.BlogArticleVO
 			Tags:           []vo.BlogTagVO{},
 		},
 		ContentMD:   a.ContentMD,
+		CodeTheme:   a.CodeTheme,
 		SeriesID:    a.SeriesId,
 		SeriesOrder: a.SeriesOrder,
 		AllowIngest: a.AllowIngest,

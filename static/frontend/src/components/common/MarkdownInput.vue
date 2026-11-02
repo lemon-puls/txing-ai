@@ -40,7 +40,8 @@ import breaks from '@bytemd/plugin-breaks'
 import 'bytemd/dist/index.css'
 import 'github-markdown-css/github-markdown.css'
 import '@/styles/blog/themes.scss'
-import { isBuiltInTheme, isJuejinTheme, ensureJuejinThemeStyle } from '@/utils/blogThemes'
+import hljs from 'highlight.js'
+import { isBuiltInTheme, isJuejinTheme, ensureJuejinThemeStyle, loadCodeThemeCSS } from '@/utils/blogThemes'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -52,7 +53,9 @@ const props = defineProps({
   // 预览区主题：内置主题 key / jj-* 掘金主题 / custom-* 自定义主题
   previewTheme: { type: String, default: '' },
   // 自定义主题 CSS（custom-* 时使用）
-  previewCss: { type: String, default: '' }
+  previewCss: { type: String, default: '' },
+  // 代码高亮样式（highlight.js style key，空=跟随正文主题）
+  previewCodeTheme: { type: String, default: '' }
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -422,6 +425,35 @@ function applyCustomPreviewCss() {
   styleEl.textContent = `@scope (.blog-article[data-theme="${key}"]) { ${props.previewCss} }`
 }
 
+let codeThemeSeq = 0
+let lastCodeTheme = ''
+let lastCodeScope = ''
+
+// 代码高亮样式按作用域注入，异步加载；切换时移除旧样式
+async function applyCodeTheme(scope) {
+  const key = props.previewCodeTheme || ''
+  const id = `blog-code-theme:${scope}`
+  if (!key) {
+    document.getElementById(id)?.remove()
+    lastCodeTheme = ''
+    lastCodeScope = ''
+    return
+  }
+  // 相同主题与作用域且样式已存在时跳过，避免每次预览刷新都重建
+  if (key === lastCodeTheme && scope === lastCodeScope && document.getElementById(id)) return
+  lastCodeTheme = key
+  lastCodeScope = scope
+  const seq = ++codeThemeSeq
+  document.getElementById(id)?.remove()
+  const css = await loadCodeThemeCSS(key)
+  if (seq !== codeThemeSeq || lastCodeTheme !== key || lastCodeScope !== scope) return
+  if (!css) return
+  const styleEl = document.createElement('style')
+  styleEl.id = id
+  styleEl.textContent = `${scope} {\n${css}\n}`
+  document.head.appendChild(styleEl)
+}
+
 function applyPreviewThemeTo(el) {
   if (!el) return
   const key = props.previewTheme || ''
@@ -437,6 +469,7 @@ function applyPreviewThemeTo(el) {
     ensureJuejinThemeStyle(key)
   }
   applyCustomPreviewCss()
+  applyCodeTheme(`[data-theme="${key}"]`)
 }
 
 function applyPreviewThemeAll() {
@@ -450,16 +483,32 @@ const previewThemePlugin = () => ({
   }
 })
 
+// bytemd 自身不做语法高亮；这里用 highlight.js 给预览代码块补上 hljs 类与 token，
+// 代码高亮主题（.hljs / .hljs-* 作用域样式）才能在预览里生效。
+const previewHighlightPlugin = () => ({
+  viewerEffect: ({ markdownBody }) => {
+    markdownBody.querySelectorAll('pre code').forEach((el) => {
+      if (el.classList.contains('hljs')) return
+      try {
+        hljs.highlightElement(el)
+      } catch (e) {
+        // 未知语言等场景忽略，保留纯文本
+      }
+    })
+  }
+})
+
 const plugins = [
   gfm({ locale: { strike: '删除线', strikeText: '删除文本', task: '任务列表', taskText: '任务' } }),
   breaks(),
   mermaidPreview(),
   previewThemePlugin(),
+  previewHighlightPlugin(),
   ...(props.aiRewriteHandler ? [aiRewritePlugin()] : [])
 ]
 
 watch(
-  () => [props.previewTheme, props.previewCss],
+  () => [props.previewTheme, props.previewCss, props.previewCodeTheme],
   () => nextTick(applyPreviewThemeAll)
 )
 

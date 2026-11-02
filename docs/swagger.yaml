@@ -259,6 +259,9 @@ definitions:
     properties:
       allowIngest:
         type: boolean
+      codeTheme:
+        maxLength: 64
+        type: string
       contentMd:
         type: string
       coverUrl:
@@ -1643,6 +1646,8 @@ definitions:
     properties:
       allowIngest:
         type: boolean
+      codeTheme:
+        type: string
       contentMd:
         type: string
       coverUrl:

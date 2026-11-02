@@ -46,7 +46,7 @@
 | D2 | 内容形态 | 长文为主 + 系列 + 标签 + `[[双链]]`，时间归档 |
 | D3 | 可见性 | 公开匿名可读；单篇 private / password；SEO 不阻塞首版 |
 | D4 | AI 定位 | 核心卖点：写作侧 + 阅读伴侣首版必做；跨库问答第二阶段 |
-| D5 | 样式系统 | 文章级主题：内置 4 套 + 掘金社区主题 31 套（`juejin-markdown-themes`）+ 自定义 CSS；每篇可设默认，读者可临时切换 |
+| D5 | 样式系统 | 文章级主题：内置 4 套 + 掘金社区主题 31 套（`juejin-markdown-themes`）+ 自定义 CSS；代码高亮主题独立可选（highlight.js 全量样式）；每篇可设默认，读者可临时切换正文主题 |
 | D6 | 写作形态 | 后台 bytemd CMS + Markdown 导入/导出 |
 | D7 | 视觉基调 | 产品感外壳（Linear/Vercel 式）+ 编辑式阅读（Medium/Quartz 式） |
 | D8 | 评论 | 首版不做，详情页预留插槽 |
@@ -319,6 +319,7 @@ ALTER TABLE blog_articles
 
 - 内置主题：`minimal`、`editorial`、`technical`、`warm`，以 SCSS 文件实现，选择器统一挂在 `.blog-theme-<key>` 下。
 - 掘金主题：引入官方开源包 `juejin-markdown-themes`（`xitu/juejin-markdown-themes`），提供 31 套社区主题（`jj-<name>`）；主题 CSS 以 `[data-theme="jj-<name>"]` 作用域注入，语法高亮按主题映射 highlight.js 样式。
+- 代码高亮主题：文章字段 `code_theme` 独立于正文主题，从 highlight.js 全量样式中选择（Vite glob 懒加载，按需注入）；空值表示跟随正文主题。编辑器预览通过 highlight.js 补充 `.hljs` token，保证预览与文章页一致。
 - 容器：`<article class="blog-article md-body" :data-theme="themeKey">`。
 - 主题变量：通过主题作用域内的 CSS 变量控制字体、行高、代码块、引用、表格、间距；不得依赖页面级变量。
 - 自定义主题：

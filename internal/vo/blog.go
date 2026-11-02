@@ -107,6 +107,7 @@ type BlogRelatedPostVO struct {
 type BlogArticleVO struct {
 	BlogArticleBriefVO
 	ContentMD    string              `json:"contentMd"`
+	CodeTheme    string              `json:"codeTheme,omitempty"`
 	SeriesID     int64               `json:"seriesId,omitempty"`
 	SeriesOrder  int                 `json:"seriesOrder,omitempty"`
 	AllowIngest  bool                `json:"allowIngest,omitempty"`
