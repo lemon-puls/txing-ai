@@ -18,7 +18,6 @@
           汇入知识库
         </el-button>
         <el-button round @click="triggerImport">导入 .md</el-button>
-        <el-button round :loading="uploadingImage" @click="triggerImage">插入图片</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
         <el-button type="primary" round :loading="saving" @click="save(true)">保存并发布</el-button>
@@ -33,6 +32,7 @@
           :rows="26"
           placeholder="开始写作… 支持 Markdown、代码高亮、mermaid 与 [[wiki:slug|双链]]"
           :ai-rewrite-handler="openAiRewrite"
+          :upload-images="uploadImages"
           :preview-theme="form.themeKey"
           :preview-css="previewCustomCss"
           :preview-code-theme="form.codeTheme"
@@ -147,7 +147,6 @@
     </div>
 
     <input ref="fileInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="onFileChange" />
-    <input ref="imageInput" type="file" accept="image/*" hidden @change="onImageChange" />
 
     <el-dialog v-model="versionsVisible" title="发布快照" width="640px" align-center>
       <el-table :data="versions" v-loading="versionsLoading" style="width: 100%">
@@ -258,8 +257,6 @@ const autosaveKey = computed(() => `blog_autosave:${articleId.value || 'new'}`)
 const saving = ref(false)
 const dirty = ref(false)
 const fileInput = ref(null)
-const imageInput = ref(null)
-const uploadingImage = ref(false)
 let autosaveTimer = null
 const seriesList = ref([])
 const tagOptions = ref([])
@@ -716,32 +713,28 @@ function triggerImport() {
   fileInput.value?.click()
 }
 
-function triggerImage() {
-  imageInput.value?.click()
-}
-
-async function onImageChange(event) {
-  const file = event.target.files?.[0]
-  if (!file) return
-  if (file.size > 10 * 1024 * 1024) {
-    ElMessage.warning('图片不能超过 10MB')
-    event.target.value = ''
-    return
+// bytemd 原生图片上传：工具栏选择文件、粘贴、拖拽都会走这里
+async function uploadImages(files) {
+  const results = []
+  for (const file of files || []) {
+    if (!file || !String(file.type || '').startsWith('image/')) continue
+    if (file.size > 10 * 1024 * 1024) {
+      ElMessage.warning(`${file.name || '图片'} 超过 10MB，已跳过`)
+      continue
+    }
+    try {
+      const { url } = await uploadFileToOSS(file, { keyPrefix: 'blog/content' })
+      results.push({
+        url,
+        alt: (file.name || 'image').replace(/\.[^.]+$/, ''),
+        title: ''
+      })
+    } catch (e) {
+      console.error('[blog-editor] upload image failed', e)
+      ElMessage.error(e?.message || '图片上传失败')
+    }
   }
-  uploadingImage.value = true
-  try {
-    const { url } = await uploadFileToOSS(file, { keyPrefix: 'blog/content' })
-    const alt = (file.name || 'image').replace(/\.[^.]+$/, '')
-    form.contentMd = `${form.contentMd.trimEnd()}\n\n![${alt}](${url})\n`
-    dirty.value = true
-    ElMessage.success('图片已插入正文末尾')
-  } catch (e) {
-    console.error('[blog-editor] upload image failed', e)
-    ElMessage.error(e?.message || '图片上传失败')
-  } finally {
-    uploadingImage.value = false
-    event.target.value = ''
-  }
+  return results
 }
 
 function saveLocalDraft() {

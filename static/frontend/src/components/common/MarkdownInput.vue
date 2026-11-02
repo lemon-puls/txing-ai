@@ -10,6 +10,7 @@
         :plugins="plugins"
         :locale="zhLocale"
         :placeholder="placeholder"
+        :upload-images="uploadImages"
         mode="split"
         @change="(v) => emit('update:modelValue', v)"
       />
@@ -56,7 +57,10 @@ const props = defineProps({
   // 自定义主题 CSS（custom-* 时使用）
   previewCss: { type: String, default: '' },
   // 代码高亮样式（highlight.js style key，空=跟随正文主题）
-  previewCodeTheme: { type: String, default: '' }
+  previewCodeTheme: { type: String, default: '' },
+  // 图片上传：由宿主提供。bytemd 会用它接管工具栏上传、粘贴与拖拽
+  // (files: File[]) => Promise<{url, alt?, title?}[]>
+  uploadImages: { type: Function, default: null }
 })
 const emit = defineEmits(['update:modelValue'])
 
