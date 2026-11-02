@@ -512,6 +512,50 @@ func (s *Service) ListPublished(ctx context.Context, page, pageSize int, keyword
 	return list, total, err
 }
 
+// PublishedPageBrief 公开知识库列表项（不返回正文，控制响应体积）
+type PublishedPageBrief struct {
+	Id         int64     `json:"id"`
+	Slug       string    `json:"slug"`
+	Title      string    `json:"title"`
+	PageType   string    `json:"pageType"`
+	Summary    string    `json:"summary"`
+	Version    int       `json:"version"`
+	UpdateTime time.Time `json:"updateTime"`
+}
+
+// PublicListPublished 公开分页列出已发布知识页
+func (s *Service) PublicListPublished(ctx context.Context, pageNum, pageSize int, keyword, pageType string) ([]PublishedPageBrief, int64, error) {
+	var (
+		list  []PublishedPageBrief
+		total int64
+	)
+	q := s.db.WithContext(ctx).Model(&domain.WikiPage{}).Where("status = ?", domain.WikiPageStatusPublished)
+	q = applyPageFilters(q, keyword, pageType)
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	err := q.Select("id, slug, title, page_type, summary, version, update_time").
+		Order("update_time DESC").
+		Scopes(config.Paginate(pageNum, pageSize)).
+		Scan(&list).Error
+	return list, total, err
+}
+
+// GetPublishedBySlug 公开读取已发布知识页
+func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (*domain.WikiPage, error) {
+	var page domain.WikiPage
+	err := s.db.WithContext(ctx).
+		Where("slug = ? AND status = ?", slug, domain.WikiPageStatusPublished).
+		First(&page).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, fmt.Errorf("页面不存在")
+		}
+		return nil, err
+	}
+	return &page, nil
+}
+
 // GetPublished 取单个已发布页
 func (s *Service) GetPublished(ctx context.Context, id int64) (*domain.WikiPage, error) {
 	var page domain.WikiPage

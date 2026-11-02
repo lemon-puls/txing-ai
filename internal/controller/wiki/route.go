@@ -11,6 +11,10 @@ func Register(router gin.IRouter) {
 	// 公开路由：面试官匿名问答（免登录，IP 限流 + 日配额 + 总开关，对齐 /api/about 范式）
 	router.POST("/wiki/ask", Ask)
 
+	// 公开知识库浏览（只读已发布页）
+	router.GET("/wiki/pages", PublicListPages)
+	router.GET("/wiki/pages/:slug", PublicGetPage)
+
 	// 管理端路由
 	adminRouter := router.Group("/admin", middleware.AuthMiddleware())
 	{

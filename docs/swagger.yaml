@@ -2419,6 +2419,29 @@ definitions:
       title:
         type: string
     type: object
+  wiki.PublicPageVO:
+    properties:
+      aliases:
+        items:
+          type: string
+        type: array
+      content:
+        type: string
+      id:
+        type: integer
+      pageType:
+        type: string
+      slug:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+      updateTime:
+        type: string
+      version:
+        type: integer
+    type: object
   wikiagent.QAHistoryItem:
     properties:
       content:
@@ -5857,6 +5880,60 @@ paths:
           schema:
             type: string
       summary: 知识库问答（公开）
+      tags:
+      - 知识库
+  /api/wiki/pages:
+    get:
+      description: 仅返回已发布页面，不包含正文
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 关键词（标题/slug/摘要）
+        in: query
+        name: keyword
+        type: string
+      - description: 页面类型 summary/entity/concept
+        in: query
+        name: pageType
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 公开知识页列表
+      tags:
+      - 知识库
+  /api/wiki/pages/{slug}:
+    get:
+      description: 仅返回已发布页面
+      parameters:
+      - description: 页面 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/wiki.PublicPageVO'
+              type: object
+      summary: 公开知识页详情
       tags:
       - 知识库
   /api/workflow:

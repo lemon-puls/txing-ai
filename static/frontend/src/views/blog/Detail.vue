@@ -80,9 +80,15 @@
           <div v-if="article.relatedWiki && article.relatedWiki.length" class="related-block">
             <div class="related-title">相关知识页</div>
             <div class="related-chips">
-              <span v-for="item in article.relatedWiki" :key="item.slug" class="related-chip" :title="item.summary">
+              <router-link
+                v-for="item in article.relatedWiki"
+                :key="item.slug"
+                :to="`/wiki/${item.slug}`"
+                class="related-chip"
+                :title="item.summary"
+              >
                 {{ item.title }}
-              </span>
+              </router-link>
             </div>
           </div>
           <div v-if="article.relatedPosts && article.relatedPosts.length" class="related-block">
@@ -510,6 +516,12 @@ onBeforeUnmount(() => {
   color: var(--el-color-primary);
   background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.related-chip:hover {
+  background: color-mix(in srgb, var(--el-color-primary) 15%, transparent);
 }
 
 .related-posts {

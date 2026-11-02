@@ -155,6 +155,24 @@ const router = createRouter({
           }
         },
         {
+          path: 'wiki',
+          component: () => import('@/layouts/HeaderLayout.vue'),
+          children: [
+            {
+              path: '',
+              name: 'WikiHome',
+              component: () => import('@/views/wiki/index.vue'),
+              meta: { title: '知识库' }
+            },
+            {
+              path: ':slug',
+              name: 'WikiPage',
+              component: () => import('@/views/wiki/Detail.vue'),
+              meta: { title: '知识库' }
+            }
+          ]
+        },
+        {
           path: 'blog',
           component: () => import('@/layouts/HeaderLayout.vue'),
           children: [

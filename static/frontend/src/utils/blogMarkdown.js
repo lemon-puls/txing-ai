@@ -9,7 +9,8 @@ import hljs from 'highlight.js'
 // - mermaid / 代码复制按钮在 DOM 挂载后增强
 // - 输出统一经 DOMPurify 清洗
 
-const LINK_RE = /\[\[(?:([a-z]+):)?([0-9a-z][0-9a-z-]*)(?:\|([^\]]*))?\]\]/g
+// 兼容编译器为表格安全转义过的竖线：[[slug\|文字]]
+const LINK_RE = /\[\[(?:([a-z]+):)?([0-9a-z][0-9a-z-]*)(?:\\?\|([^\]]*))?\]\]/g
 // 生产环境 SPA base 为 /dash/，站内链接需要带上 base
 const ROUTER_BASE = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
 
@@ -73,8 +74,8 @@ function expandLinks(markdown) {
     if (type === 'post') {
       return `<a class="blog-inline-ref" href="${ROUTER_BASE}/blog/${slug}">${display}</a>`
     }
-    // wiki 与裸 slug 统一解析为知识库引用（公开 wiki 页面尚未开放，先渲染为 chip）
-    return `<span class="blog-inline-ref blog-wiki-ref" data-slug="${slug}">${display}</span>`
+    // wiki 与裸 slug 统一解析为公开知识库页面链接
+    return `<a class="blog-inline-ref" href="${ROUTER_BASE}/wiki/${slug}">${display}</a>`
   })
 }
 

@@ -417,7 +417,17 @@ ALTER TABLE blog_articles
 - 文章详情页展示「相关知识页」；wiki 后台页面展示「相关文章」（按 `blog_links` 反查）。
 - 目标不存在时渲染为普通文字并加弱提示，不报错。
 
-### 10.4 隔离规则（硬性）
+### 10.4 公开知识库浏览
+
+- 新增公开只读接口：
+  - `GET /api/wiki/pages`：分页列出已发布知识页（不含正文）；
+  - `GET /api/wiki/pages/:slug`：读取已发布知识页详情；
+  - `GET /api/blog/by-wiki/:slug`：某知识页关联的公开博客文章。
+- 未发布（draft）页面不会出现在任何公开接口中。
+- 前端新增 `/wiki` 列表页与 `/wiki/:slug` 详情页；正文中的 `[[slug]]` 与 `[[wiki:slug]]` 现在渲染为可点击链接（兼容编译器转义过的 `\|`）。
+- 博客详情页的「相关知识页」、知识页的「相关博客文章」均互相可跳转。
+
+### 10.5 隔离规则（硬性）
 
 - `visibility != public` 的文章永不汇入、永不被公开问答引用。
 - 只有 `status=published && visibility=public && allow_ingest=1` 才允许进入 ingest 流程。

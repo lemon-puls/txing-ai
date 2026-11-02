@@ -20,6 +20,14 @@ const call = async (path, method, { query, body } = {}) => {
 }
 
 export default {
+  // --- 公开知识库浏览 ---
+  publicList: (page = 1, pageSize = 100, keyword = '', pageType = '') =>
+    call('/api/wiki/pages', 'GET', {
+      query: { page, pageSize, keyword: keyword || undefined, pageType: pageType || undefined }
+    }),
+  publicGet: (slug) =>
+    call(`/api/wiki/pages/${encodeURIComponent(slug)}`, 'GET'),
+
   // --- 源管理 ---
   createMDSource: (title, content) =>
     call('/api/admin/wiki/sources/md', 'POST', { body: { title, content } }),

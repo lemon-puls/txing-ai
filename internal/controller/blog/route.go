@@ -20,6 +20,8 @@ func Register(router gin.IRouter) {
 	router.GET("/blog/archive", ListArchive)
 	router.GET("/blog/themes", ListThemesPublic)
 	router.GET("/blog/rss.xml", RSS)
+	// 公开：某知识页关联的博客文章
+	router.GET("/blog/by-wiki/:slug", AdminArticlesByWiki)
 
 	// 管理端接口
 	adminRouter := router.Group("/admin", middleware.AuthMiddleware())

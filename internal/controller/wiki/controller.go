@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
@@ -116,7 +117,7 @@ func Ask(ctx *gin.Context) {
 		}
 		if chunk.Content != "" || chunk.ReasoningContent != "" {
 			return writeFrame(map[string]interface{}{
-				"type": "content",
+				"type":    "content",
 				"content": chunk.Content, "reasoningContent": chunk.ReasoningContent,
 			})
 		}
@@ -393,6 +394,79 @@ func DeleteDraft(ctx *gin.Context) {
 		return
 	}
 	utils.Ok(ctx)
+}
+
+// --- 公开知识库（只读已发布页） ---
+
+// PublicPageVO 公开知识页详情（不暴露内部溯源等字段）
+type PublicPageVO struct {
+	Id         int64     `json:"id"`
+	Slug       string    `json:"slug"`
+	Title      string    `json:"title"`
+	PageType   string    `json:"pageType"`
+	Aliases    []string  `json:"aliases,omitempty"`
+	Summary    string    `json:"summary"`
+	Content    string    `json:"content"`
+	Version    int       `json:"version"`
+	UpdateTime time.Time `json:"updateTime"`
+}
+
+// PublicListPages 公开知识页列表
+// @Summary 公开知识页列表
+// @Description 仅返回已发布页面，不包含正文
+// @Tags 知识库
+// @Produce json
+// @Param page query int false "页码"
+// @Param pageSize query int false "每页数量"
+// @Param keyword query string false "关键词（标题/slug/摘要）"
+// @Param pageType query string false "页面类型 summary/entity/concept"
+// @Success 200 {object} utils.Response
+// @Router /api/wiki/pages [get]
+func PublicListPages(ctx *gin.Context) {
+	svc, err := newService(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
+		return
+	}
+	page, pageSize := pageParams(ctx)
+	list, total, err := svc.PublicListPublished(ctx, page, pageSize, ctx.Query("keyword"), ctx.Query("pageType"))
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "查询页面列表失败", err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"list": list, "total": total})
+}
+
+// PublicGetPage 公开读取已发布知识页
+// @Summary 公开知识页详情
+// @Description 仅返回已发布页面
+// @Tags 知识库
+// @Produce json
+// @Param slug path string true "页面 slug"
+// @Success 200 {object} utils.Response{data=PublicPageVO}
+// @Router /api/wiki/pages/{slug} [get]
+func PublicGetPage(ctx *gin.Context) {
+	svc, err := newService(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
+		return
+	}
+	page, err := svc.GetPublishedBySlug(ctx, ctx.Param("slug"))
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "页面不存在", err)
+		return
+	}
+	utils.OkWithData(ctx, PublicPageVO{
+		Id:         page.Id,
+		Slug:       page.Slug,
+		Title:      page.Title,
+		PageType:   page.PageType,
+		Aliases:    page.Aliases,
+		Summary:    page.Summary,
+		Content:    page.Content,
+		Version:    page.Version,
+		UpdateTime: page.UpdateTime,
+	})
 }
 
 // --- 已发布页管理 ---

@@ -100,6 +100,7 @@
           </div>
 
           <div class="aside-card aside-links">
+            <router-link to="/wiki">知识库 <span>→</span></router-link>
             <router-link to="/blog/archive">归档 <span>→</span></router-link>
             <a href="/api/blog/rss.xml" target="_blank" rel="noopener">RSS 订阅 <span>→</span></a>
           </div>
