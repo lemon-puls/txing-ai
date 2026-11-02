@@ -375,6 +375,47 @@
   }
 }
 
+// --- 掘金主题下：文章页的代码块容器让位给主题自身的 pre 样式 ---
+.blog-article[data-theme^='jj-'] .blog-code-block {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+
+  pre {
+    padding: 0;
+    background: transparent;
+  }
+}
+
+.blog-article[data-theme^='jj-'] .blog-code-lang {
+  background: transparent;
+  color: rgba(127, 127, 127, 0.85);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+// --- 代码行号（文章页与编辑器预览共用） ---
+.blog-code-line {
+  display: block;
+  position: relative;
+  padding-left: 2.6em;
+  min-height: 1.7em;
+}
+
+.blog-code-line::before {
+  content: attr(data-line);
+  position: absolute;
+  left: 0;
+  width: 2em;
+  text-align: right;
+  color: rgba(127, 127, 127, 0.6);
+  font-size: 0.85em;
+  line-height: 1.7;
+  user-select: none;
+  pointer-events: none;
+}
+
 // --- 暗色适配（html.dark 写法，避免 scoped 全局选择器坍缩） ---
 
 html.dark .blog-article {

@@ -143,6 +143,63 @@ async function renderMermaidBlocks(root) {
   }
 }
 
+// 给代码块按行包裹 span，供 CSS counter/attr 显示行号；兼容跨行的 hljs span
+export function addCodeLineNumbers(codeEl) {
+  if (!codeEl || codeEl.querySelector('.blog-code-line')) return
+
+  const lines = []
+  let current = document.createElement('span')
+  current.className = 'blog-code-line'
+  lines.push(current)
+  let currentParent = current
+  const openStack = []
+
+  const startLine = () => {
+    const line = document.createElement('span')
+    line.className = 'blog-code-line'
+    lines.push(line)
+    let parent = line
+    for (const item of openStack) {
+      const clone = item.orig.cloneNode(false)
+      parent.appendChild(clone)
+      item.clone = clone
+      parent = clone
+    }
+    return parent
+  }
+
+  const walk = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const parts = node.nodeValue.split('\n')
+      for (let i = 0; i < parts.length; i++) {
+        if (i > 0) currentParent = startLine()
+        if (parts[i]) currentParent.appendChild(document.createTextNode(parts[i]))
+      }
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    const clone = node.cloneNode(false)
+    currentParent.appendChild(clone)
+    openStack.push({ orig: node, clone })
+    for (const child of [...node.childNodes]) walk(child)
+    openStack.pop()
+    currentParent = openStack.length ? openStack[openStack.length - 1].clone : current
+  }
+
+  for (const child of [...codeEl.childNodes]) walk(child)
+
+  // 代码块末尾通常带一个换行，避免多出一行空行号
+  if (lines.length > 1 && lines[lines.length - 1].textContent === '') {
+    lines.pop()
+  }
+
+  codeEl.innerHTML = ''
+  lines.forEach((line, index) => {
+    line.dataset.line = String(index + 1)
+    codeEl.appendChild(line)
+  })
+}
+
 function addCopyButtons(root) {
   root.querySelectorAll('.blog-code-block').forEach((block) => {
     if (block.querySelector('.blog-copy-btn')) return
@@ -153,8 +210,13 @@ function addCopyButtons(root) {
     button.addEventListener('click', async () => {
       const code = block.querySelector('code')
       if (!code) return
+      // 行号包裹后 textContent 会混入行号，复制时只取代码行
+      const lineEls = code.querySelectorAll('.blog-code-line')
+      const text = lineEls.length
+        ? [...lineEls].map((line) => line.textContent).join('\n')
+        : code.textContent || ''
       try {
-        await navigator.clipboard.writeText(code.textContent || '')
+        await navigator.clipboard.writeText(text)
         button.textContent = '已复制'
         setTimeout(() => { button.textContent = '复制' }, 1500)
       } catch {
@@ -169,6 +231,7 @@ function addCopyButtons(root) {
 /** DOM 挂载后的增强：mermaid 图表与代码复制按钮 */
 export async function enhanceBlogMarkdown(root) {
   if (!root) return
+  root.querySelectorAll('.blog-code-block code').forEach(addCodeLineNumbers)
   addCopyButtons(root)
   await renderMermaidBlocks(root)
 }

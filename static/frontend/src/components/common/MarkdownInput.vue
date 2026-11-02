@@ -41,6 +41,7 @@ import 'bytemd/dist/index.css'
 import 'github-markdown-css/github-markdown.css'
 import '@/styles/blog/themes.scss'
 import hljs from 'highlight.js'
+import { addCodeLineNumbers } from '@/utils/blogMarkdown'
 import { isBuiltInTheme, isJuejinTheme, ensureJuejinThemeStyle, clearJuejinThemeStyles, loadCodeThemeCSS } from '@/utils/blogThemes'
 
 const props = defineProps({
@@ -493,6 +494,7 @@ const previewHighlightPlugin = () => ({
       if (el.classList.contains('hljs')) return
       try {
         hljs.highlightElement(el)
+        addCodeLineNumbers(el)
       } catch (e) {
         // 未知语言等场景忽略，保留纯文本
       }
@@ -814,7 +816,8 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
         --fgColor-muted: var(--el-text-color-secondary);
         --fgColor-accent: var(--el-color-primary);
         --bgColor-default: transparent;
-        --bgColor-muted: var(--el-fill-color-light);
+        // 外层 pre 不再用灰色底，交给主题的 pre/code 背景与边框
+        --bgColor-muted: transparent;
         --bgColor-inset: var(--el-fill-color);
         --bgColor-neutral-muted: var(--el-fill-color);
         --bgColor-attention-muted: var(--el-color-warning-light-9);
@@ -965,10 +968,9 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
   font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
   font-size: 10.5px;
   line-height: 1.6;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: rgba(127, 127, 127, 0.9);
-  background: rgba(127, 127, 127, 0.12);
+  letter-spacing: 0.02em;
+  color: rgba(127, 127, 127, 0.85);
+  background: transparent;
   pointer-events: none;
 }
 
