@@ -60,8 +60,10 @@
             </div>
             <div class="theme-picker">
               <span class="theme-label">主题</span>
-              <el-select v-model="theme" size="small" class="theme-select">
-                <el-option v-for="item in themeOptions" :key="item.key" :label="item.name" :value="item.key" />
+              <el-select v-model="theme" size="small" class="theme-select" filterable>
+                <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
+                  <el-option v-for="item in group.options" :key="item.key" :label="item.name" :value="item.key" />
+                </el-option-group>
               </el-select>
             </div>
           </div>
@@ -134,6 +136,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
+import { JUEJIN_THEMES, buildJuejinThemeCSS, isJuejinTheme } from '@/utils/blogThemes'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 
@@ -157,12 +160,16 @@ const currentAccessToken = ref('')
 const customThemes = ref([])
 const theme = ref('minimal')
 
-const themeOptions = computed(() => [
-  ...BUILT_IN_THEMES,
-  ...customThemes.value.map((t) => ({ key: t.key, name: t.name }))
+const themeGroups = computed(() => [
+  { label: '内置主题', options: BUILT_IN_THEMES },
+  { label: '掘金主题', options: JUEJIN_THEMES },
+  ...(customThemes.value.length
+    ? [{ label: '自定义主题', options: customThemes.value.map((t) => ({ key: t.key, name: t.name })) }]
+    : [])
 ])
 
 const customThemeCss = computed(() => {
+  if (isJuejinTheme(theme.value)) return buildJuejinThemeCSS(theme.value)
   const custom = customThemes.value.find((t) => t.key === theme.value)
   if (!custom?.css) return ''
   return `@scope (.blog-article[data-theme="${custom.key}"]) { ${custom.css} }`
@@ -439,7 +446,7 @@ onBeforeUnmount(() => {
 }
 
 .theme-select {
-  width: 108px;
+  width: 150px;
 }
 
 .article-cover {

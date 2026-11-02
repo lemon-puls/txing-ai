@@ -39,6 +39,8 @@ import gfm from '@bytemd/plugin-gfm'
 import breaks from '@bytemd/plugin-breaks'
 import 'bytemd/dist/index.css'
 import 'github-markdown-css/github-markdown.css'
+import '@/styles/blog/themes.scss'
+import { isBuiltInTheme, isJuejinTheme, ensureJuejinThemeStyle } from '@/utils/blogThemes'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -46,7 +48,11 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   // 选区改写回调：{ empty: true } 或 { text, replace(nextText) }
   // Selection-rewrite callback: either { empty: true } or { text, replace(nextText) }
-  aiRewriteHandler: { type: Function, default: null }
+  aiRewriteHandler: { type: Function, default: null },
+  // 预览区主题：内置主题 key / jj-* 掘金主题 / custom-* 自定义主题
+  previewTheme: { type: String, default: '' },
+  // 自定义主题 CSS（custom-* 时使用）
+  previewCss: { type: String, default: '' }
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -400,12 +406,66 @@ const aiRewritePlugin = () => ({
   ]
 })
 
+// ==================== 预览区主题（与前台文章页同一套主题） ====================
+function applyCustomPreviewCss() {
+  const key = props.previewTheme || ''
+  let styleEl = document.getElementById('blog-preview-custom-theme')
+  if (!key.startsWith('custom-') || !props.previewCss) {
+    if (styleEl) styleEl.remove()
+    return
+  }
+  if (!styleEl) {
+    styleEl = document.createElement('style')
+    styleEl.id = 'blog-preview-custom-theme'
+    document.head.appendChild(styleEl)
+  }
+  styleEl.textContent = `@scope (.blog-article[data-theme="${key}"]) { ${props.previewCss} }`
+}
+
+function applyPreviewThemeTo(el) {
+  if (!el) return
+  const key = props.previewTheme || ''
+  el.dataset.theme = key
+  el.classList.remove('blog-article', 'md-body')
+  el.classList.remove(...Array.from(el.classList).filter((c) => c.startsWith('blog-theme-')))
+
+  if (isBuiltInTheme(key)) {
+    el.classList.add('blog-article', 'md-body', `blog-theme-${key}`)
+  } else if (key.startsWith('custom-')) {
+    el.classList.add('blog-article', 'md-body')
+  } else if (isJuejinTheme(key)) {
+    ensureJuejinThemeStyle(key)
+  }
+  applyCustomPreviewCss()
+}
+
+function applyPreviewThemeAll() {
+  document.querySelectorAll('.bytemd-preview .markdown-body').forEach(applyPreviewThemeTo)
+}
+
+const previewThemePlugin = () => ({
+  viewerEffect: ({ markdownBody }) => {
+    // bytemd 每次重新渲染都会给出新的预览根节点，始终同步主题
+    applyPreviewThemeTo(markdownBody)
+  }
+})
+
 const plugins = [
   gfm({ locale: { strike: '删除线', strikeText: '删除文本', task: '任务列表', taskText: '任务' } }),
   breaks(),
   mermaidPreview(),
+  previewThemePlugin(),
   ...(props.aiRewriteHandler ? [aiRewritePlugin()] : [])
 ]
+
+watch(
+  () => [props.previewTheme, props.previewCss],
+  () => nextTick(applyPreviewThemeAll)
+)
+
+onMounted(() => {
+  nextTick(applyPreviewThemeAll)
+})
 
 // ==================== 全屏（以 bytemd 内置按钮为唯一真值源） ====================
 // bytemd 1.22 的全屏按钮只切自身 .bytemd-fullscreen class、不对外发事件（vue-next 包装层也只转发 change），

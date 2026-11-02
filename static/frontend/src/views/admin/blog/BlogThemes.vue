@@ -23,6 +23,17 @@
     </el-card>
 
     <el-card class="section-card" shadow="never">
+      <template #header><span class="section-title">掘金主题（社区开源）</span></template>
+      <div class="theme-grid">
+        <div v-for="theme in juejinThemes" :key="theme.key" class="theme-card builtin">
+          <div class="theme-name">{{ theme.name }}</div>
+          <div class="theme-key">{{ theme.key }}</div>
+          <span class="builtin-tag">掘金</span>
+        </div>
+      </div>
+    </el-card>
+
+    <el-card class="section-card" shadow="never">
       <template #header><span class="section-title">自定义主题</span></template>
       <div v-if="customThemes.length" class="theme-grid">
         <div v-for="theme in customThemes" :key="theme.id" class="theme-card">
@@ -77,11 +88,13 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES } from '@/utils/blogFormat'
+import { JUEJIN_THEMES } from '@/utils/blogThemes'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 
 defineOptions({ name: 'AdminBlogThemes' })
 
 const builtInThemes = BUILT_IN_THEMES
+const juejinThemes = JUEJIN_THEMES
 const customThemes = ref([])
 const loading = ref(false)
 const saving = ref(false)

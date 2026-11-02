@@ -33,6 +33,8 @@
           :rows="26"
           placeholder="开始写作… 支持 Markdown、代码高亮、mermaid 与 [[wiki:slug|双链]]"
           :ai-rewrite-handler="openAiRewrite"
+          :preview-theme="form.themeKey"
+          :preview-css="previewCustomCss"
           @update:model-value="markDirty"
         />
       </main>
@@ -114,8 +116,10 @@
               </el-select>
             </el-form-item>
             <el-form-item label="正文主题">
-              <el-select v-model="form.themeKey" class="full" @change="markDirty">
-                <el-option v-for="theme in themeOptions" :key="theme.key" :label="theme.name" :value="theme.key" />
+              <el-select v-model="form.themeKey" class="full" filterable @change="markDirty">
+                <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
+                  <el-option v-for="theme in group.options" :key="theme.key" :label="theme.name" :value="theme.key" />
+                </el-option-group>
               </el-select>
             </el-form-item>
             <el-form-item label="知识库联动">
@@ -230,6 +234,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import blogApi from '@/api/blog'
 import wikiApi from '@/api/wiki'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
+import { JUEJIN_THEMES } from '@/utils/blogThemes'
 import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
 import { uploadFileToOSS } from '@/utils/ossUpload'
@@ -288,10 +293,18 @@ const form = reactive({
   views: 0
 })
 
-const themeOptions = computed(() => [
-  ...BUILT_IN_THEMES,
-  ...customThemes.value.map((t) => ({ key: t.key, name: t.name }))
+const themeGroups = computed(() => [
+  { label: '内置主题', options: BUILT_IN_THEMES },
+  { label: '掘金主题', options: JUEJIN_THEMES },
+  ...(customThemes.value.length
+    ? [{ label: '自定义主题', options: customThemes.value.map((t) => ({ key: t.key, name: t.name })) }]
+    : [])
 ])
+
+const previewCustomCss = computed(() => {
+  const custom = customThemes.value.find((t) => t.key === form.themeKey)
+  return custom?.css || ''
+})
 
 function statusText(value) {
   return { draft: '草稿', published: '已发布', archived: '已归档' }[value] || value

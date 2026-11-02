@@ -1,0 +1,118 @@
+// 掘金 Markdown 主题（官方开源主题包 xitu/juejin-markdown-themes）
+// 文章页与编辑器预览共用；主题 CSS 按容器 data-theme 作用域注入，避免污染全站。
+
+import juejinThemes from 'juejin-markdown-themes'
+
+import hlGithub from 'highlight.js/styles/github.css?inline'
+import hlAtomOneDark from 'highlight.js/styles/atom-one-dark.css?inline'
+import hlAtomOneLight from 'highlight.js/styles/atom-one-light.css?inline'
+import hlMonokai from 'highlight.js/styles/monokai.css?inline'
+import hlSrcery from 'highlight.js/styles/srcery.css?inline'
+import hlTomorrowNight from 'highlight.js/styles/base16/tomorrow-night.css?inline'
+import hlXcode from 'highlight.js/styles/xcode.css?inline'
+import hlAndroidStudio from 'highlight.js/styles/androidstudio.css?inline'
+import hlHybrid from 'highlight.js/styles/hybrid.css?inline'
+
+const HIGHLIGHT_CSS = {
+  juejin: hlGithub,
+  github: hlGithub,
+  'github-gist': hlGithub,
+  'atom-one-dark': hlAtomOneDark,
+  'atom-one-light': hlAtomOneLight,
+  monokai: hlMonokai,
+  srcery: hlSrcery,
+  'base16/tomorrow-night': hlTomorrowNight,
+  xcode: hlXcode,
+  'atelier-sulphurpool-light': hlAtomOneLight,
+  androidstudio: hlAndroidStudio,
+  hybrid: hlHybrid
+}
+
+// 展示名（未列出的回退到主题 key）
+const DISPLAY_NAMES = {
+  juejin: '掘金',
+  github: 'GitHub',
+  smartblue: '智能蓝',
+  cyanosis: '青蓝',
+  'channing-cyan': '青葱',
+  fancy: '花哨',
+  hydrogen: '氢',
+  'condensed-night-purple': '凝夜紫',
+  greenwillow: '绿柳',
+  'v-green': 'V 绿',
+  'vue-pro': 'Vue Pro',
+  'healer-readable': '治愈可读',
+  'mk-cute': '可爱',
+  jzman: 'Jzman',
+  'geek-black': '极客黑',
+  'awesome-green': '极客绿',
+  'qklhk-chocolate': '巧克力',
+  orange: '橙心',
+  'scrolls-light': '卷轴',
+  'simplicity-green': '极简绿',
+  arknights: '明日方舟',
+  vuepress: 'VuePress',
+  'Chinese-red': '中国红',
+  nico: 'Nico',
+  'devui-blue': 'DevUI 蓝',
+  'serene-rose': '静谧玫瑰',
+  'z-blue': 'Z 蓝',
+  minimalism: '极简',
+  yu: '羽',
+  lilsnake: '小蛇',
+  keepnice: 'KeepNice'
+}
+
+const JJ_KEYS = Object.keys(juejinThemes).filter((key) => {
+  const style = juejinThemes[key]?.style
+  // 过滤上游损坏的主题（内容为 404 文本）
+  return typeof style === 'string' && style.length > 200 && style.includes('.markdown-body')
+})
+
+export const JUEJIN_THEMES = JJ_KEYS.map((key) => ({
+  key: `jj-${key}`,
+  name: DISPLAY_NAMES[key] || key
+}))
+
+const BUILT_IN_KEYS = ['minimal', 'editorial', 'technical', 'warm']
+
+export function isBuiltInTheme(themeKey) {
+  return BUILT_IN_KEYS.includes(themeKey)
+}
+
+export function isJuejinTheme(themeKey) {
+  return typeof themeKey === 'string' && themeKey.startsWith('jj-')
+}
+
+// 生成按容器作用域限定的主题 CSS
+export function buildJuejinThemeCSS(themeKey) {
+  if (!isJuejinTheme(themeKey)) return ''
+  const jjKey = themeKey.slice(3)
+  const theme = juejinThemes[jjKey]
+  if (!theme || typeof theme.style !== 'string' || !theme.style.includes('.markdown-body')) return ''
+
+  const scope = `[data-theme="${themeKey}"]`
+  // 上游主题全部以 .markdown-body 为根选择器，直接替换成作用域容器
+  let css = theme.style.split('.markdown-body').join(scope)
+
+  // 语法高亮：把 highlight.js 主题包在作用域容器内（原生 CSS 嵌套）
+  const highlight = HIGHLIGHT_CSS[theme.highlight] || HIGHLIGHT_CSS.github
+  if (highlight) {
+    css += `\n${scope} {\n${highlight}\n}`
+  }
+  return css
+}
+
+const injectedStyles = new Map()
+
+// 向 document.head 注入一次主题样式（编辑器预览等非 Vue 控制的容器使用）
+export function ensureJuejinThemeStyle(themeKey) {
+  if (!isJuejinTheme(themeKey) || injectedStyles.has(themeKey)) return
+  const css = buildJuejinThemeCSS(themeKey)
+  if (!css) return
+  const style = document.createElement('style')
+  style.dataset.blogTheme = themeKey
+  style.textContent = css
+  document.head.appendChild(style)
+  injectedStyles.set(themeKey, style)
+}
