@@ -750,8 +750,13 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
         --borderColor-default: var(--el-border-color);
         --borderColor-muted: var(--el-border-color-lighter);
         --borderColor-accent-emphasis: var(--el-color-primary);
-        background: transparent;
-        color: var(--el-text-color-primary);
+        // 不覆盖 background/color：主题（如掘金青葱的网格背景）需要自己控制；
+        // 仅在未选择主题时回退到后台文本色。
+        // Do not override background/color here — themes own them (e.g. the grid
+        // background from Juejin themes); only fall back when no theme is selected.
+        &[data-theme=''] {
+          color: var(--el-text-color-primary);
+        }
       }
     }
 
