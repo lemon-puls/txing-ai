@@ -41,7 +41,7 @@ import 'bytemd/dist/index.css'
 import 'github-markdown-css/github-markdown.css'
 import '@/styles/blog/themes.scss'
 import hljs from 'highlight.js'
-import { isBuiltInTheme, isJuejinTheme, ensureJuejinThemeStyle, loadCodeThemeCSS } from '@/utils/blogThemes'
+import { isBuiltInTheme, isJuejinTheme, ensureJuejinThemeStyle, clearJuejinThemeStyles, loadCodeThemeCSS } from '@/utils/blogThemes'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -467,6 +467,8 @@ function applyPreviewThemeTo(el) {
     el.classList.add('blog-article', 'md-body')
   } else if (isJuejinTheme(key)) {
     ensureJuejinThemeStyle(key)
+  } else {
+    clearJuejinThemeStyles()
   }
   applyCustomPreviewCss()
   applyCodeTheme(`[data-theme="${key}"]`)
@@ -498,12 +500,32 @@ const previewHighlightPlugin = () => ({
   }
 })
 
+// 给预览代码块补语言标签，与前台文章页的 .blog-code-lang 保持一致
+const previewCodeLabelPlugin = () => ({
+  viewerEffect: ({ markdownBody }) => {
+    markdownBody.querySelectorAll('pre').forEach((pre) => {
+      if (pre.querySelector('.bytemd-code-lang')) return
+      const code = pre.querySelector('code')
+      if (!code) return
+      const langClass = [...code.classList].find((c) => c.startsWith('language-'))
+      if (!langClass) return
+      const lang = langClass.replace('language-', '')
+      if (!lang || lang === 'mermaid') return
+      const label = document.createElement('span')
+      label.className = 'bytemd-code-lang'
+      label.textContent = lang
+      pre.appendChild(label)
+    })
+  }
+})
+
 const plugins = [
   gfm({ locale: { strike: '删除线', strikeText: '删除文本', task: '任务列表', taskText: '任务' } }),
   breaks(),
   mermaidPreview(),
   previewThemePlugin(),
   previewHighlightPlugin(),
+  previewCodeLabelPlugin(),
   ...(props.aiRewriteHandler ? [aiRewritePlugin()] : [])
 ]
 
@@ -926,6 +948,28 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
 
 .blog-rewrite-new {
   background: rgba(34, 197, 94, 0.18);
+}
+
+/* 预览代码块的语言标签（与文章页 .blog-code-lang 对齐） */
+.bytemd-preview pre {
+  position: relative;
+}
+
+.bytemd-code-lang {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  z-index: 1;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-size: 10.5px;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(127, 127, 127, 0.9);
+  background: rgba(127, 127, 127, 0.12);
+  pointer-events: none;
 }
 
 /* 悬停某个改动块时出现的单独接受/拒绝小窗（JS 创建，无 scoped 属性） */

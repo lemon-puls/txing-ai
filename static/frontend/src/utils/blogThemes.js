@@ -136,9 +136,27 @@ export async function loadCodeThemeCSS(key) {
 
 const injectedStyles = new Map()
 
+// 切换主题时移除其它主题样式，避免旧主题（如青葱的 mac 圆点）残留串味
+export function clearJuejinThemeStyles() {
+  document.querySelectorAll('style[data-blog-theme]').forEach((el) => {
+    el.remove()
+    injectedStyles.delete(el.dataset.blogTheme)
+  })
+}
+
 // 向 document.head 注入一次主题样式（编辑器预览等非 Vue 控制的容器使用）
 export function ensureJuejinThemeStyle(themeKey) {
-  if (!isJuejinTheme(themeKey) || injectedStyles.has(themeKey)) return
+  if (!isJuejinTheme(themeKey)) {
+    clearJuejinThemeStyles()
+    return
+  }
+  document.querySelectorAll('style[data-blog-theme]').forEach((el) => {
+    if (el.dataset.blogTheme !== themeKey) {
+      el.remove()
+      injectedStyles.delete(el.dataset.blogTheme)
+    }
+  })
+  if (injectedStyles.has(themeKey)) return
   const css = buildJuejinThemeCSS(themeKey)
   if (!css) return
   const style = document.createElement('style')
