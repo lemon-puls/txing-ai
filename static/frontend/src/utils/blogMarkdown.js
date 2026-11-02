@@ -46,7 +46,7 @@ const renderer = {
     }
     const label = language ? `<span class="blog-code-lang">${escapeHtml(language)}</span>` : ''
     // 代码块标题栏：左侧折叠三角 + 右侧语言标签（与掘金主题结构一致）
-    return `<div class="blog-code-block"><pre><span class="blog-code-header"><span class="blog-code-toggle" role="button" tabindex="0" aria-label="折叠代码">▾</span>${label}</span><code class="hljs${language ? ` language-${escapeHtml(language)}` : ''}">${highlighted}</code></pre></div>`
+    return `<div class="blog-code-block"><pre><span class="blog-code-header"><span class="blog-code-toggle" role="button" tabindex="0" aria-label="折叠代码"></span>${label}</span><code class="hljs${language ? ` language-${escapeHtml(language)}` : ''}">${highlighted}</code></pre></div>`
   },
   heading({ tokens, depth }) {
     const text = this.parser.parseInline(tokens)

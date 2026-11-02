@@ -383,17 +383,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
+  height: 30px;
+  padding: 0 12px;
+  box-sizing: border-box;
   border-bottom: 1px solid rgba(127, 127, 127, 0.18);
   white-space: normal;
 }
 
+// 用 CSS 三角代替字符，尺寸与参考图一致且各字体下渲染稳定
 .blog-code-toggle {
-  display: inline-block;
-  padding: 0 4px;
-  font-size: 10px;
-  line-height: 1;
-  color: rgba(127, 127, 127, 0.65);
+  width: 0;
+  height: 0;
+  margin: 0 4px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid rgba(127, 127, 127, 0.55);
   cursor: pointer;
   user-select: none;
   transition: transform 0.2s ease;
@@ -409,7 +413,7 @@
   font-size: 10.5px;
   letter-spacing: 0.02em;
   text-transform: none;
-  color: rgba(127, 127, 127, 0.85);
+  color: rgba(127, 127, 127, 0.6);
 }
 
 pre.is-collapsed > code {
@@ -433,7 +437,7 @@ pre.is-collapsed .blog-code-toggle {
 .blog-code-line {
   display: block;
   position: relative;
-  padding-left: 2.6em;
+  padding-left: 2.2em;
   min-height: 1.7em;
 }
 
@@ -441,10 +445,10 @@ pre.is-collapsed .blog-code-toggle {
   content: attr(data-line);
   position: absolute;
   left: 0;
-  width: 2em;
+  width: 1.6em;
   text-align: right;
   color: rgba(127, 127, 127, 0.6);
-  font-size: 0.85em;
+  font-size: 0.8em;
   line-height: 1.7;
   user-select: none;
   pointer-events: none;

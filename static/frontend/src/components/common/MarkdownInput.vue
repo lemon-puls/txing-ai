@@ -516,7 +516,7 @@ const previewCodeHeaderPlugin = () => ({
         const header = document.createElement('span')
         header.className = 'blog-code-header'
         header.innerHTML =
-          '<span class="blog-code-toggle" role="button" tabindex="0" aria-label="折叠代码">▾</span>' +
+          '<span class="blog-code-toggle" role="button" tabindex="0" aria-label="折叠代码"></span>' +
           (lang ? `<span class="blog-code-lang">${lang}</span>` : '')
         pre.insertBefore(header, code)
       }
