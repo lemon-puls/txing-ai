@@ -80,7 +80,45 @@ func SeedKBs(db *gorm.DB) error {
 			return err
 		}
 	}
+
+	// 早期版本给 (kb_id, slug) 建过唯一索引，但草稿与已发布页允许同 slug 并存；
+	// 这里清理该索引，避免确认发布时冲突。
+	dropIndexIfExists(db, "wiki_pages", "uk_wiki_pages_kb_slug")
+	// 清理历史重复编译产生的同 slug 草稿
+	if err := dedupeDraftPages(db); err != nil {
+		return err
+	}
 	return nil
+}
+
+// dropIndexIfExists 按 information_schema 判断后删除索引（MySQL 无 DROP INDEX IF EXISTS）
+func dropIndexIfExists(db *gorm.DB, table, index string) {
+	var count int64
+	if err := db.Raw(
+		"SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?",
+		table, index,
+	).Scan(&count).Error; err != nil {
+		return
+	}
+	if count > 0 {
+		db.Exec("ALTER TABLE `" + table + "` DROP INDEX `" + index + "`")
+	}
+}
+
+// dedupeDraftPages 清理同一知识库内同 slug 的重复草稿（保留最新 id，软删除其余）
+func dedupeDraftPages(db *gorm.DB) error {
+	return db.Exec(`
+UPDATE wiki_pages p
+JOIN (
+  SELECT kb_id, slug, MAX(id) AS keep_id
+  FROM wiki_pages
+  WHERE status = 'draft' AND delete_time IS NULL
+  GROUP BY kb_id, slug
+  HAVING COUNT(*) > 1
+) d ON p.kb_id = d.kb_id AND p.slug = d.slug
+SET p.delete_time = NOW()
+WHERE p.status = 'draft' AND p.delete_time IS NULL AND p.id <> d.keep_id
+`).Error
 }
 
 func ensureKB(db *gorm.DB, key, name, visibility, scenario string) (*domain.WikiKB, error) {

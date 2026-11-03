@@ -81,8 +81,8 @@ type WikiSourceRef struct {
 // Core wiki page table; generic by design (D1), "about me" is just content
 type WikiPage struct {
 	BaseModel
-	KBID       int64           `gorm:"column:kb_id;type:bigint;not null;default:0;uniqueIndex:uk_wiki_pages_kb_slug,priority:1;comment:知识库ID" json:"kbId"`
-	Slug       string          `gorm:"type:varchar(128);not null;index;uniqueIndex:uk_wiki_pages_kb_slug,priority:2;comment:页面标识，跨版本稳定" json:"slug"`
+	KBID       int64           `gorm:"column:kb_id;type:bigint;not null;default:0;index:idx_wiki_pages_kb_slug,priority:1;comment:知识库ID" json:"kbId"`
+	Slug       string          `gorm:"type:varchar(128);not null;index;index:idx_wiki_pages_kb_slug,priority:2;comment:页面标识，跨版本稳定" json:"slug"`
 	Title      string          `gorm:"type:varchar(255);not null;comment:页面标题" json:"title"`
 	PageType   string          `gorm:"type:varchar(32);not null;default:'concept';comment:页面类型 summary/entity/concept/..." json:"pageType"`
 	Aliases    []string        `gorm:"type:json;serializer:json;comment:别名列表(提升搜索命中)" json:"aliases"`

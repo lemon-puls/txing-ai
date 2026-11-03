@@ -296,7 +296,7 @@ func TriggerIngest(ctx *gin.Context) {
 		return
 	}
 	if err := svc.TriggerIngest(id); err != nil {
-		utils.ErrorWithMsg(ctx, "触发编译失败", err)
+		utils.ErrorWithMsg(ctx, err.Error(), err)
 		return
 	}
 	utils.Ok(ctx)

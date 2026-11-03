@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -174,10 +175,19 @@ func (s *Service) TriggerIngest(sourceID int64) error {
 	if src.Status == domain.WikiSourceStatusIngesting {
 		return fmt.Errorf("该源正在编译中")
 	}
+	if src.Status == domain.WikiSourceStatusIngested {
+		return fmt.Errorf("该源已完成编译，无需重复编译")
+	}
 
-	// 先置状态再起 goroutine（重复触发防御）
-	if err := s.scoped(context.Background()).Model(&src).Update("status", domain.WikiSourceStatusIngesting).Error; err != nil {
-		return err
+	// 原子占位：只有 pending/failed 能进入 ingesting，防止并发重复触发
+	res := s.scoped(context.Background()).Model(&domain.WikiSource{}).
+		Where("id = ? AND status <> ?", src.Id, domain.WikiSourceStatusIngesting).
+		Update("status", domain.WikiSourceStatusIngesting)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("该源正在编译中")
 	}
 
 	// 后台执行：不继承请求 ctx（handler 返回后 gin ctx 会被取消）
@@ -248,27 +258,61 @@ func (s *Service) runIngest(src domain.WikiSource) {
 	}
 
 	// 4. 草稿落库（service 层持有全部写权限）
+	//    同一 slug 的草稿按 upsert 处理，避免重复编译产生重复草稿
 	now := time.Now()
+	seenSlugs := make(map[string]bool)
 	for _, d := range result.Drafts {
-		page := &domain.WikiPage{
-			KBID:       s.kbID,
-			Slug:       d.Slug,
-			Title:      d.Title,
-			PageType:   normalizePageType(d.PageType),
-			Aliases:    d.Aliases,
-			Summary:    d.Summary,
-			Content:    d.Content,
-			Status:     domain.WikiPageStatusDraft,
-			Version:    1,
-			SourceRefs: []domain.WikiSourceRef{{SourceId: src.Id, Note: d.Changes}},
+		if d.Slug == "" || seenSlugs[d.Slug] {
+			continue
 		}
+		seenSlugs[d.Slug] = true
+
+		var targetID int64
 		if d.TargetSlug != "" {
 			// 更新语义：挂到同 slug 的已发布页（P2 的 diff 审核用）
 			var target domain.WikiPage
 			if err := s.scoped(ctx).Where("slug = ? AND status = ?", d.TargetSlug, domain.WikiPageStatusPublished).
 				First(&target).Error; err == nil {
-				page.TargetPageId = target.Id
+				targetID = target.Id
 			}
+		}
+
+		var existing domain.WikiPage
+		err := s.scoped(ctx).Where("slug = ? AND status = ?", d.Slug, domain.WikiPageStatusDraft).
+			First(&existing).Error
+		if err == nil {
+			existing.Title = d.Title
+			existing.PageType = normalizePageType(d.PageType)
+			existing.Aliases = d.Aliases
+			existing.Summary = d.Summary
+			existing.Content = d.Content
+			existing.SourceRefs = mergeSourceRefs(existing.SourceRefs, src.Id, d.Changes)
+			if targetID > 0 {
+				existing.TargetPageId = targetID
+			}
+			if err := s.db.WithContext(ctx).Save(&existing).Error; err != nil {
+				fail("草稿更新失败", err)
+				return
+			}
+			continue
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			fail("查询已有草稿失败", err)
+			return
+		}
+
+		page := &domain.WikiPage{
+			KBID:         s.kbID,
+			Slug:         d.Slug,
+			Title:        d.Title,
+			PageType:     normalizePageType(d.PageType),
+			Aliases:      d.Aliases,
+			Summary:      d.Summary,
+			Content:      d.Content,
+			Status:       domain.WikiPageStatusDraft,
+			Version:      1,
+			SourceRefs:   []domain.WikiSourceRef{{SourceId: src.Id, Note: d.Changes}},
+			TargetPageId: targetID,
 		}
 		if err := s.db.WithContext(ctx).Create(page).Error; err != nil {
 			fail("草稿落库失败", err)
@@ -870,6 +914,17 @@ func normalizePageType(t string) string {
 		return "concept"
 	}
 	return t
+}
+
+// mergeSourceRefs 合并来源溯源（同源更新 note，不同源追加）
+func mergeSourceRefs(refs []domain.WikiSourceRef, sourceID int64, note string) []domain.WikiSourceRef {
+	for i := range refs {
+		if refs[i].SourceId == sourceID {
+			refs[i].Note = note
+			return refs
+		}
+	}
+	return append(refs, domain.WikiSourceRef{SourceId: sourceID, Note: note})
 }
 
 func truncateStr(s string, n int) string {

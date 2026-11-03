@@ -49,10 +49,10 @@
         <template #default="{ row }">
           <el-button
             round size="small" type="primary" plain
-            :disabled="row.status === 'ingesting'"
+            :disabled="row.status === 'ingesting' || row.status === 'ingested'"
             :loading="ingestingId === row.id"
             @click="ingest(row)"
-          >编译</el-button>
+          >{{ row.status === 'ingested' ? '已编译' : '编译' }}</el-button>
           <el-button round size="small" type="danger" plain @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
