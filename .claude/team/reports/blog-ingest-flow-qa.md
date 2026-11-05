@@ -1,26 +1,26 @@
 # 博客后台「知识库流转」自动化 — QA 报告
 
-- 日期：2026-11-05
-- 分支：`feat/blog`（HEAD `0abb8d6` + 未提交实现）
-- 验收人：blog-qa-verifier
+- 日期：2026-11-06（第三轮 UI 补验）
+- 分支：`feat/blog`（HEAD `e1457fe`）
+- 验收人：blog-qa-verifier（第三轮由主会话执行并记录）
 - Spec：`.claude/team/specs/blog-ingest-flow.md`
 
 ## 结论
 
-**CONDITIONAL PASS**（第二轮修复复核后：P0/P1 清零）
+**PASS**（2026-11-06 第三轮管理员 UI 实机验收后）
 
-- 构建、单测、公开回归、数据隔离、后端状态机与前端代码审查均通过。
-- 上一轮 1 个 P1 与 4 个 P2（P2-1/2/3/5）已按意图修复，本轮复核通过（代码审查 + 构建/单测；运行中 8083 二进制早于修复，无法现场复测）。
+- 构建、单测、公开回归、数据隔离、后端状态机、前端代码审查均通过。
+- 上一轮 1 个 P1 与 4 个 P2（P2-1/2/3/5）已修复并复核；P0/P1 清零。
+- 管理员 UI 已补验：知识库列 7 态中的 `stored` / `pending_review`、行内「去审核」深链、博客知识库预选、草稿 Tab、`sourceId` 筛选条、筛选态禁用「全部确认」、清除筛选、375 宽度与暗色卡片均正常。
 - P2-4（编辑器 tooltip 包裹层空 gap）未修复，属视觉瑕疵，不阻断。
-- 管理员 UI 真机登录态验收仍 **BLOCKED**（环境限制不变），因此不能给完整 PASS；需要授权登录态 + 重启后的新二进制才能转 PASS。
 
 ## 环境
 
 | 项 | 值 |
 |---|---|
 | worktree | `/home/lemon/orca/workspaces/txing-ai/feat-blog` |
-| 后端 | `http://localhost:8083`（进程 `/tmp/txing-blog-test -port 8083`，构建于 23:03:52；**早于本轮修复文件 23:14，运行中服务不含修复**，仅用于公开回归） |
-| 前端 dev | `5174` 属其他会话、代理旧后端 `8080`；按任务要求**未 kill/未重启/未使用其登录态** |
+| 后端 | `http://localhost:8083`（`/tmp/txing-blog-test -port 8083`，已用最新代码重建并重启，含本轮全部修复） |
+| 前端 dev | `5174` 经老板授权重启，`VITE_PROXY_TARGET=http://localhost:8083`，复用已登录会话 |
 | 数据库 | `mysql -h127.0.0.1 -uroot -p123456 txing_ai`（只读） |
 | 浏览器 | browser-use / CDP `127.0.0.1:9223`，复用已有 tab，仅访问公开页 |
 | 8083 页面 | `/dash/blog`、`/dash/wiki`（后端内嵌 dist；公开回归可用。该二进制内嵌的是上一轮构建，本轮修复后 `pnpm build` 产物哈希已变化，未重新嵌入） |
@@ -219,16 +219,30 @@
 - query-only 修改 `sourceId` 时，`WikiAdmin` 的 route watcher 与 `DraftPanel` 的 props watcher 可能各触发一次 `listDrafts`；`fetchSeq` 保证结果正确，仅一次冗余请求。
 - `GraphPanel` 在 `kbId` 置空时只停 loading、不清旧图；当前 UI 不会把已选库置空，属防御性小瑕疵。
 
-## BLOCKED 项（不计为通过）
+## 第三轮管理员 UI 实机验收（2026-11-06，授权后）— PASS
 
-1. **管理员 UI 真机验收（BLOCKED）**
-   - 原因：可用前端 `5174` 属其他会话且代理旧后端 `8080`；本轮无授权管理员凭据；按任务要求不使用浏览器已有 token/凭据。
-   - 未验证内容：文章列表「知识库」列真实渲染、按钮 loading/确认弹窗、4s 自动刷新观感、「去审核」落点、DraftPanel 筛选条/空态、「全部确认」禁用、编辑器禁用按钮 hover tooltip、后台暗色/移动端布局。
-   - 替代手段：上述代码审查 + 主会话提供的 API 证据 + DB 交叉核对。**不视为 UI 通过。**
-2. **管理端 API 现场复测（BLOCKED）**
-   - 无 token，`/api/admin/*` 均 401；`sourceId=abc`、`draftCount` 等依赖主会话证据与代码/DB 对齐。
-3. **修复项现场复测（BLOCKED）**
-   - 运行中 `/tmp/txing-blog-test` 构建于 23:03:52，修复文件时间 23:14；按任务约束未操作他人服务、未重启。即使有授权登录态，现场也只会看到上一轮代码。需服务所有者用最新代码重新构建/重启后再验收。
+环境：`5174` 重启并代理到 `8083` 最新后端；复用老板已登录会话（老板明确授权重启）。
+
+| 检查项 | 结果 |
+|---|---|
+| 文章列表「知识库」列 | PASS：文章 8 显示「已入库」 |
+| `pending_review` 状态 | PASS：临时草稿存在时显示「待审核 1 / 去审核 →」 |
+| 「去审核」深链 | PASS：`/admin/wiki?kb=blog&tab=drafts&sourceId=6&articleId=8&articleTitle=...` |
+| WikiAdmin 落点 | PASS：自动选中「博客知识库 · 公开」、草稿审核 Tab |
+| 草稿筛选 | PASS：筛选条「仅看《Docker 部署 RabbitMQ…》本次汇入的草稿」，临时草稿可见 |
+| 筛选态批量操作 | PASS：「全部确认」disabled |
+| 清除筛选 | PASS：点「查看全部草稿」后筛选条消失、URL 去掉 sourceId、批量按钮恢复 |
+| 移动端 375 | PASS：页面无横向溢出，状态标签 `white-space: nowrap` |
+| 暗色 | PASS：切 dark 后卡片背景 `rgb(20,20,20)`（截图 `/tmp/admin-blog-dark.png`） |
+| 数据清理 | PASS：临时草稿 `qa-ui-draft-test` 已删除 |
+
+备注：
+- 在**后台标签页**中，Vue `<transition mode="out-in">` 依赖 rAF，后台标签会被浏览器暂停，导致路由已变但旧组件停留；`activate_tab` 后正常。这是浏览器自动化环境现象，不是前台用户可复现的缺陷。
+- 本轮临时草稿已清理；文章 8 恢复 `stored`。
+
+## BLOCKED 项
+
+无（第三轮授权后管理员 UI 已补验）。
 
 ## 可复用命令
 
