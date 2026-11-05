@@ -31,6 +31,32 @@
 
     <!-- 页面列表（展开行直接查看全文，无需弹窗） -->
     <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table" @expand-change="onExpandChange">
+      <template #empty>
+        <!-- 筛选无结果：所有知识库通用 -->
+        <WikiEmptyState
+          v-if="hasFilter"
+          title="没有符合条件的页面"
+          description="当前筛选条件下没有已发布页面，清除筛选可查看全部。"
+        >
+          <template #actions>
+            <el-button round @click="clearFilters">清除筛选</el-button>
+          </template>
+        </WikiEmptyState>
+        <!-- 博客知识库专属空态 -->
+        <WikiEmptyState
+          v-else-if="kbScenario === 'blog'"
+          title="博客知识库还没有已发布页面"
+          description="汇入文章并确认草稿后，知识页会出现在公开知识库 /wiki。"
+        >
+          <template #actions>
+            <el-button round type="primary" plain @click="$router.push('/admin/blog')">
+              去博客文章列表 →
+            </el-button>
+            <el-button round @click="goDrafts">去草稿审核</el-button>
+          </template>
+        </WikiEmptyState>
+        <span v-else class="empty-plain">暂无已发布页面</span>
+      </template>
       <el-table-column type="expand">
         <template #default="{ row }">
           <div class="page-expand">
@@ -110,20 +136,26 @@
 </template>
 
 <script setup name="WikiPagePanel">
-import { reactive, ref, onMounted, watch } from 'vue'
+import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Download, Refresh } from '@element-plus/icons-vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
 import blogApi from '@/api/blog'
 import PageEditDialog from './PageEditDialog.vue'
+import WikiEmptyState from './WikiEmptyState.vue'
 
 // 页面类型的展示文案与标签配色（与草稿面板保持一致）
 const TYPE_LABELS = { summary: '概览', entity: '实体', concept: '概念' }
 const TYPE_TAGS = { summary: 'warning', entity: 'success', concept: 'primary' }
 
+const router = useRouter()
+
 const props = defineProps({
-  kbId: { type: Number, default: null }
+  kbId: { type: Number, default: null },
+  kbKey: { type: String, default: '' },
+  kbScenario: { type: String, default: '' }
 })
 
 const list = ref([])
@@ -132,6 +164,7 @@ const page = ref(1)
 const pageSize = 20
 const keyword = ref('')
 const pageType = ref('')
+const hasFilter = computed(() => Boolean(keyword.value.trim() || pageType.value))
 const loading = ref(false)
 const exporting = ref(false)
 
@@ -191,6 +224,19 @@ const fetchList = async () => {
 const search = () => {
   page.value = 1
   fetchList()
+}
+
+const clearFilters = () => {
+  keyword.value = ''
+  pageType.value = ''
+  search()
+}
+
+// 深链到当前知识库的草稿审核 Tab；用 query 对象让 router 负责编码
+const goDrafts = () => {
+  const query = { tab: 'drafts' }
+  if (props.kbKey) query.kb = props.kbKey
+  router.push({ path: '/admin/wiki', query })
 }
 
 const edit = (row) => {
@@ -274,6 +320,13 @@ defineExpose({ refresh: fetchList })
 .panel-pagination {
   display: flex;
   justify-content: flex-end;
+}
+
+.empty-plain {
+  display: inline-block;
+  padding: 24px 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
 
 .slug-code {

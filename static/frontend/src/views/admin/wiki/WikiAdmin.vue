@@ -26,7 +26,7 @@
           <template #label>
             <span class="tab-label"><el-icon><Files /></el-icon> 源管理</span>
           </template>
-          <SourcePanel ref="sourceRef" :kb-id="kbId" />
+          <SourcePanel ref="sourceRef" :kb-id="kbId" :kb-key="currentKb?.key || ''" :kb-scenario="currentKb?.scenario || ''" />
         </el-tab-pane>
         <el-tab-pane name="drafts">
           <template #label>
@@ -35,6 +35,8 @@
           <DraftPanel
             ref="draftRef"
             :kb-id="kbId"
+            :kb-key="currentKb?.key || ''"
+            :kb-scenario="currentKb?.scenario || ''"
             :source-id="kbId ? sourceFilter : null"
             :article-title="kbId ? articleTitleFilter : ''"
             @clear-filter="clearDraftFilter"
@@ -44,13 +46,13 @@
           <template #label>
             <span class="tab-label"><el-icon><Reading /></el-icon> 已发布页</span>
           </template>
-          <PagePanel ref="pageRef" :kb-id="kbId" />
+          <PagePanel ref="pageRef" :kb-id="kbId" :kb-key="currentKb?.key || ''" :kb-scenario="currentKb?.scenario || ''" />
         </el-tab-pane>
         <el-tab-pane name="graph">
           <template #label>
             <span class="tab-label"><el-icon><Share /></el-icon> 知识图谱</span>
           </template>
-          <GraphPanel ref="graphRef" :kb-id="kbId" />
+          <GraphPanel ref="graphRef" :kb-id="kbId" :kb-key="currentKb?.key || ''" :kb-scenario="currentKb?.scenario || ''" />
         </el-tab-pane>
       </el-tabs>
     </el-card>
@@ -89,7 +91,7 @@
 </template>
 
 <script setup name="WikiAdmin">
-import { nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Collection, Files, EditPen, Reading, Share } from '@element-plus/icons-vue'
@@ -120,6 +122,7 @@ const articleTitleFilter = ref(
 
 const kbs = ref([])
 const kbId = ref(null)
+const currentKb = computed(() => kbs.value.find((kb) => kb.id === kbId.value) || null)
 const kbDialogVisible = ref(false)
 const kbSaving = ref(false)
 const kbForm = reactive({

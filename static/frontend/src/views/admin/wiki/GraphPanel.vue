@@ -44,8 +44,19 @@
     </div>
 
     <!-- 图谱画布 -->
+    <WikiEmptyState
+      v-if="!loading && data.nodes.length === 0 && kbScenario === 'blog'"
+      title="暂无已发布页面"
+      description="先汇入博客文章并确认草稿，知识页之间的引用关系会在这里形成图谱。"
+    >
+      <template #actions>
+        <el-button round type="primary" plain @click="$router.push('/admin/blog')">
+          去博客文章列表 →
+        </el-button>
+      </template>
+    </WikiEmptyState>
     <el-empty
-      v-if="!loading && data.nodes.length === 0"
+      v-else-if="!loading && data.nodes.length === 0"
       description="暂无已发布页面，先在源管理中编译并确认草稿"
     />
     <div v-show="data.nodes.length > 0" ref="chartEl" class="graph-chart"></div>
@@ -125,6 +136,7 @@ import { GraphChart } from 'echarts/charts'
 import { TooltipComponent, LegendComponent } from 'echarts/components'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
+import WikiEmptyState from './WikiEmptyState.vue'
 
 // 注册 ECharts 组件（按需，与 dashboard 同款范式）
 use([CanvasRenderer, GraphChart, TooltipComponent, LegendComponent])
@@ -153,7 +165,9 @@ const catOf = (n) => (n.dangling ? CATEGORY_INDEX.dangling : CATEGORY_INDEX[n.pa
 
 const data = ref({ nodes: [], edges: [] })
 const props = defineProps({
-  kbId: { type: Number, default: null }
+  kbId: { type: Number, default: null },
+  kbKey: { type: String, default: '' },
+  kbScenario: { type: String, default: '' }
 })
 
 const loading = ref(false)

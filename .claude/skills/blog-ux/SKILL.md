@@ -51,6 +51,34 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 跳转用 router 的 query 对象传参，不要手动 `encodeURIComponent`（router 会编码，手动会二次编码）。
 - 筛选态禁用“全部确认 / 批量操作”：后端批量接口通常不感知筛选条件，会作用到整个知识库。
 
+## 空态三态与作者引导模式
+
+- 列表页不要只判 `list.length === 0`：同时保存接口返回的 `total`，按「加载中 → 失败 → 搜索空（有关键词且 total=0）→ 真空（无关键词且 total=0）→ 有内容」固定顺序出状态。接口失败写入 `loadError` 并渲染错误块（含重试），**不要**只弹 toast 后继续显示空态文案。
+- 首屏 `loading=true` 时状态返回 loading，天然避免空态闪一下；重试按钮复用 `loading` 做防重复点击。
+- 公开页作者入口：`userStore.isAdmin`（`user-info` 已由 pinia persistedstate 持久化到 `user-store`）为真才 `v-if` 渲染；验收时断言匿名 DOM 的 `outerHTML` 不含 `/admin/`。
+- 文章详情「相关文章/知识页」为空：读者不渲染任何提示，仅管理员显示小号提示；文案必须与实现一致（关联只来自正文 `[[wiki:slug]]`，不能写“汇入后自动出现”）。
+- 公共空态样式只用 EP 语义变量（`--el-bg-color`、`--el-text-color-*`、`--el-border-color-lighter`、`--el-color-primary`），移动端 `≤720px` 按钮纵向全宽且 `min-height:40px`；卡片式空态（细边框 + 18px 圆角）比默认 `el-empty` 插画更贴合博客列表。
+
+## AI 面板按知识库状态自适应
+
+- `AiCompanion` global 模式首次打开抽屉时探测一次 `wikiApi.publicList(1, 1)` 取 `data.total`，组件生命周期缓存；失败静默并保留 `null`（未知）按“有知识库”处理，避免误降级文案。
+- `total===0` 才切换欢迎语/建议/底部提示；文案统一用「知识库 / 博客知识库」，不要写「个人知识库」（多库隔离后问答检索的是公开博客库）。
+- 探测放在 `watch(open)` 里而不是 `onMounted`，避免文章页从不打开面板也发请求。
+
+## 后台知识库面板空态
+
+- 父级 `WikiAdmin` 计算 `currentKb = kbs.find(kb => kb.id === kbId)`，向下传 `kb-key`（深链）与 `kb-scenario`（判定）；只有 `scenario==='blog'` 换博客专属文案，个人/自定义库保持原文案。
+- 空态分支优先级：文章级 sourceId 筛选 → 关键词/类型筛选（所有库通用，必须提供「清除筛选」）→ 博客专属空态 → 原默认文案。否则筛选无结果会被误读成“整个库为空”。
+- 深链用 `router.push({ path, query })` 构造（router 负责编码），`kb` 为空时不要拼出 `?kb=`。
+- 表格空态用 `#empty` slot；四个面板可抽一个 `views/admin/wiki/WikiEmptyState.vue`（props: title/description + actions slot）复用，避免四份样式漂移。
+
+## 自测（浏览器链路）
+
+- WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。
+- dev server 需 `pnpm dev --host 0.0.0.0 --port <port> --strictPort`，Windows Chrome 可经 localhost 访问 WSL。
+- 空态数据用临时 mock 后端（`VITE_PROXY_TARGET=http://localhost:8099`）比浏览器拦截更稳；mock 暴露 `/api/__mode/<state>` 切换「有内容/真空/搜索空/500」，搜索空态由 keyword 参数决定。
+- 暗色：仅给 `html` 加 `dark` class 不会生效（主题变量在 `stores/theme.js applyTheme` 里内联设置）。验证时模拟 class + `--el-bg-color/#141414` 等内联变量，或从已调用 `initTheme()` 的页面切换后再进目标页。
+
 ## 自测
 
 - 1440 桌面 + 390 移动 + 暗色

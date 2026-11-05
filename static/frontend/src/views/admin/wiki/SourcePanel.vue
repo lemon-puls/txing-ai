@@ -19,6 +19,20 @@
 
     <!-- 源列表（row-key 让轮询时原地更新状态单元格，不整表重绘） -->
     <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table">
+      <template #empty>
+        <WikiEmptyState
+          v-if="kbScenario === 'blog'"
+          title="还没有汇入来源"
+          description="在博客文章列表点击「汇入」，文章会成为知识库来源，并自动开始编译。"
+        >
+          <template #actions>
+            <el-button round type="primary" plain @click="$router.push('/admin/blog')">
+              去博客文章列表 →
+            </el-button>
+          </template>
+        </WikiEmptyState>
+        <span v-else class="empty-plain">暂无数据</span>
+      </template>
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
       <el-table-column label="类型" width="90">
@@ -135,9 +149,12 @@ import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled, Link, Refresh, Document, Loading } from '@element-plus/icons-vue'
 import wikiApi from '@/api/wiki'
+import WikiEmptyState from './WikiEmptyState.vue'
 
 const props = defineProps({
-  kbId: { type: Number, default: null }
+  kbId: { type: Number, default: null },
+  kbKey: { type: String, default: '' },
+  kbScenario: { type: String, default: '' }
 })
 
 const list = ref([])
@@ -345,6 +362,13 @@ defineExpose({ refresh: fetchList })
 .panel-pagination {
   display: flex;
   justify-content: flex-end;
+}
+
+.empty-plain {
+  display: inline-block;
+  padding: 24px 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
 }
 
 .md-upload-row {

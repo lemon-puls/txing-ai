@@ -74,10 +74,10 @@
         <MarkdownViewer :content="article.contentMd" :theme="theme" @toc="onToc" />
 
         <section
-          v-if="(article.relatedWiki && article.relatedWiki.length) || (article.relatedPosts && article.relatedPosts.length)"
+          v-if="hasRelated"
           class="related-section"
         >
-          <div v-if="article.relatedWiki && article.relatedWiki.length" class="related-block">
+          <div v-if="hasRelatedWiki" class="related-block">
             <div class="related-title">相关知识页</div>
             <div class="related-chips">
               <router-link
@@ -91,13 +91,35 @@
               </router-link>
             </div>
           </div>
-          <div v-if="article.relatedPosts && article.relatedPosts.length" class="related-block">
+          <div v-if="hasRelatedPosts" class="related-block">
             <div class="related-title">相关文章</div>
             <div class="related-posts">
               <router-link v-for="item in article.relatedPosts" :key="item.slug" :to="`/blog/${item.slug}`" class="related-post">
                 {{ item.title }} <span>→</span>
               </router-link>
             </div>
+          </div>
+          <!-- 作者提示：仅在「相关知识页」为空且已有相关文章时追加一行，读者不可见 -->
+          <p v-if="showAuthorWikiHint" class="author-related-hint">
+            本文还没有关联知识页。在正文中用 [[wiki:slug]] 引用知识页即可建立关联；知识页发布后，读者也能在文末看到。
+            <span class="author-related-actions">
+              <router-link :to="`/admin/blog/editor/${article.id}`">去编辑</router-link>
+              <router-link to="/wiki">浏览知识库 →</router-link>
+            </span>
+          </p>
+        </section>
+
+        <!-- 「相关文章」也为空时：仅管理员看到的作者专用区块 -->
+        <section v-else-if="showAuthorWikiHint" class="related-section author-related-section">
+          <div class="related-block">
+            <div class="related-title">相关知识页</div>
+            <p class="author-related-hint">
+              本文还没有关联知识页。在正文中用 [[wiki:slug]] 引用知识页即可建立关联；知识页发布后，读者也能在文末看到。
+              <span class="author-related-actions">
+                <router-link :to="`/admin/blog/editor/${article.id}`">去编辑</router-link>
+                <router-link to="/wiki">浏览知识库 →</router-link>
+              </span>
+            </p>
           </div>
         </section>
 
@@ -145,10 +167,12 @@ import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import { JUEJIN_THEMES, buildJuejinThemeCSS, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
+import { useUserStore } from '@/stores/user'
 
 defineOptions({ name: 'BlogDetail' })
 
 const route = useRoute()
+const userStore = useUserStore()
 
 const CODE_PASSWORD_REQUIRED = 6
 const CODE_PASSWORD_INVALID = 7
@@ -173,6 +197,15 @@ const themeGroups = computed(() => [
     ? [{ label: '自定义主题', options: customThemes.value.map((t) => ({ key: t.key, name: t.name })) }]
     : [])
 ])
+
+// 相关知识页来自正文中的 [[wiki:slug]] 显式链接；汇入知识库不会自动建立关联
+const hasRelatedWiki = computed(() => Boolean(article.value?.relatedWiki?.length))
+const hasRelatedPosts = computed(() => Boolean(article.value?.relatedPosts?.length))
+const hasRelated = computed(() => hasRelatedWiki.value || hasRelatedPosts.value)
+// 读者不显示空关系提示，避免覆盖绝大多数文章造成噪音
+const showAuthorWikiHint = computed(
+  () => userStore.isAdmin && Boolean(article.value) && !hasRelatedWiki.value
+)
 
 const customThemeCss = computed(() => {
   if (isJuejinTheme(theme.value)) return buildJuejinThemeCSS(theme.value)
@@ -547,6 +580,31 @@ onBeforeUnmount(() => {
 
 .related-post span {
   opacity: 0.5;
+}
+
+/* 作者专用提示：低干扰小号文字，只依赖 EP 语义变量 */
+.author-related-hint {
+  margin: 0;
+  max-width: 620px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--el-text-color-placeholder);
+}
+
+.author-related-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-left: 8px;
+}
+
+.author-related-actions a {
+  color: var(--el-color-primary);
+  text-decoration: none;
+}
+
+.author-related-actions a:hover {
+  text-decoration: underline;
 }
 
 .article-footer {

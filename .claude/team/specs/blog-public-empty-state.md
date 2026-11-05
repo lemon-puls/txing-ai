@@ -1,6 +1,6 @@
 # Spec：公开知识库空态与入料引导
 
-> 状态：`doing`（老板已确认：1A 显示作者入口 / 2A 仅作者可见 / 3A 后台空态本轮一起做，2026-11-06）
+> 状态：`done`（QA PASS，2026-11-06；报告 `.claude/team/reports/blog-public-empty-state-qa.md`）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer` + `blog-backend-engineer`，QA：`blog-qa-verifier`
 > 日期：2026-11-05

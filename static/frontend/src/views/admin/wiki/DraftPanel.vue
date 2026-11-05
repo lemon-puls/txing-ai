@@ -58,13 +58,33 @@
     <!-- 草稿列表（展开行直接查看全文并完成审核动作，无需进编辑弹窗） -->
     <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table">
       <template #empty>
-        <div class="draft-empty">
-          <template v-if="hasSourceFilter">
-            <span>该文章本次汇入的草稿已全部处理</span>
-            <el-button link type="primary" @click="emit('clear-filter')">查看全部草稿</el-button>
-          </template>
-          <span v-else>暂无待审核草稿</span>
+        <div v-if="hasSourceFilter" class="draft-empty">
+          <span>该文章本次汇入的草稿已全部处理</span>
+          <el-button link type="primary" @click="emit('clear-filter')">查看全部草稿</el-button>
         </div>
+        <!-- 关键词/类型筛选无结果：所有知识库通用 -->
+        <WikiEmptyState
+          v-else-if="hasFilter"
+          title="没有符合条件的草稿"
+          description="当前筛选条件下没有待审核草稿，清除筛选可查看全部。"
+        >
+          <template #actions>
+            <el-button round @click="clearFilters">清除筛选</el-button>
+          </template>
+        </WikiEmptyState>
+        <!-- 博客知识库专属空态 -->
+        <WikiEmptyState
+          v-else-if="kbScenario === 'blog'"
+          title="暂无待审核草稿"
+          description="汇入博客文章后，AI 生成的知识页草稿会出现在这里，等待你确认发布。"
+        >
+          <template #actions>
+            <el-button round type="primary" plain @click="$router.push('/admin/blog')">
+              去博客文章列表 →
+            </el-button>
+          </template>
+        </WikiEmptyState>
+        <span v-else class="draft-empty">暂无待审核草稿</span>
       </template>
       <el-table-column type="expand">
         <template #default="{ row }">
@@ -143,6 +163,7 @@ import { Close, Filter, Select, Refresh, Search } from '@element-plus/icons-vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
 import PageEditDialog from './PageEditDialog.vue'
+import WikiEmptyState from './WikiEmptyState.vue'
 
 // 页面类型的展示文案与标签配色（草稿/已发布两面板共用同一约定）
 const TYPE_LABELS = { summary: '概览', entity: '实体', concept: '概念' }
@@ -150,6 +171,8 @@ const TYPE_TAGS = { summary: 'warning', entity: 'success', concept: 'primary' }
 
 const props = defineProps({
   kbId: { type: Number, default: null },
+  kbKey: { type: String, default: '' },
+  kbScenario: { type: String, default: '' },
   // 博客列表「去审核」深链传入：只看该次汇入产出的草稿
   sourceId: { type: Number, default: null },
   articleTitle: { type: String, default: '' }
@@ -166,6 +189,7 @@ const page = ref(1)
 const pageSize = 50
 const keyword = ref('')
 const pageType = ref('')
+const hasFilter = computed(() => Boolean(keyword.value.trim() || pageType.value))
 const loading = ref(false)
 const editVisible = ref(false)
 const editing = ref(null)
@@ -220,6 +244,12 @@ const fetchList = async () => {
 const search = () => {
   page.value = 1
   fetchList()
+}
+
+const clearFilters = () => {
+  keyword.value = ''
+  pageType.value = ''
+  search()
 }
 
 const edit = (row) => {

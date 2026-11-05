@@ -23,7 +23,7 @@
       </div>
 
       <div v-loading="loading" class="wiki-body">
-        <template v-if="pages.length">
+        <template v-if="viewState === 'content'">
           <section v-for="group in groups" :key="group.type" class="wiki-group">
             <div class="group-head">
               <h2>{{ group.label }}</h2>
@@ -47,7 +47,42 @@
             </div>
           </section>
         </template>
-        <el-empty v-else-if="!loading" description="知识库里还没有已发布的页面" />
+
+        <!-- 加载失败：不再伪装成空态 -->
+        <section v-else-if="viewState === 'error'" class="wiki-empty-card">
+          <div class="empty-eyebrow">CONNECTION ERROR</div>
+          <h2>知识库暂时加载失败</h2>
+          <p>可能是网络波动或服务暂时不可用。稍后再试一次。</p>
+          <div class="empty-actions">
+            <el-button type="primary" round :loading="loading" @click="load">重试</el-button>
+          </div>
+        </section>
+
+        <!-- 搜索无结果：与真空态区分 -->
+        <section v-else-if="viewState === 'search-empty'" class="wiki-empty-card">
+          <div class="empty-eyebrow">NO MATCHES</div>
+          <h2>没有找到匹配的知识页</h2>
+          <p>没有与「{{ keyword.trim() }}」相关的已发布知识页。换个关键词，或查看全部知识页。</p>
+          <div class="empty-actions">
+            <el-button type="primary" round @click="clearSearch">查看全部知识页</el-button>
+            <router-link to="/blog" class="empty-link">去读博客 →</router-link>
+          </div>
+        </section>
+
+        <!-- 真空态：读者 / 管理员（仅管理员渲染后台入口） -->
+        <section v-else-if="viewState === 'empty'" class="wiki-empty-card">
+          <div class="empty-eyebrow">KNOWLEDGE IN PROGRESS</div>
+          <h2>知识页正在生长</h2>
+          <p>知识库由博客文章汇入后自动编译而成。作者审核发布知识页后，它们会按概览、实体、概念分组出现在这里。</p>
+          <div class="empty-actions">
+            <router-link to="/blog" class="empty-primary">去读博客 →</router-link>
+          </div>
+          <div v-if="userStore.isAdmin" class="author-entry">
+            <span class="author-label">作者视角</span>
+            <router-link to="/admin/blog" class="empty-link">去后台汇入文章 →</router-link>
+            <router-link to="/admin/wiki?kb=blog&tab=sources" class="empty-link">进入博客知识库 →</router-link>
+          </div>
+        </section>
       </div>
     </div>
   </div>
@@ -55,15 +90,20 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import wikiApi from '@/api/wiki'
 import { formatDate } from '@/utils/blogFormat'
+import { useUserStore } from '@/stores/user'
 
 defineOptions({ name: 'WikiHome' })
 
+const userStore = useUserStore()
+
 const pages = ref([])
+const total = ref(0)
 const loading = ref(true)
+const loadedOnce = ref(false)
+const loadError = ref(false)
 const keyword = ref('')
 
 const TYPE_LABELS = { summary: '概览', entity: '实体', concept: '概念' }
@@ -89,18 +129,46 @@ const groups = computed(() => {
     .map(([type, items]) => ({ type, label: typeLabel(type), items }))
 })
 
+// 状态判定顺序固定：加载中 → 失败 → 搜索空 → 真空 → 有内容
+const viewState = computed(() => {
+  if (loading.value) return 'loading'
+  if (loadError.value) return 'error'
+  if (keyword.value.trim() && total.value === 0) return 'search-empty'
+  if (total.value === 0) return 'empty'
+  return 'content'
+})
+
 async function load() {
   loading.value = true
   try {
     const res = await wikiApi.publicList(1, 200, keyword.value.trim())
-    if (res.code === 0) pages.value = res.data?.list || []
-    else ElMessage.error(res.msg || '加载知识库失败')
+    if (res.code === 0) {
+      pages.value = res.data?.list || []
+      const rawTotal = res.data?.total
+      total.value = rawTotal != null && Number.isFinite(Number(rawTotal))
+        ? Number(rawTotal)
+        : (res.data?.list?.length || 0)
+      loadError.value = false
+    } else {
+      // 接口返回失败码也按失败态渲染，不能停留在空态文案上
+      pages.value = []
+      total.value = 0
+      loadError.value = true
+    }
   } catch (e) {
     console.error('[wiki] load failed', e)
-    ElMessage.error('加载知识库失败')
+    pages.value = []
+    total.value = 0
+    loadError.value = true
   } finally {
     loading.value = false
+    loadedOnce.value = true
   }
+}
+
+function clearSearch() {
+  keyword.value = ''
+  load()
 }
 
 onMounted(load)
@@ -179,6 +247,96 @@ onMounted(load)
 
 .wiki-body {
   min-height: 240px;
+}
+
+/* 三态共用卡片：细边框 + 圆角，不使用默认 el-empty 插画 */
+.wiki-empty-card {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 32px;
+  text-align: center;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 18px;
+  background: var(--el-bg-color);
+}
+
+.empty-eyebrow {
+  font-size: 11.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--el-text-color-placeholder);
+}
+
+.wiki-empty-card h2 {
+  margin: 14px 0 0;
+  font-size: 24px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  color: var(--el-text-color-primary);
+}
+
+.wiki-empty-card p {
+  margin: 12px auto 0;
+  max-width: 480px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--el-text-color-secondary);
+}
+
+.empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.empty-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: #fff;
+  background: var(--el-color-primary);
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.empty-primary:hover {
+  background: var(--el-color-primary-light-3);
+}
+
+.empty-link {
+  font-size: 13.5px;
+  color: var(--el-text-color-secondary);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.empty-link:hover {
+  color: var(--el-color-primary);
+}
+
+.author-entry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.author-label {
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--el-text-color-placeholder);
 }
 
 .wiki-group {
@@ -302,6 +460,21 @@ onMounted(load)
 
   .toolbar-link {
     margin-left: 0;
+  }
+
+  .wiki-empty-card {
+    padding: 32px 18px;
+  }
+
+  .empty-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .empty-actions :deep(.el-button),
+  .empty-primary {
+    width: 100%;
+    min-height: 40px;
   }
 }
 </style>

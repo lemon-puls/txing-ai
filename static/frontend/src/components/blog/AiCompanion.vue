@@ -21,7 +21,7 @@
             <span class="ai-dot"></span>
             <div>
               <strong>{{ isGlobal ? 'AI 知识库助手' : 'AI 阅读伴侣' }}</strong>
-              <p>{{ isGlobal ? '博客 + 个人知识库' : title }}</p>
+              <p>{{ isGlobal ? '博客 + 知识库' : title }}</p>
             </div>
           </div>
           <el-button text circle @click="open = false">✕</el-button>
@@ -29,7 +29,7 @@
 
         <div ref="bodyRef" class="panel-body">
           <div class="welcome">
-            <p>{{ isGlobal ? '我可以在已发布的博客文章与个人知识库中查找答案。' : '我是这篇文章的 AI 阅读伴侣。' }}</p>
+            <p>{{ welcomeText }}</p>
             <p>{{ isGlobal ? '试试这些问题：' : '可以基于本文内容回答问题，例如：' }}</p>
             <div class="suggestions">
               <button v-for="s in suggestions" :key="s" type="button" @click="useSuggestion(s)">{{ s }}</button>
@@ -61,7 +61,7 @@
             @keydown.enter.exact.prevent="send"
           />
           <div class="footer-actions">
-            <span class="hint">{{ toolStatus || (isGlobal ? '回答基于博客与知识库' : '回答仅基于本文内容') }}</span>
+            <span class="hint">{{ toolStatus || footerHint }}</span>
             <el-button v-if="streaming" round size="small" @click="stop">停止</el-button>
             <el-button v-else type="primary" round size="small" :disabled="!input.trim()" @click="send">发送</el-button>
           </div>
@@ -75,6 +75,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { MagicStick } from '@element-plus/icons-vue'
 import { askCompanion, askBlog } from '@/api/blog'
+import wikiApi from '@/api/wiki'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 
 const props = defineProps({
@@ -99,11 +100,47 @@ const drawerSize = ref('420px')
 const toolStatus = ref('')
 let controller = null
 
-const suggestions = computed(() =>
-  isGlobal.value
-    ? ['博客里有哪些关于 Docker 的文章？', '总结一下博客的核心主题', '知识库里有哪些内容？']
-    : ['用三句话总结本文', '这篇文章的核心结论是什么？', '文中有哪些关键概念？']
-)
+// 公开知识库探测：首次打开抽屉时请求一次，组件生命周期内缓存。
+// 未知（null）按「有知识库」处理，失败静默，不影响问答主流程。
+const publicKbTotal = ref(null)
+const kbProbed = ref(false)
+const kbEmpty = computed(() => isGlobal.value && publicKbTotal.value === 0)
+
+const welcomeText = computed(() => {
+  if (!isGlobal.value) return '我是这篇文章的 AI 阅读伴侣。'
+  return kbEmpty.value
+    ? '知识库正在建设中，目前可以就博客文章提问。'
+    : '我可以在已发布的博客文章与知识库中查找答案。'
+})
+
+const footerHint = computed(() => {
+  if (!isGlobal.value) return '回答仅基于本文内容'
+  return kbEmpty.value ? '回答基于博客文章' : '回答基于博客与知识库'
+})
+
+const suggestions = computed(() => {
+  if (!isGlobal.value) {
+    return ['用三句话总结本文', '这篇文章的核心结论是什么？', '文中有哪些关键概念？']
+  }
+  if (kbEmpty.value) {
+    return ['博客里有哪些关于 Docker 的文章？', '总结一下博客的核心主题', '最近发布了哪些文章？']
+  }
+  return ['博客里有哪些关于 Docker 的文章？', '总结一下博客的核心主题', '知识库里有哪些内容？']
+})
+
+async function probePublicKb() {
+  if (!isGlobal.value || kbProbed.value) return
+  kbProbed.value = true
+  try {
+    const res = await wikiApi.publicList(1, 1)
+    if (res.code === 0 && res.data?.total != null) {
+      const total = Number(res.data.total)
+      if (Number.isFinite(total)) publicKbTotal.value = total
+    }
+  } catch (e) {
+    console.error('[blog-ai] probe public wiki failed', e)
+  }
+}
 
 function initSession() {
   try {
@@ -198,7 +235,10 @@ function syncDrawerSize() {
 }
 
 watch(open, (value) => {
-  if (value) scrollToBottom()
+  if (value) {
+    scrollToBottom()
+    probePublicKb()
+  }
 })
 
 onMounted(() => {
