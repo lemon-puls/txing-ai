@@ -333,7 +333,7 @@ func (s *Service) AskBlog(
 		toolNames = append(toolNames, wikitool.SearchPagesToolName, wikitool.ReadPageToolName)
 	}
 
-	system := `你是"博客 + 个人知识库"的 AI 助手，帮助读者在已发布的博客文章与知识库页面中查找答案。
+	system := `你是"博客 + 知识库"的 AI 助手，帮助读者在已发布的博客文章与知识库页面中查找答案。
 
 规则：
 1. 先使用检索工具（blog_search_articles / wiki_search_pages）定位内容，再用读取工具核实原文；
