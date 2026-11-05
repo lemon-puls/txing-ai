@@ -32,6 +32,18 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 预览的 `pre` 不要用 `background` 简写覆盖主题 `background-image`（会吃掉网格）。
 - 纯 CSS 的 `<style scoped>`（无 `lang="scss"`）不能写 `//` 注释，构建报 `Unexpected '/'`；用 `/* */` 或给 style 加 `lang="scss"`。
 - 行内按钮 `disabled` 时 `el-tooltip` 不触发 hover；外面包一层 `<span>` 承载 tooltip。
+- `--el-border-color-lighter` 在本项目暗色下**没有映射**（仍是 `#ebeef5` 近白）：亮色用它，暗色块内改成 `var(--el-border-color-light)`（theme.js 已设 `#363637`）。全局样式块用 `html.dark &` 或 `html.dark .xxx` 均可，但不要 `:global(.dark)`。
+- 公开站布局（`HeaderLayout`）必须在 setup 阶段调 `themeStore.initTheme()`：`/blog`、`/wiki`、`/about` 没有页面级初始化，直达/刷新时 `html.dark` 有类但 EP 变量仍是亮色。放在 setup 而非 `onMounted`，首帧即深色；`index.html` 的内联 splash 已按 `html.dark` 变暗，路由 chunk 未到位时也不会白闪。
+
+## 公开站响应式导航（HeaderLayout）
+
+- 导航项只留一份 `navItems`，桌面与抽屉都 `v-for`；当前项用 `isNavActive(item)` 计算（精确项比 `path`，其余比 `path === to || path.startsWith(to + '/')`），同时绑 `:class="{ active }"` 与 `:aria-current="'page'"`。
+- 断点 `≤960px`：桌面 `.nav-menu` 隐藏、汉堡显示；抽屉用 `el-drawer direction="rtl" bar size="min(84vw, 320px)" :with-header="false" append-to-body`。**必须 append-to-body**：头部有 `backdrop-filter`，会为 fixed 后代创建包含块，否则抽屉被困在 64px 头部内。
+- 抽屉样式放**非 scoped** `<style>`，以 `.nav-drawer` 前缀限定（EP teleport 到 body）；抽屉内头部/导航项也写在这个块里，不依赖 scoped 属性。
+- EP 抽屉的 `v-model` 只有离场动画结束（`afterLeave`）才回写；仅靠 `v-model` 时，Esc/遮罩关闭后 `aria-expanded` 和汉堡图标会滞后甚至卡在“打开”。加 `@close="drawerVisible = false"` 在离场开始就同步父状态，焦点恢复仍由 EP focus trap 负责（关闭后回到触发按钮）。
+- 关闭路径全量：汉堡、遮罩、Esc、点击导航项、`watch(route.path)`、`matchMedia('(min-width: 961px)')` 放大。路由监听兜住同布局复用；点击项要额外手动关，因为同路由不触发 watch。
+- 触屏 tooltip：`matchMedia('(hover: hover)')` 控制 `el-tooltip :disabled`，避免触屏出现悬浮层。
+- 桌面新增图标按钮会占用右侧空间：8 项 + logo + GitHub + 头像在 961px 处只剩 ~45px 余量，主题按钮 36px + gap 24px 后仍可放下；改动右组数量后务必在 961px 实测 `scrollWidth === clientWidth`。
 
 ## 后台列表状态列模式（以知识库汇入为例）
 
@@ -78,6 +90,10 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - dev server 需 `pnpm dev --host 0.0.0.0 --port <port> --strictPort`，Windows Chrome 可经 localhost 访问 WSL。
 - 空态数据用临时 mock 后端（`VITE_PROXY_TARGET=http://localhost:8099`）比浏览器拦截更稳；mock 暴露 `/api/__mode/<state>` 切换「有内容/真空/搜索空/500」，搜索空态由 keyword 参数决定。
 - 暗色：仅给 `html` 加 `dark` class 不会生效（主题变量在 `stores/theme.js applyTheme` 里内联设置）。验证时模拟 class + `--el-bg-color/#141414` 等内联变量，或从已调用 `initTheme()` 的页面切换后再进目标页。
+- 共享 Chrome（9223）有多个并行会话，`new_tab` 后 target 会被别的会话抢走，`js` 会跑到别人的 tab（典型症状：点击导航后 `location.pathname` 变成 `/preview.html`、`querySelector` 为 null）。**`BU_CDP_URL` 不能切换已存在的 daemon**：必须换 `BU_NAME`，例如 `BU_NAME=navtest BU_CDP_URL=http://localhost:9224`，并用独立 headless Chrome：
+  `"/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --remote-debugging-port=9224 --user-data-dir="C:\\Temp\\bu-nav-5177" about:blank &`
+- 移动端点汉堡/遮罩用 JS 触发即可，但 `el-overlay` 的关闭依赖 `useSameTarget`，合成测试必须依次派发 `mousedown` → `mouseup` → `click`，只派发 `click` 不会关闭。Esc 用 `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', ... }))`。
+- 抽屉断言清单：`aria-expanded` 随开合变化、`#mobile-nav` 8 项、当前项 `aria-current="page"`、`body.el-popup-parent--hidden` 滚动锁、关闭后 `document.activeElement === .nav-toggle`、`scrollWidth === clientWidth`（320/375/390/960/961/1440）。
 
 ## 自测
 

@@ -1,6 +1,6 @@
 # Spec：移动端顶部导航与暗色验收
 
-> 状态：`review`（3 项决策待老板确认，2026-11-06）
+> 状态：`done`（QA PASS，2026-11-06；报告 `.claude/team/reports/blog-mobile-nav-qa.md`）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`；QA：`blog-qa-verifier`
 > 日期：2026-11-06
@@ -175,7 +175,9 @@ const navItems = [
 
 ---
 
-## 5. 关键决策（待老板确认）
+## 5. 关键决策（已确认）
+
+> 2026-11-06 老板确认：只改 `HeaderLayout`（AdminLayout 留 P2）；`≤960px` 汉堡 + 右侧抽屉；公开站新增紧凑明暗切换按钮。
 
 ### 决策 1：本轮范围是否只覆盖公开站 HeaderLayout？
 

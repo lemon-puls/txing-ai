@@ -5,7 +5,7 @@
 
 ## 进行中
 
-### P1 — 移动端顶部导航与暗色验收 · `review`（spec 待老板确认，2026-11-06）
+### P1 — 移动端顶部导航与暗色验收 · `done`（QA PASS，2026-11-06）
 - spec：`.claude/team/specs/blog-mobile-nav.md`
 - 用户问题：HeaderLayout 8 项导航无折叠、无移动端断点，390/375 下导航总宽约 900–920px，右侧登录/头像被推出视口并产生横向滚动；用户从分享链接直达 `/blog`、`/wiki`、`/about` 时，已保存的深色主题不生效（这些页面从未调用 `initTheme()`）。
 - 方向：`≤960px` 汉堡 + 右侧抽屉（复用 `el-drawer`，`append-to-body`），导航项抽成单一数据源，抽屉内当前项高亮；登录/头像保留在头部条；HeaderLayout setup 阶段补 `initTheme()` 修复暗色直达；可选新增紧凑明暗切换按钮。
