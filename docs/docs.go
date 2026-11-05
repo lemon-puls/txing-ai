@@ -1262,6 +1262,7 @@ const docTemplate = `{
         },
         "/api/admin/blog/articles": {
             "get": {
+                "description": "每条记录额外返回 ingest（知识库汇入状态，由 wiki_sources/wiki_pages 推导）；公开列表不返回该字段",
                 "produces": [
                     "application/json"
                 ],
@@ -3371,6 +3372,18 @@ const docTemplate = `{
                         "type": "string",
                         "description": "页面类型 summary/entity/concept",
                         "name": "pageType",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "知识库ID（不传则用默认个人知识库）",
+                        "name": "kbId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "来源ID：只看 source_refs 包含该来源的草稿（在当前 kbId 内生效）",
+                        "name": "sourceId",
                         "in": "query"
                     }
                 ],
@@ -9029,6 +9042,14 @@ const docTemplate = `{
                 "id": {
                     "type": "integer"
                 },
+                "ingest": {
+                    "description": "Ingest 仅管理端列表填充；公开列表保持 nil（不序列化）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/vo.BlogIngestStatusVO"
+                        }
+                    ]
+                },
                 "publishedAt": {
                     "type": "string"
                 },
@@ -9111,6 +9132,43 @@ const docTemplate = `{
                 },
                 "version": {
                     "type": "integer"
+                }
+            }
+        },
+        "vo.BlogIngestStatusVO": {
+            "type": "object",
+            "properties": {
+                "contentChanged": {
+                    "type": "boolean"
+                },
+                "draftCount": {
+                    "type": "integer"
+                },
+                "eligible": {
+                    "type": "boolean"
+                },
+                "errorMsg": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "sourceId": {
+                    "description": "无 source 时省略",
+                    "type": "integer"
+                },
+                "sourceStatus": {
+                    "description": "pending/ingesting/ingested/failed；无 source 时省略",
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string"
+                },
+                "wikiKbId": {
+                    "type": "integer"
+                },
+                "wikiKbKey": {
+                    "type": "string"
                 }
             }
         },

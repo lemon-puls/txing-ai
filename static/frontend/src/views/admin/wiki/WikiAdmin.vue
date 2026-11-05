@@ -8,7 +8,7 @@
             <span>知识库管理</span>
           </div>
           <div class="header-actions">
-            <el-select v-model="kbId" size="small" class="kb-select" placeholder="选择知识库">
+            <el-select v-model="kbId" size="small" class="kb-select" placeholder="选择知识库" @change="handleKbChange">
               <el-option
                 v-for="kb in kbs"
                 :key="kb.id"
@@ -32,7 +32,13 @@
           <template #label>
             <span class="tab-label"><el-icon><EditPen /></el-icon> 草稿审核</span>
           </template>
-          <DraftPanel ref="draftRef" :kb-id="kbId" />
+          <DraftPanel
+            ref="draftRef"
+            :kb-id="kbId"
+            :source-id="kbId ? sourceFilter : null"
+            :article-title="kbId ? articleTitleFilter : ''"
+            @clear-filter="clearDraftFilter"
+          />
         </el-tab-pane>
         <el-tab-pane name="pages">
           <template #label>
@@ -83,7 +89,8 @@
 </template>
 
 <script setup name="WikiAdmin">
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Collection, Files, EditPen, Reading, Share } from '@element-plus/icons-vue'
 import wikiApi from '@/api/wiki'
@@ -92,7 +99,25 @@ import DraftPanel from './DraftPanel.vue'
 import PagePanel from './PagePanel.vue'
 import GraphPanel from './GraphPanel.vue'
 
-const activeTab = ref('sources')
+const route = useRoute()
+const router = useRouter()
+
+// 深链：/admin/wiki?kb=blog&tab=drafts&sourceId=128&articleTitle=xxx
+// sourceId 仅在 drafts Tab 生效，用于只看某篇文章本次汇入产出的草稿
+const VALID_TABS = ['sources', 'drafts', 'pages', 'graph']
+const queryTab = VALID_TABS.includes(String(route.query.tab)) ? String(route.query.tab) : 'sources'
+const activeTab = ref(queryTab)
+
+function parseSourceId(value) {
+  const id = Number(value)
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+
+const sourceFilter = ref(queryTab === 'drafts' ? parseSourceId(route.query.sourceId) : null)
+const articleTitleFilter = ref(
+  queryTab === 'drafts' ? String(route.query.articleTitle || '').slice(0, 60) : ''
+)
+
 const kbs = ref([])
 const kbId = ref(null)
 const kbDialogVisible = ref(false)
@@ -119,6 +144,31 @@ const refreshers = {
   graph: () => graphRef.value?.refresh()
 }
 
+// 把当前库/ Tab 同步到地址栏；离开 drafts 或切换库时清掉文章级筛选，避免串库
+function syncQuery() {
+  const kb = kbs.value.find((item) => item.id === kbId.value)
+  const query = { ...route.query }
+  if (kb?.key) query.kb = kb.key
+  else delete query.kb
+  query.tab = activeTab.value
+  delete query.sourceId
+  delete query.articleTitle
+  delete query.articleId
+  router.replace({ path: route.path, query })
+}
+
+function clearDraftFilter({ sync = true } = {}) {
+  sourceFilter.value = null
+  articleTitleFilter.value = ''
+  if (sync) syncQuery()
+}
+
+function handleKbChange() {
+  // 切库后旧的 sourceId 属于另一个库，必须清掉
+  clearDraftFilter({ sync: false })
+  syncQuery()
+}
+
 async function loadKBs(preferredId) {
   try {
     const res = await wikiApi.listKBs()
@@ -128,9 +178,17 @@ async function loadKBs(preferredId) {
     }
     kbs.value = res.data || []
     const exists = kbs.value.some((kb) => kb.id === kbId.value)
-    if (!exists) {
+    const requestedKey = typeof route.query.kb === 'string' ? route.query.kb : ''
+    const requestedKb = requestedKey ? kbs.value.find((kb) => kb.key === requestedKey) : null
+    if (preferredId) {
+      kbId.value = preferredId
+    } else if (!exists) {
       const personal = kbs.value.find((kb) => kb.scenario === 'personal') || kbs.value[0]
-      kbId.value = preferredId || personal?.id || null
+      kbId.value = requestedKb?.id || personal?.id || null
+    }
+    // 深链指向的知识库不存在时，回退默认库并去掉文章筛选，避免跨库误筛
+    if (sourceFilter.value && !requestedKb) {
+      clearDraftFilter()
     }
   } catch (e) {
     console.error('[wiki-admin] load kbs failed', e)
@@ -169,12 +227,42 @@ async function createKB() {
 }
 
 const handleTabChange = (name) => {
+  if (name !== 'drafts') {
+    clearDraftFilter({ sync: false })
+  }
+  syncQuery()
   if (visited.has(name)) {
     nextTick(() => refreshers[name]?.())
   } else {
     visited.add(name)
   }
 }
+
+// 前进/后退或外部只改 query 时，同步库/Tab/筛选（内部 replace 后值一致则短路）
+watch(
+  () => route.query,
+  (q) => {
+    const tab = VALID_TABS.includes(String(q.tab)) ? String(q.tab) : 'sources'
+    const requestedKey = typeof q.kb === 'string' ? q.kb : ''
+    const requestedKb = requestedKey ? kbs.value.find((kb) => kb.key === requestedKey) : null
+    const nextKbId = requestedKb?.id ?? kbId.value
+    const nextSource = tab === 'drafts' ? parseSourceId(q.sourceId) : null
+    const nextTitle = tab === 'drafts' ? String(q.articleTitle || '').slice(0, 60) : ''
+    const changed =
+      tab !== activeTab.value ||
+      nextKbId !== kbId.value ||
+      nextSource !== sourceFilter.value ||
+      nextTitle !== articleTitleFilter.value
+    if (!changed) return
+    activeTab.value = tab
+    if (nextKbId != null) kbId.value = nextKbId
+    sourceFilter.value = nextSource
+    articleTitleFilter.value = nextTitle
+    visited.add(tab)
+    nextTick(() => refreshers[tab]?.())
+  },
+  { deep: true }
+)
 
 onMounted(() => loadKBs())
 </script>

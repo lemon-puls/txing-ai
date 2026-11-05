@@ -48,9 +48,17 @@ export default {
     call(`/api/admin/wiki/sources/${id}/ingest`, 'POST', { query: kbQuery(kbId) }),
 
   // --- 草稿审核 ---
-  listDrafts: (page = 1, pageSize = 50, keyword = '', pageType = '', kbId) =>
+  // sourceId：只看 source_refs 包含该 source 的草稿（博客列表「去审核」深链）
+  listDrafts: (page = 1, pageSize = 50, keyword = '', pageType = '', kbId, sourceId) =>
     call('/api/admin/wiki/drafts/list', 'GET', {
-      query: { page, pageSize, keyword: keyword || undefined, pageType: pageType || undefined, ...kbQuery(kbId) }
+      query: {
+        page,
+        pageSize,
+        keyword: keyword || undefined,
+        pageType: pageType || undefined,
+        ...kbQuery(kbId),
+        ...(sourceId ? { sourceId } : {})
+      }
     }),
   updateDraft: (id, data, kbId) =>
     call(`/api/admin/wiki/drafts/${id}`, 'PUT', { query: kbQuery(kbId), body: data }),

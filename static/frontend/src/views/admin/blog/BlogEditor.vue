@@ -9,14 +9,23 @@
       </div>
       <div class="topbar-actions">
         <el-button v-if="isEdit" round @click="openVersions">版本</el-button>
-        <el-button
-          v-if="isEdit && form.status === 'published' && form.visibility === 'public'"
-          round
-          :loading="aiLoading === 'ingest'"
-          @click="ingestWiki"
+        <el-tooltip
+          :disabled="form.allowIngest"
+          content="请先在右侧发布设置中开启「允许汇入博客知识库」"
+          placement="bottom"
         >
-          汇入知识库
-        </el-button>
+          <span class="ingest-btn-wrap">
+            <el-button
+              v-if="isEdit && form.status === 'published' && form.visibility === 'public'"
+              round
+              :loading="aiLoading === 'ingest'"
+              :disabled="!form.allowIngest"
+              @click="ingestWiki"
+            >
+              汇入知识库
+            </el-button>
+          </span>
+        </el-tooltip>
         <el-button round @click="triggerImport">导入 .md</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
@@ -131,7 +140,7 @@
             </el-form-item>
             <el-form-item label="知识库联动">
               <div class="switch-row">
-                <span class="switch-label">允许汇入个人知识库</span>
+                <span class="switch-label">允许汇入博客知识库</span>
                 <el-switch v-model="form.allowIngest" @change="markDirty" />
               </div>
               <p class="hint">仅公开文章可汇入；汇入后进入草稿审核流程。</p>
@@ -643,7 +652,7 @@ async function runDraft() {
 
 async function ingestWiki() {
   try {
-    await ElMessageBox.confirm('将把当前文章提交到知识库编译，编译完成后需在知识库后台审核草稿。是否继续？', '汇入知识库', {
+    await ElMessageBox.confirm('将把当前文章提交到博客知识库编译，编译完成后需审核草稿。是否继续？', '汇入知识库', {
       type: 'warning',
       confirmButtonText: '汇入',
       cancelButtonText: '取消'
@@ -656,7 +665,7 @@ async function ingestWiki() {
     const res = await blogApi.ingestWiki(articleId.value)
     if (res.code === 0) {
       if (res.data?.skipped) ElMessage.info(res.data?.message || '内容未变化，无需重复汇入')
-      else ElMessage.success(res.data?.message || '已提交知识库编译')
+      else ElMessage.success('已提交编译，可回到文章列表查看进度并去审核')
     } else {
       ElMessage.error(res.msg || '汇入失败')
     }
@@ -889,6 +898,11 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* tooltip 需要包一层非 disabled 元素，disabled 的 button 不触发 hover */
+.ingest-btn-wrap {
+  display: inline-flex;
 }
 
 .editor-body {

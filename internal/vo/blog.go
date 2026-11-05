@@ -71,6 +71,23 @@ type BlogArchiveVO struct {
 	Count int64 `json:"count"`
 }
 
+// BlogIngestStatusVO 管理端文章列表的知识库汇入状态
+// 全部由 blog_articles + wiki_sources + wiki_pages 现有字段推导，不新增表/列。
+// State 枚举：not_ingested / not_eligible / compiling / failed / pending_review / outdated / stored。
+// Reason 枚举（eligible=false 时给出）：not_published / not_public / ingest_disabled。
+type BlogIngestStatusVO struct {
+	State          string `json:"state"`
+	Eligible       bool   `json:"eligible"`
+	Reason         string `json:"reason"`
+	SourceID       int64  `json:"sourceId,omitempty"`     // 无 source 时省略
+	SourceStatus   string `json:"sourceStatus,omitempty"` // pending/ingesting/ingested/failed；无 source 时省略
+	ErrorMsg       string `json:"errorMsg"`
+	DraftCount     int    `json:"draftCount"`
+	ContentChanged bool   `json:"contentChanged"`
+	WikiKBKey      string `json:"wikiKbKey"`
+	WikiKBID       int64  `json:"wikiKbId"`
+}
+
 // BlogArticleBriefVO 文章列表项
 type BlogArticleBriefVO struct {
 	Id             int64              `json:"id"`
@@ -88,6 +105,8 @@ type BlogArticleBriefVO struct {
 	Status         string             `json:"status,omitempty"`
 	Visibility     string             `json:"visibility,omitempty"`
 	UpdateTime     time.Time          `json:"updateTime"`
+	// Ingest 仅管理端列表填充；公开列表保持 nil（不序列化）
+	Ingest *BlogIngestStatusVO `json:"ingest,omitempty"`
 }
 
 // BlogRelatedWikiVO 文章关联的知识页

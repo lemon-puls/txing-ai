@@ -165,6 +165,12 @@ const renderRow = (row) => {
 }
 
 const fetchList = async () => {
+  if (!props.kbId) {
+    loading.value = false
+    list.value = []
+    total.value = 0
+    return
+  }
   loading.value = true
   try {
     const response = await wikiApi.listPublished(page.value, pageSize, keyword.value.trim(), pageType.value, props.kbId)

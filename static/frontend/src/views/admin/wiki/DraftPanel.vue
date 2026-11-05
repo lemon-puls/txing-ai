@@ -22,18 +22,50 @@
         </el-select>
       </div>
       <div class="toolbar-right">
-        <el-button round type="success" :disabled="total === 0" @click="confirmAll">
-          <el-icon><Select /></el-icon>
-          <span>全部确认</span>
-        </el-button>
+        <el-tooltip
+          :disabled="!hasSourceFilter"
+          content="筛选状态下不支持全部确认，请先查看全部草稿"
+          placement="top"
+        >
+          <span class="confirm-all-wrap">
+            <el-button round type="success" :disabled="total === 0 || hasSourceFilter" @click="confirmAll">
+              <el-icon><Select /></el-icon>
+              <span>全部确认</span>
+            </el-button>
+          </span>
+        </el-tooltip>
         <el-button round circle :loading="loading" @click="fetchList">
           <el-icon><Refresh /></el-icon>
         </el-button>
       </div>
     </div>
 
+    <!-- 文章级筛选条：从博客列表「去审核」深链带入 -->
+    <div v-if="hasSourceFilter" class="filter-bar">
+      <el-icon class="filter-icon"><Filter /></el-icon>
+      <span class="filter-text">仅看《{{ displayArticleTitle }}》本次汇入的草稿</span>
+      <el-button link type="primary" @click="emit('clear-filter')">查看全部草稿</el-button>
+      <el-button
+        link
+        class="filter-close"
+        aria-label="清除筛选"
+        @click="emit('clear-filter')"
+      >
+        <el-icon><Close /></el-icon>
+      </el-button>
+    </div>
+
     <!-- 草稿列表（展开行直接查看全文并完成审核动作，无需进编辑弹窗） -->
     <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table">
+      <template #empty>
+        <div class="draft-empty">
+          <template v-if="hasSourceFilter">
+            <span>该文章本次汇入的草稿已全部处理</span>
+            <el-button link type="primary" @click="emit('clear-filter')">查看全部草稿</el-button>
+          </template>
+          <span v-else>暂无待审核草稿</span>
+        </div>
+      </template>
       <el-table-column type="expand">
         <template #default="{ row }">
           <div class="draft-expand">
@@ -105,9 +137,9 @@
 </template>
 
 <script setup name="WikiDraftPanel">
-import { ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Select, Refresh, Search } from '@element-plus/icons-vue'
+import { Close, Filter, Select, Refresh, Search } from '@element-plus/icons-vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
 import PageEditDialog from './PageEditDialog.vue'
@@ -117,8 +149,16 @@ const TYPE_LABELS = { summary: '概览', entity: '实体', concept: '概念' }
 const TYPE_TAGS = { summary: 'warning', entity: 'success', concept: 'primary' }
 
 const props = defineProps({
-  kbId: { type: Number, default: null }
+  kbId: { type: Number, default: null },
+  // 博客列表「去审核」深链传入：只看该次汇入产出的草稿
+  sourceId: { type: Number, default: null },
+  articleTitle: { type: String, default: '' }
 })
+
+const emit = defineEmits(['clear-filter'])
+
+const hasSourceFilter = computed(() => Boolean(props.sourceId))
+const displayArticleTitle = computed(() => props.articleTitle || '当前文章')
 
 const list = ref([])
 const total = ref(0)
@@ -140,10 +180,28 @@ const renderRow = (row) => {
   }
 }
 
+// 深链场景下 kbId/sourceId 会先后变化，丢弃过期响应避免空筛选结果覆盖正确结果
+let fetchSeq = 0
+
 const fetchList = async () => {
+  if (!props.kbId) {
+    loading.value = false
+    list.value = []
+    total.value = 0
+    return
+  }
+  const seq = ++fetchSeq
   loading.value = true
   try {
-    const response = await wikiApi.listDrafts(page.value, pageSize, keyword.value.trim(), pageType.value, props.kbId)
+    const response = await wikiApi.listDrafts(
+      page.value,
+      pageSize,
+      keyword.value.trim(),
+      pageType.value,
+      props.kbId,
+      props.sourceId || undefined
+    )
+    if (seq !== fetchSeq) return
     if (response.code === 0) {
       list.value = response.data.list || []
       total.value = response.data.total || 0
@@ -151,10 +209,11 @@ const fetchList = async () => {
       ElMessage.error(response.msg || '加载失败')
     }
   } catch (e) {
+    if (seq !== fetchSeq) return
     console.error(e)
     ElMessage.error('加载草稿列表失败')
   } finally {
-    loading.value = false
+    if (seq === fetchSeq) loading.value = false
   }
 }
 
@@ -233,7 +292,8 @@ const remove = async (row) => {
   }
 }
 
-watch(() => props.kbId, () => {
+// 切库或清除文章筛选时回到第一页重新拉取（同一 tick 内合并为一次）
+watch(() => [props.kbId, props.sourceId], () => {
   page.value = 1
   fetchList()
 })
@@ -295,6 +355,47 @@ defineExpose({ refresh: fetchList })
 .panel-pagination {
   display: flex;
   justify-content: flex-end;
+}
+
+// 文章级筛选条（深链带入）：暗色下 primary-light-9 由 EP 暗色主题重新定义
+.filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--el-color-primary-light-7);
+  background: var(--el-color-primary-light-9);
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+
+  .filter-icon {
+    color: var(--el-color-primary);
+  }
+
+  .filter-text {
+    font-weight: 500;
+  }
+
+  .filter-close {
+    margin-left: auto;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.draft-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 24px 0;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+
+.confirm-all-wrap {
+  display: inline-flex;
 }
 
 .slug-code {

@@ -380,6 +380,10 @@ const viewFullContent = async () => {
 // --- 数据 ---
 
 const fetchGraph = async () => {
+  if (!props.kbId) {
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
     const response = await wikiApi.graph(props.kbId)

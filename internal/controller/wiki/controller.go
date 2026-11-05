@@ -312,6 +312,8 @@ func TriggerIngest(ctx *gin.Context) {
 // @Param pageSize query int false "每页数量" default(20)
 // @Param keyword query string false "关键词（标题/slug/摘要）"
 // @Param pageType query string false "页面类型 summary/entity/concept"
+// @Param kbId query int false "知识库ID（不传则用默认个人知识库）"
+// @Param sourceId query int false "来源ID：只看 source_refs 包含该来源的草稿（在当前 kbId 内生效）"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/admin/wiki/drafts/list [get]
 func ListDrafts(ctx *gin.Context) {
@@ -320,8 +322,17 @@ func ListDrafts(ctx *gin.Context) {
 		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
 		return
 	}
+	var sourceID int64
+	if raw := ctx.Query("sourceId"); raw != "" {
+		parsed, perr := strconv.ParseInt(raw, 10, 64)
+		if perr != nil || parsed < 0 {
+			utils.ErrorWithMsg(ctx, "无效的 sourceId", fmt.Errorf("invalid sourceId: %q", raw))
+			return
+		}
+		sourceID = parsed
+	}
 	page, pageSize := pageParams(ctx)
-	list, total, err := svc.ListDrafts(ctx, page, pageSize, ctx.Query("keyword"), ctx.Query("pageType"))
+	list, total, err := svc.ListDrafts(ctx, page, pageSize, ctx.Query("keyword"), ctx.Query("pageType"), sourceID)
 	if err != nil {
 		utils.ErrorWithMsg(ctx, "查询草稿列表失败", err)
 		return

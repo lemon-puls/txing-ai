@@ -57,6 +57,11 @@
       </el-select>
       <el-button type="primary" round @click="applyFilter">查询</el-button>
       <el-button round @click="resetFilter">重置</el-button>
+      <el-tooltip content="刷新列表与知识库状态" placement="top">
+        <el-button circle :loading="loading" aria-label="刷新列表" @click="manualRefresh">
+          <el-icon><Refresh /></el-icon>
+        </el-button>
+      </el-tooltip>
     </el-card>
 
     <el-card class="table-card" shadow="never">
@@ -77,6 +82,64 @@
         <el-table-column label="可见性" width="100">
           <template #default="{ row }">
             <span class="muted">{{ visibilityText(row.visibility) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="知识库" width="170">
+          <template #default="{ row }">
+            <div v-if="row.ingest" class="ingest-cell">
+              <el-tooltip
+                :disabled="!ingestHint(row.ingest)"
+                :content="ingestHint(row.ingest)"
+                :popper-style="{ maxWidth: '320px', wordBreak: 'break-all' }"
+                placement="top"
+              >
+                <el-tag
+                  v-if="ingestState(row.ingest) === 'compiling'"
+                  type="info"
+                  effect="light"
+                  round
+                  class="ingest-tag"
+                >
+                  <el-icon class="is-loading"><Loading /></el-icon>
+                  <span>编译中</span>
+                </el-tag>
+                <el-tag
+                  v-else-if="ingestState(row.ingest) !== 'not_eligible'"
+                  :type="ingestTagType(row.ingest)"
+                  effect="light"
+                  round
+                  class="ingest-tag"
+                >{{ ingestLabel(row.ingest) }}</el-tag>
+                <span v-else class="ingest-na">—</span>
+              </el-tooltip>
+
+              <el-tooltip
+                v-if="ingestAction(row.ingest)"
+                :disabled="!ingestActionHint(row.ingest)"
+                :content="ingestActionHint(row.ingest)"
+                placement="top"
+              >
+                <span class="ingest-action-wrap">
+                  <el-button
+                    v-if="ingestAction(row.ingest).key === 'review'"
+                    link
+                    type="primary"
+                    class="ingest-action"
+                    @click="goReview(row)"
+                  >去审核 →</el-button>
+                  <el-button
+                    v-else
+                    link
+                    :type="ingestAction(row.ingest).type"
+                    class="ingest-action"
+                    :loading="ingestLoadingIds.includes(row.id)"
+                    :disabled="!row.ingest.eligible"
+                    @click="onIngest(row)"
+                  >{{ ingestAction(row.ingest).label }}</el-button>
+                </span>
+              </el-tooltip>
+            </div>
+            <span v-else class="muted">—</span>
           </template>
         </el-table-column>
         <el-table-column label="系列" min-width="120">
@@ -122,13 +185,216 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Document, Search } from '@element-plus/icons-vue'
+import { Document, Loading, Refresh, Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { formatDate, formatViews } from '@/utils/blogFormat'
 
 defineOptions({ name: 'AdminBlogList' })
+
+const router = useRouter()
+
+// --- 知识库汇入状态 ---
+// 后端在管理端列表的 records[].ingest 上返回状态；缺失时（旧后端）降级展示「—」
+const INGEST_REASON_TEXT = {
+  not_published: '文章发布后可汇入',
+  not_public: '仅公开文章可汇入',
+  ingest_disabled: '请在编辑器的发布设置中开启「允许汇入博客知识库」'
+}
+const ingestLoadingIds = ref([])
+
+// 编译中静默轮询：4 秒一次，最长 15 分钟；手动刷新会重置窗口
+const POLL_INTERVAL = 4000
+const POLL_MAX_MS = 15 * 60 * 1000
+let pollTimer = null
+let pollDeadline = 0
+let pollStopped = false
+let silentInFlight = false
+let unmounted = false
+
+const ingestState = (ingest) => ingest?.state || 'not_eligible'
+
+function ingestLabel(ingest) {
+  switch (ingestState(ingest)) {
+    case 'not_ingested':
+      return '未汇入'
+    case 'compiling':
+      return '编译中'
+    case 'failed':
+      return '失败'
+    case 'pending_review':
+      return `待审核 ${ingest?.draftCount ?? 0}`
+    case 'outdated':
+      return '内容有更新'
+    case 'stored':
+      return '已入库'
+    default:
+      return ''
+  }
+}
+
+function ingestTagType(ingest) {
+  switch (ingestState(ingest)) {
+    case 'failed':
+      return 'danger'
+    case 'pending_review':
+    case 'outdated':
+      return 'warning'
+    case 'stored':
+      return 'success'
+    default:
+      return 'info'
+  }
+}
+
+// 标签 tooltip：失败给完整错误、不可汇入给具体原因
+function ingestHint(ingest) {
+  if (!ingest) return ''
+  if (ingest.state === 'failed') return ingest.errorMsg || '编译失败，可重新提交'
+  if (ingest.state === 'not_eligible') return INGEST_REASON_TEXT[ingest.reason] || '当前文章不满足汇入条件'
+  return ''
+}
+
+// 行内主操作：去审核不受资格限制（草稿已存在，作者至少能审核或丢弃）
+function ingestAction(ingest) {
+  switch (ingestState(ingest)) {
+    case 'not_ingested':
+      return { key: 'ingest', label: '汇入', type: 'primary' }
+    case 'failed':
+      return { key: 'ingest', label: '重试', type: 'danger' }
+    case 'outdated':
+      return { key: 'ingest', label: '重新汇入', type: 'primary' }
+    case 'pending_review':
+      return { key: 'review', label: '去审核 →', type: 'primary' }
+    default:
+      return null
+  }
+}
+
+function ingestActionHint(ingest) {
+  const action = ingestAction(ingest)
+  if (!action || action.key !== 'ingest' || ingest?.eligible) return ''
+  return INGEST_REASON_TEXT[ingest?.reason] || '当前文章不满足汇入条件'
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+function syncPolling() {
+  // 卸载后不允许在途请求的 finally 重新拉起轮询
+  if (unmounted) return
+  const hasCompiling = list.value.some((row) => row?.ingest?.state === 'compiling')
+  if (!hasCompiling) {
+    stopPolling()
+    pollStopped = false
+    pollDeadline = 0
+    return
+  }
+  if (pollStopped || pollTimer) return
+  if (!pollDeadline) pollDeadline = Date.now() + POLL_MAX_MS
+  pollTimer = setInterval(() => {
+    if (Date.now() >= pollDeadline) {
+      // 长时间挂后台不再轮询，保留手动刷新入口
+      pollStopped = true
+      stopPolling()
+      return
+    }
+    loadList({ silent: true })
+  }, POLL_INTERVAL)
+}
+
+function manualRefresh() {
+  pollStopped = false
+  pollDeadline = 0
+  loadList()
+}
+
+function goReview(row) {
+  const ingest = row.ingest || {}
+  const title = String(row.title || '').slice(0, 60)
+  router.push({
+    path: '/admin/wiki',
+    query: {
+      kb: ingest.wikiKbKey || 'blog',
+      tab: 'drafts',
+      ...(ingest.sourceId ? { sourceId: String(ingest.sourceId) } : {}),
+      articleId: String(row.id),
+      ...(title ? { articleTitle: title } : {})
+    }
+  })
+}
+
+const isInProgressMessage = (msg) => /正在编译|无需重复编译|已完成编译/.test(msg || '')
+
+async function onIngest(row) {
+  const action = ingestAction(row.ingest)
+  if (!action || action.key !== 'ingest' || !row.ingest?.eligible) return
+  if (ingestLoadingIds.value.includes(row.id)) return
+
+  const isRetry = row.ingest.state === 'failed'
+  const title = row.title || '该文章'
+  try {
+    await ElMessageBox.confirm(
+      isRetry
+        ? `重新提交《${title}》的知识库编译？`
+        : `将《${title}》汇入博客知识库？AI 会把它整理成知识页草稿，可能需要几分钟，完成后需要你审核发布。`,
+      isRetry ? '重新提交编译' : '汇入知识库',
+      {
+        type: 'warning',
+        confirmButtonText: isRetry ? '重新提交' : '汇入',
+        cancelButtonText: '取消'
+      }
+    )
+  } catch {
+    return
+  }
+
+  ingestLoadingIds.value = [...ingestLoadingIds.value, row.id]
+  try {
+    const res = await blogApi.ingestWiki(row.id)
+    if (res.code === 0) {
+      if (res.data?.skipped) {
+        ElMessage.info(res.data?.message || '内容未变化，无需重复汇入')
+        await loadList()
+      } else {
+        // 立即置为编译中，避免等下一次轮询才有反馈
+        row.ingest = {
+          ...row.ingest,
+          state: 'compiling',
+          sourceStatus: 'pending',
+          sourceId: res.data?.sourceId ?? row.ingest.sourceId,
+          errorMsg: '',
+          draftCount: 0
+        }
+        ElMessage.success('已提交编译，完成后这里会出现「去审核」')
+        pollStopped = false
+        pollDeadline = Date.now() + POLL_MAX_MS
+        syncPolling()
+        loadList({ silent: true })
+      }
+    } else {
+      const msg = res.msg || '汇入失败'
+      if (isInProgressMessage(msg)) {
+        // 并发/重复提交：按“进行中”处理，不弹红色错误
+        ElMessage.info(msg)
+        await loadList()
+      } else {
+        ElMessage.error(msg)
+      }
+    }
+  } catch (e) {
+    console.error('[blog-admin] ingest failed', e)
+    ElMessage.error('汇入失败')
+  } finally {
+    ingestLoadingIds.value = ingestLoadingIds.value.filter((id) => id !== row.id)
+  }
+}
 
 const list = ref([])
 const total = ref(0)
@@ -157,8 +423,14 @@ function visibilityText(value) {
   return { public: '公开', private: '仅自己', password: '密码' }[value] || value || '—'
 }
 
-async function loadList() {
-  loading.value = true
+async function loadList({ silent = false } = {}) {
+  // 静默轮询：不显示遮罩、不打扰用户；失败也不弹 toast
+  if (silent) {
+    if (silentInFlight) return
+    silentInFlight = true
+  } else {
+    loading.value = true
+  }
   try {
     const res = await blogApi.adminList({
       page: page.value,
@@ -169,14 +441,16 @@ async function loadList() {
     if (res.code === 0) {
       list.value = res.data?.records || []
       total.value = res.data?.total || 0
-    } else {
+    } else if (!silent) {
       ElMessage.error(res.msg || '加载失败')
     }
   } catch (e) {
     console.error('[blog-admin] load failed', e)
-    ElMessage.error('加载文章列表失败')
+    if (!silent) ElMessage.error('加载文章列表失败')
   } finally {
-    loading.value = false
+    if (silent) silentInFlight = false
+    else loading.value = false
+    syncPolling()
   }
 }
 
@@ -271,6 +545,11 @@ async function onDelete(row) {
 onMounted(() => {
   loadList()
   loadStats()
+})
+
+onBeforeUnmount(() => {
+  unmounted = true
+  stopPolling()
 })
 </script>
 
@@ -389,6 +668,46 @@ onMounted(() => {
 .muted {
   color: var(--el-text-color-secondary);
   font-size: 13px;
+}
+
+/* 知识库列：状态与主操作纵向排列，移动端不换行挤压 */
+.ingest-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.ingest-tag {
+  white-space: nowrap;
+}
+
+.ingest-tag :deep(.el-icon) {
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+
+.ingest-tag :deep(.el-tag__content) {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ingest-na {
+  color: var(--el-text-color-placeholder);
+  font-size: 13px;
+  line-height: 24px;
+}
+
+.ingest-action-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ingest-action {
+  padding: 0;
+  height: 22px;
+  font-size: 12.5px;
 }
 
 .pagination-wrap {

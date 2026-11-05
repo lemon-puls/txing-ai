@@ -430,14 +430,19 @@ func applyPageFilters(q *gorm.DB, keyword, pageType string) *gorm.DB {
 	return q
 }
 
-// ListDrafts 分页列出草稿（keyword 匹配标题/slug/摘要，pageType 过滤页面类型）
-func (s *Service) ListDrafts(ctx context.Context, page, pageSize int, keyword, pageType string) ([]domain.WikiPage, int64, error) {
+// ListDrafts 分页列出草稿（keyword 匹配标题/slug/摘要，pageType 过滤页面类型，
+// sourceID>0 时只看 source_refs 包含该来源的草稿）。
+// source_refs 为 MySQL JSON 列，用 JSON_CONTAINS 在 SQL 层过滤；SQL 报错直接向上返回，避免筛选静默失效。
+func (s *Service) ListDrafts(ctx context.Context, page, pageSize int, keyword, pageType string, sourceID int64) ([]domain.WikiPage, int64, error) {
 	var (
 		list  []domain.WikiPage
 		total int64
 	)
 	q := s.scoped(ctx).Model(&domain.WikiPage{}).Where("status = ?", domain.WikiPageStatusDraft)
 	q = applyPageFilters(q, keyword, pageType)
+	if sourceID > 0 {
+		q = q.Where("JSON_CONTAINS(source_refs, JSON_OBJECT('sourceId', ?))", sourceID)
+	}
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}

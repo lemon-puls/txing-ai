@@ -164,6 +164,13 @@ const statusMeta = (status) => ({
 const formatTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 19) : '—')
 
 const loadSources = async (silent) => {
+  // kbId 未就绪时先不查，避免默认库/空库数据闪烁
+  if (!props.kbId) {
+    if (!silent) loading.value = false
+    list.value = []
+    total.value = 0
+    return
+  }
   // silent：轮询专用——不触发 loading 遮罩、不弹错误提示，状态列原地刷新，对使用者无感
   if (!silent) loading.value = true
   try {

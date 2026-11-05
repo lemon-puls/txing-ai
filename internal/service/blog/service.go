@@ -14,8 +14,11 @@ import (
 
 	"github.com/mozillazg/go-pinyin"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+
+	"txing-ai/internal/global/logging/log"
 
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
@@ -378,11 +381,17 @@ func (s *Service) AdminList(ctx context.Context, req *dto.BlogListReq) (*page.Pa
 		return nil, err
 	}
 
+	items := s.toBriefList(records, true)
+	// 仅管理端列表填充知识库汇入状态（批量查询，避免 N+1）。
+	// 知识库异常不应拖垮文章管理列表：记录日志并降级为 ingest 缺失（前端显示“—”）。
+	if err := s.fillIngestStatus(ctx, records, items); err != nil {
+		log.Error("填充博客知识库汇入状态失败", zap.Error(err))
+	}
 	return &page.PageVo[vo.BlogArticleBriefVO]{
 		Total:   total,
 		Page:    pageNum,
 		Limit:   pageSize,
-		Records: s.toBriefList(records, true),
+		Records: items,
 	}, nil
 }
 

@@ -37,3 +37,7 @@ go test ./...
 - 知识库 index 是 `wiki_kv` 里每库一条缓存，不是 `wiki_pages` 页面。
 - 博客 AI 只检索配置的 `blog.wiki_kb_key`。
 - 软删除计数用 `delete_time IS NULL` 过滤。
+- `wiki_pages.source_refs` 是 JSON 列，经 GORM `serializer:json` 写入时 key 取自 `domain.WikiSourceRef` 的 json tag（`sourceId`/`note`）。SQL 过滤用 `JSON_CONTAINS(source_refs, JSON_OBJECT('sourceId', ?))`；已用真实 MySQL 验证对象包含语义（`[{"sourceId":128}]` 命中，其他 id 不命中）。筛选 SQL 报错要向上返回，不要静默退化成全量。
+- 管理端列表汇总知识库状态时禁止 N+1：`wiki_sources` 用 `source_ref_id IN (...)` 一次取回后按 `ORDER BY id DESC` + Go 内“首次出现即最新”；`wiki_pages` 草稿只 `SELECT source_refs`（用 `*string` 接，避免 NULL 扫描报错），Go 内反序列化聚合。整页文章正文已在列表记录里，`contentChanged` 直接对 `content_md` 做 sha256 比较，不额外查库。
+- 汇入状态推导只读现有表（`blog_articles.status/visibility/allow_ingest` + `wiki_sources.status/content_hash/error_msg` + `wiki_pages` 草稿），不新增表列；状态常量与原因码放在 service 层，VO 用 `omitempty` 只在管理端填充，公开列表保持 nil。
+- 服务层测试：状态机是纯函数（`buildIngestStatus`），可零依赖单测；涉及 JSON_CONTAINS 的路径用本地 MySQL 跑一次性 smoke（构造 kb 隔离草稿后 `Unscoped().Delete` 清理），不要留下测试数据。

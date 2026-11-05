@@ -554,6 +554,7 @@ func AdminAIDraftFromWiki(ctx *gin.Context) {
 
 // AdminList 管理端文章列表
 // @Summary 文章列表（管理端）
+// @Description 每条记录额外返回 ingest（知识库汇入状态，由 wiki_sources/wiki_pages 推导）；公开列表不返回该字段
 // @Tags 博客管理
 // @Produce json
 // @Param page query int false "页码"
@@ -748,7 +749,8 @@ func AdminIngestToWiki(ctx *gin.Context) {
 		return
 	}
 	if err := wikiService.TriggerIngest(src.Id); err != nil {
-		utils.ErrorWithMsg(ctx, "触发知识库编译失败", err)
+		// 直接把底层原因（正在编译中/已完成编译等）返回前端，供“进行中”降级判断
+		utils.ErrorWithMsg(ctx, err.Error(), err)
 		return
 	}
 	utils.OkWithData(ctx, gin.H{"sourceId": src.Id, "skipped": false, "message": "已提交知识库编译，请到知识库后台审核草稿"})
