@@ -164,6 +164,22 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - `capture_screenshot()` 返回的是**临时文件路径字符串**（不是 base64），用 `shutil.copyfile(src, dst)` 落库到 evidence；截图前 `activate_tab(current_tab())`。
 - 跨 reload 的 console 钩子：`goto_url` 后再装的监听会随导航丢失，用 `cdp("Page.addScriptToEvaluateOnNewDocument", source=...)` 注入 `console.error`/`unhandledrejection` 收集器，之后任意 reload 都生效。
 
+## 文章详情移动阅读（TOC 抽屉 / 阅读设置 / 图片灯箱）
+
+- 三件套全部挂在 `Detail.vue` + `components/blog/ImgLightbox.vue`，不改共享 `MarkdownViewer`/`themes.scss`/`blogThemes.js`。桌面 aside 与移动抽屉是两份结构：抽屉内容样式放**非 scoped** `<style lang="scss">`，前缀 `.blog-toc-drawer`（EP teleport 后 scoped 失效），暗色分隔线用局部变量 `--toc-drawer-divider`（`html.dark &` 换 `--el-border-color-light`）。
+- 右下悬浮钮的坐标冲突：`AiCompanion` 的触发器固定在 `right:28/bottom:28/z-40`，同角 new FAB 必须上移（TOC 钮用 `bottom:88px`）。新增任何 fixed 角标前先 grep `position: fixed` 的既有组件。
+- FAB 遮文末问题：滚动联动里用 `getBoundingClientRect` 检测 `.related-section/.series-nav/.article-footer` 与按钮区域相交，命中加 `.is-hidden`（opacity+visibility 过渡淡出）。比"距底部阈值"准：短文/长文都能盖住 footer 的场景都覆盖。
+- 阅读设置应用模式：字号/行距绑定在 `.article-main` 的 CSS 变量（`--reader-fs/--reader-lh`），消费规则 `.article-main :deep(.blog-article)`（ specificity 0-2-0 胜主题的 0-1-0）。主题内 h1-h4/code 全是 em 相对值，改根字号自动跟随，无需动 themes.scss。
+- **掘金主题把 `pre>code` 钉死 12px**（第三方包样式，`[data-theme="jj-x"] pre > code` 优先级压过 `:where` 基础规则）：不要改 blogThemes.js（编辑器预览共用），在 Detail.vue 里 `font-size: calc(12px * var(--reader-code-scale, 1))`，JS 端给 `--reader-code-scale = fs/16`——默认档比例=1，视觉与基线逐像素一致，非默认档跟随缩放。这是"第三方钉死 px 但要跟随缩放"的通用解法。
+- 偏好持久化纪律（同主题偏好的 O2 教训）：默认值**不落盘**（key 不存在=默认态）、写 key 只挂控件 `@change`、恢复默认用 `removeItem` 而非写默认值、全组件禁止 watch 偏好 ref。读取时对 JSON 与枚举值双重容错（坏值回落默认）。
+- 灯箱不用 EP 弹层（自绘 fixed + z-index 3000）， Teleport 到 body 后 scoped 样式**仍然生效**（data-v 属性在自绘模板元素上），只有 EP 内部结构才需要前缀类。滚动锁保存/复位原值 + `onBeforeUnmount` 兜底；打开时 `closeBtn.focus()` + window keydown（Esc/左右箭头），端点 no-op。
+- 灯箱事件委托：`.article-main` 上一个 `@click`，`target.closest('.blog-article img')` 且 `!img.closest('a')` 才开；列表从 `e.currentTarget` 内收集（`el.currentSrc || el.src`），用节点 indexOf 定位起点，天然排除封面图与 `a>img`。合成 click 派发在 `a>img` 上会触发真实导航（Chrome 对不可信 click 也走 anchor 默认行为）——验证守卫时注意 tab 会被带跑。
+- `el-popover` 自定义内容暗色：EP 弹层底色变量 `--el-bg-color-overlay` 在本项目暗色**未反转**（测得纯白底），修法是 `html.dark .<popper-class> { --el-bg-color-overlay: var(--el-bg-color); }`（局部变量映射，箭头颜色跟随），比逐条覆盖 background 干净。
+- `el-segmented`（EP 2.9 可用）做档位选择器：选项 `[{label,value}]`、label 短中文时 264px popper 宽度足够；`v-model` + `@change="persist"` 组合即"显式才落盘"。
+- 移动断点抽屉复用 HeaderLayout 模式：`matchMedia('(max-width: 1024px)')` + change 监听（放大自动关抽屉）+ `@close` 同步状态 + Esc/遮罩自带的关闭路径；`onMounted` 注册 `onBeforeUnmount` 移除。
+- 截图验证遮罩类 UI 别靠目测：用 PIL 采样角/边像素 RGB（rgba(0,0,0,.86) 盖白底 = rgb(36,36,36)），headless 合成时偶发截图缺层，目测误判。
+- 测试图片用 data URI 直接 UPDATE 进 `content_md`（python zlib 手搓 PNG → base64 → SQL），零外网依赖、验证完按备份还原；注意 `SELECT INTO DUMPFILE` 被 secure-file-priv 禁，备份走公开 API curl。
+
 ## 自测（浏览器链路）
 
 - WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。

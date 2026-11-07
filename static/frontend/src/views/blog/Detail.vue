@@ -33,7 +33,8 @@
     </div>
 
     <div v-else-if="article" class="detail-container">
-      <article class="article-main">
+      <!-- 读者字号/行距挂在 .article-main 的 CSS 变量上，正文渲染容器消费（见 :deep 规则）；点击委托给图片灯箱 -->
+      <article class="article-main" :style="articleMainStyle" @click="onArticleMainClick">
         <!-- 系列连载卡：有系列且公开列表拉取成功才显示；整卡可点进系列页 -->
         <router-link
           v-if="seriesCardVisible"
@@ -77,13 +78,46 @@
                 #{{ tag.name }}
               </router-link>
             </div>
-            <div class="theme-picker">
-              <span class="theme-label">主题</span>
-              <el-select v-model="theme" size="small" class="theme-select" filterable @change="onReaderThemeChange">
-                <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
-                  <el-option v-for="item in group.options" :key="item.key" :label="item.name" :value="item.key" />
-                </el-option-group>
-              </el-select>
+            <div class="article-actions-tools">
+              <div class="theme-picker">
+                <span class="theme-label">主题</span>
+                <el-select v-model="theme" size="small" class="theme-select" filterable @change="onReaderThemeChange">
+                  <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
+                    <el-option v-for="item in group.options" :key="item.key" :label="item.name" :value="item.key" />
+                  </el-option-group>
+                </el-select>
+              </div>
+              <!-- 阅读设置：持久化只挂下面两个 segmented 的 change / 恢复默认，严禁 watch
+                 （watch 会把默认值初始化写进偏好，系列连载 O2 事故的同款坑） -->
+              <el-popover placement="bottom-end" :width="264" trigger="click" popper-class="reader-settings-pop">
+                <template #reference>
+                  <el-button size="small" round class="reader-settings-btn">字号</el-button>
+                </template>
+                <div class="reader-settings-panel">
+                  <div class="reader-settings-row">
+                    <span class="reader-settings-label">字号</span>
+                    <el-segmented
+                      v-model="readerPrefs.fs"
+                      :options="readerFsOptions"
+                      size="small"
+                      @change="persistReadingPrefs"
+                    />
+                  </div>
+                  <div class="reader-settings-row">
+                    <span class="reader-settings-label">行距</span>
+                    <el-segmented
+                      v-model="readerPrefs.lh"
+                      :options="readerLhOptions"
+                      size="small"
+                      @change="persistReadingPrefs"
+                    />
+                  </div>
+                  <div class="reader-settings-footer">
+                    <span class="reader-settings-hint">仅作用于文章正文</span>
+                    <el-button link type="primary" size="small" @click="resetReadingPrefs">恢复默认</el-button>
+                  </div>
+                </div>
+              </el-popover>
             </div>
           </div>
         </header>
@@ -203,8 +237,76 @@
       </aside>
     </div>
 
+    <!-- ≤1024px 目录入口：右下悬浮钮 + 抽屉（系列目录在上、文章目录在下）；桌面 aside 不受影响。
+         FAB 位置在 AI 助手悬浮按钮（right:28/bottom:28）上方，避免重叠 -->
+    <template v-if="article && (toc.length || seriesOutline.length)">
+      <button
+        v-if="tocNarrow"
+        type="button"
+        class="toc-fab"
+        :class="{ 'is-hidden': tocFabHidden }"
+        aria-label="打开文章目录"
+        @click="tocDrawerVisible = true"
+      >
+        <el-icon :size="20"><Menu /></el-icon>
+      </button>
+
+      <el-drawer
+        v-model="tocDrawerVisible"
+        class="blog-toc-drawer"
+        direction="rtl"
+        size="min(82vw, 320px)"
+        :with-header="false"
+        append-to-body
+        @close="tocDrawerVisible = false"
+      >
+        <div class="blog-toc-drawer-inner">
+          <div v-if="seriesOutline.length" class="drawer-series-toc" :class="{ 'has-divider': toc.length }">
+            <div class="drawer-toc-title">系列目录</div>
+            <div class="drawer-series-list">
+              <router-link
+                v-for="(item, index) in seriesOutline"
+                :key="item.slug"
+                :to="`/blog/${item.slug}`"
+                class="drawer-series-item"
+                :class="{ 'is-current': index === currentIndex }"
+                @click="tocDrawerVisible = false"
+              >
+                <span class="drawer-series-index">{{ index + 1 }}</span>
+                <span class="drawer-series-name">{{ item.title }}</span>
+              </router-link>
+            </div>
+          </div>
+          <div v-if="toc.length" class="drawer-article-toc">
+            <div class="drawer-toc-title">目录</div>
+            <!-- 先关抽屉再跳转：抽屉过渡会打断 scrollIntoView 的平滑定位 -->
+            <button
+              v-for="item in toc"
+              :key="item.id"
+              type="button"
+              class="drawer-toc-item"
+              :class="`level-${item.level}`"
+              @click="jumpFromDrawer(item.id)"
+            >
+              {{ item.text }}
+            </button>
+          </div>
+        </div>
+      </el-drawer>
+    </template>
+
     <!-- 自定义主题 CSS：用 @scope 限定在对应 data-theme 容器内；不支持的浏览器会安全忽略 -->
     <component :is="'style'" v-if="customThemeCss" v-html="customThemeCss"></component>
+
+    <!-- 正文图片灯箱：事件委托在 .article-main 上，这里只负责渲染 -->
+    <ImgLightbox
+      v-if="article"
+      :visible="lightboxVisible"
+      :images="lightboxImages"
+      :index="lightboxIndex"
+      @close="lightboxVisible = false"
+      @update:index="lightboxIndex = $event"
+    />
 
     <AiCompanion
       v-if="article"
@@ -223,6 +325,7 @@ import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import { JUEJIN_THEMES, buildJuejinThemeCSS, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
+import ImgLightbox from '@/components/blog/ImgLightbox.vue'
 import { useUserStore } from '@/stores/user'
 
 defineOptions({ name: 'BlogDetail' })
@@ -392,6 +495,7 @@ function updateProgress() {
   const doc = document.documentElement
   const max = doc.scrollHeight - window.innerHeight
   progress.value = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0
+  updateTocFabVisibility()
 }
 
 async function loadThemes() {
@@ -482,6 +586,128 @@ function onReaderThemeChange(value) {
   }
 }
 
+// --- 阅读设置（字号 + 行距）：全局偏好 key `blog_reading`，全站文章生效 ---
+// 持久化只挂设置控件的 change / 恢复默认按钮，绝不挂 watch：
+// watch 会把默认值初始化写进偏好（默认值语义=不落盘，与 READER_THEME_KEY 同款）
+const READING_KEY = 'blog_reading'
+const READING_DEFAULT = { fs: 'md', lh: 'normal' }
+const READING_FS = { sm: 15, md: 16, lg: 17.5, xl: 19 }
+const READING_LH = { tight: 1.65, normal: 1.8, loose: 1.95 }
+const readerFsOptions = [
+  { label: '小', value: 'sm' },
+  { label: '标准', value: 'md' },
+  { label: '大', value: 'lg' },
+  { label: '特大', value: 'xl' }
+]
+const readerLhOptions = [
+  { label: '紧凑', value: 'tight' },
+  { label: '标准', value: 'normal' },
+  { label: '宽松', value: 'loose' }
+]
+
+function readReadingPrefs() {
+  try {
+    const raw = localStorage.getItem(READING_KEY)
+    if (!raw) return { ...READING_DEFAULT }
+    const parsed = JSON.parse(raw)
+    return {
+      fs: parsed?.fs in READING_FS ? parsed.fs : READING_DEFAULT.fs,
+      lh: parsed?.lh in READING_LH ? parsed.lh : READING_DEFAULT.lh
+    }
+  } catch {
+    return { ...READING_DEFAULT }
+  }
+}
+
+const readerPrefs = ref(readReadingPrefs())
+
+// 仅正文渲染容器（MarkdownViewer 根节点 .blog-article）消费，不碰摘要/评论区
+// --reader-code-scale：掘金主题把 pre>code 钉死在 12px（第三方主题样式），
+// 用相对基准（16px）的比例让代码块跟随读者字号，默认档比例恒为 1（视觉与基线一致）
+const articleMainStyle = computed(() => {
+  const fs = READING_FS[readerPrefs.value.fs] ?? READING_FS.md
+  return {
+    '--reader-fs': `${fs}px`,
+    '--reader-lh': `${READING_LH[readerPrefs.value.lh] ?? READING_LH.normal}`,
+    '--reader-code-scale': `${Math.round((fs / READING_FS.md) * 10000) / 10000}`
+  }
+})
+
+function persistReadingPrefs() {
+  try {
+    localStorage.setItem(READING_KEY, JSON.stringify({ fs: readerPrefs.value.fs, lh: readerPrefs.value.lh }))
+  } catch {
+    // localStorage 不可用时忽略
+  }
+}
+
+// 恢复默认 = 删除偏好 key（而不是把默认值写进去），下次进入仍是「默认态」
+function resetReadingPrefs() {
+  readerPrefs.value = { ...READING_DEFAULT }
+  try {
+    localStorage.removeItem(READING_KEY)
+  } catch {
+    // localStorage 不可用时忽略
+  }
+}
+
+// --- ≤1024px 目录抽屉 + 右下悬浮钮 ---
+const tocDrawerVisible = ref(false)
+const tocFabHidden = ref(false)
+const tocNarrowQuery = window.matchMedia('(max-width: 1024px)')
+const tocNarrow = ref(tocNarrowQuery.matches)
+
+function syncTocNarrow(e) {
+  tocNarrow.value = e.matches
+  // 放大到桌面时抽屉与悬浮钮一并退场，aside 顶上
+  if (!e.matches) tocDrawerVisible.value = false
+}
+
+// 点击目录项：先关抽屉（过渡会打断 scrollIntoView）再定位
+async function jumpFromDrawer(id) {
+  tocDrawerVisible.value = false
+  await nextTick()
+  jump(id)
+}
+
+// 悬浮钮与文末区块（相关推荐/系列上下篇/footer）重叠时淡出，避免遮住正文末尾
+function updateTocFabVisibility() {
+  if (!tocNarrow.value || !article.value) {
+    tocFabHidden.value = false
+    return
+  }
+  const fabBottom = window.innerHeight - 88
+  const fabTop = fabBottom - 48
+  const zones = document.querySelectorAll('.related-section, .series-nav, .article-footer')
+  let hit = false
+  zones.forEach((el) => {
+    const rect = el.getBoundingClientRect()
+    if (rect.top < fabBottom + 8 && rect.bottom > fabTop - 8) hit = true
+  })
+  tocFabHidden.value = hit
+}
+
+// --- 正文图片灯箱：.article-main 点击委托，命中 .blog-article img（不在链接内）才打开 ---
+const lightboxVisible = ref(false)
+const lightboxImages = ref([])
+const lightboxIndex = ref(0)
+
+function onArticleMainClick(e) {
+  const target = e.target
+  if (!(target instanceof Element)) return
+  const img = target.closest('.blog-article img')
+  // a > img 保持原生链接跳转语义，不弹灯箱
+  if (!img || img.closest('a')) return
+  const container = e.currentTarget
+  if (!(container instanceof Element)) return
+  const nodes = Array.from(container.querySelectorAll('.blog-article img')).filter((el) => el.getAttribute('src'))
+  const idx = nodes.indexOf(img)
+  if (idx < 0) return
+  lightboxImages.value = nodes.map((el) => ({ src: el.currentSrc || el.src, alt: el.alt || '' }))
+  lightboxIndex.value = idx
+  lightboxVisible.value = true
+}
+
 watch(() => route.params.slug, () => {
   window.scrollTo({ top: 0 })
   load()
@@ -489,12 +715,14 @@ watch(() => route.params.slug, () => {
 
 onMounted(() => {
   window.addEventListener('scroll', updateProgress, { passive: true })
+  tocNarrowQuery.addEventListener('change', syncTocNarrow)
   loadThemes()
   load()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateProgress)
+  tocNarrowQuery.removeEventListener('change', syncTocNarrow)
   document.title = 'Txing AI'
   document.getElementById('blog-code-theme-article')?.remove()
 })
@@ -532,6 +760,20 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: 760px;
   min-width: 0;
+  /* 读者字号/行距变量默认值（与阅读设置「标准」一致）；内联 style 会覆盖 */
+  --reader-fs: 16px;
+  --reader-lh: 1.8;
+}
+
+/* 读者偏好仅作用于正文渲染容器；主题内标题/代码块都是 em 相对值，随根字号自然缩放 */
+.article-main :deep(.blog-article) {
+  font-size: var(--reader-fs);
+  line-height: var(--reader-lh);
+}
+
+/* 掘金主题第三方样式把代码字号钉在 12px：乘以读者字号相对基准的比例跟随缩放（默认档=12px 不变） */
+.article-main :deep([data-theme^='jj-'] pre > code) {
+  font-size: calc(12px * var(--reader-code-scale, 1));
 }
 
 .error-wrap {
@@ -710,6 +952,14 @@ onBeforeUnmount(() => {
 
 .article-tag:hover {
   color: var(--el-color-primary);
+}
+
+/* header 右侧工具簇：主题选择器 + 阅读设置 */
+.article-actions-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .theme-picker {
@@ -1030,6 +1280,44 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-placeholder);
 }
 
+/* ≤1024 目录悬浮钮：主色圆钮；与文末区块重叠时淡出（is-hidden 由滚动联动） */
+.toc-fab {
+  position: fixed;
+  right: 16px;
+  /* 位于 AI 助手悬浮按钮（right:28 / bottom:28 / 高 48）上方，避免重叠 */
+  bottom: 88px;
+  z-index: 30;
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #fff;
+  background: var(--el-color-primary);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+  transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.toc-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+}
+
+.toc-fab:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
+.toc-fab.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 @media (max-width: 1024px) {
   .toc-aside {
     display: none;
@@ -1065,6 +1353,190 @@ onBeforeUnmount(() => {
   .series-nav.single .series-nav-card {
     flex: none;
     width: 100%;
+  }
+}
+</style>
+
+<!-- 抽屉/气泡 teleport 到 body，scoped 样式不可靠：统一非 scoped 前缀类
+     （同 HeaderLayout .nav-drawer 模式；暗色用 html.dark & 写法） -->
+<style lang="scss">
+/* --- ≤1024 目录抽屉 --- */
+.blog-toc-drawer {
+  // 暗色下 --el-border-color-lighter 未映射（近白），局部变量兜底
+  --toc-drawer-divider: var(--el-border-color-lighter);
+
+  background: var(--el-bg-color);
+
+  html.dark & {
+    --toc-drawer-divider: var(--el-border-color-light);
+  }
+
+  .el-drawer__body {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .blog-toc-drawer-inner {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .drawer-toc-title {
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--el-text-color-placeholder);
+    margin-bottom: 12px;
+  }
+
+  .drawer-series-toc.has-divider {
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--toc-drawer-divider);
+  }
+
+  .drawer-series-list {
+    max-height: min(420px, 45vh);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .drawer-series-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: color 0.2s ease, background 0.2s ease;
+
+    .drawer-series-index {
+      flex-shrink: 0;
+      min-width: 18px;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 12px;
+      color: var(--el-text-color-placeholder);
+    }
+
+    .drawer-series-name {
+      min-width: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--el-text-color-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: color 0.2s ease;
+    }
+
+    &:hover,
+    &:focus-visible {
+      .drawer-series-index,
+      .drawer-series-name {
+        color: var(--el-color-primary);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--el-color-primary);
+      outline-offset: 2px;
+    }
+
+    &.is-current {
+      background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+
+      .drawer-series-index,
+      .drawer-series-name {
+        color: var(--el-color-primary);
+      }
+    }
+  }
+
+  .drawer-article-toc {
+    min-width: 0;
+  }
+
+  .drawer-toc-item {
+    display: block;
+    width: 100%;
+    padding: 6px 0;
+    border: none;
+    background: transparent;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+    transition: color 0.2s ease;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--el-color-primary);
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &.level-1 {
+      display: none;
+    }
+
+    &.level-2 {
+      padding-left: 0;
+    }
+
+    &.level-3 {
+      padding-left: 14px;
+      font-size: 12.5px;
+      color: var(--el-text-color-placeholder);
+    }
+  }
+}
+
+/* --- 阅读设置气泡（el-popover 内容 teleport 到 body） --- */
+.reader-settings-pop {
+  // 本项目暗色下 --el-bg-color-overlay 未反转（EP 弹层默认底），局部变量映射到已反转的 --el-bg-color
+  html.dark & {
+    --el-bg-color-overlay: var(--el-bg-color);
+    border-color: var(--el-border-color-light);
+  }
+
+  .reader-settings-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .reader-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .reader-settings-label {
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+  }
+
+  .reader-settings-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--el-border-color-light);
+  }
+
+  .reader-settings-hint {
+    font-size: 12px;
+    color: var(--el-text-color-placeholder);
   }
 }
 </style>
