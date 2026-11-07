@@ -160,3 +160,12 @@ QA 报告的 D1–D3 已全部修复并由 director 在浏览器复验；结论�
 D4（知识库 Tab 可发现性）按 spec 保留横向滚动，不修；后续如做 Tab 图标化再评估。
 
 复验后 `pnpm build` 通过（35.92s，仅既有 chunk 体积警告）。
+
+## 收尾优化：窄屏正文单栏（2026-11-07，commit `0d8d8a0`）
+
+针对本报告「编辑器 390 分栏每栏约 180px」的已知限制，`MarkdownInput` 新增 `defaultMode`，博客编辑器在 ≤960 传 `tab`：
+
+- 390/768：bytemd 单栏全宽（359/737px），工具栏「编辑 / 预览」切换；预览页签同样全宽，页面 390/390 无横向滚动。
+- 961：自动恢复 `split`（455/455）。
+- AI 改写审阅仍强制单栏源码，结束后恢复进入前的 `tab`/`split` 布局（`previousMode` 保留 tab）。
+- 截图：`admin-mobile-editor-singlepane-{390,768}.png`。

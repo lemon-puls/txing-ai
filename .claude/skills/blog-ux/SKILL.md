@@ -64,6 +64,7 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 后台所有 `el-dialog` 固定宽度都改 `width="min(Npx, 92vw)"`（本轮统一 22 处）。主题编辑类弹窗（900px）光改外壳不够：窄屏还要 `.dialog-body{min-width:0}` + `.dialog-body > *{min-width:0}`（否则 `1fr` 轨道的 min-content 把 359px 弹窗撑到 426px）+ 预览区 `overflow-x:auto`、`.el-dialog__body` padding 收 12px。
 - 系列下拉 `v-model` 为 0 且 options 为空时，EP 会直接显示原文「0」；显式加 `<el-option label="不归属系列" :value="0" />`，保证空列表下文案正确。
 - 复验顺序：`pnpm build` → 浏览器 reload（先注入 console 监听）→ 量按钮 `flex`/`margin-left`、body 滚动锁、`.el-main.scrollWidth` → 截图入库 `admin-mobile-fix-*.png`。
+- 窄屏正文默认单栏：`MarkdownInput` 的 `defaultMode` 传 `isMobile ? 'tab' : 'split'`；bytemd 的 `mode` 只有 `split|tab|auto`，`'editor'` 是审查期间的运行时约定（非 split 且非 tab 时会渲染工具栏 编辑/预览 两个 tab）。切 mode 后 CM 宽度变，需 `nextTick` + 双 rAF + `refresh()`（已有 `scheduleEditorRefresh`）。AI 改写审阅前记录的 `previousMode` 必须保留 `'tab'`（原实现只认 `split`，会退化回 `editor`）。
 
 ## 后台列表状态列模式（以知识库汇入为例）
 
