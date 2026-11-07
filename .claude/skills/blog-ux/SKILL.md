@@ -84,6 +84,20 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 深链用 `router.push({ path, query })` 构造（router 负责编码），`kb` 为空时不要拼出 `?kb=`。
 - 表格空态用 `#empty` slot；四个面板可抽一个 `views/admin/wiki/WikiEmptyState.vue`（props: title/description + actions slot）复用，避免四份样式漂移。
 
+## 编辑器 AI 改写审阅（行内 diff + 键盘 + 撤销 + 保存守卫）
+
+- diff 文本必须按“行用单个 `\n` 连接、末行不补换行”生成；给每行追加 `\n` 会凭空多一个换行（选区不以换行结尾时尤其明显）。把每个 diff 行在合并文本中的 `start/end` 记下来，hunk 用连续非 eq 行分组，接受/拒绝时按偏移整段 `replaceRange`。
+- 空行是空字符串，不能用 `target === ''` 判断“整行删除”；要用 `kept.length === 0`。为 0 时连带吃掉相邻一个分隔换行（有后继吃后面，否则吃前面），否则删空行会残留空行、保留空行会被误删。
+- 处理一个 hunk 后，后面 hunk 的 ops 偏移要统一加 `delta = target.length - (regionEnd - regionStart)`；按文档顺序批量处理时这套偏移维护才是可靠的（不要按 marker 重算整篇）。
+- 当前块高亮用 CM5 `addLineClass(line, 'background', cls)`（返回 line handle，`removeLineClass` 传 handle），样式 `.CodeMirror-linebackground.xxx { background: color-mix(...); border-left: 3px solid var(--el-color-primary) }`；编辑前先清掉所有 handle，避免行删除后 handle 失效。
+- 撤销/恢复选区锚点用 `editor.setBookmark(from)`：默认 `insertLeft=false` 时插入文本不会把书签推走；区域末尾用“起点书签 + regionLength”算，不要再建第二个书签。撤销入口监听 CM `change`，`origin` 属于 `+aiRewrite*` 才放行，其他手动编辑立即失效。
+- window capture 快捷键守卫要放行 CodeMirror 自己的隐藏 `textarea`（`target.closest('.CodeMirror, .bytemd')` 先返回 false），再拦截外部 input/textarea/contenteditable 与 `.el-dialog/.el-overlay/.el-popper`；`e.isComposing || e.keyCode === 229` 必须提前返回；`e.code === 'KeyY'/'KeyN'` 比 `e.key` 稳（Alt 组合在不同布局会变形）。
+- 宿主取消弹窗要用请求序号（或 AbortController）作废旧响应；`rewriteLoading` 只覆盖网络阶段，进入审阅立刻复位，否则整段审阅期间按钮一直转圈。
+- 父组件 `onBeforeUnmount` 早于子组件：先 `editorRef.value?.rejectPendingRewrite()`，再 `saveLocalDraft()`。bytemd 的 change 是同步 dispatch，所以 reject 后父子 v-model 已同步，localStorage 不会拿到红绿合并正文。30s 自动保存在 pending 期间直接 return。
+- 保存/发布/导出采用“自动拒绝”而非阻断：`rejectPendingRewrite()` 返回被拒绝的剩余 hunk 数，宿主提示「已自动拒绝 N 处…」后继续原操作；用 `suppressRewriteResultToast` 标志抑制 `apply()` 的通用结果 Toast。保存先跑标题/密码校验再自动拒绝，避免校验失败却丢弃未审阅的改写。
+- 一级撤销的有效期用 `setTimeout` + CM change 监听双保险；全部拒绝不留撤销入口（原文已恢复），只有“至少接受过一处”才显示。
+- diff 红绿底色用 `color-mix(in srgb, var(--el-color-danger) 14%, transparent)` / success 16%；暗色在非 scoped 样式里 `html.dark .blog-rewrite-old { ... 22% }`。接受/拒绝按钮固定色用 `#15803d` / `#dc2626`（白字对比度 ≥4.5:1），不要再用 `#16a34a`/`#ef4444`。
+
 ## 自测（浏览器链路）
 
 - WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。
@@ -94,6 +108,7 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
   `"/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --remote-debugging-port=9224 --user-data-dir="C:\\Temp\\bu-nav-5177" about:blank &`
 - 移动端点汉堡/遮罩用 JS 触发即可，但 `el-overlay` 的关闭依赖 `useSameTarget`，合成测试必须依次派发 `mousedown` → `mouseup` → `click`，只派发 `click` 不会关闭。Esc 用 `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', ... }))`。
 - 抽屉断言清单：`aria-expanded` 随开合变化、`#mobile-nav` 8 项、当前项 `aria-current="page"`、`body.el-popup-parent--hidden` 滚动锁、关闭后 `document.activeElement === .nav-toggle`、`scrollWidth === clientWidth`（320/375/390/960/961/1440）。
+- 后台（隐藏 tab）的 `setTimeout` 会被 Chrome 节流：80ms 的 popup 重定位、8s 的撤销过期在未激活的 tab 里会延后甚至“看起来不生效”。做此类计时断言前先 `activate_tab(current_tab())`，并留足余量（撤销过期等 10s）。
 
 ## 自测
 

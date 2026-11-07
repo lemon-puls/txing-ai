@@ -37,6 +37,7 @@
       <main class="editor-main">
         <el-input v-model="form.title" class="title-input" placeholder="文章标题" @input="markDirty" />
         <MarkdownInput
+          ref="editorRef"
           v-model="form.contentMd"
           :rows="26"
           placeholder="开始写作… 支持 Markdown、代码高亮、mermaid 与 [[wiki:slug|双链]]"
@@ -46,6 +47,7 @@
           :preview-css="previewCustomCss"
           :preview-code-theme="form.codeTheme"
           @update:model-value="markDirty"
+          @rewrite-pending="onRewritePending"
         />
       </main>
 
@@ -58,7 +60,7 @@
             <el-button round size="small" :loading="aiLoading === 'titles'" @click="generateTitles">生成标题</el-button>
             <el-button round size="small" @click="openDraft">从知识库生成初稿</el-button>
           </div>
-          <p class="hint">选中文本后点击工具栏「AI 改写」；生成后以行内对比呈现在正文里（红=被修改的原文行，绿=新增行）。鼠标悬停改动行可在其右侧单独「接受 / 拒绝」，编辑器右下角支持「全部接受 / 全部拒绝」。</p>
+          <p class="hint">选中文本后点击工具栏「AI 改写」；生成后以行内对比呈现在正文里（红=被修改的原文行，绿=新增行）。用 <kbd>Alt</kbd>+<kbd>Y</kbd> 接受、<kbd>Alt</kbd>+<kbd>N</kbd> 拒绝、<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 定位当前改动块；右下角状态条可逐处或全部处理，处理完 8 秒内可撤销本次改写。</p>
         </el-card>
 
         <el-card shadow="never" class="side-card">
@@ -194,6 +196,7 @@
             v-model="rewriteInstruction"
             type="textarea"
             :rows="3"
+            :disabled="rewriteLoading"
             placeholder="例如：改得更简洁、补充一个例子、调整为更口语化的表达、保留技术细节但降低语气强度…"
             @keydown.ctrl.enter.prevent="runRewrite"
           />
@@ -201,7 +204,7 @@
       </el-form>
       <template #footer>
         <el-button round @click="rewriteVisible = false">取消</el-button>
-        <el-button type="primary" round :loading="rewriteLoading" @click="runRewrite">生成改写</el-button>
+        <el-button type="primary" round :loading="rewriteLoading" :disabled="rewriteLoading" @click="runRewrite">生成改写</el-button>
       </template>
     </el-dialog>
 
@@ -243,7 +246,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import blogApi from '@/api/blog'
@@ -281,11 +284,22 @@ const polishVisible = ref(false)
 const polishInput = ref('')
 const polishResult = ref('')
 const polishing = ref(false)
+const editorRef = ref(null)
 const rewriteVisible = ref(false)
 const rewriteSelection = ref('')
 const rewriteInstruction = ref('')
 const rewriteLoading = ref(false)
+const rewritePending = ref(false)
+const lastRewriteInstruction = ref('')
 let rewriteApply = null
+// 请求序号：弹窗关闭（取消）后，旧响应不得再生效
+// request sequence: closing the dialog invalidates any in-flight response
+let rewriteSeq = 0
+let editorUnmounting = false
+// 保存/导出触发的自动拒绝会自行提示，抑制 apply() 的通用结果 Toast
+// auto-reject from save/export shows its own toast; suppress the generic apply toast
+let suppressRewriteResultToast = false
+const MAX_REWRITE_CHARS = 8000
 const draftVisible = ref(false)
 const wikiPages = ref([])
 const wikiLoading = ref(false)
@@ -385,6 +399,17 @@ async function loadArticle() {
   }
 }
 
+// 保存 / 发布 / 导出前：未处理改写自动按“拒绝”收尾，再继续原操作
+// auto-reject pending hunks before save/publish/export, then continue the operation
+function autoRejectPendingRewrite(messageFn) {
+  if (!rewritePending.value) return 0
+  const count = editorRef.value?.rejectPendingRewrite() || 0
+  if (!count) return 0
+  suppressRewriteResultToast = true
+  ElMessage.info(messageFn(count))
+  return count
+}
+
 async function save(publish) {
   if (!form.title.trim()) {
     ElMessage.warning('请先填写标题')
@@ -394,6 +419,11 @@ async function save(publish) {
     ElMessage.warning('密码文章需要设置访问密码')
     return
   }
+  // 校验通过后再收尾，避免“校验失败却丢弃了未审阅的改写”
+  // reject only after validation so a failed save never discards the pending review
+  autoRejectPendingRewrite(
+    (count) => `已自动拒绝 ${count} 处未处理改写，内容按原文保存`
+  )
   saving.value = true
   try {
     const payload = {
@@ -525,51 +555,117 @@ function applyTitle(title) {
   titlesVisible.value = false
 }
 
+function onRewritePending(value) {
+  rewritePending.value = !!value
+}
+
 function openAiRewrite(payload) {
+  // 存在未处理改写时不得静默丢弃旧 diff
+  if (rewritePending.value) {
+    ElMessage.warning('请先接受或拒绝当前改写')
+    return
+  }
   if (payload?.empty) {
     ElMessage.warning('请先在编辑器中选中要修改的文本')
     return
   }
+  // 与后端 polishMaxRunes 对齐：超长选中会被静默截断，前端先拦截
+  const charCount = [...String(payload.text || '')].length
+  if (charCount > MAX_REWRITE_CHARS) {
+    ElMessage.warning(`选中内容约 ${charCount} 字，超过单次上限 ${MAX_REWRITE_CHARS} 字，请分段改写`)
+    return
+  }
   rewriteSelection.value = payload.text
   rewriteApply = payload.apply
-  rewriteInstruction.value = ''
+  // 预填最后一次成功提交的指令，用户可直接修改
+  rewriteInstruction.value = lastRewriteInstruction.value
   rewriteVisible.value = true
 }
 
 async function runRewrite() {
-  if (!rewriteInstruction.value.trim()) {
+  // 双提交守卫：加载期间只允许一个请求
+  if (rewriteLoading.value) return
+  const instruction = rewriteInstruction.value.trim()
+  if (!instruction) {
     ElMessage.warning('请填写修改要求')
     return
   }
+  const applyFn = rewriteApply
+  if (!applyFn) return
+
+  const reqId = ++rewriteSeq
   rewriteLoading.value = true
+  let res
   try {
-    const res = await blogApi.aiRewrite({
+    res = await blogApi.aiRewrite({
       text: rewriteSelection.value,
-      instruction: rewriteInstruction.value.trim(),
+      instruction,
       title: form.title
     })
-    if (res.code !== 0) {
-      ElMessage.error(res.msg || '改写失败')
-      return
-    }
-    // 生成成功后直接应用到编辑器，行内 diff 里决定去留
-    const applyFn = rewriteApply
-    const text = res.data?.text || ''
-    rewriteVisible.value = false
-    const mode = await applyFn(text)
-    if (mode === 'accepted') {
-      dirty.value = true
-      ElMessage.success('已应用改写')
-    } else {
-      ElMessage.info('已拒绝本次改写，原文已还原')
-    }
   } catch (e) {
-    console.error('[blog-editor] ai rewrite failed', e)
-    ElMessage.error('改写失败')
+    if (reqId === rewriteSeq) {
+      console.error('[blog-editor] ai rewrite failed', e)
+      ElMessage.error('网络异常，请重试')
+    }
+    return
   } finally {
-    rewriteLoading.value = false
+    // loading 只覆盖网络阶段；进入审阅后立即复位
+    if (reqId === rewriteSeq) rewriteLoading.value = false
+  }
+  // 弹窗已关闭 → 视为取消，响应不得再生效
+  if (reqId !== rewriteSeq) return
+  if (res.code !== 0) {
+    ElMessage.error(res.msg || '改写失败')
+    return
+  }
+
+  const text = String(res.data?.text || '')
+  if (!text.trim()) {
+    ElMessage.error('AI 未返回内容，请重试')
+    return
+  }
+
+  lastRewriteInstruction.value = instruction
+  rewriteVisible.value = false
+
+  let result
+  try {
+    result = await applyFn(text)
+  } catch (e) {
+    console.error('[blog-editor] apply rewrite failed', e)
+    ElMessage.error('应用改写失败，请重试')
+    return
+  }
+  if (editorUnmounting) return
+  // 保存/导出已用“自动拒绝”提示替代通用结果 Toast
+  if (suppressRewriteResultToast) {
+    suppressRewriteResultToast = false
+    return
+  }
+
+  if (result?.noop) {
+    ElMessage.info('AI 未产生改动，可换个要求重试')
+    return
+  }
+  if (result?.mode === 'accepted') {
+    dirty.value = true
+    const rejected = Number(result.rejected) || 0
+    ElMessage.success(
+      `已应用改写：接受 ${Number(result.accepted) || 0} 处${rejected ? `，拒绝 ${rejected} 处` : ''}`
+    )
+  } else {
+    ElMessage.info(`已拒绝本次改写：${Number(result?.rejected) || 0} 处，原文已还原`)
   }
 }
+
+// 关闭弹窗（取消 / Esc / 遮罩）视为取消请求：作废在途响应
+// closing the dialog cancels the in-flight request; stale responses are ignored
+watch(rewriteVisible, (visible) => {
+  if (visible || rewriteVisible.value) return
+  rewriteSeq++
+  rewriteLoading.value = false
+  rewriteApply = null
+})
 
 function openPolish() {
   polishInput.value = ''
@@ -597,6 +693,7 @@ async function runPolish() {
 
 function applyPolish() {
   if (!polishResult.value) return
+  editorRef.value?.rejectPendingRewrite()
   form.contentMd = `${form.contentMd.trimEnd()}\n\n${polishResult.value}\n`
   dirty.value = true
   polishVisible.value = false
@@ -635,6 +732,7 @@ async function runDraft() {
   try {
     const res = await blogApi.aiDraftFromWiki(selectedWikiIds.value)
     if (res.code === 0) {
+      editorRef.value?.rejectPendingRewrite()
       form.contentMd = res.data?.markdown || ''
       dirty.value = true
       draftVisible.value = false
@@ -707,6 +805,7 @@ async function restoreVersion(row) {
     if (res.code === 0) {
       ElMessage.success('已恢复')
       versionsVisible.value = false
+      editorRef.value?.rejectPendingRewrite()
       await loadArticle()
       dirty.value = false
     } else {
@@ -747,6 +846,8 @@ async function uploadImages(files) {
 }
 
 function saveLocalDraft() {
+  // pending 期间正文是两版合并文本，绝不能写入 localStorage
+  if (rewritePending.value) return
   if (!dirty.value) return
   try {
     const snapshot = { ...form }
@@ -796,6 +897,8 @@ async function onFileChange(event) {
   try {
     const text = await file.text()
     const { frontMatter, body } = parseFrontMatter(text)
+    // 替换正文前先收尾行内 diff，避免标记悬空
+    editorRef.value?.rejectPendingRewrite()
     form.contentMd = body
     if (frontMatter.title) form.title = frontMatter.title
     if (frontMatter.slug) form.slug = frontMatter.slug
@@ -824,6 +927,10 @@ function parseFrontMatter(text) {
 }
 
 function exportMarkdown() {
+  // 导出前同样按“拒绝”收尾，避免把红绿合并文本写进 .md
+  autoRejectPendingRewrite(
+    (count) => `已自动拒绝 ${count} 处未处理改写，已按原文导出`
+  )
   const tags = form.tags.join(', ')
   const frontMatter = [
     '---',
@@ -851,7 +958,12 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  editorUnmounting = true
   if (autosaveTimer) clearInterval(autosaveTimer)
+  // 父 beforeUnmount 早于子：先按“拒绝”收尾（正文回到原文），再存本地草稿
+  // parent beforeUnmount runs before the child unmounts → reject pending first,
+  // then persist the local draft so localStorage never gets the red+green merge
+  editorRef.value?.rejectPendingRewrite()
   saveLocalDraft()
 })
 </script>
@@ -975,6 +1087,18 @@ onBeforeUnmount(() => {
   font-size: 12px;
   line-height: 1.6;
   color: var(--el-text-color-placeholder);
+}
+
+.hint kbd {
+  display: inline-block;
+  padding: 0 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--el-text-color-regular);
+  background: var(--el-fill-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 4px;
 }
 
 .ai-card :deep(.el-card__body) {
