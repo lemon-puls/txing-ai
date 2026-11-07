@@ -635,6 +635,23 @@ onMounted(() => {
   line-height: 1.4;
 }
 
+// 窄屏兜底：固定 400px 最小列宽会把内容区撑出横向滚动，改为单列
+// narrow fallback: the 400px min column width would overflow, so use one column
+@media (max-width: 768px) {
+  .model-container {
+    padding: 0;
+  }
+
+  .model-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .search-form :deep(.el-select) {
+    width: 100%;
+  }
+}
+
 // AI 录入按钮：渐变强化 CTA
 .ai-btn {
   border: none !important;

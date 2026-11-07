@@ -45,6 +45,20 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 触屏 tooltip：`matchMedia('(hover: hover)')` 控制 `el-tooltip :disabled`，避免触屏出现悬浮层。
 - 桌面新增图标按钮会占用右侧空间：8 项 + logo + GitHub + 头像在 961px 处只剩 ~45px 余量，主题按钮 36px + gap 24px 后仍可放下；改动右组数量后务必在 961px 实测 `scrollWidth === clientWidth`。
 
+## 后台移动端（AdminLayout / BlogList / BlogEditor / WikiAdmin）
+
+- 断点约定：后台导航与编辑器 `≤960px`，博客列表卡片化 `≤768px`（961 恢复 220px 侧栏与桌面平铺按钮）。`matchMedia` 只在 `onMounted` 注册 `change`、`onBeforeUnmount` 移除，并在挂载时立即读一次 `matches`；后台可能 keep-alive，不能只读一次。
+- 菜单抽成模块级数组 `menuItems = [{ path, title, icon }]`（icon 直接存组件对象，不用 `ref`/`reactive`），侧栏与抽屉都 `v-for`；抽屉 `@select` / `watch(route.path)` / `watch(isMobile)` 三路关闭。
+- 抽屉 `append-to-body` 后 scoped 样式不生效：加一个独立的非 scoped `<style>`，全部选择器以 `.admin-nav-drawer` 前缀限定。选中态用 `color-mix(in srgb, var(--el-color-primary) 14%, transparent)`；暗色用 `html.dark .admin-nav-drawer { ... }`。
+- 列表卡片与表格必须共用同一套状态函数（`ingestState/ingestLabel/ingestTagType/ingestAction/ingestHint`），只复制模板结构，不复制状态机。整卡 `role="button" tabindex="0"` + Enter/Space 进编辑器；内部按钮容器 `@click.stop`，否则点发布/删除会误进编辑页。
+- 编辑器侧栏抽屉：`.editor-side` 在 `@media (max-width:960px)` 变 `position: fixed; right:0; width:min(88vw,380px); transform:translateX(100%)`，`is-open` 归零；同时用 `visibility:hidden` + `transition: transform .26s, visibility .26s` 防止关闭后仍可 Tab 聚焦，配 `:inert="isMobile && !sideOpen"`。遮罩单独一个 fixed div（z-index 比抽屉小 1），不要用 `backdrop-filter`。
+- 编辑器固定底部条 z-index 要低于 EP 弹窗（2000+）：建议底栏 1900、遮罩 1999、抽屉 2000；从抽屉里打开 `el-dialog`（生成初稿/标题候选）前先 `closeSide()`，否则弹窗被 fixed 抽屉盖住。
+- body 滚动锁：进入时保存 `document.body.style.overflow` 原值、关闭时写回原值（不要写空串），并在 `onBeforeUnmount` 再复位一次（卸载后 watcher 不再运行）。
+- 桌面回归：桌面按钮组用 `v-if="!isMobile"` 整体保留，窄屏走独立 `v-else` 分支（设置图标 + 更多 `el-dropdown`）；`rewritePending` 守卫在桌面 `:disabled` 和窄屏 dropdown item `:disabled` 都要保留。
+- 弹窗宽度用 `width="min(520px, 92vw)"`。EP 2.9 的 `.el-form-item` 是 `display:flex`，只给 label 设 `display:block` 不会换行：窄屏要 `:deep(.el-form-item){display:block}` + label 宽度 auto，并把 `.el-radio-group` 改纵向、radio 文案 `white-space:normal`，否则 390px 弹窗内会出现横向滚动条。
+- 兜底检查不要只看 `documentElement.scrollWidth`：`.main` 自身 `overflow-y:auto` 会隐式获得 `overflow-x:auto`，内部超宽会变成内容区横向滚动（典型：`/admin/models` 的 `repeat(auto-fill, minmax(400px,1fr))`）。逐页同时断言 `.main.scrollWidth <= .main.clientWidth + 1`。
+- 自测：`cdp("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=1, mobile=True)` 可无刷新切换视口，用来验证 `matchMedia` 的响应式；每次截图前 `activate_tab(current_tab())`。宽度 961 时 CDP 可能回报 `innerWidth=962`，只要 `scrollWidth === clientWidth` 即可。
+
 ## 后台列表状态列模式（以知识库汇入为例）
 
 - 状态判定只信后端（`row.ingest.state` 等），前端只做枚举 → 文案/颜色/tooltip 映射；字段缺失时降级「—」，不要本地推断，避免和后端状态机漂移。

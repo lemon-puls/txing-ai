@@ -1,7 +1,8 @@
 <template>
   <el-container class="layout-container">
-    <!-- 侧边栏（沉浸式页面隐藏） -->
-    <el-aside v-if="!isImmersive" :width="isCollapse ? '64px' : '220px'" class="aside">
+    <!-- 侧边栏（沉浸式页面隐藏；窄屏收起进抽屉） -->
+    <!-- sidebar: hidden on immersive pages and replaced by the drawer on narrow screens -->
+    <el-aside v-if="!isImmersive && !isMobile" :width="isCollapse ? '64px' : '220px'" class="aside">
       <!-- Logo -->
       <div class="logo" :class="{ 'is-collapse': isCollapse }">
         <div class="logo-content">
@@ -19,84 +20,43 @@
           :router="true"
           :default-active="activeMenu"
         >
-          <el-menu-item index="/admin">
-            <el-icon><DataBoard /></el-icon>
-            <template #title>控制台</template>
+          <el-menu-item v-for="item in menuItems" :key="item.path" :index="item.path">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <template #title>{{ item.title }}</template>
           </el-menu-item>
-
-          <el-menu-item index="/admin/users">
-            <el-icon><User /></el-icon>
-            <template #title>用户管理</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/channels">
-            <el-icon><Connection /></el-icon>
-            <template #title>渠道设置</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/models">
-            <el-icon><Cpu /></el-icon>
-            <template #title>模型管理</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/preset">
-            <el-icon><Cpu /></el-icon>
-            <template #title>AI 助手管理</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/workflow">
-            <el-icon><Share /></el-icon>
-            <template #title>工作流管理</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/websites">
-            <el-icon><Cpu /></el-icon>
-            <template #title>网站导航管理</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/about">
-            <el-icon><UserFilled /></el-icon>
-            <template #title>关于我页面</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/wiki">
-            <el-icon><Collection /></el-icon>
-            <template #title>知识库管理</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/blog">
-            <el-icon><Document /></el-icon>
-            <template #title>博客管理</template>
-          </el-menu-item>
-
-          <el-menu-item index="/admin/ops-assistant">
-            <el-icon><MagicStick /></el-icon>
-            <template #title>运营助手</template>
-          </el-menu-item>
-
-
-<!--          <el-menu-item index="/pricing">-->
-<!--            <el-icon><Wallet /></el-icon>-->
-<!--            <template #title>价格设置</template>-->
-<!--          </el-menu-item>-->
-
-<!--          <el-menu-item index="/orders">-->
-<!--            <el-icon><List /></el-icon>-->
-<!--            <template #title>订单管理</template>-->
-<!--          </el-menu-item>-->
-
-<!--          <el-menu-item index="/system">-->
-<!--            <el-icon><Setting /></el-icon>-->
-<!--            <template #title>系统设置</template>-->
-<!--          </el-menu-item>-->
-
-<!--          <el-menu-item index="/logs">-->
-<!--            <el-icon><Document /></el-icon>-->
-<!--            <template #title>系统日志</template>-->
-<!--          </el-menu-item>-->
         </el-menu>
       </el-scrollbar>
     </el-aside>
+
+    <!-- 窄屏导航抽屉：teleport 到 body，内容与侧栏共用同一份菜单数据 -->
+    <!-- narrow-screen nav drawer: teleported, shares the exact same menu data with the sidebar -->
+    <el-drawer
+      v-model="drawerVisible"
+      direction="ltr"
+      size="240px"
+      :with-header="false"
+      append-to-body
+      class="admin-nav-drawer"
+      @close="drawerVisible = false"
+    >
+      <div class="drawer-logo">
+        <el-icon class="logo-icon"><Monitor /></el-icon>
+        <span class="logo-text">Txing Admin</span>
+      </div>
+      <el-scrollbar class="drawer-scroll">
+        <el-menu
+          class="drawer-menu"
+          :router="true"
+          :default-active="activeMenu"
+          @select="closeDrawer"
+        >
+          <el-menu-item v-for="item in menuItems" :key="item.path" :index="item.path">
+            <el-icon><component :is="item.icon" /></el-icon>
+            <template #title>{{ item.title }}</template>
+          </el-menu-item>
+        </el-menu>
+      </el-scrollbar>
+    </el-drawer>
 
     <!-- 主体区域 -->
     <el-container class="main-container">
@@ -105,20 +65,28 @@
         <div class="header-left">
           <el-icon
             class="toggle-sidebar"
+            role="button"
+            tabindex="0"
+            :aria-label="isMobile ? '打开导航菜单' : (isCollapse ? '展开侧栏' : '收起侧栏')"
+            :aria-expanded="isMobile ? drawerVisible : undefined"
             @click="toggleSidebar"
+            @keydown.enter.prevent="toggleSidebar"
+            @keydown.space.prevent="toggleSidebar"
           >
-            <Fold v-if="!isCollapse" />
-            <Expand v-else />
+            <Expand v-if="isMobile || isCollapse" />
+            <Fold v-else />
           </el-icon>
           <el-breadcrumb separator="/">
-            <el-breadcrumb-item :to="{ path: '/dashboard' }">首页</el-breadcrumb-item>
+            <!-- 窄屏只保留当前页标题，节省横向空间 -->
+            <!-- narrow screens only show the current page in the breadcrumb -->
+            <el-breadcrumb-item v-if="!isMobile" :to="{ path: '/dashboard' }">首页</el-breadcrumb-item>
             <el-breadcrumb-item>{{ currentRoute.meta.title }}</el-breadcrumb-item>
           </el-breadcrumb>
         </div>
 
         <div class="header-right">
-          <!-- 全局搜索 -->
-          <div class="search-box">
+          <!-- 全局搜索（窄屏隐藏） -->
+          <div v-if="!isMobile" class="search-box">
             <el-input
               v-model="searchKeyword"
               placeholder="搜索..."
@@ -132,7 +100,8 @@
             <el-tooltip content="返回主页" placement="bottom">
               <el-icon class="action-icon" @click="goToHome"><HomeFilled /></el-icon>
             </el-tooltip>
-            <el-tooltip content="全屏" placement="bottom">
+            <!-- 全屏（窄屏隐藏，手机浏览器无实际意义） -->
+            <el-tooltip v-if="!isMobile" content="全屏" placement="bottom">
               <el-icon class="action-icon" @click="toggleFullscreen"><FullScreen /></el-icon>
             </el-tooltip>
             <el-tooltip content="主题设置" placement="bottom">
@@ -140,13 +109,14 @@
             </el-tooltip>
           </div>
 
-          <!-- 用户信息 -->
-          <el-dropdown trigger="hover" @command="handleCommand">
+          <!-- 用户信息：触屏用 click 触发，避免 hover 下拉在手机上无法唤起 -->
+          <!-- user menu: click on touch devices, hover on desktop -->
+          <el-dropdown :trigger="isMobile ? 'click' : 'hover'" @command="handleCommand">
             <div class="user-info">
               <el-avatar :size="32" :src="userAvatar" class="user-avatar">
                 {{ userInfo?.userName?.charAt(0)?.toUpperCase() }}
               </el-avatar>
-              <div class="user-detail" v-show="!isCollapse">
+              <div class="user-detail" v-show="!isCollapse && !isMobile">
                 <span class="username">{{ userInfo?.userName || '管理员' }}</span>
                 <span class="user-role">超级管理员</span>
               </div>
@@ -173,7 +143,7 @@
       </el-header>
 
       <!-- 内容区域 -->
-      <el-main class="main" :class="{ 'main--immersive': isImmersive }">
+      <el-main class="main" :class="{ 'main--immersive': isImmersive, 'main--mobile': isMobile }">
         <router-view v-slot="{ Component }">
           <transition name="fade-transform" mode="out-in">
             <component :is="Component" />
@@ -188,7 +158,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useThemeStore } from '@/stores/theme'
@@ -222,6 +192,36 @@ const isCollapse = ref(false)
 const searchKeyword = ref('')
 const showThemeDrawer = ref(false)
 
+// 菜单唯一数据源：侧栏与窄屏抽屉复用，避免两套手写菜单漂移
+// single menu data source shared by the sidebar and the mobile drawer
+const menuItems = [
+  { path: '/admin', title: '控制台', icon: DataBoard },
+  { path: '/admin/users', title: '用户管理', icon: User },
+  { path: '/admin/channels', title: '渠道设置', icon: Connection },
+  { path: '/admin/models', title: '模型管理', icon: Cpu },
+  { path: '/admin/preset', title: 'AI 助手管理', icon: Cpu },
+  { path: '/admin/workflow', title: '工作流管理', icon: Share },
+  { path: '/admin/websites', title: '网站导航管理', icon: Cpu },
+  { path: '/admin/about', title: '关于我页面', icon: UserFilled },
+  { path: '/admin/wiki', title: '知识库管理', icon: Collection },
+  { path: '/admin/blog', title: '博客管理', icon: Document },
+  { path: '/admin/ops-assistant', title: '运营助手', icon: MagicStick }
+]
+
+// 断点 ≤960px：侧栏收起，顶栏汉堡打开抽屉导航
+// breakpoint ≤960px: sidebar is replaced by the hamburger + drawer navigation
+const isMobile = ref(false)
+const drawerVisible = ref(false)
+let mobileMq = null
+
+function onMobileMqChange(event) {
+  isMobile.value = event.matches
+}
+
+function closeDrawer() {
+  drawerVisible.value = false
+}
+
 // 获取用户信息
 const userInfo = computed(() => {
   const userStr = localStorage.getItem('user')
@@ -239,8 +239,13 @@ const activeMenu = computed(() => route.path)
 // 当前路由信息
 const currentRoute = computed(() => route)
 
-// 切换侧边栏
+// 切换侧边栏：桌面端折叠/展开，窄屏打开抽屉
+// desktop collapses the sidebar, narrow screens open the drawer
 const toggleSidebar = () => {
+  if (isMobile.value) {
+    drawerVisible.value = !drawerVisible.value
+    return
+  }
   isCollapse.value = !isCollapse.value
 }
 
@@ -253,9 +258,27 @@ const toggleFullscreen = () => {
   }
 }
 
-// 初始化主题
+// 初始化主题 + 断点监听（onMounted 注册、卸载移除，并立即读一次）
+// init theme and register the breakpoint listener on mount, remove on unmount
 onMounted(() => {
   themeStore.initTheme()
+  mobileMq = window.matchMedia('(max-width: 960px)')
+  isMobile.value = mobileMq.matches
+  mobileMq.addEventListener('change', onMobileMqChange)
+})
+
+onBeforeUnmount(() => {
+  mobileMq?.removeEventListener('change', onMobileMqChange)
+})
+
+// 断点回到桌面、或路由变化时关闭抽屉，避免遮罩残留
+// close the drawer when resizing back to desktop or navigating away
+watch(isMobile, (mobile) => {
+  if (!mobile) drawerVisible.value = false
+})
+
+watch(() => route.path, () => {
+  drawerVisible.value = false
 })
 
 // 处理下拉菜单命令
@@ -550,6 +573,54 @@ const goToHome = () => {
   }
 }
 
+// 窄屏：顶栏与内容区收窄，保证 390px 下不横向溢出
+// narrow screens: tighter header/content paddings so 390px never overflows
+@media (max-width: 960px) {
+  .header {
+    padding: 0 12px;
+    gap: 8px;
+
+    .header-left {
+      gap: 12px;
+      min-width: 0;
+
+      :deep(.el-breadcrumb) {
+        min-width: 0;
+      }
+
+      :deep(.el-breadcrumb__inner) {
+        display: block;
+        max-width: 52vw;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+    }
+
+    .header-right {
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .quick-actions {
+      gap: 10px;
+    }
+
+    .user-info {
+      gap: 6px;
+      padding: 4px;
+    }
+  }
+
+  .main {
+    padding: 12px;
+  }
+
+  .main.main--immersive {
+    padding: 0;
+  }
+}
+
 // 路由过渡动画
 .fade-transform-enter-active,
 .fade-transform-leave-active {
@@ -637,6 +708,114 @@ const goToHome = () => {
 
     th.el-table__cell {
       background: var(--el-fill-color-light);
+    }
+  }
+}
+</style>
+
+<!-- 抽屉被 teleport 到 body，必须用非 scoped 样式；选择器以 .admin-nav-drawer 前缀限定 -->
+<!-- the drawer is teleported to body → non-scoped styles scoped by the .admin-nav-drawer prefix -->
+<style lang="scss">
+.admin-nav-drawer {
+  .el-drawer__body {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    background: var(--el-menu-bg-color);
+  }
+
+  .drawer-logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 70px;
+    padding: 0 20px;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--el-border-color-light);
+
+    .logo-icon {
+      font-size: 26px;
+      color: var(--el-color-primary);
+    }
+
+    .logo-text {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+      letter-spacing: 1px;
+    }
+  }
+
+  .drawer-scroll {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .drawer-menu {
+    border: none;
+    padding: 12px;
+    background: transparent;
+
+    .el-menu-item {
+      height: 52px;
+      line-height: 52px;
+      margin: 4px 0;
+      border-radius: 12px;
+      font-size: 15px;
+      color: var(--el-text-color-regular);
+      transition: background 0.2s ease, color 0.2s ease;
+
+      .el-icon {
+        font-size: 19px;
+      }
+
+      // 选中态用 color-mix：--el-color-primary-light-9 在本项目暗色下不会反转
+      // selected state via color-mix: primary-light-9 does not invert in this project's dark theme
+      &.is-active {
+        color: var(--el-color-primary);
+        background: color-mix(in srgb, var(--el-color-primary) 14%, transparent);
+        font-weight: 600;
+      }
+
+      &:hover {
+        color: var(--el-color-primary);
+        background: var(--el-fill-color-light);
+      }
+    }
+  }
+}
+
+html.dark .admin-nav-drawer {
+  .el-drawer__body {
+    background: var(--el-bg-color);
+  }
+
+  .drawer-logo {
+    border-bottom-color: var(--el-border-color-light);
+  }
+}
+
+// 后台窄屏兜底：任何页面根节点都不撑破内容区，表格在自身容器内横向滚动
+// narrow-screen safety net: page roots never exceed the content area; tables scroll inside themselves
+@media (max-width: 960px) {
+  .main {
+    > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .page-container {
+      padding: 0;
+    }
+
+    .el-card,
+    .el-card__body {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .el-table {
+      max-width: 100%;
     }
   }
 }

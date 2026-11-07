@@ -65,7 +65,7 @@
     </el-card>
 
     <el-card class="table-card" shadow="never">
-      <el-table :data="list" v-loading="loading" style="width: 100%">
+      <el-table v-if="!isNarrow" :data="list" v-loading="loading" style="width: 100%">
         <el-table-column label="文章" min-width="280">
           <template #default="{ row }">
             <div class="title-cell">
@@ -168,6 +168,98 @@
         </el-table-column>
       </el-table>
 
+      <!-- 窄屏卡片列表：与表格共用同一份 list 与同一套 ingest* 状态函数 -->
+      <!-- narrow-screen cards: same list data and the same ingest* state helpers as the table -->
+      <div v-else class="post-cards" v-loading="loading">
+        <article
+          v-for="row in list"
+          :key="row.id"
+          class="post-card"
+          role="button"
+          tabindex="0"
+          @click="openEditor(row)"
+          @keydown.enter.prevent="openEditor(row)"
+          @keydown.space.prevent="openEditor(row)"
+        >
+          <div class="post-card-head">
+            <h3 class="post-card-title">{{ row.title }}</h3>
+            <el-tag :type="statusType(row.status)" effect="light" round size="small">{{ statusText(row.status) }}</el-tag>
+          </div>
+
+          <div class="post-card-meta">
+            <span class="slug-text">/{{ row.slug }}</span>
+            <span class="muted">{{ visibilityText(row.visibility) }}</span>
+            <span v-if="row.series" class="muted">系列：{{ row.series.title }}</span>
+          </div>
+
+          <div v-if="row.ingest" class="post-card-ingest">
+            <el-tooltip
+              :disabled="!ingestHint(row.ingest)"
+              :content="ingestHint(row.ingest)"
+              :popper-style="{ maxWidth: '320px', wordBreak: 'break-all' }"
+              placement="top"
+            >
+              <el-tag
+                v-if="ingestState(row.ingest) === 'compiling'"
+                type="info"
+                effect="light"
+                round
+                class="ingest-tag"
+              >
+                <el-icon class="is-loading"><Loading /></el-icon>
+                <span>编译中</span>
+              </el-tag>
+              <el-tag
+                v-else-if="ingestState(row.ingest) !== 'not_eligible'"
+                :type="ingestTagType(row.ingest)"
+                effect="light"
+                round
+                class="ingest-tag"
+              >{{ ingestLabel(row.ingest) }}</el-tag>
+              <span v-else class="ingest-na">—</span>
+            </el-tooltip>
+
+            <el-tooltip
+              v-if="ingestAction(row.ingest)"
+              :disabled="!ingestActionHint(row.ingest)"
+              :content="ingestActionHint(row.ingest)"
+              placement="top"
+            >
+              <span class="ingest-action-wrap">
+                <el-button
+                  v-if="ingestAction(row.ingest).key === 'review'"
+                  link
+                  type="primary"
+                  class="ingest-action"
+                  @click.stop="goReview(row)"
+                >去审核 →</el-button>
+                <el-button
+                  v-else
+                  link
+                  :type="ingestAction(row.ingest).type"
+                  class="ingest-action"
+                  :loading="ingestLoadingIds.includes(row.id)"
+                  :disabled="!row.ingest.eligible"
+                  @click.stop="onIngest(row)"
+                >{{ ingestAction(row.ingest).label }}</el-button>
+              </span>
+            </el-tooltip>
+          </div>
+
+          <div class="post-card-foot">
+            <span class="muted">{{ formatDate(row.publishedAt || row.updateTime) }}</span>
+            <span class="muted">{{ formatViews(row.views) }} 阅读</span>
+          </div>
+
+          <div class="post-card-actions" @click.stop>
+            <el-button size="small" round @click="openEditor(row)">编辑</el-button>
+            <el-button v-if="row.status !== 'published'" size="small" round type="success" plain @click="onPublish(row)">发布</el-button>
+            <el-button v-else size="small" round type="warning" plain @click="onUnpublish(row)">下线</el-button>
+            <el-button size="small" round type="danger" plain @click="onDelete(row)">删除</el-button>
+          </div>
+        </article>
+      </div>
+
       <el-empty v-if="!loading && !list.length" description="还没有文章" />
 
       <div class="pagination-wrap">
@@ -195,6 +287,19 @@ import { formatDate, formatViews } from '@/utils/blogFormat'
 defineOptions({ name: 'AdminBlogList' })
 
 const router = useRouter()
+
+// 断点 ≤768px：表格改为卡片列表（其余页面仍用表格 + 横向滚动）
+// breakpoint ≤768px: render cards instead of the 7-column table
+const isNarrow = ref(false)
+let narrowMq = null
+
+function onNarrowMqChange(event) {
+  isNarrow.value = event.matches
+}
+
+function openEditor(row) {
+  router.push(`/admin/blog/editor/${row.id}`)
+}
 
 // --- 知识库汇入状态 ---
 // 后端在管理端列表的 records[].ingest 上返回状态；缺失时（旧后端）降级展示「—」
@@ -543,11 +648,17 @@ async function onDelete(row) {
 }
 
 onMounted(() => {
+  // 后台页面可能被 keep-alive 缓存：用响应式 ref + change 监听，不能只在挂载时读一次
+  // admin pages may be kept alive → reactive ref + change listener instead of a one-off read
+  narrowMq = window.matchMedia('(max-width: 768px)')
+  isNarrow.value = narrowMq.matches
+  narrowMq.addEventListener('change', onNarrowMqChange)
   loadList()
   loadStats()
 })
 
 onBeforeUnmount(() => {
+  narrowMq?.removeEventListener('change', onNarrowMqChange)
   unmounted = true
   stopPolling()
 })
@@ -714,5 +825,144 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: flex-end;
   padding-top: 18px;
+}
+
+/* ---------- 窄屏卡片列表（≤768px） ---------- */
+.post-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* 空列表时保留高度，v-loading 才有可见的加载区域 */
+  min-height: 80px;
+}
+
+.post-card {
+  padding: 14px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 14px;
+  background: var(--el-bg-color);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--el-border-color-light));
+    background: color-mix(in srgb, var(--el-color-primary) 3%, var(--el-bg-color));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+}
+
+.post-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.post-card-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--el-text-color-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.post-card-head :deep(.el-tag) {
+  flex-shrink: 0;
+}
+
+.post-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  min-width: 0;
+
+  .slug-text {
+    word-break: break-all;
+  }
+}
+
+.post-card-ingest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 10px;
+}
+
+.post-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 10px;
+}
+
+.post-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+
+  :deep(.el-button) {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .page-container {
+    /* 内容区内边距由 AdminLayout 统一提供，避免 24 + 12 双重留白 */
+    padding: 0;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .filter-card :deep(.el-card__body) {
+    padding: 14px;
+    gap: 8px;
+  }
+
+  /* 搜索框独占一行，状态与按钮自然换行 */
+  .filter-input,
+  .status-select {
+    width: 100%;
+  }
+
+  .table-card :deep(.el-card__body) {
+    padding: 12px;
+  }
+
+  .pagination-wrap {
+    justify-content: center;
+  }
 }
 </style>

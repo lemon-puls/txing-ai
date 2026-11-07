@@ -7,7 +7,7 @@
         <el-tag v-if="form.status" size="small" :type="statusType(form.status)" round>{{ statusText(form.status) }}</el-tag>
         <span v-if="dirty" class="dirty-dot">未保存</span>
       </div>
-      <div class="topbar-actions">
+      <div v-if="!isMobile" class="topbar-actions">
         <el-tooltip
           v-if="isEdit"
           :disabled="!rewritePending"
@@ -40,6 +40,41 @@
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
         <el-button type="primary" round :loading="saving" @click="save(true)">保存并发布</el-button>
       </div>
+
+      <!-- 窄屏顶栏：设置图标 + 更多下拉；保存操作固定在底部条 -->
+      <!-- narrow topbar: settings icon + "more" dropdown; save actions live in the fixed bottom bar -->
+      <div v-else class="topbar-actions topbar-actions--mobile">
+        <el-button
+          circle
+          class="mobile-icon-btn"
+          aria-label="打开设置"
+          @click="openSide"
+        >
+          <el-icon><Setting /></el-icon>
+        </el-button>
+        <el-dropdown trigger="click" @command="handleMoreCommand">
+          <el-button circle class="mobile-icon-btn" aria-label="更多操作">
+            <el-icon><MoreFilled /></el-icon>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-if="isEdit" command="versions" :disabled="rewritePending">
+                版本历史{{ rewritePending ? '（先处理改写）' : '' }}
+              </el-dropdown-item>
+              <el-dropdown-item
+                v-if="canIngest"
+                command="ingest"
+                :disabled="!form.allowIngest || aiLoading === 'ingest'"
+              >
+                汇入知识库
+              </el-dropdown-item>
+              <el-dropdown-item command="import">导入 .md</el-dropdown-item>
+              <el-dropdown-item command="export">导出 .md</el-dropdown-item>
+              <el-dropdown-item divided command="save" :disabled="saving">保存草稿</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
     </header>
 
     <div class="editor-body">
@@ -60,7 +95,21 @@
         />
       </main>
 
-      <aside class="editor-side">
+      <!-- 窄屏抽屉遮罩：点击关闭；用透明度过渡，避免合成器残影 -->
+      <!-- narrow-screen side backdrop: click to close, opacity transition (no backdrop-filter residue) -->
+      <div
+        v-if="isMobile"
+        class="editor-side-backdrop"
+        :class="{ 'is-open': sideOpen }"
+        @click="closeSide"
+      />
+
+      <aside
+        class="editor-side"
+        :class="{ 'is-open': sideOpen }"
+        :inert="isMobile && !sideOpen"
+        :aria-hidden="isMobile && !sideOpen ? 'true' : 'false'"
+      >
         <el-card shadow="never" class="side-card ai-card">
           <template #header><span class="side-title">AI 写作助手</span></template>
           <div class="ai-actions">
@@ -166,6 +215,13 @@
       </aside>
     </div>
 
+    <!-- 窄屏底部固定操作条：保存草稿 + 保存并发布 -->
+    <!-- narrow-screen fixed action bar -->
+    <div v-if="isMobile" class="mobile-save-bar">
+      <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
+      <el-button type="primary" round :loading="saving" @click="save(true)">保存并发布</el-button>
+    </div>
+
     <input ref="fileInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="onFileChange" />
 
     <VersionHistoryDialog
@@ -249,6 +305,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { MoreFilled, Setting } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import wikiApi from '@/api/wiki'
 import { BUILT_IN_THEMES, formatViews } from '@/utils/blogFormat'
@@ -271,6 +328,49 @@ const isEdit = computed(() => articleId.value > 0)
 // otherwise write the final draft to blog_autosave:new instead of the article key
 const autosaveArticleId = ref(Number(route.params.id) || 0)
 const autosaveKey = computed(() => `blog_autosave:${autosaveArticleId.value || 'new'}`)
+
+// 编辑器的窄屏断点（≤960px）：顶栏收纳、侧栏变抽屉、底部固定保存条
+// editor narrow breakpoint (≤960px): condensed topbar, drawer sidebar, fixed bottom actions
+const isMobile = ref(false)
+const sideOpen = ref(false)
+let mobileMq = null
+// 打开抽屉前的 body overflow，关闭时精确复位（不粗暴写回空串）
+// remember the pre-drawer body overflow so closing restores it exactly
+let bodyOverflowBefore = ''
+
+function onMobileMqChange(event) {
+  isMobile.value = event.matches
+}
+
+function openSide() {
+  sideOpen.value = true
+}
+
+function closeSide() {
+  sideOpen.value = false
+}
+
+// 窄屏「更多」下拉：复用桌面端各按钮的同一套处理函数
+// narrow "more" dropdown reuses the exact handlers of the desktop buttons
+function handleMoreCommand(command) {
+  switch (command) {
+    case 'versions':
+      openVersions()
+      break
+    case 'ingest':
+      ingestWiki()
+      break
+    case 'import':
+      triggerImport()
+      break
+    case 'export':
+      exportMarkdown()
+      break
+    case 'save':
+      save(false)
+      break
+  }
+}
 
 const saving = ref(false)
 const dirty = ref(false)
@@ -334,6 +434,12 @@ const currentArticle = computed(() => ({
   contentMd: form.contentMd
 }))
 
+// 与桌面端「汇入知识库」按钮的显示条件保持一致
+// mirrors the desktop ingest button visibility
+const canIngest = computed(
+  () => isEdit.value && form.status === 'published' && form.visibility === 'public'
+)
+
 const themeGroups = computed(() => [
   { label: '内置主题', options: BUILT_IN_THEMES },
   { label: '掘金主题', options: JUEJIN_THEMES },
@@ -391,6 +497,29 @@ function markDirty() {
 
 function goBack() {
   router.push('/admin/blog')
+}
+
+// 抽屉打开时锁 body 滚动，关闭/离开路由时精确复位
+// lock body scroll while the drawer is open; restore it on close / route leave
+watch(sideOpen, (open) => {
+  if (!isMobile.value) return
+  if (open) {
+    bodyOverflowBefore = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+  } else {
+    document.body.style.overflow = bodyOverflowBefore
+    bodyOverflowBefore = ''
+  }
+})
+
+// 断点回到桌面时自动收起抽屉，避免 fixed 面板残留在桌面布局上
+watch(isMobile, (mobile) => {
+  if (!mobile) closeSide()
+})
+
+// Esc 关闭抽屉（EP 抽屉自带，这里是自绘抽屉的键盘可达性）
+function onWindowKeydown(event) {
+  if (event.key === 'Escape' && sideOpen.value) closeSide()
 }
 
 async function loadOptions() {
@@ -590,6 +719,9 @@ async function generateTitles() {
   try {
     const res = await blogApi.aiTitles(form.contentMd)
     if (res.code === 0) {
+      // 弹窗要盖在抽屉之上，先收起侧栏（桌面端无副作用）
+      // close the drawer first so the dialog is not layered underneath it
+      closeSide()
       titleCandidates.value = res.data?.titles || []
       titlesVisible.value = true
     } else {
@@ -755,6 +887,8 @@ function applyPolish() {
 }
 
 async function openDraft() {
+  // 同上：先收起侧栏抽屉，避免弹窗被 fixed 面板盖住
+  closeSide()
   draftVisible.value = true
   if (wikiPages.value.length) return
   wikiLoading.value = true
@@ -987,6 +1121,10 @@ function exportMarkdown() {
 }
 
 onMounted(async () => {
+  mobileMq = window.matchMedia('(max-width: 960px)')
+  isMobile.value = mobileMq.matches
+  mobileMq.addEventListener('change', onMobileMqChange)
+  window.addEventListener('keydown', onWindowKeydown)
   await loadOptions()
   await loadArticle()
   await restoreLocalDraft()
@@ -995,6 +1133,15 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   editorUnmounting = true
+  mobileMq?.removeEventListener('change', onMobileMqChange)
+  window.removeEventListener('keydown', onWindowKeydown)
+  // 路由离开时复位滚动锁（不能依赖 watch：卸载后 watcher 已失效）
+  // reset the scroll lock on route leave (the watcher no longer runs after unmount)
+  if (isMobile.value && sideOpen.value) {
+    document.body.style.overflow = bodyOverflowBefore || ''
+    bodyOverflowBefore = ''
+    sideOpen.value = false
+  }
   if (autosaveTimer) clearInterval(autosaveTimer)
   // 父 beforeUnmount 早于子：先按“拒绝”收尾（正文回到原文），再存本地草稿
   // parent beforeUnmount runs before the child unmounts → reject pending first,
@@ -1133,8 +1280,10 @@ onBeforeUnmount(() => {
   font-size: 11px;
   line-height: 16px;
   color: var(--el-text-color-regular);
-  background: var(--el-fill-color);
-  border: 1px solid var(--el-border-color-lighter);
+  /* 暗色主题里 --el-fill-color / --el-border-color-lighter 不会反转，改用会反转的变量
+     fill-color / border-color-lighter do not invert in this project's dark theme */
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-light);
   border-radius: 4px;
 }
 
@@ -1251,6 +1400,109 @@ onBeforeUnmount(() => {
   .editor-side {
     width: 100%;
     overflow: visible;
+  }
+}
+
+/* ---------- 窄屏（≤960px）：顶栏收纳 + 侧栏抽屉 + 底部保存条 ---------- */
+@media (max-width: 960px) {
+  .editor-topbar {
+    height: 56px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .topbar-left {
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topbar-title {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-actions--mobile {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .mobile-icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  /* 侧栏退出 flex 布局，改为右侧抽屉 */
+  /* the sidebar leaves the flex layout and becomes a right-hand drawer */
+  .editor-body {
+    flex-direction: column;
+    padding: 12px 12px 80px;
+    overflow-y: auto;
+  }
+
+  .editor-main {
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .editor-side {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2000;
+    width: min(88vw, 380px);
+    max-width: 100%;
+    padding: 16px 14px calc(20px + env(safe-area-inset-bottom));
+    background: var(--el-bg-color);
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.2);
+    overflow-y: auto;
+    visibility: hidden;
+    transform: translateX(100%);
+    transition: transform 0.26s ease, visibility 0.26s ease;
+
+    &.is-open {
+      visibility: visible;
+      transform: translateX(0);
+    }
+  }
+
+  .editor-side-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1999;
+    background: rgba(0, 0, 0, 0.42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s ease;
+
+    &.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  /* 固定底部操作条：z-index 低于抽屉/弹窗，打开设置时被遮罩覆盖 */
+  /* fixed bottom bar sits below the drawer/dialogs */
+  .mobile-save-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1900;
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--el-bg-color);
+    border-top: 1px solid var(--el-border-color-light);
+
+    :deep(.el-button) {
+      flex: 1;
+      margin-left: 0;
+    }
   }
 }
 </style>

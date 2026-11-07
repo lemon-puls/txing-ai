@@ -57,8 +57,10 @@
       </el-tabs>
     </el-card>
 
-    <el-dialog v-model="kbDialogVisible" title="新建知识库" width="520px" align-center>
-      <el-form :model="kbForm" label-width="90px">
+    <!-- 窄屏弹窗宽度用 min()，避免 390px 视口被 520px 固定宽度撑破 -->
+    <!-- min() keeps the dialog inside a 390px viewport -->
+    <el-dialog v-model="kbDialogVisible" title="新建知识库" width="min(520px, 92vw)" align-center>
+      <el-form :model="kbForm" label-width="90px" class="kb-form">
         <el-form-item label="标识 key" required>
           <el-input v-model="kbForm.key" placeholder="小写字母/数字/连字符，如 blog" maxlength="64" />
         </el-form-item>
@@ -272,9 +274,27 @@ onMounted(() => loadKBs())
 
 <style scoped lang="scss">
 .wiki-admin {
+  min-width: 0;
+
   .wiki-card {
     border-radius: 18px;
     border: 1px solid var(--el-border-color-lighter);
+    min-width: 0;
+
+    /* 表格与 Tab 内容不参与撑宽父容器 */
+    /* tables/tab content must not stretch the card beyond the viewport */
+    :deep(.el-card__body) {
+      min-width: 0;
+    }
+
+    :deep(.el-tabs),
+    :deep(.el-tabs__content) {
+      min-width: 0;
+    }
+
+    :deep(.el-table) {
+      max-width: 100%;
+    }
   }
 
   .card-header {
@@ -323,6 +343,127 @@ onMounted(() => loadKBs())
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
+    }
+  }
+}
+
+/* ---------- 窄屏（≤768px）：header 两行、知识库选择器占满、Tab 横向滚动 ---------- */
+@media (max-width: 768px) {
+  /* 新建知识库弹窗：标签置顶、单选纵向排列，避免 390px 下弹窗内横向滚动
+     new-KB dialog: stacked labels/radios so a 390px dialog never scrolls sideways */
+  .kb-form {
+    /* EP 2.9 的 form-item 是 flex，需显式改回块级，标签才会置顶 */
+    /* EP 2.9 lays form items out as flex; switch to block so labels stack above inputs */
+    :deep(.el-form-item) {
+      display: block;
+    }
+
+    :deep(.el-form-item__label) {
+      float: none;
+      display: block;
+      width: auto !important;
+      padding: 0 0 4px;
+      text-align: left;
+      line-height: 1.4;
+    }
+
+    :deep(.el-form-item__content) {
+      margin-left: 0 !important;
+    }
+
+    :deep(.el-radio-group) {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    :deep(.el-radio) {
+      height: auto;
+      margin-right: 0;
+      white-space: normal;
+      align-items: flex-start;
+    }
+
+    :deep(.el-radio__label) {
+      white-space: normal;
+      line-height: 1.5;
+    }
+  }
+
+  .wiki-admin {
+    .wiki-card :deep(.el-card__header) {
+      padding: 14px;
+    }
+
+    .wiki-card :deep(.el-card__body) {
+      padding: 12px;
+    }
+
+    .card-header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .card-header .header-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .card-header .kb-select {
+      width: 100%;
+    }
+
+    /* Tab 自身横向滚动，不撑破卡片、不产生页面横向滚动 */
+    /* tabs scroll horizontally inside the card */
+    .wiki-tabs {
+      :deep(.el-tabs__nav-scroll) {
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+
+      :deep(.el-tabs__nav-scroll)::-webkit-scrollbar {
+        display: none;
+      }
+
+      :deep(.el-tabs__nav-prev),
+      :deep(.el-tabs__nav-next) {
+        display: none;
+      }
+
+      :deep(.el-tabs__item) {
+        padding: 0 10px;
+        font-size: 14px;
+      }
+    }
+
+    /* 子面板工具栏换行、表格在卡片内滚动 */
+    :deep(.panel-toolbar) {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    :deep(.panel-toolbar .toolbar-left),
+    :deep(.panel-toolbar .toolbar-right) {
+      flex-wrap: wrap;
+      width: 100%;
+      margin-left: 0;
+    }
+
+    :deep(.panel-pagination) {
+      justify-content: center;
+    }
+
+    /* 图谱容器随视口收缩，保持可用高度 */
+    /* graph container shrinks with the viewport */
+    :deep(.graph-chart) {
+      max-width: 100%;
+      height: min(560px, 62vh);
+      min-height: 320px;
     }
   }
 }

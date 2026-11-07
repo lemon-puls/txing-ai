@@ -2,7 +2,7 @@
   <div class="dashboard-container">
     <!-- 顶部统计卡片（由 /overview 响应驱动） -->
     <el-row :gutter="20" class="mb-4">
-      <el-col :span="6" v-for="item in statistics" :key="item.key">
+      <el-col :xs="12" :sm="12" :md="6" v-for="item in statistics" :key="item.key">
         <el-card shadow="hover" class="statistic-card">
           <div class="stat-top">
             <div class="icon-chip" :class="iconChipClass(item.key)">
@@ -33,7 +33,7 @@
 
     <!-- 趋势图表 + 模型占比 -->
     <el-row :gutter="20" class="mb-4">
-      <el-col :span="16">
+      <el-col :xs="24" :md="16">
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
@@ -51,7 +51,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :xs="24" :md="8">
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
@@ -94,7 +94,7 @@
             </div>
           </template>
           <el-row v-if="rtCharts.length" :gutter="20">
-            <el-col :span="rtCharts.length === 3 ? 8 : 12" v-for="(chart, i) in rtCharts" :key="chart.metric">
+            <el-col :xs="24" :sm="12" :md="rtCharts.length === 3 ? 8 : 12" v-for="(chart, i) in rtCharts" :key="chart.metric">
               <div class="rt-chart-title">
                 {{ chart.title }}
                 <span class="rt-chart-unit">{{ chart.unit }}</span>
@@ -109,7 +109,7 @@
 
     <!-- 渠道 + 助手 -->
     <el-row :gutter="20" class="mb-4">
-      <el-col :span="12">
+      <el-col :xs="24" :md="12">
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
@@ -123,7 +123,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="12">
+      <el-col :xs="24" :md="12">
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
@@ -728,5 +728,32 @@ const formatTime = (t) => {
 
 .dashboard-container :deep(.el-table .el-table__cell) {
   font-size: 13px;
+}
+
+/* ---------- 窄屏（≤768px）：统计卡两列、图表全宽、卡片头换行 ---------- */
+@media (max-width: 768px) {
+  .dashboard-container {
+    min-width: 0;
+
+    :deep(.el-card__body) {
+      min-width: 0;
+    }
+
+    :deep(.el-row) {
+      row-gap: 12px;
+    }
+  }
+
+  .note-row {
+    flex-wrap: wrap;
+  }
+
+  .header-controls {
+    width: 100%;
+  }
+
+  .chart-container {
+    height: 240px;
+  }
 }
 </style>
