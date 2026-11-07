@@ -751,7 +751,10 @@ onMounted(() => {
           color: var(--el-color-primary);
 
           &:hover {
-            color: var(--el-color-primary-light-3);
+            /* 暗色下 primary-light-3 是与深底混合的深色，作为文字色会变暗；
+               用主色+白的固定混色，亮暗 hover 都保持高亮 */
+            /* light-3 is dark-tinted in dark mode; mix toward white so hover stays bright */
+            color: color-mix(in srgb, var(--el-color-primary) 72%, #ffffff);
           }
         }
       }
