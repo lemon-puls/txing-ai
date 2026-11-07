@@ -30,6 +30,14 @@ go test ./...
 - 知识库：所有 wiki 数据按 `kb_id` 隔离；工具、index、日志都要带 KBID。
 - 私有/密码文章不得进入搜索、RSS、sitemap、公开问答、公开知识库。
 
+## 版本快照接口（blog_article_versions）
+
+- 列表 `GET /api/admin/blog/articles/:id/versions` 显式挑字段，**不返回 `content_md`**；正文按需走详情 `GET /api/admin/blog/articles/:id/versions/:versionId`，避免一次拉全部历史正文。
+- 详情查询条件必须是 `id = ? AND article_id = ?`（`First`），跨文章的快照一律 `ErrNotFound`，不能只按 `id` 查。
+- 详情 VO 用 `ContentMD string \`json:"contentMd"\``；`createTime` 可直接取 `BaseModel.CreateTime`。
+- 新增 GET 子路径与已有 `.../versions/:versionId/restore` 不冲突；注册顺序无要求，但统一放在 `adminRouter` 组内。
+- 快照生成/恢复语义本轮不动：`Publish` 存“本次发布内容”，`RestoreVersion` 先存当前内容再覆盖；不要顺手加裁剪。
+
 ## 坑
 
 - `(kb_id, slug)` 不能做唯一索引：草稿与已发布页可并存；用应用层 upsert。
@@ -41,3 +49,6 @@ go test ./...
 - 管理端列表汇总知识库状态时禁止 N+1：`wiki_sources` 用 `source_ref_id IN (...)` 一次取回后按 `ORDER BY id DESC` + Go 内“首次出现即最新”；`wiki_pages` 草稿只 `SELECT source_refs`（用 `*string` 接，避免 NULL 扫描报错），Go 内反序列化聚合。整页文章正文已在列表记录里，`contentChanged` 直接对 `content_md` 做 sha256 比较，不额外查库。
 - 汇入状态推导只读现有表（`blog_articles.status/visibility/allow_ingest` + `wiki_sources.status/content_hash/error_msg` + `wiki_pages` 草稿），不新增表列；状态常量与原因码放在 service 层，VO 用 `omitempty` 只在管理端填充，公开列表保持 nil。
 - 服务层测试：状态机是纯函数（`buildIngestStatus`），可零依赖单测；涉及 JSON_CONTAINS 的路径用本地 MySQL 跑一次性 smoke（构造 kb 隔离草稿后 `Unscoped().Delete` 清理），不要留下测试数据。
+- 需要真实 DB 的只读服务 smoke：用临时程序 `tx := db.Begin(); defer tx.Rollback()`，`blogsvc.NewService(tx)` 传入事务 DB，造数或复用后断言，最后删掉临时目录并用 SQL 确认无残留。注意 `Service` 内部都用 `s.db.WithContext`，事务连接可用。
+- 新增接口后验证 Swagger：`make gen` 后 `grep "versions/{versionId}" docs/swagger.yaml`，并确认 definitions 里有对应 VO。
+- `go build ./...` 通过不代表路由可用：gin 同一 method + 静态/参数段冲突会在注册时 panic，新增 `:param` 路由后跑一次服务启动或至少补路由 smoke。

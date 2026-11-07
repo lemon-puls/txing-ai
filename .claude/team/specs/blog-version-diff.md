@@ -1,6 +1,6 @@
 # Spec：文章版本对比视图
 
-> 状态：`review`（等待老板确认 D1–D3）
+> 状态：`done`（QA PASS，2026-11-07；报告 `.claude/team/reports/blog-version-diff-qa.md`）
 >
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`（前端）+ `blog-backend-engineer`（版本详情接口）；QA：`blog-qa-verifier`
@@ -295,7 +295,9 @@ GET /api/admin/blog/articles/{id}/versions/{versionId}
 
 ---
 
-## 5. 关键决策（待老板确认，3 条）
+## 5. 关键决策（已确认，3 条 + 恢复语义）
+
+> 2026-11-07 老板确认：D1 编辑器内宽弹窗 + 统一视图；D2 A/B 双下拉 + 点行对比；D3 新增版本详情接口，列表保持轻量；恢复保持“已发布文章立即上线”的现有语义，本轮只做准确提示。
 
 ### D1 交互形态：编辑器内宽弹窗 + 统一 diff（推荐）
 
@@ -365,3 +367,5 @@ GET /api/admin/blog/articles/{id}/versions/{versionId}
 ## 9. 变更记录
 
 - 2026-11-07：创建，状态 `review`，等待 D1–D3 确认。
+- 2026-11-07：老板确认 D1–D3，进入 `doing`。
+- 2026-11-07：前后端完成；QA PASS，状态 `done`。QA 期间修复 2 个 P1——编辑器脏标记被 bytemd 挂载事件误置（导致“含未保存修改”误报、恢复永远走三选一）、暗色下选中版本行与翻页按钮白底白字。

@@ -1617,6 +1617,54 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/blog/articles/{id}/versions/{versionId}": {
+            "get": {
+                "description": "返回指定快照的标题、摘要与正文；versionId 必须属于该文章",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "文章发布快照详情（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文章 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "快照 ID",
+                        "name": "versionId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BlogArticleVersionDetailVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/articles/{id}/versions/{versionId}/restore": {
             "post": {
                 "produces": [
@@ -9108,6 +9156,32 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "wordCount": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.BlogArticleVersionDetailVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "contentMd": {
+                    "type": "string"
+                },
+                "createTime": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "version": {
                     "type": "integer"
                 }
             }

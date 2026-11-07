@@ -620,6 +620,28 @@ func (s *Service) ListVersions(ctx context.Context, articleID int64) ([]vo.BlogA
 	return items, nil
 }
 
+// GetVersion 发布快照详情（含正文），versionID 必须属于 articleID
+func (s *Service) GetVersion(ctx context.Context, articleID, versionID int64) (*vo.BlogArticleVersionDetailVO, error) {
+	var version domain.BlogArticleVersion
+	if err := s.db.WithContext(ctx).
+		Where("id = ? AND article_id = ?", versionID, articleID).
+		First(&version).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &vo.BlogArticleVersionDetailVO{
+		Id:         version.Id,
+		ArticleId:  version.ArticleId,
+		Title:      version.Title,
+		Summary:    version.Summary,
+		ContentMD:  version.ContentMD,
+		Version:    version.Version,
+		CreateTime: version.CreateTime,
+	}, nil
+}
+
 // RestoreVersion 恢复指定快照（恢复前先保存当前内容为快照）
 func (s *Service) RestoreVersion(ctx context.Context, articleID, versionID int64) (*vo.BlogArticleVO, error) {
 	var article domain.BlogArticle

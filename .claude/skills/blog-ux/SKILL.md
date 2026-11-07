@@ -115,6 +115,20 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - **测试 harness 坑**：pending 未收尾时不要 `cm.setValue()` 替换正文（绕过宿主的 `rejectPendingRewrite()`），旧 hunk 的偏移会作用到新文本上，产生错乱文档；每次造数据前先点「拒绝全部」。真实宿主替换正文/保存前也必须先自动拒绝（`BlogEditor` 已如此）。
 - 暗色/亮色验证：给 `html` 加 `dark` class 即可让 `html.dark .blog-rewrite-*-inline` 的百分比规则命中；内联 span 的计算样式应分别看到 alpha 0.28/0.30（亮）与 0.34/0.36（暗）。
 
+## 版本历史弹窗（统一 diff + A/B 对比 + 恢复）
+
+- diff 纯函数统一放 `utils/mdDiff.js`：`tokenizeInline`（Intl.Segmenter 单例 + 码点兜底）、`fenceInfo/nextFenceState/computeFenceLines/fenceStateBeforeLine`、`trimWhitespaceRange`、`diffLines`（AI 改写沿用）、`computeInlineRanges`（AI 改写沿用）、`inlineDiffSegments`（标题/摘要/配对行）、`buildVersionDiff`（版本对比）。`MarkdownInput.vue` 只保留 CodeMirror 交互，行为零变化。
+- `buildVersionDiff` 的流水线：归一化 `\r\n?` + 丢掉**最多一个**末尾空行（`'a\n\n'` 仍保留一个真实空行）→ `diffArrays(oldLines, newLines, { maxEditLength: 6000 })`（undefined = 差异过大，渲染两个 `<details>` 全文）→ 连续非 eq 为一个 group → group 内第 k 个 del 与第 k 个 add 配对、**del 紧接 add** 呈现 → 多出的行按原顺序追加。`groups.length` 即「N 处改动」，行号按各自侧推进。
+- 词级高亮只在配对的单行之间算：任一侧在 fenced code、行长 > 2000、全文预算 > 120k code unit、`diffArrays` 返回 undefined、公共字符占比 < 20% 任一命中就退化行级；预算耗尽置 `wordLevelSimplified` 并在统计条提示「已简化词级高亮」。代码块行级可用 `computeFenceLines(整篇)` 的行标记判断，不要只看当前行。
+- 大文档（rows > 1500）默认只渲染「改动 ±4 行」，用 `displayRows` 插入 gap 项；「下一处」目标被折叠时先 `showAll=true` 再 `nextTick` 滚动。滚动只看 diff 容器：`container.scrollTo({ top: row.offsetTop - clientHeight/3 })`，并给行容器 `position: relative`。
+- 弹窗 `append-to-body` + 非 scoped 样式，所有选择器加唯一前缀（`.vhd-`）；`.el-dialog__body { padding: 0 }`，内容区固定高度（`min(70vh, calc(100vh - 220px))`），≤900px 用 `fullscreen` 并隐藏左列，两个下拉用 `grid` 均分，避免横向溢出。**同一前缀下的嵌套确认弹窗要单独恢复 body/footer 的 padding**（主弹窗清零的规则会一起命中它）。
+- 恢复语义必须写全：恢复标题/摘要/正文；不恢复标签/封面/主题/slug/可见性；已发布立即生效；自动快照来自**服务器当前内容**，未保存修改不会进快照。dirty 时用自定义三选一（先保存再恢复 / 放弃 / 取消），不要用 `ElMessageBox`；“先保存”直接把父组件 `save(false)` 改为返回 `boolean`。
+- 恢复中给主弹窗加 `:before-close`（`restoring` 时吞掉 close），否则 Esc/X 可在请求途中关闭。恢复成功由子组件关闭弹窗并 `emit('restored', { version })`，父组件负责 `rejectPendingRewrite()`、`loadArticle()`、清 dirty、清本地草稿、Toast。
+- 详情按 `versionId` 缓存于 `Map`，切换 A/B 不重复请求；`Promise.all([A,B])` 前 `const seq = ++diffSeq`，过期响应直接丢弃；关闭/恢复成功清缓存。`watch(modelValue)` 若组件可能初始即打开，要给 `{ immediate: true }`。
+- 入口守卫：`rewritePending` 时按钮 `disabled`，外面包 `<span>` 承载 tooltip；弹窗内恢复按钮同样禁用并提示先处理改写。
+- **bytemd 挂载会回传一次同值 `update:modelValue`**：宿主若写 `@update:model-value="markDirty"`，打开文章就会永远显示「未保存」，版本弹窗也会把当前稿标成「含未保存修改」、恢复永远走三选一。dirty 必须是**基线快照比对**（`snapshotOfForm()` + `syncBaseline()`），并在加载、保存成功、新建页初始化时重置基线；不要用裸布尔标记。
+- 本项目的主题变量把 `--el-color-primary-light-9` / `--el-fill-color-blank` 固定成浅色（未随暗色反转）。teleport 到 body 的弹窗里，凡是用这两个变量的选中行、翻页/图标按钮，暗色下会“白底白字”；必须补 `html.dark` 覆盖（选中行 `color-mix(primary 18%, transparent)`、按钮 `--el-fill-color-light` + `--el-border-color-light`）。暗色验收要覆盖选中态和所有自绘按钮，不只是正文。
+
 ## 自测（浏览器链路）
 
 - WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。
@@ -126,6 +140,9 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 移动端点汉堡/遮罩用 JS 触发即可，但 `el-overlay` 的关闭依赖 `useSameTarget`，合成测试必须依次派发 `mousedown` → `mouseup` → `click`，只派发 `click` 不会关闭。Esc 用 `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', ... }))`。
 - 抽屉断言清单：`aria-expanded` 随开合变化、`#mobile-nav` 8 项、当前项 `aria-current="page"`、`body.el-popup-parent--hidden` 滚动锁、关闭后 `document.activeElement === .nav-toggle`、`scrollWidth === clientWidth`（320/375/390/960/961/1440）。
 - 后台（隐藏 tab）的 `setTimeout` 会被 Chrome 节流：80ms 的 popup 重定位、8s 的撤销过期在未激活的 tab 里会延后甚至“看起来不生效”。做此类计时断言前先 `activate_tab(current_tab())`，并留足余量（撤销过期等 10s）。
+- 组件级独立 preview（不登录后台）：在 frontend 根目录临时加 `xxx-preview.html` + `src/xxx-preview.js`，`createApp` 里只挂目标组件并用 mock 数据。**入口必须先 `import '@/api/index.js'` 再 import 组件**：只引 `@/api/blog` 时会走 `api/config.js → api/index.js → api/config.js` 循环，触发 `Cannot access 'apiClient' before initialization`（真实应用由 router/store 的加载顺序侥幸避开）。组件若初始 `modelValue=true`，加载逻辑的 watcher 必须 `{ immediate: true }`。
+- 独立 preview 的后端用普通 Node HTTP server 放在代理目标端口（`VITE_PROXY_TARGET=http://localhost:8099`），按路径返回 `{code,msg,data}` 即可；比浏览器拦截稳，且能随时用 `kill` 模拟列表/详情失败与重试。
+- 弹窗离场过渡在未激活 tab 会卡在 `dialog-fade-leave-active`；断言“弹窗已关闭”前先 `activate_tab(current_tab())`，或直接判断 `.el-overlay` 的 `display`。
 
 ## 自测
 

@@ -123,6 +123,7 @@ export default {
   ingestWiki: (id) => call(`/api/admin/blog/articles/${id}/ingest-wiki`, 'POST'),
   byWiki: (slug) => call(`/api/blog/by-wiki/${encodeURIComponent(slug)}`, 'GET'),
   versions: (id) => call(`/api/admin/blog/articles/${id}/versions`, 'GET'),
+  versionDetail: (id, versionId) => call(`/api/admin/blog/articles/${id}/versions/${versionId}`, 'GET'),
   restoreVersion: (id, versionId) => call(`/api/admin/blog/articles/${id}/versions/${versionId}/restore`, 'POST'),
 
   // --- 系列 ---

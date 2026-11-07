@@ -34,6 +34,7 @@ func Register(router gin.IRouter) {
 		adminRouter.POST("/blog/articles/:id/publish", AdminPublish)
 		adminRouter.POST("/blog/articles/:id/unpublish", AdminUnpublish)
 		adminRouter.GET("/blog/articles/:id/versions", AdminListVersions)
+		adminRouter.GET("/blog/articles/:id/versions/:versionId", AdminGetVersion)
 		adminRouter.POST("/blog/articles/:id/versions/:versionId/restore", AdminRestoreVersion)
 		adminRouter.POST("/blog/articles/:id/ingest-wiki", AdminIngestToWiki)
 		adminRouter.GET("/blog/by-wiki/:slug", AdminArticlesByWiki)

@@ -8,7 +8,16 @@
         <span v-if="dirty" class="dirty-dot">未保存</span>
       </div>
       <div class="topbar-actions">
-        <el-button v-if="isEdit" round @click="openVersions">版本</el-button>
+        <el-tooltip
+          v-if="isEdit"
+          :disabled="!rewritePending"
+          content="请先处理完 AI 改写（Alt+Y / Alt+N）"
+          placement="bottom"
+        >
+          <span class="version-btn-wrap">
+            <el-button round :disabled="rewritePending" @click="openVersions">版本</el-button>
+          </span>
+        </el-tooltip>
         <el-tooltip
           :disabled="form.allowIngest"
           content="请先在右侧发布设置中开启「允许汇入博客知识库」"
@@ -159,25 +168,16 @@
 
     <input ref="fileInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="onFileChange" />
 
-    <el-dialog v-model="versionsVisible" title="发布快照" width="640px" align-center>
-      <el-table :data="versions" v-loading="versionsLoading" style="width: 100%">
-        <el-table-column label="版本" width="80">
-          <template #default="{ row }">v{{ row.version }}</template>
-        </el-table-column>
-        <el-table-column label="标题" min-width="220">
-          <template #default="{ row }">{{ row.title }}</template>
-        </el-table-column>
-        <el-table-column label="时间" width="150">
-          <template #default="{ row }">{{ formatDate(row.createTime, true) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="90">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="restoreVersion(row)">恢复</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <el-empty v-if="!versionsLoading && !versions.length" description="还没有发布快照" />
-    </el-dialog>
+    <VersionHistoryDialog
+      v-model="versionsVisible"
+      :article-id="articleId"
+      :article="currentArticle"
+      :dirty="dirty"
+      :article-status="form.status"
+      :rewrite-pending="rewritePending"
+      :save-current="saveCurrentDraft"
+      @restored="onVersionRestored"
+    />
 
     <el-dialog
       v-model="rewriteVisible"
@@ -251,10 +251,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import blogApi from '@/api/blog'
 import wikiApi from '@/api/wiki'
-import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
+import { BUILT_IN_THEMES, formatViews } from '@/utils/blogFormat'
 import { JUEJIN_THEMES, CODE_THEMES } from '@/utils/blogThemes'
 import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
+import VersionHistoryDialog from './VersionHistoryDialog.vue'
 import { uploadFileToOSS } from '@/utils/ossUpload'
 
 defineOptions({ name: 'AdminBlogEditor' })
@@ -280,8 +281,6 @@ const tagOptions = ref([])
 const customThemes = ref([])
 const codeThemes = CODE_THEMES
 const versionsVisible = ref(false)
-const versionsLoading = ref(false)
-const versions = ref([])
 const aiLoading = ref('')
 const titlesVisible = ref(false)
 const titleCandidates = ref([])
@@ -327,6 +326,14 @@ const form = reactive({
   views: 0
 })
 
+// 版本对比里的“当前稿”取编辑器内存值，不是服务器副本
+// the version-diff "current draft" is the in-memory editor value, not the server copy
+const currentArticle = computed(() => ({
+  title: form.title,
+  summary: form.summary,
+  contentMd: form.contentMd
+}))
+
 const themeGroups = computed(() => [
   { label: '内置主题', options: BUILT_IN_THEMES },
   { label: '掘金主题', options: JUEJIN_THEMES },
@@ -348,8 +355,38 @@ function statusType(value) {
   return { draft: 'info', published: 'success', archived: 'warning' }[value] || 'info'
 }
 
+// 用「基线快照」判断是否有未保存修改：
+// bytemd 挂载时会把同一份内容回传一次 change，直接用标记会让编辑器永远显示“未保存”，
+// 进而让版本对比误以为当前稿有未保存修改。
+// compare against a baseline snapshot: bytemd emits a no-op change on mount, which
+// would otherwise flag the editor dirty forever and mislead the version diff.
+const baselineSnapshot = ref('')
+
+function snapshotOfForm() {
+  return JSON.stringify({
+    title: form.title,
+    slug: form.slug,
+    summary: form.summary,
+    coverUrl: form.coverUrl,
+    contentMd: form.contentMd,
+    visibility: form.visibility,
+    password: form.password,
+    seriesId: form.seriesId,
+    seriesOrder: form.seriesOrder,
+    themeKey: form.themeKey,
+    codeTheme: form.codeTheme,
+    allowIngest: form.allowIngest,
+    tags: [...form.tags]
+  })
+}
+
+function syncBaseline() {
+  baselineSnapshot.value = snapshotOfForm()
+  dirty.value = false
+}
+
 function markDirty() {
-  dirty.value = true
+  dirty.value = baselineSnapshot.value ? snapshotOfForm() !== baselineSnapshot.value : true
 }
 
 function goBack() {
@@ -372,7 +409,10 @@ async function loadOptions() {
 }
 
 async function loadArticle() {
-  if (!isEdit.value) return
+  if (!isEdit.value) {
+    syncBaseline()
+    return
+  }
   try {
     const res = await blogApi.adminGet(articleId.value)
     if (res.code !== 0) {
@@ -397,7 +437,7 @@ async function loadArticle() {
       status: data.status || '',
       views: data.views || 0
     })
-    dirty.value = false
+    syncBaseline()
   } catch (e) {
     console.error('[blog-editor] load article failed', e)
     ElMessage.error('加载文章失败')
@@ -415,14 +455,16 @@ function autoRejectPendingRewrite(messageFn) {
   return count
 }
 
+// 返回 true/false：版本恢复的“先保存再恢复”需要知道保存是否成功
+// return a boolean so the version-restore flow can abort when saving fails
 async function save(publish) {
   if (!form.title.trim()) {
     ElMessage.warning('请先填写标题')
-    return
+    return false
   }
   if (form.visibility === 'password' && !isEdit.value && !form.password) {
     ElMessage.warning('密码文章需要设置访问密码')
-    return
+    return false
   }
   // 校验通过后再收尾，避免“校验失败却丢弃了未审阅的改写”
   // reject only after validation so a failed save never discards the pending review
@@ -449,7 +491,7 @@ async function save(publish) {
     const res = isEdit.value ? await blogApi.update(articleId.value, payload) : await blogApi.create(payload)
     if (res.code !== 0) {
       ElMessage.error(res.msg || '保存失败')
-      return
+      return false
     }
     const id = res.data?.id || articleId.value
     let final = res.data
@@ -457,14 +499,14 @@ async function save(publish) {
       const publishRes = await blogApi.publish(id)
       if (publishRes.code !== 0) {
         ElMessage.error(publishRes.msg || '发布失败，已保存为草稿')
-        return
+        return false
       }
       final = publishRes.data
     }
     form.status = final?.status || (publish ? 'published' : 'draft')
     form.slug = final?.slug || form.slug
     form.password = ''
-    dirty.value = false
+    syncBaseline()
     try {
       localStorage.removeItem(autosaveKey.value)
     } catch {
@@ -475,13 +517,19 @@ async function save(publish) {
       autosaveArticleId.value = Number(id) || 0
       router.replace(`/admin/blog/editor/${id}`)
     }
+    return true
   } catch (e) {
     console.error('[blog-editor] save failed', e)
     ElMessage.error('保存失败')
+    return false
   } finally {
     saving.value = false
   }
 }
+
+// 版本恢复的“先保存当前稿再恢复”直接复用保存草稿
+// the restore flow reuses the normal draft save; true means persisted
+const saveCurrentDraft = () => save(false)
 
 async function generateSummary() {
   if (!form.contentMd.trim()) {
@@ -781,46 +829,28 @@ async function ingestWiki() {
   }
 }
 
-async function openVersions() {
-  versionsVisible.value = true
-  versionsLoading.value = true
-  try {
-    const res = await blogApi.versions(articleId.value)
-    if (res.code === 0) versions.value = res.data || []
-    else ElMessage.error(res.msg || '加载版本失败')
-  } catch (e) {
-    console.error('[blog-editor] load versions failed', e)
-    ElMessage.error('加载版本失败')
-  } finally {
-    versionsLoading.value = false
-  }
-}
-
-async function restoreVersion(row) {
-  try {
-    await ElMessageBox.confirm(`确定恢复到 v${row.version}？当前内容会先保存为一份新快照。`, '确认恢复', {
-      type: 'warning',
-      confirmButtonText: '恢复',
-      cancelButtonText: '取消'
-    })
-  } catch {
+function openVersions() {
+  // pending 的正文是红绿合并文本，不能当作“当前稿”参与对比
+  // a pending rewrite would expose the red/green merged text as the current draft
+  if (rewritePending.value) {
+    ElMessage.warning('请先处理完 AI 改写（Alt+Y / Alt+N）')
     return
   }
+  versionsVisible.value = true
+}
+
+// 恢复成功后：重载文章、清 dirty、清本地草稿，并给出准确提示
+// after restore: reload, clear dirty and the stale local draft, then toast
+async function onVersionRestored({ version }) {
+  editorRef.value?.rejectPendingRewrite()
+  await loadArticle()
+  dirty.value = false
   try {
-    const res = await blogApi.restoreVersion(articleId.value, row.id)
-    if (res.code === 0) {
-      ElMessage.success('已恢复')
-      versionsVisible.value = false
-      editorRef.value?.rejectPendingRewrite()
-      await loadArticle()
-      dirty.value = false
-    } else {
-      ElMessage.error(res.msg || '恢复失败')
-    }
-  } catch (e) {
-    console.error('[blog-editor] restore failed', e)
-    ElMessage.error('恢复失败')
+    localStorage.removeItem(autosaveKey.value)
+  } catch {
+    // 忽略
   }
+  ElMessage.success(`已恢复到 v${version.version}；恢复前的内容已存为新快照`)
 }
 
 function triggerImport() {
@@ -1019,7 +1049,8 @@ onBeforeUnmount(() => {
 }
 
 /* tooltip 需要包一层非 disabled 元素，disabled 的 button 不触发 hover */
-.ingest-btn-wrap {
+.ingest-btn-wrap,
+.version-btn-wrap {
   display: inline-flex;
 }
 

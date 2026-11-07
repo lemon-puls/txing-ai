@@ -689,6 +689,34 @@ func AdminListVersions(ctx *gin.Context) {
 	utils.OkWithData(ctx, data)
 }
 
+// AdminGetVersion 发布快照详情（含正文）
+// @Summary 文章发布快照详情（管理端）
+// @Description 返回指定快照的标题、摘要与正文；versionId 必须属于该文章
+// @Tags 博客管理
+// @Produce json
+// @Param id path int true "文章 ID"
+// @Param versionId path int true "快照 ID"
+// @Success 200 {object} utils.Response{data=vo.BlogArticleVersionDetailVO}
+// @Router /api/admin/blog/articles/{id}/versions/{versionId} [get]
+func AdminGetVersion(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的文章 ID", err)
+		return
+	}
+	versionID, err := strconv.ParseInt(ctx.Param("versionId"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "无效的快照 ID", err)
+		return
+	}
+	detail, err := newService(ctx).GetVersion(ctx, id, versionID)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, detail)
+}
+
 // AdminRestoreVersion 恢复发布快照
 // @Summary 恢复文章快照（管理端）
 // @Tags 博客管理

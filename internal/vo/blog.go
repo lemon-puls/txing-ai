@@ -37,6 +37,18 @@ type BlogArticleVersionVO struct {
 	CreateTime time.Time `json:"createTime"`
 }
 
+// BlogArticleVersionDetailVO 文章发布快照详情（含正文，供版本对比使用）
+// 列表接口 BlogArticleVersionVO 保持轻量，不返回 contentMd。
+type BlogArticleVersionDetailVO struct {
+	Id         int64     `json:"id"`
+	ArticleId  int64     `json:"articleId"`
+	Title      string    `json:"title"`
+	Summary    string    `json:"summary"`
+	ContentMD  string    `json:"contentMd"`
+	Version    int       `json:"version"`
+	CreateTime time.Time `json:"createTime"`
+}
+
 // BlogStatsOverviewVO 博客总览统计
 type BlogStatsOverviewVO struct {
 	TotalArticles  int64 `json:"totalArticles"`

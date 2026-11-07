@@ -1731,6 +1731,23 @@ definitions:
       wordCount:
         type: integer
     type: object
+  vo.BlogArticleVersionDetailVO:
+    properties:
+      articleId:
+        type: integer
+      contentMd:
+        type: string
+      createTime:
+        type: string
+      id:
+        type: integer
+      summary:
+        type: string
+      title:
+        type: string
+      version:
+        type: integer
+    type: object
   vo.BlogArticleVersionVO:
     properties:
       articleId:
@@ -3487,6 +3504,35 @@ paths:
                   type: array
               type: object
       summary: 文章发布快照列表（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/articles/{id}/versions/{versionId}:
+    get:
+      description: 返回指定快照的标题、摘要与正文；versionId 必须属于该文章
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 快照 ID
+        in: path
+        name: versionId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogArticleVersionDetailVO'
+              type: object
+      summary: 文章发布快照详情（管理端）
       tags:
       - 博客管理
   /api/admin/blog/articles/{id}/versions/{versionId}/restore:
