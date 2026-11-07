@@ -1,6 +1,6 @@
 # Spec：系列连载阅读体验
 
-> 状态：`doing`（2026-11-07 立项；老板在四选一中选定）
+> 状态：`done`（2026-11-07，QA PASS，报告 `.claude/team/reports/blog-series-reading-qa.md`；O1/O2 观察项已修复复验）
 >
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`；QA：`blog-qa-verifier`
@@ -84,3 +84,10 @@
 | `blog-ux-engineer` | `views/blog/Detail.vue` 实现 + 自测截图（有系列/无系列 × 390/1440 × 亮/暗） |
 | `blog-qa-verifier` | 验收项逐条浏览器验证；报告 `.claude/team/reports/blog-series-reading-qa.md` |
 | `blog-director` | 验收、状态流转、技能包更新 |
+
+## 7. 变更记录
+
+| 日期 | 变更 |
+|---|---|
+| 2026-11-07 | 立项并实施（`d481999`）；QA 7/7 PASS + 密码篇实测通过（`421663b` 报告），2 条 P2 观察（O1 失败弹全局 toast、O2 主题按文章记忆） |
+| 2026-11-07 | O1/O2 修复并浏览器复验（`3f844d0`）：silent 调用级标记 + 读者主题全局 key（仅显式换主题持久化，防 init 污染）；数据已清理 |

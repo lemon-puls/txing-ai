@@ -162,3 +162,18 @@ QA 所用 Windows Chrome 处于后台/遮挡状态时：CDP 合成鼠标事件�
 | series-qa-ch1-top-390-dark.png | 暗色 390 |
 | series-qa-ch2-top-390-light.png | 亮色 390 顶部 |
 | series-qa-ch2-nav-390-light.png | 亮色 390 单列导航 |
+
+## 观察项修复与复验（2026-11-07，director，commit `3f844d0`）
+
+O1/O2 均已修复，浏览器实测通过：
+
+**O1 静默降级**
+- `blogApi.call` 支持调用级 `silent`（第 13 参数 `{silent:true}` → config.js 给 error 打 `__silent` → auth.js 非 401 分支跳过全局 `ElMessage.error`）。
+- 复验：`Network.setBlockedURLs ['*series=*']` 拦截系列列表——红 toast 0 条、`console.error` 恰 1 条、正文完整渲染、错误对象带 `__silent:true`；解除拦截后系列卡/目录/导航恢复正常。
+
+**O2 读者主题全局记忆**
+- 主题偏好改全局 key `blog_theme`：在任一文章显式换主题后带到其它文章（系列连读不再跳变）；旧版按文章 key 仅作迁移期读取兜底，不再写入。
+- 关键实现约束：**持久化只挂在选择器的 `@change`**，不能挂 `watch(theme)`——load() 按文章 themeKey 初始化赋值会触发 watcher，把作者主题写进读者全局偏好，读者访问任何文章都会污染全局选择（实测曾复现：init 后 `blog_theme=jj-channing-cyan` 被自动写入）。
+- 复验：清空 key 后打开文章 B（themeKey=青葱）→ `blog_theme` 保持 null；显式选「极简」→ `blog_theme=minimal`；跳文章 8（themeKey 同为青葱）→ 主题「极简」生效（`data-theme=minimal`）；删测试数据后文章 8 恢复作者主题「青葱」。
+
+**数据清理**：临时文章 910128、系列 910201 已删（API）；文章总数回到 1（仅 id=8）、系列列表 `[]`；浏览器 `blog_*` localStorage 全清；文章 8 主题恢复「青葱」。构建 `pnpm build` 44.60s 通过。

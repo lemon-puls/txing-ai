@@ -154,7 +154,8 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 
 - 数据组装模式：详情页复用 `blogApi.list({ page, pageSize: 50, series })` 翻页拉全（`for` 循环 + `records.length >= total || batch.length === 0` 双停条件 + 页数上限兜底），配 `const seq = ++fetchSeq` 请求序号守卫，路由切篇时旧响应直接丢弃；`currentIndex` 按 `slug === route.params.slug` 匹配（不用 id）。
 - `currentIndex === -1`（密码篇/私密篇不在公开列表）时只隐藏文末 prev/next 整块；系列卡降级为「共 M 篇」（不写第 ? / M），系列目录照常显示。
-- 系列接口失败静默降级：`seriesLoadFailed` 标志让三块 UI 全不渲染，`console.error` 只留一条；文章正文不受影响。
+- 系列接口失败静默降级：`seriesLoadFailed` 标志让三块 UI 全不渲染，`console.error` 只留一条；文章正文不受影响。全局 toast 抑制走调用级 `silent`：`blogApi.list(params, { silent: true })` → `call()` 第 13 参 `{silent:true}` → `config.js` catch 里给 error 打 `__silent` → `auth.js` 非 401 分支跳过 `ElMessage.error`。注意 superagent 错误是包装对象（无 `.message`），`__silent` 打在顶层对象上，判断也读顶层。
+- **读者主题偏好持久化只挂选择器 `@change`，绝不能挂 `watch(theme)`**：`load()` 按文章 themeKey 初始化赋值会触发 watcher，把作者主题写进读者全局偏好——读者访问任何文章都会污染全局选择、覆盖其它文章的作者主题（实测复现）。全局 key `blog_theme`（显式选择才写）+ 旧版 `blog_theme:<slug>` 只读兜底一个版本。
 - 暗色自绘面层配方：卡片底 `color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color))`（`--el-bg-color` 暗色反转到 #141414，整卡随之变暗）；描边用 `var(--el-border-color-light)`（theme.js 暗色已设 #363637）或 primary 透明 color-mix，**不要** `--el-border-color-lighter`（暗色不反转，近白）。
 - prev/next 双卡：仅剩一张卡时容器加 `justify-content: center` + 卡 `flex: 0 1 420px`；≤720px 媒体查询里统一 `flex: none; width: 100%`——column 方向上 `flex-basis 420px` 会解释成高度，必须覆盖。
 - 桌面双目录堆叠：aside 的 `v-if` 从 `toc.length` 改成 `toc.length || seriesOutline.length`；系列目录容器 `max-height: min(420px, 45vh)` 内滚，当前篇 `color-mix(primary 10%, transparent)` 高亮，进篇后 `nextTick` + `scrollIntoView({ block: 'nearest' })`（watch 数据源即可，天然只在每篇首次渲染触发）。
