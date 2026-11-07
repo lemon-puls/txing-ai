@@ -164,6 +164,18 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - `capture_screenshot()` 返回的是**临时文件路径字符串**（不是 base64），用 `shutil.copyfile(src, dst)` 落库到 evidence；截图前 `activate_tab(current_tab())`。
 - 跨 reload 的 console 钩子：`goto_url` 后再装的监听会随导航丢失，用 `cdp("Page.addScriptToEvaluateOnNewDocument", source=...)` 注入 `console.error`/`unhandledrejection` 收集器，之后任意 reload 都生效。
 
+## 暗色可读性（主题正文 / 主色浅阶 / 语义按钮 / 表格 hover）
+
+- **primary-light-N 必须按当前模式生成**：`stores/theme.js` 里抽 `applyPrimaryScale(el, color)`，`isDark ? mix(color,'#141414',w) : mix(color,'#ffffff',w)`，`applyTheme()` 与 `setPrimaryColor()` 都走它。只改一处会在“换主色后再切亮暗”时留下旧混合基色。验证：切主色 → 切暗 → 切亮 → 切暗，逐次读 `getComputedStyle(documentElement).getPropertyValue('--el-color-primary-light-9')`（亮 #f0f9eb / 暗 #1c2518 对 #67C23A）。
+- **plain 按钮文字不要被 `.el-button` 全局色吃掉**：dark.scss 的 `.el-button { color: ... }` 用 `:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info)` 限定默认按钮；typed 按钮交给 EP 保留语义色（danger plain 仍 `#f56c6c`）。
+- **plain primary 禁用态要单独给中性色**：暗色 light-9 深底上，EP 默认禁用文字用 light-5，几乎不可见（知识库「已编译」）。补 `.el-button--primary.is-plain.is-disabled { color: var(--el-text-color-secondary); background: var(--el-fill-color-light) }`。暗色 plain primary 启用态文字用 `--el-color-primary`（#409EFF on #18222b ≈ 5.8:1）。
+- **暗色表格 hover 权重坑**：`.el-table .el-table__cell` 的暗色背景覆盖 (0,4,0) 压过 EP 的 `tr:hover > td`，补 `.el-table__body tr.hover-row > td.el-table__cell, .el-table__body tr:hover > td.el-table__cell { background-color: var(--el-table-row-hover-bg-color) }`。实测 #141414 → #262727（亮色仍是 #f5f7fa）。
+- **掘金主题正文暗色只在 Detail.vue 覆盖**：`html.dark .article-main :deep(.blog-article[data-theme^='jj-'])`，p/li/td/th/blockquote/strong/em → `--el-text-color-regular`；thead 换 `--el-fill-color-light` 底；表格边框 `--el-border-color-light`；标题/链接保留主题色（channing #4dd0e1 对 #141414 = 10.02:1）。行内 code 必须按 `p code, li code...` 限定，直接写 `code` 会连 `pre > code` 一起覆盖、毁掉代码块高亮。
+- **ECharts canvas 不解析 CSS 变量**：仪表盘图表文字/网格/饼图描边用 `computed(() => themeStore.isDark ? '#a3a6ad' : '#52514e')` 之类的 JS 色值，放 computed 选项里随主题重算。
+- **scoped 页面自绘色板保亮色像素不变**：在根容器定义 `--dash-title: #1f1f1f` 等原始亮色值，再写 `html.dark .dashboard-container { --dash-title: var(--el-text-color-primary); ... }`；既保证亮色与改前逐像素一致，又让暗色走 EP 变量。
+- **ElMessageBox 是英文**：`main.js` 需 `import zhCn from 'element-plus/es/locale/lang/zh-cn'` + `app.use(ElementPlus, { locale: zhCn })`，否则内置按钮是 Cancel/OK。
+- 自测对比度脚本：`getComputedStyle` 取色后按 WCAG 公式算；半透明底先用 `composite = fg*a + bg*(1-a)` 合成再算（否则 rgba(77,208,225,.15) 会得出假低值）。后台登录态可直接读 `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('theme')` 调 store 方法验证重算。
+
 ## 文章详情移动阅读（TOC 抽屉 / 阅读设置 / 图片灯箱）
 
 - 三件套全部挂在 `Detail.vue` + `components/blog/ImgLightbox.vue`，不改共享 `MarkdownViewer`/`themes.scss`/`blogThemes.js`。桌面 aside 与移动抽屉是两份结构：抽屉内容样式放**非 scoped** `<style lang="scss">`，前缀 `.blog-toc-drawer`（EP teleport 后 scoped 失效），暗色分隔线用局部变量 `--toc-drawer-divider`（`html.dark &` 换 `--el-border-color-light`）。

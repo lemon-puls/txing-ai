@@ -21,6 +21,13 @@
       border-bottom: 1px solid var(--el-border-color-light);
     }
 
+    // 行 hover：上面的 .el-table__cell 背景权重高于 EP 默认 hover 规则（0,4,0 vs 0,3,x），
+    // 必须补一条更高权重的规则，否则暗色下移入行没有任何反馈
+    .el-table__body tr.hover-row > td.el-table__cell,
+    .el-table__body tr:hover > td.el-table__cell {
+      background-color: var(--el-table-row-hover-bg-color);
+    }
+
     .el-table__inner-wrapper::before {
       background-color: var(--el-border-color-light);
     }
@@ -72,14 +79,32 @@
 
     //background-color: var(--el-fill-color-light);
     border-color: var(--el-border-color-light);
-    color: var(--el-text-color-regular);
 
-    &:hover {
-      background-color: var(--el-fill-color);
-      border-color: var(--el-color-primary);
-      color: var(--el-color-primary);
+    // 仅默认按钮用正文色；primary/danger/success/warning/info 的文字色交给 EP，
+    // 否则 danger plain 的红色会被改成灰白、丢失语义
+    &:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info) {
+      color: var(--el-text-color-regular);
+
+      &:hover {
+        background-color: var(--el-fill-color);
+        border-color: var(--el-color-primary);
+        color: var(--el-color-primary);
+      }
     }
+  }
 
+  // plain 主色按钮：light-9 已是深色底，文字用主色保证可读（#409EFF on #18222b ≈ 5.8:1）
+  .el-button--primary.is-plain {
+    color: var(--el-color-primary);
+    border-color: var(--el-color-primary-light-5);
+
+    // 禁用态（如知识库「已编译」）light-5 文字落在 light-9 底上几乎不可见，改中性可读色
+    &.is-disabled,
+    &.is-disabled:hover {
+      color: var(--el-text-color-secondary);
+      background-color: var(--el-fill-color-light);
+      border-color: var(--el-border-color-light);
+    }
   }
 
   // 分页样式

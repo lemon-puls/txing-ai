@@ -7,6 +7,8 @@ import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
+// 中文 locale：否则 ElMessageBox 等内置文案回退英文（Cancel / OK）
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 // 官方暗色变量：补齐项目手写暗色变量遗漏的 overlay/border-lighter/mask 等，
 // 修复暗色下 popover/dropdown/dialog 白底、浅色分割线问题
 // (theme.js 会在 html 上内联覆盖主色与背景色，官方值只兜底缺失项)
@@ -39,7 +41,7 @@ app.directive('permission', permission)
 
 app.use(pinia)
 app.use(router)
-app.use(ElementPlus)
+app.use(ElementPlus, { locale: zhCn })
 
 app.mount('#app')
 
