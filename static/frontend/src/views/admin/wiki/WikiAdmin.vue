@@ -421,6 +421,12 @@ onMounted(() => loadKBs())
     /* Tab 自身横向滚动，不撑破卡片、不产生页面横向滚动 */
     /* tabs scroll horizontally inside the card */
     .wiki-tabs {
+      /* 窄屏隐藏 Tab 图标，让 4 个中文标签在 390 下都能完整显示 */
+      /* hide tab icons on narrow screens so all four labels fit at 390 */
+      .tab-label .el-icon {
+        display: none;
+      }
+
       :deep(.el-tabs__nav-scroll) {
         overflow-x: auto;
         scrollbar-width: none;
