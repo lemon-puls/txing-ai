@@ -8,7 +8,7 @@
 ### P1 — 暗色可读性修复 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/dark-readability-qa.md`）
 - spec：`.claude/team/specs/dark-readability.md`
 - 方向：文章页 `html.dark` 正文可读覆盖（p/li/引用/表格/行内码，标题链接保留主题色）；控制台硬编码换 EP 变量 + 暗色分支 + ECharts computed；`theme.js` 暗色 `light-*` 改与 `#141414` 混合；表格 hover 权重、按钮语义色、EP zh-cn。
-- 验收：7/7 PASS（正文 15.26:1、plain primary 5.80:1、亮色逐值不变）；P2-1 profile hover 与 P2-4 404 暗色已修复；P2-2/2-3/2-5 列为已知限制。
+- 验收：7/7 PASS（正文 15.26:1、plain primary 5.80:1、亮色逐值不变）；P2-1 profile hover、P2-4 404 暗色、P2-3 编辑器 CM 语法色/分栏线/预览正文均已修复；P2-2/2-5 列为已知限制。
 
 ### P2 — 全站暗色变量补齐 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/dark-vars-qa.md`）
 

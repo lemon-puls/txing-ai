@@ -265,3 +265,13 @@
 - **P2-4（存量，顺手修）**：`views/error/404.vue` 暗色下补 `html.dark .not-found-container` 深色渐变（#141414→#1e1e1e），图标由 light-3 改为主色。浏览器复验：背景 `rgb(20,20,20)→rgb(30,30,30)`、标题 `rgb(229,234,243)`（≈15:1）、图标 `#409EFF`（≈5.8:1）。
 - P2-2（EP 默认白字按钮对比度）、P2-3（CodeMirror 暗色浅色语法）、P2-5（固定列表格无 hover）保持为已知限制，不在本轮范围。
 - `pnpm build` 32.43s 通过。
+
+## 追加修复：编辑器暗色（2026-11-08，commit `a68c523`，原 P2-3）
+
+- `components/common/MarkdownInput.vue`：
+  - CM5 token 暗色配色（GitHub-dark 风格）：header `#79c0ff`、comment/formatting/quote `#8b949e`、link/string `#a5d6ff`、keyword `#ff7b72`、variable-2/def `#d2a8ff`、builtin/type `#ffa657`、tag `#7ee787` 等，均 ≥4.5:1；
+  - 选区/匹配括号暗色可辨；
+  - 分栏线：上游 `#e1e4e8`（近白）→ `--el-border-color-light`；注意 `.bytemd` 根同时带 `.bytemd-split`，需 `&.bytemd-split .bytemd-preview`，后代写法不命中。
+- `styles/blog/themes.scss`：掘金主题暗色正文覆盖从 `Detail.vue` 收敛到共享样式，并扩展到 `.markdown-body[data-theme^='jj-']`——修复后台编辑器预览里正文（`#2b2b2b` on `#141414`）不可读的问题。
+- 复验：暗色编辑器 CM header `rgb(121,192,255)`、分栏线 `rgb(54,54,55)`、预览 p `rgb(229,234,243)`、行内 code 底 `rgb(38,39,39)`；亮色 p `rgb(43,43,43)`、cm-header 默认蓝、分栏线 `rgb(225,228,232)` 全部不变；`pnpm build` 通过。
+- 证据：`darksyntax-editor-1440.png`、`darksyntax-editor-light-1440.png`、`darksyntax-editor-preview-1440.png`。
