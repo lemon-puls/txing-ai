@@ -58,6 +58,12 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 弹窗宽度用 `width="min(520px, 92vw)"`。EP 2.9 的 `.el-form-item` 是 `display:flex`，只给 label 设 `display:block` 不会换行：窄屏要 `:deep(.el-form-item){display:block}` + label 宽度 auto，并把 `.el-radio-group` 改纵向、radio 文案 `white-space:normal`，否则 390px 弹窗内会出现横向滚动条。
 - 兜底检查不要只看 `documentElement.scrollWidth`：`.main` 自身 `overflow-y:auto` 会隐式获得 `overflow-x:auto`，内部超宽会变成内容区横向滚动（典型：`/admin/models` 的 `repeat(auto-fill, minmax(400px,1fr))`）。逐页同时断言 `.main.scrollWidth <= .main.clientWidth + 1`。
 - 自测：`cdp("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=1, mobile=True)` 可无刷新切换视口，用来验证 `matchMedia` 的响应式；每次截图前 `activate_tab(current_tab())`。宽度 961 时 CDP 可能回报 `innerWidth=962`，只要 `scrollWidth === clientWidth` 即可。
+- **纯 CSS `<style scoped>`（无 `lang="scss"`）里嵌套 `:deep()` 编译成 `.parent [data-v] .child`，命中不了作为子组件根元素的 `el-button`**。症状：底部条按钮 `flex` 仍是 `0 1 auto`、卡片操作间距多出 EP 默认 12px `margin-left`。修法：把 `:deep()` 规则移到嵌套之外（`.mobile-save-bar :deep(.el-button) {}` 编译为 `.mobile-save-bar[data-v] .el-button`）；或该文件用 SCSS。改完用 `grep` 构建产物确认选择器形态。
+- 编辑器 `loadOptions()` 用 `Promise.all`，任一接口错名（历史 bug：`blogApi.themes` 不存在，正确是 `adminThemes()`）会让系列/标签/自定义主题**全部为空**且只留一条 console.error。移动端验收先装 `console.error`/`unhandledrejection` 监听再 reload，确认无 `[blog-editor] load options failed`；公开文章页的 `blogApi.themes()` 走公开接口 `GET /api/blog/themes`（已补）。
+- body 滚动锁用独立 `bodyLocked` 标记，不要用 `if (!isMobile.value) return` 守卫关闭分支：390 开着抽屉切回 961 时 `isMobile` 先变 false，守卫会漏掉解锁，桌面 body 永久 `overflow:hidden`。验收固定加一步「390 开抽屉 → 961 → `body.style.overflow` 为空」。
+- 后台所有 `el-dialog` 固定宽度都改 `width="min(Npx, 92vw)"`（本轮统一 22 处）。主题编辑类弹窗（900px）光改外壳不够：窄屏还要 `.dialog-body{min-width:0}` + `.dialog-body > *{min-width:0}`（否则 `1fr` 轨道的 min-content 把 359px 弹窗撑到 426px）+ 预览区 `overflow-x:auto`、`.el-dialog__body` padding 收 12px。
+- 系列下拉 `v-model` 为 0 且 options 为空时，EP 会直接显示原文「0」；显式加 `<el-option label="不归属系列" :value="0" />`，保证空列表下文案正确。
+- 复验顺序：`pnpm build` → 浏览器 reload（先注入 console 监听）→ 量按钮 `flex`/`margin-left`、body 滚动锁、`.el-main.scrollWidth` → 截图入库 `admin-mobile-fix-*.png`。
 
 ## 后台列表状态列模式（以知识库汇入为例）
 

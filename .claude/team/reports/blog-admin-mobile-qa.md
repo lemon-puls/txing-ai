@@ -144,3 +144,19 @@
 - 编辑器验收先排除 `blogApi.themes is not a function` 这条遗留 error，并检查系列/标签/自定义主题是否为空。
 - 共享 Chrome 中其他标签页会重写 `blog_autosave:*`；清理时先关闭残留编辑器标签页再删 key。
 - CDP 961 宽度可能读成 962，以 `matchMedia` + 侧栏 DOM 存在性判定边界。
+
+## QA 后修复与复验（2026-11-07，commit `a82591f`）
+
+QA 报告的 D1–D3 已全部修复并由 director 在浏览器复验；结论更新为 **PASS**。
+
+| 缺陷 | 修复 | 复验 |
+| --- | --- | --- |
+| D1（P1，遗留）`blogApi.themes is not a function`，loadOptions 整体 reject，系列/标签/自定义主题全空 | `api/blog.js` 补公开 `themes()`（`GET /api/blog/themes`，`Detail.vue` 使用）；`BlogEditor.vue` 改用 `adminThemes()` | 编辑器重载后 `console.error`/`error`/`unhandledrejection` 监听均为 0；三个接口均 `code=0`；标签正常显示；截图 `admin-mobile-fix-editor-bottom-390.png` |
+| D2（P2）底部保存条按钮未撑满 | `:deep()` 移出嵌套，编译为 `.mobile-save-bar[data-v] .el-button` | 390 下两按钮各 178px（`flex: 1 1 0%`，`margin-left: 0`），条宽 390；截图同上 |
+| D3（P2）卡片操作按钮间距 20px | 同上，`.post-card-actions :deep(.el-button) { margin-left: 0 }` | 390 下三个按钮 `margin-left` 均 0，`gap: 8px`；截图 `admin-mobile-fix-blog-cards-390.png` |
+| 附带：系列为空时下拉显示「0」 | 显式补 `<el-option label="不归属系列" :value="0" />` | 编辑器系列下拉显示「不归属系列」 |
+| 附带：固定像素宽弹窗在 390 溢出 | 后台 22 处 `el-dialog` 宽统一 `min(Npx, 92vw)`；`BlogThemes` 弹窗窄屏 `min-width:0` + 预览横滚 + body padding 12px | 新建自定义主题弹窗 359px（92vw），body `scrollWidth=322=clientWidth`，页面 390/390；截图 `admin-mobile-fix-theme-dialog-390.png` |
+
+D4（知识库 Tab 可发现性）按 spec 保留横向滚动，不修；后续如做 Tab 图标化再评估。
+
+复验后 `pnpm build` 通过（35.92s，仅既有 chunk 体积警告）。
