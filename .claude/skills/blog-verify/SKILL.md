@@ -74,3 +74,17 @@ cd static/frontend && pnpm build
 - 阅读设置类「默认态逐像素」验收：直接断言 `.article-main` 的 `style` 属性为 null/空 + computed 值等于基线，比跨版本截图 diff 更硬；「标准」档显式选择写 key `{fs:'md',lh:'normal'}` 属正常语义（仅 change 路径落盘）。
 - DB 授权主题（`blog_themes.css` 经 `<style>@scope` 注入）可能用绝对 px 钉死 p/h1/h2（jj-channing-cyan 实证 p=14px、h1=30px/width:max-content）：字号档对这类文章正文段落无效属数据问题非功能 bug；同时 `width:max-content` 会在窄屏裁切长标题——QA 遇到 `.blog-article` 内部 scrollWidth>0 先查主题数据再定性。
 - 造多图文章测灯箱：给临时文章写 `![alt](/qa-img-N.png)`（Vite public）+ 一张 `[![alt](图)](链接)` 测 a>img 豁免（测试监听器里 preventDefault 防真实跳转）；a>img 豁免断言「灯箱未开」而非「链接未点」。
+
+## 暗色变量回归 QA（2026-11-08 实战补充）
+
+- 提交前后 A/B（不 checkout、不改业务代码）：在 DevTools 样式表里找 `ownerNode.textContent.trim().startsWith('html.dark')` 的 `<style>`，`sheet.disabled=true/false` 切换官方 `element-plus/theme-chalk/dark/css-vars.css`，逐元素比较 `color/background/border`。判定「回退」= 禁用前（旧态）对比度≥3 而启用后（新态）<3；「改善」反之。亮色下做同一操作应 **0 元素变化**（证明官方变量仅 `html.dark` 生效）。
+- 暗色变量基线（theme.js 内联优先）：`--el-bg-color #141414`、`--el-bg-color-page #0a0a0a`、`--el-text-color-primary #ffffff`、`--el-text-color-regular #e5eaf3`、`--el-border-color-light #363637`、`--el-fill-color-light #262727`；官方兜底：`--el-bg-color-overlay #1d1e1f`、`--el-border-color-lighter #363637`、`--el-mask-color #000c`。亮色对应 overlay `#fff`、border-lighter `#ebeef5`、mask `#ffffffe6`。
+- 弹层断言配方（computed background）：`.el-select__popper` 暗 `rgb(29,30,31)` / 亮 `#fff`；`.el-select-dropdown` 暗 `#141414`（dark.scss 覆盖）；`.el-popover` 暗 `#141414`、文字 `#e5eaf3`；`.el-dialog` / `.el-message-box` / `.el-drawer` 暗 `#141414`；`.el-message` 暗按类型 `rgb(41,34,24)`（warning）等。注意 EP 弹层有 enter/leave 过渡，`getBoundingClientRect().height` 在读瞬间可能为 0——等 0.8–1.2s 再断言。
+- 表格 hover 权重坑：`styles/dark.scss` 的 `:root.dark .el-table .el-table__cell { background-color: var(--el-bg-color) }` 权重 0,4,0，压过 EP `.el-table__body tr:hover>td.el-table__cell`（0,3,1）。判定 hover 不能只看 `:hover`：要同时读 `tr.classList.contains('hover-row')` 与 `td` computed bg；暗色下若仍为 `#141414` 而 `--el-table-row-hover-bg-color=#262727`，即属权重冲突。
+- theme.js primary-light-N 坑：`stores/theme.js` 对 `--el-color-primary-light-1..9` 始终 `mix(primary,'#ffffff',weight)`，亮暗都一样；官方 dark css-vars 的深色 light-N 被内联覆盖。后果：`.el-button--primary.is-plain`（“添加映射规则/已编译/导出 md”）与 `el-tag--primary`（“Markdown”）在暗色下仍是 `#ecf5ff` 亮底 + `#e5eaf3` 浅字（对比≈1.1，操作不可见）。检查时单独点名 `is-plain` 按钮与 primary tag。
+- 掘金主题不感知暗色：文章 `theme_key=jj-*` 的 CSS 经 `[data-theme="jj-..."]` 注入（见 `views/blog/Detail.vue` / `utils/blogThemes.js`），`jj-channing-cyan` 正文 `#2b2b2b` 落在 `#141414`。QA 遇到暗色正文低对比先看 `article theme_key` 与 `data-theme`，属主题数据/适配问题，不要误判为本轮 EP 变量回退。
+- bytemd 暗色残留：`node_modules/bytemd/dist/index.css` 的 `.bytemd-split .bytemd-preview { border-left: 1px solid #e1e4e8 }` 在暗色下是近白亮线；CodeMirror 语法色也是浅色主题。两者都不受 EP 变量影响。
+- 后台控制台 scoped 硬编码：`views/admin/dashboard/index.vue` 的 `#52514e` / `#1f1f1f` 与分段选择器 `#f2f3f5/#fff`（L646-664）无 `.dark` 分支；暗色下标题/统计标签不可读、胶囊发亮。跨页面暗色抽检务必包含 `/admin`。
+- 隐藏标签页会冻结 transition：先 `activate_tab(current_tab())`；症状是 tag 停在 `el-zoom-in-center-enter-from`、popper 高度 0、hover 过渡缺失。程序化 hover 用 `Input.dispatchMouseEvent(type='mouseMoved')`，并用 `document.querySelectorAll(':hover')` 验证链路。
+- 管理员登录态铸造：`runtime/config.yaml` `jwt_secret` + HS256，claims `{userId, role:1, iss:'txing-ai', exp}`；前端需同时写 localStorage `token`、`refreshToken`、`user-store`（pinia persist `paths:['token','refreshToken','userInfo']`）。
+- 证据命名：`evidence/darkqa-<page>-<light|dark>.png`，弹层再带类型（`-select/-popover/-dialog/-messagebox/-drawer/-toast`），报告中给出 computed 值与 A/B 计数。
