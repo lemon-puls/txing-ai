@@ -98,6 +98,23 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 一级撤销的有效期用 `setTimeout` + CM change 监听双保险；全部拒绝不留撤销入口（原文已恢复），只有“至少接受过一处”才显示。
 - diff 红绿底色用 `color-mix(in srgb, var(--el-color-danger) 14%, transparent)` / success 16%；暗色在非 scoped 样式里 `html.dark .blog-rewrite-old { ... 22% }`。接受/拒绝按钮固定色用 `#15803d` / `#dc2626`（白字对比度 ≥4.5:1），不要再用 `#16a34a`/`#ef4444`。
 
+## 编辑器 AI 改写 · 词级 diff（行分组 + 行内词元）
+
+- 行级 LCS/hunk/接受拒绝模型**不要动**。词级只是给同一 hunk 的连续 del/add 区块补内联 marker：`oldBlock = combined.slice(delOps[0].start, lastDel.end)`，`newBlock` 同理；先校验 del/add 各自连续（`prev.end + 1 === next.start`），不连续就放弃内联，避免截到别的行。
+- 分词用模块级单例 `new Intl.Segmenter('zh', { granularity: 'word' })`，每个 `segment` 原样成 token；保险起见 `tokens.join('') === text`，不等或浏览器不支持时 `Array.from(text)` 码点兜底。纯空白 token 参与 diff 对齐但不出高亮；mixed 段（如 `" 词"`）用首尾 `\s` 裁剪，只标词元。
+- 只用 `diffArrays(oldTokens, newTokens, { maxEditLength: 4000 })`；返回 `undefined` 视为病态输入，静默退化行级。不要用 `diffWords`：change 对象重建两侧文本不保证等长，marker 偏移会漂移。
+- 退化预算（命中任一即保持行级）：`oldBlock.length + newBlock.length > 4000`；`common / Math.max(oldLen,newLen) < 0.2`；hunk 的所有 del 行都在 fenced code block 内。fence 判定：选区起点行之前的文档状态为初值，再沿 `orig.split('\n')` 逐行推进；起点本身在 fence 内时按“无法判定”放行（无害）。围栏行本身算代码。
+- 内联 marker 必须单独存 `hunk.inlineMarkers`，在 `applyHunkResolution` / `finishPending` / 卸载统一 `clear()`；只清 `.blog-rewrite-old/new` 会留下孤儿 span。
+- hover 选择器要同时匹配 `.blog-rewrite-old, .blog-rewrite-new, .blog-rewrite-old-inline, .blog-rewrite-new-inline`；CM5 对重叠 marker 的 span 嵌套顺序不保证，`hunkContainsPos` 也要把 inline marker 纳入。
+- 视觉两级：行底 10%/12%（暗色 16%/18%），内联 28%/30%（暗色 34%/36%）；old 用 `line-through`、new 用 `underline`（`text-decoration-color` 55%），不单靠颜色。
+- 审阅隐藏预览：bytemd **没有** `mode="editor"`；任何非 `split`/`auto` 的 mode 都会进入 tab 模式（编辑区单栏、左工具栏消失、预览容器 `display:none`）。用 `:mode="editorMode"`，进入改写时存 `.bytemd` 是否含 `bytemd-split`，置为 `'editor'`，收尾还原。
+- `.bytemd-preview` 容器始终在 DOM（只是 display:none），判断“是否真的在预览 tab”要看 `getComputedStyle(preview).display !== 'none'`，然后点第一个 `.bytemd-toolbar-tab` 切回“写”。审阅期间再用 CSS 隐藏 `.bytemd-toolbar-tab` 与 `.bytemd-preview` 兜底。
+- 恢复分栏别立即切：bytemd 预览有 300ms debounce，立刻切回会闪一下旧的**合并文本**（两版正文）。延迟 ~400ms（等 debounce 落定）再切回 `split`；延迟回调里若 `pendingRewrite` 已重新建立则放弃，避免覆盖新一轮单栏布局。卸载时清 timer。
+- 切 mode 会改变宽度：`nextTick` + 双 `requestAnimationFrame` 后 `CodeMirror.refresh()`，再 `setActiveHunk(current, { scroll:true })` 重定位当前块与小窗；否则几何仍是旧的。
+- 自测 harness：mock 后端放在 Vite 代理目标端口（如 8098），`VITE_PROXY_TARGET` 指过去；页面里用 `document.querySelector('.CodeMirror').CodeMirror.setValue/setSelection` 造数据、点工具栏 `textContent.trim()==='AI'`、填 `.el-dialog textarea`（原生 setter + `input` 事件）、点「生成改写」。断言 `.blog-rewrite-old-inline/new-inline` 的 `textContent`、`.bytemd-preview` 的 computed display、`split` class、状态条计数。性能用 `MutationObserver` 等 `.ai-rewrite-bar` 出现并算 `performance.now()` 差值。
+- **测试 harness 坑**：pending 未收尾时不要 `cm.setValue()` 替换正文（绕过宿主的 `rejectPendingRewrite()`），旧 hunk 的偏移会作用到新文本上，产生错乱文档；每次造数据前先点「拒绝全部」。真实宿主替换正文/保存前也必须先自动拒绝（`BlogEditor` 已如此）。
+- 暗色/亮色验证：给 `html` 加 `dark` class 即可让 `html.dark .blog-rewrite-*-inline` 的百分比规则命中；内联 span 的计算样式应分别看到 alpha 0.28/0.30（亮）与 0.34/0.36（暗）。
+
 ## 自测（浏览器链路）
 
 - WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。

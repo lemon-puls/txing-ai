@@ -1,6 +1,8 @@
 # Spec：编辑器 AI 改写 · 词级 diff
 
-> 状态：`review`（待老板确认决策 1–3）
+> 状态：`done`（QA PASS，2026-11-07；报告 `.claude/team/reports/blog-ai-word-diff-qa.md`）
+>
+> 实现备注：bytemd 1.22 无 `mode="editor"`，实装为“任意非 split/auto 模式进入单栏并隐藏其 tab”；恢复前等待 400ms 以避开预览 debounce。
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`；QA：`blog-qa-verifier`
 > 日期：2026-11-07
@@ -190,7 +192,9 @@
 
 ---
 
-## 5. 关键决策（待老板确认，3 条）
+## 5. 关键决策（已确认，3 条）
+
+> 2026-11-07 老板确认：D1 `Intl.Segmenter` 词元（缺失时字符级兜底）；D2 审阅期间隐藏预览、收尾恢复；D3 新增 `diff@^8.0.4`，只 import `diffArrays`。
 
 ### D1 分词粒度：`Intl.Segmenter` 词元（推荐）vs 字符级
 

@@ -60,7 +60,7 @@
             <el-button round size="small" :loading="aiLoading === 'titles'" @click="generateTitles">生成标题</el-button>
             <el-button round size="small" @click="openDraft">从知识库生成初稿</el-button>
           </div>
-          <p class="hint">选中文本后点击工具栏「AI 改写」；生成后以行内对比呈现在正文里（红=被修改的原文行，绿=新增行）。用 <kbd>Alt</kbd>+<kbd>Y</kbd> 接受、<kbd>Alt</kbd>+<kbd>N</kbd> 拒绝、<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 定位当前改动块；右下角状态条可逐处或全部处理，处理完 8 秒内可撤销本次改写。</p>
+          <p class="hint">选中文本后点击工具栏「AI 改写」；生成后以行内对比呈现在正文里（红=原文、绿=改写；深色词为实际改动）。用 <kbd>Alt</kbd>+<kbd>Y</kbd> 接受、<kbd>Alt</kbd>+<kbd>N</kbd> 拒绝、<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 定位当前改动块；右下角状态条可逐处或全部处理，处理完 8 秒内可撤销本次改写。</p>
         </el-card>
 
         <el-card shadow="never" class="side-card">

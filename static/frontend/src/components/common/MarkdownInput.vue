@@ -4,14 +4,19 @@
   <!-- teleport to body while fullscreen: el-drawer keeps a transform which hijacks the
        fixed-position containing block and throws the fullscreen layer off-viewport -->
   <Teleport to="body" :disabled="!fullscreen">
-    <div ref="rootRef" class="markdown-input" :class="{ 'is-fullscreen': fullscreen }" :style="{ '--mi-height': editorHeight }">
+    <div
+      ref="rootRef"
+      class="markdown-input"
+      :class="{ 'is-fullscreen': fullscreen, 'is-rewriting': rewritePending }"
+      :style="{ '--mi-height': editorHeight }"
+    >
       <Editor
         :value="modelValue"
         :plugins="plugins"
         :locale="zhLocale"
         :placeholder="placeholder"
         :upload-images="uploadImages"
-        mode="split"
+        :mode="editorMode"
         @change="(v) => emit('update:modelValue', v)"
       />
       <!-- AI 改写行内 diff 的全局操作条：固定在编辑器右下角，不会被裁剪；
@@ -35,7 +40,7 @@
           </span>
         </div>
         <div class="ai-rewrite-bar-hint">
-          <kbd>Alt</kbd>+<kbd>Y</kbd> 接受 · <kbd>Alt</kbd>+<kbd>N</kbd> 拒绝 · <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 定位 · 红=原文 绿=改写
+          <kbd>Alt</kbd>+<kbd>Y</kbd> 接受 · <kbd>Alt</kbd>+<kbd>N</kbd> 拒绝 · <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> 定位 · 红=原文 绿=改写 · 深色=改动词 · 预览已收起
         </div>
       </div>
       <!-- 一级撤销：至少接受过一处后保留 8 秒或到下一次手动编辑 -->
@@ -62,6 +67,7 @@
 // Markdown 编辑器（bytemd）：分屏实时预览 + 工具栏 + 内置全屏 + mermaid 实时图表
 // Markdown editor (bytemd): split-pane live preview + toolbar + built-in fullscreen + live mermaid
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { diffArrays } from 'diff'
 import { Editor } from '@bytemd/vue-next'
 import gfm from '@bytemd/plugin-gfm'
 import breaks from '@bytemd/plugin-breaks'
@@ -197,6 +203,16 @@ const undoVisible = ref(false)
 const undoSummary = ref(null)
 let undoState = null
 
+// 审阅期间强制单栏源码视图（隐藏预览、编辑区全宽），收尾恢复进入前的布局
+// during review force editor-only layout; restore the pre-review layout afterwards
+const editorMode = ref('split')
+// bytemd 预览有 300ms debounce；立即切回分栏会短暂渲染旧的合并文本。
+// 等预览值落定后再恢复分栏，避免“两版正文”闪一下。
+// bytemd debounces preview updates (~300ms); switching back to split immediately would
+// briefly render the stale combined text, so wait for the preview value to settle.
+const PREVIEW_SETTLE_MS = 400
+let restoreModeTimer = null
+
 const UNDO_TIMEOUT = 8000
 // 改写自身产生的编辑不使一级撤销失效
 // edits produced by the rewrite pipeline must not invalidate the one-step undo
@@ -236,6 +252,182 @@ function diffLines(a, b) {
   while (i < n) ops.push({ t: 'del', l: a[i++] })
   while (j < m) ops.push({ t: 'add', l: b[j++] })
   return ops
+}
+
+// ==================== 词级内联 diff（Intl.Segmenter 词元 + jsdiff diffArrays） ====================
+// Word-level inline diff for one hunk's contiguous old/new blocks. Anything beyond budget,
+// inside fenced code, or too dissimilar degrades to the existing line-level presentation.
+
+const INLINE_MAX_BLOCK = 4000
+const INLINE_MAX_EDIT = 4000
+const INLINE_MIN_COMMON_RATIO = 0.2
+
+// 模块级单例：Intl.Segmenter 构造有开销，且切分规则全局一致
+// module-level singleton: Segmenter construction is costly and must stay consistent
+let wordSegmenter = null
+try {
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    wordSegmenter = new Intl.Segmenter('zh', { granularity: 'word' })
+  }
+} catch {
+  wordSegmenter = null
+}
+
+// segment 原样成为 token，拼接必须严格等于原文；缺失时按 Unicode 码点兜底
+// every segment becomes a token verbatim; join must equal the source exactly.
+// fall back to Unicode code points when Intl.Segmenter is unavailable.
+function tokenizeInline(text) {
+  if (!text) return []
+  if (wordSegmenter) {
+    const tokens = []
+    let joined = ''
+    for (const part of wordSegmenter.segment(text)) {
+      tokens.push(part.segment)
+      joined += part.segment
+    }
+    if (joined === text) return tokens
+  }
+  return Array.from(text)
+}
+
+// fenced code block 扫描（``` / ~~~，最多 3 个前导空格）
+// fenced code block scanner (``` / ~~~, up to 3 leading spaces)
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/
+
+function fenceInfo(line) {
+  const m = FENCE_RE.exec(line)
+  return m ? { char: m[1][0], len: m[1].length, rest: m[2] } : null
+}
+
+function nextFenceState(state, line) {
+  const info = fenceInfo(line)
+  if (!state) return info ? { char: info.char, len: info.len } : null
+  // 闭合围栏：同字符、长度不少于开启围栏、其后只有空白
+  // closing fence: same char, at least as long, nothing but whitespace after it
+  if (info && info.char === state.char && info.len >= state.len && !info.rest.trim()) return null
+  return state
+}
+
+// 返回每一行是否属于 fenced code block（含围栏行本身）
+// per-line flags; fence lines themselves count as code
+function computeFenceLines(lines, initialState = null) {
+  let state = initialState
+  const flags = []
+  for (const line of lines) {
+    const info = fenceInfo(line)
+    if (state) {
+      flags.push(true)
+      if (info && info.char === state.char && info.len >= state.len && !info.rest.trim()) state = null
+    } else if (info) {
+      flags.push(true)
+      state = { char: info.char, len: info.len }
+    } else {
+      flags.push(false)
+    }
+  }
+  return flags
+}
+
+// 选区起点行之前的 fence 状态；非 null 表示起点已在代码块内（无法可靠判定）
+// fence state before the selection's first line; non-null means the selection starts
+// inside a fence, where fence detection for the selection is unreliable
+function fenceStateBeforeLine(lines, lineIndex) {
+  let state = null
+  for (let i = 0; i < lineIndex; i++) state = nextFenceState(state, lines[i])
+  return state
+}
+
+// change 段两端可能是空白：只高亮真正的词元部分
+// change segments may carry leading/trailing whitespace — highlight only the token part
+function trimWhitespaceRange(text) {
+  let start = 0
+  let end = text.length
+  while (start < end && /\s/.test(text[start])) start++
+  while (end > start && /\s/.test(text[end - 1])) end--
+  return start < end ? [start, end] : null
+}
+
+// 为单个 hunk 计算行内高亮区间（绝对偏移基于合并文本）。返回 null 表示退化行级。
+// compute inline ranges for one hunk (offsets relative to the combined text).
+// null means "keep line-level only".
+function computeInlineRanges(hunk, ctx) {
+  const delOps = hunk.ops.filter((op) => op.t === 'del')
+  const addOps = hunk.ops.filter((op) => op.t === 'add')
+  // 纯新增 / 纯删除 hunk 没有“改动词”
+  // pure add / pure delete hunks have no changed word
+  if (!delOps.length || !addOps.length) return null
+
+  // 只有连续区段才能安全截取（正常情况下同一 hunk 内 del/add 各自连续）
+  // only contiguous runs can be sliced safely; bail out otherwise
+  for (let i = 1; i < delOps.length; i++) {
+    if (delOps[i - 1].end + 1 !== delOps[i].start) return null
+  }
+  for (let i = 1; i < addOps.length; i++) {
+    if (addOps[i - 1].end + 1 !== addOps[i].start) return null
+  }
+
+  const oldStart = delOps[0].start
+  const oldEnd = delOps[delOps.length - 1].end
+  const newStart = addOps[0].start
+  const newEnd = addOps[addOps.length - 1].end
+  const oldBlock = ctx.combined.slice(oldStart, oldEnd)
+  const newBlock = ctx.combined.slice(newStart, newEnd)
+  if (!oldBlock || !newBlock) return null
+
+  // 预算：两侧合计超过 4000 code unit 直接走行级
+  // budget: combined blocks over 4000 UTF-16 code units fall back to line-level
+  if (oldBlock.length + newBlock.length > INLINE_MAX_BLOCK) return null
+
+  // 代码块内只做行级；选区起点已在 fence 内时按“无法判定”放行
+  // fenced code is line-level only; if the selection starts inside a fence, allow inline
+  if (!ctx.startInsideFence && ctx.origFenceLines) {
+    const delLines = delOps.map((op) => op.origLine)
+    const allKnown = delLines.length === delOps.length && delLines.every((n) => typeof n === 'number')
+    if (allKnown && delLines.every((n) => ctx.origFenceLines[n])) return null
+  }
+
+  const oldTokens = tokenizeInline(oldBlock)
+  const newTokens = tokenizeInline(newBlock)
+  if (!oldTokens.length || !newTokens.length) return null
+
+  let changes
+  try {
+    // 病态输入返回 undefined；绝不能让它打断整次改写
+    // pathological inputs return undefined — never let that break the rewrite flow
+    changes = diffArrays(oldTokens, newTokens, { maxEditLength: INLINE_MAX_EDIT })
+  } catch {
+    return null
+  }
+  if (!changes) return null
+
+  // 两侧公共字符占比过低（几乎重写）时，内联高亮只会更吵
+  // if the two sides share too few characters the inline pass is just noise
+  let common = 0
+  for (const change of changes) {
+    if (!change.added && !change.removed) common += change.value.join('').length
+  }
+  if (common / Math.max(oldBlock.length, newBlock.length) < INLINE_MIN_COMMON_RATIO) return null
+
+  const ranges = { old: [], new: [] }
+  let oldCursor = 0
+  let newCursor = 0
+  for (const change of changes) {
+    const text = change.value.join('')
+    if (change.added) {
+      const range = trimWhitespaceRange(text)
+      if (range) ranges.new.push({ from: newStart + newCursor + range[0], to: newStart + newCursor + range[1] })
+      newCursor += text.length
+    } else if (change.removed) {
+      const range = trimWhitespaceRange(text)
+      if (range) ranges.old.push({ from: oldStart + oldCursor + range[0], to: oldStart + oldCursor + range[1] })
+      oldCursor += text.length
+    } else {
+      oldCursor += text.length
+      newCursor += text.length
+    }
+  }
+  if (!ranges.old.length && !ranges.new.length) return null
+  return ranges
 }
 
 function hideHunkPopup() {
@@ -305,13 +497,24 @@ function hunkDisplayRange(hunk) {
 function hunkContainsPos(hunk, pos) {
   const p = pendingRewrite
   if (!p) return false
-  for (const m of [...hunk.oldMarkers, ...hunk.newMarkers]) {
+  for (const m of [...hunk.oldMarkers, ...hunk.newMarkers, ...hunk.inlineMarkers]) {
     let r = null
     try { r = m.find() } catch { r = null }
     if (r && posCmp(pos, r.from) >= 0 && posCmp(pos, r.to) <= 0) return true
   }
   const range = hunkDisplayRange(hunk)
   return !!range && posCmp(pos, range.from) >= 0 && posCmp(pos, range.to) <= 0
+}
+
+// 行级 + 词级标记一起清掉（CodeMirror 的 markText 返回不同 span，不能只清一层）
+// clear line-level and word-level markers together
+function clearHunkMarkers(hunk) {
+  for (const m of [...hunk.oldMarkers, ...hunk.newMarkers, ...hunk.inlineMarkers]) {
+    try { m.clear() } catch {}
+  }
+  hunk.oldMarkers = []
+  hunk.newMarkers = []
+  hunk.inlineMarkers = []
 }
 
 // 悬浮小窗定位到 hunk 末端右侧
@@ -368,7 +571,37 @@ function setActiveHunk(hunk, { scroll = true } = {}) {
   }
 }
 
-// 上一处 / 下一处：端点不环绕
+// 切 mode 会改变编辑区宽度：必须等布局落定（nextTick + 双 rAF）后 refresh，
+// 否则 CodeMirror 仍用旧几何，当前块定位与滚动都会偏。
+// switching mode changes the pane width; refresh after layout settles (nextTick + 2 rAF),
+// otherwise CodeMirror keeps stale geometry and the active-hunk scroll lands wrong.
+function forceWriteTabIfPreview() {
+  const root = rootRef.value?.querySelector('.bytemd')
+  if (!root || root.classList.contains('bytemd-split')) return
+  // 非分栏模式仍可能停留在“预览” tab：编辑区会是 display:none，必须先切回“写”。
+  // 注意 bytemd 的 .bytemd-preview 容器始终在 DOM 里，要靠 display 判断是否真的在预览。
+  // tab mode may still be on the preview tab, which hides the editor entirely.
+  // The .bytemd-preview container always exists; its computed display tells the truth.
+  const preview = root.querySelector('.bytemd-preview')
+  if (!preview || getComputedStyle(preview).display === 'none') return
+  root.querySelector('.bytemd-toolbar-tab')?.click()
+}
+
+function scheduleEditorRefresh(afterRefresh) {
+  nextTick(() => {
+    forceWriteTabIfPreview()
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const cm = rootRef.value?.querySelector('.CodeMirror')?.CodeMirror
+        if (!cm) return
+        cm.refresh()
+        afterRefresh?.(cm)
+      })
+    })
+  })
+}
+
+// 上一个 / 下一个：端点不环绕
 // previous / next hunk; no wrap-around at either end
 function moveActive(delta) {
   const p = pendingRewrite
@@ -397,11 +630,7 @@ function applyHunkResolution(hunk, accept) {
   if (!p || !hunk || hunk.status !== 'pending') return false
 
   clearActiveLineClasses(p)
-  for (const m of [...hunk.oldMarkers, ...hunk.newMarkers]) {
-    try { m.clear() } catch {}
-  }
-  hunk.oldMarkers = []
-  hunk.newMarkers = []
+  clearHunkMarkers(hunk)
 
   const kept = hunk.ops.filter((op) => op.t === (accept ? 'add' : 'del'))
   const target = kept.map((op) => op.l).join('\n')
@@ -559,12 +788,32 @@ function finishPending() {
   try { p.editor.off('scroll', hideHunkPopup) } catch {}
   try { p.editor.getWrapperElement().removeEventListener('mouseover', p.onMouseOver) } catch {}
   try { p.popup.remove() } catch {}
-  for (const h of p.hunks) {
-    for (const m of [...h.oldMarkers, ...h.newMarkers]) {
-      try { m.clear() } catch {}
-    }
-    h.oldMarkers = []
-    h.newMarkers = []
+  for (const h of p.hunks) clearHunkMarkers(h)
+
+  // 收尾恢复进入审阅前的布局（split / 单栏），随后重新测量编辑区
+  // restore the pre-review layout, then re-measure after the mode switch
+  const restoreMode = p.previousMode === 'split' ? 'split' : 'editor'
+  const restoreLayout = () => {
+    editorMode.value = restoreMode
+    // 布局恢复后刷新几何，并把视口带回处理后的正文
+    // after the layout restore, refresh geometry and bring the resolved text back into view
+    scheduleEditorRefresh((cm) => {
+      try {
+        const sel = cm.listSelections?.()[0]
+        if (sel) cm.scrollIntoView(sel, 40)
+      } catch {}
+    })
+  }
+  clearTimeout(restoreModeTimer)
+  if (restoreMode === 'split') {
+    restoreModeTimer = setTimeout(() => {
+      // 等待期间又进入了新的审阅 → 不要覆盖新的单栏布局
+      // a new review started while waiting — do not override its editor-only layout
+      if (pendingRewrite) return
+      restoreLayout()
+    }, PREVIEW_SETTLE_MS)
+  } else {
+    restoreLayout()
   }
 
   const startPos = p.startBookmark?.find() || null
@@ -617,13 +866,38 @@ function showInlineDiff(ctx, nextText) {
   }
 
   const opsResult = diffLines(orig.split('\n'), nextStr.split('\n'))
+  // 给每个 del 行标注它在 orig.split('\n') 中的行号，供 fenced code 判定使用
+  // tag each del op with its line index in orig, used by the fence scan
+  let origLine = 0
+  let nextLine = 0
+  const annotate = (entry) => {
+    if (entry.t === 'del') entry.origLine = origLine++
+    else if (entry.t === 'add') entry.nextLine = nextLine++
+    else {
+      entry.origLine = origLine++
+      entry.nextLine = nextLine++
+    }
+    return entry
+  }
   const entries = opsResult
-    ? opsResult.map((op) => ({ t: op.t, l: op.l }))
+    ? opsResult.map((op) => annotate({ t: op.t, l: op.l }))
     : [
         // 超长文本回退：整块红 + 整块绿（仍按整段替换，结果精确）
-        { t: 'del', l: orig },
-        { t: 'add', l: nextStr }
+        { t: 'del', l: orig, origLine: 0 },
+        { t: 'add', l: nextStr, nextLine: 0 }
       ]
+
+  // 审阅期间隐藏预览：记录进入前布局，切到单栏源码（收尾恢复）
+  // hide the preview during review: remember the pre-review layout, switch to editor-only
+  const bytemdEl = rootRef.value?.querySelector('.bytemd') || null
+  const previousMode = bytemdEl?.classList.contains('bytemd-split') ? 'split' : 'editor'
+
+  // 在覆盖原文之前读取文档，判定选区起点是否已在 fenced code block 内
+  // read the document before replacing it to know whether the selection starts inside a fence
+  const origLines = orig.split('\n')
+  const selectionStartLine = from.line
+  const startInsideFence = !!fenceStateBeforeLine(editor.getValue().split('\n'), selectionStartLine)
+  const origFenceLines = startInsideFence ? null : computeFenceLines(origLines)
 
   // 计算每个 diff 行在合并文本中的偏移；行间用单个换行连接，末行不额外补换行
   // offsets in the combined text: lines joined by a single newline, no trailing newline
@@ -656,6 +930,7 @@ function showInlineDiff(ctx, nextText) {
     return Promise.resolve({ mode: 'rejected', accepted: 0, rejected: 0, noop: true })
   }
 
+  editorMode.value = 'editor'
   editor.replaceRange(combined, from, to, '+aiRewrite')
   const baseIndex = editor.indexFromPos(from)
   const toPos = (offset) => editor.posFromIndex(baseIndex + offset)
@@ -670,8 +945,13 @@ function showInlineDiff(ctx, nextText) {
     hasPreceding: h.hasPreceding,
     hasFollowing: h.hasFollowing,
     oldMarkers: [],
-    newMarkers: []
+    newMarkers: [],
+    inlineMarkers: []
   }))
+
+  // 词级高亮的上下文：合并文本 + fenced 状态；同一批修改只计算一次
+  // word-level context: combined text + fence state, computed once per rewrite
+  const inlineCtx = { combined, origFenceLines, startInsideFence }
 
   // 只给非空行建标记（空行没有可染色文本，但仍参与 hunk）
   // only mark non-empty line runs; empty lines still belong to the hunk
@@ -700,6 +980,21 @@ function showInlineDiff(ctx, nextText) {
       runEnd = op.end
     }
     flush()
+
+    // 行内词级高亮：只覆盖实际改动的词元；预算/代码块/病态输入命中时保持行级
+    // word-level highlights over the actually changed tokens; otherwise stay line-level
+    const ranges = computeInlineRanges(hunk, inlineCtx)
+    if (!ranges) continue
+    const addInlineMarkers = (list, className) => {
+      for (const range of list) {
+        try {
+          const marker = editor.markText(toPos(range.from), toPos(range.to), { className })
+          hunk.inlineMarkers.push(marker)
+        } catch {}
+      }
+    }
+    addInlineMarkers(ranges.old, 'blog-rewrite-old-inline')
+    addInlineMarkers(ranges.new, 'blog-rewrite-new-inline')
   }
 
   // 悬浮小窗（单例，hover / 当前块变化时复用）
@@ -717,7 +1012,13 @@ function showInlineDiff(ctx, nextText) {
   const onMouseOver = (e) => {
     const target = e.target
     if (!(target instanceof Element)) return
-    if (!target.closest('.blog-rewrite-new, .blog-rewrite-old')) {
+    // 内联 span 可能与行级 span 嵌套顺序不确定，选择器直接覆盖两层类名
+    // inline spans may nest unpredictably inside line spans — match both levels directly
+    if (
+      !target.closest(
+        '.blog-rewrite-new, .blog-rewrite-old, .blog-rewrite-new-inline, .blog-rewrite-old-inline'
+      )
+    ) {
       hideHunkPopup()
       return
     }
@@ -749,6 +1050,7 @@ function showInlineDiff(ctx, nextText) {
     startBookmark,
     popupTimer: null,
     orig,
+    previousMode,
     resolve: null
   }
 
@@ -758,6 +1060,12 @@ function showInlineDiff(ctx, nextText) {
 
   syncRewriteUi()
   setActiveHunk(hunks[0], { scroll: true })
+  // 单栏布局落定后重新测量，并把当前块重新定位到正确位置
+  // after the editor-only layout settles, re-measure and re-anchor the active hunk
+  scheduleEditorRefresh(() => {
+    if (pendingRewrite !== state) return
+    setActiveHunk(state.activeHunk || hunks[0], { scroll: true })
+  })
 
   return new Promise((resolve) => {
     state.resolve = resolve
@@ -777,6 +1085,7 @@ function rejectPendingRewrite() {
 defineExpose({ rejectPendingRewrite })
 
 onBeforeUnmount(() => {
+  clearTimeout(restoreModeTimer)
   if (pendingRewrite) rejectPendingRewrite()
   clearUndoState()
 })
@@ -1163,6 +1472,19 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
   position: relative;
   width: 100%;
 
+  // 审阅期间强制单栏源码视图：隐藏写/预览切换与预览面板，避免把合并文本渲染成两版正文
+  // during review force editor-only: hide the write/preview tabs and the preview pane,
+  // which would otherwise render both versions of the combined text
+  &.is-rewriting {
+    :deep(.bytemd-toolbar-tab) {
+      display: none;
+    }
+
+    :deep(.bytemd-preview) {
+      display: none !important;
+    }
+  }
+
   :deep(.bytemd) {
     height: var(--mi-height);
     border-radius: 8px;
@@ -1501,14 +1823,32 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
   position: relative;
 }
 
-/* diff 底色由 EP 语义变量派生，亮/暗自动适配；禁止用坏值 --el-color-primary-rgb */
-/* diff tints derive from Element Plus semantic vars and follow light/dark themes */
+/* 两级视觉层级：整行浅底表示“这一行属于改动”，行内深色词元表示“具体改了什么”。
+   行背景刻意调浅，给内联 span 让出对比空间；删除线/下划线保证不单靠颜色表达。
+   two levels: a light line tint means "this line changed", a deeper inline tint marks the
+   exact tokens. The line tint is intentionally lighter so inline spans can stand out;
+   strike-through / underline keep the meaning readable without relying on color. */
 .blog-rewrite-old {
-  background: color-mix(in srgb, var(--el-color-danger) 14%, transparent);
+  background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
 }
 
 .blog-rewrite-new {
-  background: color-mix(in srgb, var(--el-color-success) 16%, transparent);
+  background: color-mix(in srgb, var(--el-color-success) 12%, transparent);
+}
+
+.blog-rewrite-old-inline {
+  background: color-mix(in srgb, var(--el-color-danger) 28%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--el-color-danger) 55%, transparent);
+  text-decoration-thickness: 1px;
+}
+
+.blog-rewrite-new-inline {
+  background: color-mix(in srgb, var(--el-color-success) 30%, transparent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--el-color-success) 55%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
 /* 当前改动块：行背景 + 左侧 3px 主色竖线（与红绿语义区分，不单靠颜色表达） */
@@ -1519,11 +1859,19 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
 }
 
 html.dark .blog-rewrite-old {
-  background: color-mix(in srgb, var(--el-color-danger) 22%, transparent);
+  background: color-mix(in srgb, var(--el-color-danger) 16%, transparent);
 }
 
 html.dark .blog-rewrite-new {
-  background: color-mix(in srgb, var(--el-color-success) 22%, transparent);
+  background: color-mix(in srgb, var(--el-color-success) 18%, transparent);
+}
+
+html.dark .blog-rewrite-old-inline {
+  background: color-mix(in srgb, var(--el-color-danger) 34%, transparent);
+}
+
+html.dark .blog-rewrite-new-inline {
+  background: color-mix(in srgb, var(--el-color-success) 36%, transparent);
 }
 
 html.dark .CodeMirror-linebackground.blog-rewrite-active-line {

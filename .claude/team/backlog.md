@@ -5,7 +5,7 @@
 
 ## 进行中
 
-### P1 — 编辑器 AI 改写 · 词级 diff · `review`（待老板确认 D1–D3）
+### P1 — 编辑器 AI 改写 · 词级 diff · `done`（QA PASS，2026-11-07）
 - spec：`.claude/team/specs/blog-ai-word-diff.md`
 - 用户问题：中文正文常“一段一行”，行级 diff 改一个词就把整段红绿复制；右侧预览按合并文本渲染，同一段出现两次，作者必须逐字比对才能判断改得对不对，审阅形同虚设。
 - 方向：保留行级 hunk 与接受/拒绝/撤销语义，只把行内高亮细化到词元（`Intl.Segmenter` 分词 + jsdiff `diffArrays`，每 hunk 限额、超限自动退化为行级）；新增行内深色 span（删除线/下划线，不单靠颜色）；审阅期间隐藏预览（`mode="editor"` 全宽，收尾恢复），避免预览出现两版；fenced code block 内只做行级。

@@ -22,6 +22,7 @@
     "@vue-flow/node-resizer": "^1.5.1",
     "bytemd": "^1.22.0",
     "color2k": "^2.0.3",
+    "diff": "^8.0.4",
     "dompurify": "^3.4.16",
     "echarts": "^5.6.0",
     "element-plus": "^2.9.3",

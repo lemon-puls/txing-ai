@@ -38,6 +38,9 @@ importers:
       color2k:
         specifier: ^2.0.3
         version: 2.0.3
+      diff:
+        specifier: ^8.0.4
+        version: 8.0.4
       dompurify:
         specifier: ^3.4.16
         version: 3.4.16
@@ -1813,6 +1816,10 @@ packages:
 
   diff@5.2.2:
     resolution: {integrity: sha512-vtcDfH3TOjP8UekytvnHH1o1P4FcUdt4eQ1Y+Abap1tk/OB2MWQvcwS2ClCd1zuIhc3JKOx6p3kod8Vfys3E+A==}
+    engines: {node: '>=0.3.1'}
+
+  diff@8.0.4:
+    resolution: {integrity: sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==}
     engines: {node: '>=0.3.1'}
 
   dom-serializer@0.2.2:
@@ -5756,6 +5763,8 @@ snapshots:
       wrappy: 1.0.2
 
   diff@5.2.2: {}
+
+  diff@8.0.4: {}
 
   dom-serializer@0.2.2:
     dependencies:
