@@ -590,9 +590,12 @@ function onReaderThemeChange(value) {
 // 持久化只挂设置控件的 change / 恢复默认按钮，绝不挂 watch：
 // watch 会把默认值初始化写进偏好（默认值语义=不落盘，与 READER_THEME_KEY 同款）
 const READING_KEY = 'blog_reading'
+// 「标准」= 站点基线（themes.scss 的 --blog-font-size/--blog-line-height），
+// 选择标准时不注入任何覆盖变量 → 默认态与历史版本逐像素一致
+// "standard" = site baseline; choosing it binds NO override vars → pixel-identical default
 const READING_DEFAULT = { fs: 'md', lh: 'normal' }
-const READING_FS = { sm: 15, md: 16, lg: 17.5, xl: 19 }
-const READING_LH = { tight: 1.65, normal: 1.8, loose: 1.95 }
+const READING_FS = { sm: 15, md: null, lg: 18.5, xl: 20 }
+const READING_LH = { tight: 1.65, normal: null, loose: 2 }
 const readerFsOptions = [
   { label: '小', value: 'sm' },
   { label: '标准', value: 'md' },
@@ -622,15 +625,17 @@ function readReadingPrefs() {
 const readerPrefs = ref(readReadingPrefs())
 
 // 仅正文渲染容器（MarkdownViewer 根节点 .blog-article）消费，不碰摘要/评论区
-// --reader-code-scale：掘金主题把 pre>code 钉死在 12px（第三方主题样式），
-// 用相对基准（16px）的比例让代码块跟随读者字号，默认档比例恒为 1（视觉与基线一致）
+// 标准档（fs/lh 为 null）不绑定变量：字号行距回退 themes.scss 基线（桌面 17px/1.85、移动 16px/1.8），
+// 默认态与历史版本逐像素一致；掘金主题代码块 12px 同理用 var(--reader-code-scale, 1) 兜底
+// standard tier binds nothing: baseline from themes.scss applies untouched (no visual shift)
 const articleMainStyle = computed(() => {
-  const fs = READING_FS[readerPrefs.value.fs] ?? READING_FS.md
-  return {
-    '--reader-fs': `${fs}px`,
-    '--reader-lh': `${READING_LH[readerPrefs.value.lh] ?? READING_LH.normal}`,
-    '--reader-code-scale': `${Math.round((fs / READING_FS.md) * 10000) / 10000}`
-  }
+  const style = {}
+  const fs = READING_FS[readerPrefs.value.fs]
+  const lh = READING_LH[readerPrefs.value.lh]
+  if (fs != null) style['--reader-fs'] = `${fs}px`
+  if (lh != null) style['--reader-lh'] = `${lh}`
+  if (fs != null) style['--reader-code-scale'] = `${Math.round((fs / 16) * 10000) / 10000}`
+  return style
 })
 
 function persistReadingPrefs() {
@@ -760,15 +765,16 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: 760px;
   min-width: 0;
-  /* 读者字号/行距变量默认值（与阅读设置「标准」一致）；内联 style 会覆盖 */
-  --reader-fs: 16px;
-  --reader-lh: 1.8;
+  /* 读者覆盖变量由内联 style 注入；「标准」档不注入，这里不给兜底值，
+     让字号/行距回退 themes.scss 基线（17px/1.85），默认态与历史版本逐像素一致 */
+  /* reader override vars come from inline style only; the "standard" tier injects
+     nothing so font/line-height fall back to the themes.scss baseline untouched */
 }
 
 /* 读者偏好仅作用于正文渲染容器；主题内标题/代码块都是 em 相对值，随根字号自然缩放 */
 .article-main :deep(.blog-article) {
-  font-size: var(--reader-fs);
-  line-height: var(--reader-lh);
+  font-size: var(--reader-fs, var(--blog-font-size, 17px));
+  line-height: var(--reader-lh, var(--blog-line-height, 1.85));
 }
 
 /* 掘金主题第三方样式把代码字号钉在 12px：乘以读者字号相对基准的比例跟随缩放（默认档=12px 不变） */
