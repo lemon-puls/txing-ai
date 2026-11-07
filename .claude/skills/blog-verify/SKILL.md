@@ -63,3 +63,14 @@ cd static/frontend && pnpm build
 - 跨 reload 的 console 探针配方（`Page.addScriptToEvaluateOnNewDocument`）：收集 `console.error`（记录 `a.stack || a`，非 Error 的 reject 对象会显示 `[object Object]`，属探针序列化限制非产品问题）、`unhandledrejection`、`window.onerror`，读 `window.__qaErrs`。
 - 「console.error 恰好 N 条」类断言：静默降级（如系列接口失败 `Network.setBlockedURLs ['*series=*']`）要数条数而不是只看有无——spec 要求单条不刷屏。
 - api 层全局 `ElMessage.error`（auth.js handle401Error 非 401 分支）会让"静默降级"弹红 toast；验证降级 UI 时把 toast 与组件内 console 分开记录，避免误判为组件缺陷。
+
+## 阅读端移动体验 QA（2026-11-08 实战补充）
+
+- 遮挡窗口（`visibilityState='hidden'`）冻结 rAF/transition/smooth-scroll：el-drawer 关闭过渡停在中途、scrollIntoView 半途挂起是环境假象，先连发 `Page.captureScreenshot` 泵帧再断言；程序化滚动后要 `window.dispatchEvent(new Event('scroll'))`（监听器不自动触发）。
+- `Emulation.setDeviceMetricsOverride` 不派发 matchMedia change：仿真视口只做静态布局断言（改宽后须 reload）；「resize 自动关抽屉」类响应式行为用 `Browser.setWindowBounds` 真实窗口 resize 验证（会派发真实 change），测完复原 bounds。
+- 遮挡窗口 `loading=lazy` 图片不加载（IntersectionObserver 不报告）：测试脚本把测试图 `loading` 翻成 `eager`；WSL loopback 端口（127.0.0.1:xxxx）Windows Chrome 不可达，测试图片放 Vite dev public 目录最稳，测完删。
+- EP 弹层关闭对 `element.click()` 免疫（`.el-overlay` 直呼不触发关层），必须真实 CDP 点击；自绘遮罩（如灯箱）`element.click()` 可关。
+- el-segmented/radio 造点击用 `input.click()`；同一弹层两行有同名选项（两行都有「标准」）时 `find()` 会命中第一行，按行索引定位。
+- 阅读设置类「默认态逐像素」验收：直接断言 `.article-main` 的 `style` 属性为 null/空 + computed 值等于基线，比跨版本截图 diff 更硬；「标准」档显式选择写 key `{fs:'md',lh:'normal'}` 属正常语义（仅 change 路径落盘）。
+- DB 授权主题（`blog_themes.css` 经 `<style>@scope` 注入）可能用绝对 px 钉死 p/h1/h2（jj-channing-cyan 实证 p=14px、h1=30px/width:max-content）：字号档对这类文章正文段落无效属数据问题非功能 bug；同时 `width:max-content` 会在窄屏裁切长标题——QA 遇到 `.blog-article` 内部 scrollWidth>0 先查主题数据再定性。
+- 造多图文章测灯箱：给临时文章写 `![alt](/qa-img-N.png)`（Vite public）+ 一张 `[![alt](图)](链接)` 测 a>img 豁免（测试监听器里 preventDefault 防真实跳转）；a>img 豁免断言「灯箱未开」而非「链接未点」。
