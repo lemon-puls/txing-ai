@@ -169,3 +169,7 @@ D4（知识库 Tab 可发现性）按 spec 保留横向滚动，不修；后续�
 - 961：自动恢复 `split`（455/455）。
 - AI 改写审阅仍强制单栏源码，结束后恢复进入前的 `tab`/`split` 布局（`previousMode` 保留 tab）。
 - 截图：`admin-mobile-editor-singlepane-{390,768}.png`。
+
+## 收尾优化：知识库 Tab 完整可见（2026-11-07，commit `4734d07`）
+
+针对 D4：≤768 隐藏 Tab 图标，4 个标签（源管理 / 草稿审核 / 已发布页 / 知识图谱）在 390 下完整显示，`navScrollWidth=341=clientWidth`，页面 390/390。截图：`admin-mobile-wiki-tabs-390.png`。D4 关闭。
