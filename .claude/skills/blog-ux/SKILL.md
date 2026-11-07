@@ -150,6 +150,19 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - **bytemd 挂载会回传一次同值 `update:modelValue`**：宿主若写 `@update:model-value="markDirty"`，打开文章就会永远显示「未保存」，版本弹窗也会把当前稿标成「含未保存修改」、恢复永远走三选一。dirty 必须是**基线快照比对**（`snapshotOfForm()` + `syncBaseline()`），并在加载、保存成功、新建页初始化时重置基线；不要用裸布尔标记。
 - 本项目的主题变量把 `--el-color-primary-light-9` / `--el-fill-color-blank` 固定成浅色（未随暗色反转）。teleport 到 body 的弹窗里，凡是用这两个变量的选中行、翻页/图标按钮，暗色下会“白底白字”；必须补 `html.dark` 覆盖（选中行 `color-mix(primary 18%, transparent)`、按钮 `--el-fill-color-light` + `--el-border-color-light`）。暗色验收要覆盖选中态和所有自绘按钮，不只是正文。
 
+## 文章详情系列连载 UI（Detail.vue）
+
+- 数据组装模式：详情页复用 `blogApi.list({ page, pageSize: 50, series })` 翻页拉全（`for` 循环 + `records.length >= total || batch.length === 0` 双停条件 + 页数上限兜底），配 `const seq = ++fetchSeq` 请求序号守卫，路由切篇时旧响应直接丢弃；`currentIndex` 按 `slug === route.params.slug` 匹配（不用 id）。
+- `currentIndex === -1`（密码篇/私密篇不在公开列表）时只隐藏文末 prev/next 整块；系列卡降级为「共 M 篇」（不写第 ? / M），系列目录照常显示。
+- 系列接口失败静默降级：`seriesLoadFailed` 标志让三块 UI 全不渲染，`console.error` 只留一条；文章正文不受影响。
+- 暗色自绘面层配方：卡片底 `color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color))`（`--el-bg-color` 暗色反转到 #141414，整卡随之变暗）；描边用 `var(--el-border-color-light)`（theme.js 暗色已设 #363637）或 primary 透明 color-mix，**不要** `--el-border-color-lighter`（暗色不反转，近白）。
+- prev/next 双卡：仅剩一张卡时容器加 `justify-content: center` + 卡 `flex: 0 1 420px`；≤720px 媒体查询里统一 `flex: none; width: 100%`——column 方向上 `flex-basis 420px` 会解释成高度，必须覆盖。
+- 桌面双目录堆叠：aside 的 `v-if` 从 `toc.length` 改成 `toc.length || seriesOutline.length`；系列目录容器 `max-height: min(420px, 45vh)` 内滚，当前篇 `color-mix(primary 10%, transparent)` 高亮，进篇后 `nextTick` + `scrollIntoView({ block: 'nearest' })`（watch 数据源即可，天然只在每篇首次渲染触发）。
+- 测试数据直造：SQL 插 `blog_series` 一行 + 改 `blog_articles.series_id/series_order` 即成系列成员（比后台 API 快，不用登录态）；验证完按 `id + slug` 双条件硬删恢复原状。公开列表排序 `series_order ASC, published_at ASC`。
+- 模拟列表接口失败：CDP `cdp("Network.enable")` + `cdp("Network.setBlockedURLs", urls=["*series=*"])`，reload 验证降级后 `setBlockedURLs urls=[]` 解除；比临时 mock 后端轻。
+- `capture_screenshot()` 返回的是**临时文件路径字符串**（不是 base64），用 `shutil.copyfile(src, dst)` 落库到 evidence；截图前 `activate_tab(current_tab())`。
+- 跨 reload 的 console 钩子：`goto_url` 后再装的监听会随导航丢失，用 `cdp("Page.addScriptToEvaluateOnNewDocument", source=...)` 注入 `console.error`/`unhandledrejection` 收集器，之后任意 reload 都生效。
+
 ## 自测（浏览器链路）
 
 - WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。

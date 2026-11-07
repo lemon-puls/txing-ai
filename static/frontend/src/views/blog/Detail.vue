@@ -34,6 +34,25 @@
 
     <div v-else-if="article" class="detail-container">
       <article class="article-main">
+        <!-- 系列连载卡：有系列且公开列表拉取成功才显示；整卡可点进系列页 -->
+        <router-link
+          v-if="seriesCardVisible"
+          :to="`/blog/series/${article.series.slug}`"
+          class="series-card"
+        >
+          <div class="series-card-row">
+            <span class="series-card-title">《{{ article.series.title }}》</span>
+            <span class="series-card-more">查看系列 →</span>
+          </div>
+          <div class="series-card-meta">
+            <span v-if="currentIndex >= 0">第 {{ currentIndex + 1 }} / {{ seriesOutline.length }} 篇</span>
+            <span v-else>共 {{ seriesOutline.length }} 篇</span>
+          </div>
+          <div v-if="currentIndex >= 0" class="series-card-progress" aria-hidden="true">
+            <span class="series-card-progress-fill" :style="{ width: seriesProgressWidth }"></span>
+          </div>
+        </router-link>
+
         <header class="article-header">
           <div class="article-meta">
             <span>{{ formatDate(article.publishedAt) }}</span>
@@ -123,6 +142,25 @@
           </div>
         </section>
 
+        <!-- 系列文末导航：当前篇不在公开列表（如密码篇）时整块不渲染；首篇无上一篇、末篇无下一篇 -->
+        <nav
+          v-if="seriesNavVisible"
+          class="series-nav"
+          :class="{ single: !prevSeriesPost || !nextSeriesPost }"
+          aria-label="系列上一篇/下一篇"
+        >
+          <router-link v-if="prevSeriesPost" :to="`/blog/${prevSeriesPost.slug}`" class="series-nav-card">
+            <span class="series-nav-direction">← 上一篇</span>
+            <span class="series-nav-title">{{ prevSeriesPost.title }}</span>
+            <span class="series-nav-index">第 {{ currentIndex }} / {{ seriesOutline.length }} 篇</span>
+          </router-link>
+          <router-link v-if="nextSeriesPost" :to="`/blog/${nextSeriesPost.slug}`" class="series-nav-card is-next">
+            <span class="series-nav-direction">下一篇 →</span>
+            <span class="series-nav-title">{{ nextSeriesPost.title }}</span>
+            <span class="series-nav-index">第 {{ currentIndex + 2 }} / {{ seriesOutline.length }} 篇</span>
+          </router-link>
+        </nav>
+
         <footer class="article-footer">
           <div class="footer-rule"></div>
           <div class="footer-row">
@@ -132,18 +170,36 @@
         </footer>
       </article>
 
-      <aside v-if="toc.length" class="toc-aside">
-        <div class="toc-title">目录</div>
-        <button
-          v-for="item in toc"
-          :key="item.id"
-          type="button"
-          class="toc-item"
-          :class="`level-${item.level}`"
-          @click="jump(item.id)"
-        >
-          {{ item.text }}
-        </button>
+      <!-- 右侧栏：系列目录（有系列）+ 文章目录（有 TOC），两者都无则不渲染 -->
+      <aside v-if="toc.length || seriesOutline.length" class="toc-aside">
+        <div v-if="seriesOutline.length" class="series-toc" :class="{ 'series-toc-divider': toc.length }">
+          <div class="toc-title">系列目录</div>
+          <div ref="seriesTocListRef" class="series-toc-list">
+            <router-link
+              v-for="(item, index) in seriesOutline"
+              :key="item.slug"
+              :to="`/blog/${item.slug}`"
+              class="series-toc-item"
+              :class="{ 'is-current': index === currentIndex }"
+            >
+              <span class="series-toc-index">{{ index + 1 }}</span>
+              <span class="series-toc-name">{{ item.title }}</span>
+            </router-link>
+          </div>
+        </div>
+        <div v-if="toc.length" class="article-toc">
+          <div class="toc-title">目录</div>
+          <button
+            v-for="item in toc"
+            :key="item.id"
+            type="button"
+            class="toc-item"
+            :class="`level-${item.level}`"
+            @click="jump(item.id)"
+          >
+            {{ item.text }}
+          </button>
+        </div>
       </aside>
     </div>
 
@@ -189,6 +245,87 @@ const submitting = ref(false)
 const currentAccessToken = ref('')
 const customThemes = ref([])
 const theme = ref('minimal')
+
+// --- 系列连载（纯前端组装，复用公开列表接口；本组件内用完即弃） ---
+const seriesOutline = ref([])
+const seriesLoadFailed = ref(false)
+const seriesTocListRef = ref(null)
+let seriesFetchSeq = 0
+
+const SERIES_PAGE_SIZE = 50
+
+const currentIndex = computed(() => {
+  if (!seriesOutline.value.length) return -1
+  return seriesOutline.value.findIndex((item) => item.slug === route.params.slug)
+})
+
+const seriesCardVisible = computed(
+  () => Boolean(article.value?.series) && !seriesLoadFailed.value && seriesOutline.value.length > 0
+)
+
+const prevSeriesPost = computed(() => {
+  const idx = currentIndex.value
+  if (idx <= 0) return null
+  return seriesOutline.value[idx - 1] || null
+})
+
+const nextSeriesPost = computed(() => {
+  const idx = currentIndex.value
+  if (idx < 0 || idx >= seriesOutline.value.length - 1) return null
+  return seriesOutline.value[idx + 1] || null
+})
+
+// 密码篇等不在公开列表的场景（currentIndex === -1）整块不渲染，避免错位语义
+const seriesNavVisible = computed(
+  () => seriesCardVisible.value && currentIndex.value >= 0 && Boolean(prevSeriesPost.value || nextSeriesPost.value)
+)
+
+const seriesProgressWidth = computed(() => {
+  if (currentIndex.value < 0 || !seriesOutline.value.length) return '0%'
+  return `${Math.round(((currentIndex.value + 1) / seriesOutline.value.length) * 100)}%`
+})
+
+async function loadSeriesOutline(slug) {
+  const seq = ++seriesFetchSeq
+  seriesOutline.value = []
+  seriesLoadFailed.value = false
+  try {
+    const records = []
+    let total = 0
+    // 公开列表 pageSize 上限 50：长系列翻页拉全；页数兜底上限防异常响应死循环
+    for (let page = 1; page <= 40; page += 1) {
+      const res = await blogApi.list({ page, pageSize: SERIES_PAGE_SIZE, series: slug })
+      if (seq !== seriesFetchSeq) return
+      if (res.code !== 0) throw new Error(res.msg || '加载系列文章失败')
+      const batch = res.data?.records || []
+      total = res.data?.total || 0
+      records.push(...batch)
+      if (records.length >= total || batch.length === 0) break
+    }
+    if (seq !== seriesFetchSeq) return
+    seriesOutline.value = records.map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      title: item.title,
+      readingMinutes: item.readingMinutes,
+      publishedAt: item.publishedAt
+    }))
+  } catch (e) {
+    // 静默降级：系列卡/文末导航/系列目录全部不渲染，不影响正文阅读；日志只留一条
+    if (seq !== seriesFetchSeq) return
+    seriesLoadFailed.value = true
+    console.error('[blog] load series outline failed', e)
+  }
+}
+
+// 进入（切篇）时把当前篇滚动到系列目录可见范围；block:'nearest' 仅在不可见时滚动
+watch(seriesOutline, async () => {
+  if (currentIndex.value < 0) return
+  await nextTick()
+  const list = seriesTocListRef.value
+  if (!list) return
+  list.querySelector('.series-toc-item.is-current')?.scrollIntoView({ block: 'nearest' })
+})
 
 const themeGroups = computed(() => [
   { label: '内置主题', options: BUILT_IN_THEMES },
@@ -266,6 +403,8 @@ async function load() {
   error.value = ''
   article.value = null
   toc.value = []
+  seriesOutline.value = []
+  seriesLoadFailed.value = false
   needsPassword.value = false
   try {
     const accessToken = sessionStorage.getItem(accessStorageKey.value) || ''
@@ -283,6 +422,7 @@ async function load() {
       return
     }
     article.value = res.data
+    if (article.value.series) loadSeriesOutline(article.value.series.slug)
     const saved = localStorage.getItem(storageKey.value)
     theme.value = saved || article.value.themeKey || 'minimal'
     document.title = `${article.value.title} - 博客`
@@ -454,6 +594,74 @@ onBeforeUnmount(() => {
   text-decoration: none;
 }
 
+/* 系列连载卡：主色淡背景必须用 color-mix（--el-color-primary-rgb 是坏值），暗色随 --el-bg-color 反转 */
+.series-card {
+  display: block;
+  margin-bottom: 28px;
+  padding: 16px 20px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color));
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+  border-left: 3px solid var(--el-color-primary);
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+
+.series-card:hover {
+  border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+  border-left-color: var(--el-color-primary);
+}
+
+.series-card-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.series-card-title {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-card-more {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  transition: color 0.2s ease;
+}
+
+.series-card:hover .series-card-more {
+  color: var(--el-color-primary);
+}
+
+.series-card-meta {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.series-card-progress {
+  margin-top: 10px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  overflow: hidden;
+}
+
+.series-card-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--el-color-primary);
+  transition: width 0.3s ease;
+}
+
 .article-title {
   margin: 16px 0 0;
   font-size: clamp(32px, 5vw, 48px);
@@ -607,6 +815,73 @@ onBeforeUnmount(() => {
   text-decoration: underline;
 }
 
+/* 文末上一篇/下一篇：整卡可点、hover 主色描边；仅剩一张卡时居中 */
+.series-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  margin-top: 36px;
+}
+
+.series-nav.single {
+  justify-content: center;
+}
+
+.series-nav-card {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color));
+  border: 1px solid var(--el-border-color-light);
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+
+.series-nav.single .series-nav-card {
+  flex: 0 1 420px;
+}
+
+.series-nav-card:hover {
+  border-color: var(--el-color-primary);
+}
+
+.series-nav-card.is-next {
+  text-align: right;
+}
+
+.series-nav-direction {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--el-text-color-placeholder);
+  transition: color 0.2s ease;
+}
+
+.series-nav-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--el-text-color-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 0.2s ease;
+}
+
+.series-nav-card:hover .series-nav-direction,
+.series-nav-card:hover .series-nav-title {
+  color: var(--el-color-primary);
+}
+
+.series-nav-index {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
 .article-footer {
   margin-top: 64px;
 }
@@ -654,6 +929,64 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
   color: var(--el-text-color-placeholder);
   margin-bottom: 12px;
+}
+
+/* 系列目录：堆在文章目录之上；长系列内部滚动，不把 TOC 顶出视口 */
+.series-toc-divider {
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--el-border-color-light);
+}
+
+.series-toc-list {
+  max-height: min(420px, 45vh);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.series-toc-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.series-toc-index {
+  flex-shrink: 0;
+  min-width: 18px;
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.series-toc-name {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.series-toc-item:hover .series-toc-index,
+.series-toc-item:hover .series-toc-name {
+  color: var(--el-color-primary);
+}
+
+.series-toc-item.is-current {
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+}
+
+.series-toc-item.is-current .series-toc-index,
+.series-toc-item.is-current .series-toc-name {
+  color: var(--el-color-primary);
 }
 
 .toc-item {
@@ -705,6 +1038,24 @@ onBeforeUnmount(() => {
 
   .article-actions {
     align-items: flex-start;
+  }
+
+  /* 窄屏系列卡与上下篇单列堆叠，避免横向溢出 */
+  .series-card {
+    margin-bottom: 24px;
+    padding: 14px 16px 12px;
+  }
+
+  .series-nav {
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .series-nav-card,
+  .series-nav.single .series-nav-card {
+    flex: none;
+    width: 100%;
   }
 }
 </style>
