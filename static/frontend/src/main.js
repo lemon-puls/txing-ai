@@ -7,6 +7,10 @@ import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
+// 官方暗色变量：补齐项目手写暗色变量遗漏的 overlay/border-lighter/mask 等，
+// 修复暗色下 popover/dropdown/dialog 白底、浅色分割线问题
+// (theme.js 会在 html 上内联覆盖主色与背景色，官方值只兜底缺失项)
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import SvgIcon from '@/components/common/SvgIcon.vue'
 import { permission } from './directives/permission'
