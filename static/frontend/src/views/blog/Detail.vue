@@ -447,8 +447,20 @@ const showAuthorWikiHint = computed(
   () => userStore.isAdmin && Boolean(article.value) && !hasRelatedWiki.value
 )
 
+// 授权掘金主题用绝对 px 钉死字号（如 p{14px}、h1{30px}），读者字号档无法通过根字号生效。
+// 注入前把主题里的 font-size:Npx 改写成 calc(Npx * var(--reader-text-scale, 1))：
+// 标准档 scale 恒为 1 → 与历史基线逐像素一致；其它档整体缩放，标题层级不变。
+// 只作用于文章页注入的主题 CSS，不影响编辑器的同主题预览（共享 blogThemes.js 不动）。
+// licensed Juejin themes pin absolute px font sizes; rewrite them to scale with the
+// reader's font-size preference (scale=1 at standard → pixel-identical baseline)
+const scalePinnedFontSizes = (css) =>
+  css.replace(
+    /font-size\s*:\s*([0-9]+(?:\.[0-9]+)?)px/g,
+    (_, n) => `font-size:calc(${n}px * var(--reader-text-scale, 1))`
+  )
+
 const customThemeCss = computed(() => {
-  if (isJuejinTheme(theme.value)) return buildJuejinThemeCSS(theme.value)
+  if (isJuejinTheme(theme.value)) return scalePinnedFontSizes(buildJuejinThemeCSS(theme.value))
   const custom = customThemes.value.find((t) => t.key === theme.value)
   if (!custom?.css) return ''
   return `@scope (.blog-article[data-theme="${custom.key}"]) { ${custom.css} }`
@@ -626,7 +638,7 @@ const readerPrefs = ref(readReadingPrefs())
 
 // 仅正文渲染容器（MarkdownViewer 根节点 .blog-article）消费，不碰摘要/评论区
 // 标准档（fs/lh 为 null）不绑定变量：字号行距回退 themes.scss 基线（桌面 17px/1.85、移动 16px/1.8），
-// 默认态与历史版本逐像素一致；掘金主题代码块 12px 同理用 var(--reader-code-scale, 1) 兜底
+// 默认态与历史版本逐像素一致；--reader-text-scale 供绝对 px 主题的 font-size 换算使用
 // standard tier binds nothing: baseline from themes.scss applies untouched (no visual shift)
 const articleMainStyle = computed(() => {
   const style = {}
@@ -634,7 +646,9 @@ const articleMainStyle = computed(() => {
   const lh = READING_LH[readerPrefs.value.lh]
   if (fs != null) style['--reader-fs'] = `${fs}px`
   if (lh != null) style['--reader-lh'] = `${lh}`
-  if (fs != null) style['--reader-code-scale'] = `${Math.round((fs / 16) * 10000) / 10000}`
+  if (fs != null) style['--reader-text-scale'] = `${Math.round((fs / 16) * 10000) / 10000}`
+  // 掘金主题代码块另有更高优先级的本地规则（见样式区），保持同一比例避免双重缩放
+  if (fs != null) style['--reader-code-scale'] = style['--reader-text-scale']
   return style
 })
 
@@ -780,6 +794,16 @@ onBeforeUnmount(() => {
 /* 掘金主题第三方样式把代码字号钉在 12px：乘以读者字号相对基准的比例跟随缩放（默认档=12px 不变） */
 .article-main :deep([data-theme^='jj-'] pre > code) {
   font-size: calc(12px * var(--reader-code-scale, 1));
+}
+
+/* 授权主题 h1 用 width:max-content 做居中装饰；长标题在窄屏会超出容器被裁切。
+   fit-content + max-width:100% 保留短标题的装饰居中，长标题可换行；伪元素装饰裁到标题框内 */
+/* some Juejin themes pin h1 to width:max-content (decorative underline); long titles are
+   clipped on narrow screens. fit-content + max-width lets them wrap */
+.article-main :deep(.blog-article[data-theme^='jj-'] h1) {
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .error-wrap {
