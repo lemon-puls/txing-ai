@@ -5,11 +5,12 @@
 
 ## 进行中
 
-### P2 — 全站暗色变量补齐 · `review`（2026-11-08 实施完成，QA 回归中）
-- spec：`.claude/team/specs/dark-vars.md`
-- 问题：未引入 EP 官方暗色变量，手写暗色遗漏 overlay/border-lighter/mask → 弹层白底、浅色分割线（阅读端 QA 观察项）。
-- 方案：`main.js` 引入 `element-plus/theme-chalk/dark/css-vars.css`，theme.js 内联覆盖仍优先；亮色不受影响（`405e391`）。
-- 验收：暗/亮跨页回归，弹层 6 类 + 主要页面无白底白字；报告 `.claude/team/reports/dark-vars-qa.md`。
+### P1 — 暗色可读性修复 · `doing`（2026-11-08 立项，来源暗色 QA 存量缺陷）
+- spec：`.claude/team/specs/dark-readability.md`
+- 问题：暗色下掘金主题正文 `#2b2b2b` on `#141414`（1.30）、控制台硬编码色、primary plain 按钮亮底浅字（1.10）、表格 hover 无反馈、danger plain 丢失红色、ElMessageBox 英文按钮。
+- 方向：文章页 `html.dark` 正文可读覆盖；dashboard 硬编码换 EP 变量+暗色分支；theme.js 暗色 light-* 改与 `#141414` 混合；dark.scss 按钮/表格权重修正；EP 配 zh-cn locale。
+
+### P2 — 全站暗色变量补齐 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/dark-vars-qa.md`）
 
 ### P2 — 阅读端移动体验 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-reader-mobile-qa.md`）
 - spec：`.claude/team/specs/blog-reader-mobile.md`
