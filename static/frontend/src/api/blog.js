@@ -102,6 +102,7 @@ export default {
     headers: accessToken ? { 'X-Blog-Access': accessToken } : {}
   }),
   tags: () => call('/api/blog/tags', 'GET'),
+  themes: () => call('/api/blog/themes', 'GET'),
   series: () => call('/api/blog/series', 'GET'),
   archive: () => call('/api/blog/archive', 'GET'),
 

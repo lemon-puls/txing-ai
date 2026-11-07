@@ -48,7 +48,7 @@
       <el-empty v-else description="还没有自定义主题" />
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '编辑自定义主题' : '新建自定义主题'" width="900px" top="6vh" align-center>
+    <el-dialog v-model="dialogVisible" :title="editing ? '编辑自定义主题' : '新建自定义主题'" width="min(900px, 92vw)" top="6vh" align-center>
       <div class="dialog-body">
         <div class="editor-pane">
           <el-form label-position="top">
@@ -320,6 +320,26 @@ onMounted(loadList)
 @media (max-width: 900px) {
   .dialog-body {
     grid-template-columns: 1fr;
+  }
+}
+
+/* 窄屏：弹窗内边距与网格列都允许收缩，预览面板内部横向滚动而不是撑破弹窗 */
+/* narrow screens: let the dialog paddings/grid tracks shrink; the preview scrolls internally */
+@media (max-width: 768px) {
+  :deep(.el-dialog__body) {
+    padding: 12px;
+  }
+
+  .dialog-body {
+    min-width: 0;
+  }
+
+  .dialog-body > * {
+    min-width: 0;
+  }
+
+  .preview-box {
+    overflow-x: auto;
   }
 }
 </style>

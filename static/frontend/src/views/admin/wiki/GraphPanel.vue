@@ -119,7 +119,7 @@
     </el-drawer>
 
     <!-- 全文弹窗 -->
-    <el-dialog v-model="viewVisible" :title="viewing?.title" width="760px" top="6vh" append-to-body>
+    <el-dialog v-model="viewVisible" :title="viewing?.title" width="min(760px, 92vw)" top="6vh" append-to-body>
       <div class="page-view" v-html="renderedView"></div>
     </el-dialog>
   </div>

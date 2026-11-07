@@ -165,6 +165,9 @@
           <el-form label-position="top" class="side-form">
             <el-form-item label="系列">
               <el-select v-model="form.seriesId" clearable class="full" placeholder="不归属系列" @change="markDirty">
+                <!-- 显式提供 0 选项：seriesId=0 表示不归属，否则空列表时下拉会直接显示「0」 -->
+                <!-- explicit 0 option: without it an empty series list renders the raw "0" -->
+                <el-option label="不归属系列" :value="0" />
                 <el-option v-for="s in seriesList" :key="s.id" :label="s.title" :value="s.id" />
               </el-select>
             </el-form-item>
@@ -238,7 +241,7 @@
     <el-dialog
       v-model="rewriteVisible"
       title="AI 改写选中内容"
-      width="620px"
+      width="min(620px, 92vw)"
       align-center
       :close-on-click-modal="false"
     >
@@ -264,7 +267,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="titlesVisible" title="标题候选" width="520px" align-center>
+    <el-dialog v-model="titlesVisible" title="标题候选" width="min(520px, 92vw)" align-center>
       <div class="candidate-list">
         <button v-for="(item, index) in titleCandidates" :key="index" type="button" class="candidate-item" @click="applyTitle(item)">
           {{ item }}
@@ -273,7 +276,7 @@
       <el-empty v-if="!titleCandidates.length" description="暂无候选标题" />
     </el-dialog>
 
-    <el-dialog v-model="draftVisible" title="从知识库生成初稿" width="620px" align-center>
+    <el-dialog v-model="draftVisible" title="从知识库生成初稿" width="min(620px, 92vw)" align-center>
       <el-form label-position="top">
         <el-form-item label="选择知识库页面（仅已发布）">
           <el-select
@@ -532,7 +535,7 @@ async function loadOptions() {
     const [seriesRes, tagsRes, themesRes] = await Promise.all([
       blogApi.adminSeries(),
       blogApi.tags(),
-      blogApi.themes()
+      blogApi.adminThemes()
     ])
     if (seriesRes.code === 0) seriesList.value = seriesRes.data || []
     if (tagsRes.code === 0) tagOptions.value = (tagsRes.data || []).map((t) => t.name)
@@ -1503,11 +1506,15 @@ onBeforeUnmount(() => {
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
     background: var(--el-bg-color);
     border-top: 1px solid var(--el-border-color-light);
+  }
 
-    :deep(.el-button) {
-      flex: 1;
-      margin-left: 0;
-    }
+  /* 必须写在嵌套之外：纯 CSS scoped 里嵌套的 :deep() 会被编译成后代选择器，
+     命中不了作为子组件根元素的 el-button（实测按钮不撑满、间距多出 12px） */
+  /* keep :deep() out of nesting: pure-CSS scoped nesting compiles it into a
+     descendant selector that misses the el-button root */
+  .mobile-save-bar :deep(.el-button) {
+    flex: 1;
+    margin-left: 0;
   }
 }
 </style>

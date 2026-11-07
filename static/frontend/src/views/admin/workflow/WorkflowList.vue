@@ -236,7 +236,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogType === 'add' ? '新建工作流' : '编辑工作流'"
-      width="480px"
+      width="min(480px, 92vw)"
       class="workflow-dialog"
       :close-on-click-modal="false"
     >

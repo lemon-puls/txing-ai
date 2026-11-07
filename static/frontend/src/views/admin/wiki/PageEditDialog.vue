@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="visible"
     :title="isDraft ? '编辑草稿' : '编辑页面'"
-    width="760px"
+    width="min(760px, 92vw)"
     :close-on-click-modal="false"
     @update:model-value="$emit('update:visible', $event)"
   >

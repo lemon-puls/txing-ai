@@ -915,10 +915,12 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
+}
 
-  :deep(.el-button) {
-    margin-left: 0;
-  }
+/* 同 BlogEditor：纯 CSS scoped 中嵌套的 :deep() 不生效，必须写在外层 */
+/* same as BlogEditor: nested :deep() in pure-CSS scoped styles does not match */
+.post-card-actions :deep(.el-button) {
+  margin-left: 0;
 }
 
 @media (max-width: 768px) {

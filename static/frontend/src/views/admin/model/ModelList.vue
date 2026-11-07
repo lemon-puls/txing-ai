@@ -129,13 +129,13 @@
     <el-dialog
       :title="dialogType === 'add' ? '新增模型' : '编辑模型'"
       v-model="dialogVisible"
-      width="500px"
+      width="min(500px, 92vw)"
     >
       <el-form
         ref="modelFormRef"
         :model="modelForm"
         :rules="modelRules"
-        label-width="100px"
+        label-width="min(100px, 92vw)"
       >
         <el-form-item label="模型头像" prop="avatar" class="avatar-uploader">
           <ImageUploader

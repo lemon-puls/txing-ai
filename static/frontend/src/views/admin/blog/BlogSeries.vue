@@ -46,7 +46,7 @@
       <el-empty v-if="!loading && !list.length" description="还没有系列" />
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '编辑系列' : '新建系列'" width="520px" align-center>
+    <el-dialog v-model="dialogVisible" :title="editing ? '编辑系列' : '新建系列'" width="min(520px, 92vw)" align-center>
       <el-form :model="form" label-width="80px">
         <el-form-item label="标题" required>
           <el-input v-model="form.title" maxlength="200" placeholder="系列标题" />

@@ -85,7 +85,7 @@
     </div>
 
     <!-- 新建 MD 源 -->
-    <el-dialog v-model="mdDialogVisible" title="新建 Markdown 源" width="640px" :close-on-click-modal="false">
+    <el-dialog v-model="mdDialogVisible" title="新建 Markdown 源" width="min(640px, 92vw)" :close-on-click-modal="false">
       <el-form :model="mdForm" label-width="70px">
         <el-form-item label="标题">
           <el-input v-model="mdForm.title" maxlength="255" placeholder="如：个人简历 2026" />
@@ -127,7 +127,7 @@
     </el-dialog>
 
     <!-- 新建 URL 源 -->
-    <el-dialog v-model="urlDialogVisible" title="新建 URL 源" width="520px" :close-on-click-modal="false">
+    <el-dialog v-model="urlDialogVisible" title="新建 URL 源" width="min(520px, 92vw)" :close-on-click-modal="false">
       <el-form :model="urlForm" label-width="70px">
         <el-form-item label="标题">
           <el-input v-model="urlForm.title" maxlength="255" placeholder="如：我的技术博客" />
