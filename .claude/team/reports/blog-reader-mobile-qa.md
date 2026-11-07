@@ -184,3 +184,18 @@
 | readerqa-a8-footer-390-fabfade.png | 文章 8 文末 FAB 淡出（footer 可读） |
 | readerqa-a8-mdh1-390-themeclip.png | P2-2 证据：jj 主题 H1 @390 视口裁切 |
 | readerqa-wiki-docker-390-regression.png | wiki 详情页回归 |
+
+## P2 修复与复验（2026-11-08，director，commit `7b831c4`）
+
+两条 P2 已修复，浏览器实测通过；结论维持 **PASS**。
+
+**P2-1 授权掘金主题钉死 px 导致字号档无效**
+- 修复：文章页注入授权主题 CSS 前，把 `font-size:Npx` 统一改写为 `calc(Npx * var(--reader-text-scale, 1))`（仅 `Detail.vue` 注入的主题 CSS，共享 `blogThemes.js` 与编辑器预览不动）；`--reader-text-scale = 读者字号 / 16`，标准档不注入变量 → `var()` 兜底 1，与基线逐像素一致。
+- 复验（文章 8，jj-channing-cyan）：默认 `p=14px`（主题原值，与基线一致）；特大 `p=17.5px / h1=30px / li=20px`（×1.25）；小号 `p=13.125px / 行高 21.66`（×0.9375）；三档均无横向溢出（390：body 358/358，document 390/390）。
+- 证据：`reader-fix-juejin-xl-390.png`。
+
+**P2-2 主题 `h1{width:max-content}` 长标题窄屏被裁切**
+- 修复：`.blog-article[data-theme^='jj-'] h1 { width: fit-content; max-width: 100%; overflow: hidden; }`——短标题保留居中装饰，长标题换行；伪元素装饰裁到标题框内。
+- 复验：文章 8 @390 `.blog-article` 内部溢出由 785/358 降为 358/358；文档级 390/390；标题完整可读。
+
+**未做**：自定义主题 CSS 不参与字号换算（作者手写 px 按原样生效，避免改变作者意图）；如需全站缩放另议。
