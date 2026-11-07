@@ -1,9 +1,16 @@
 # 博客模块 Backlog
 
-> 更新时间：2026-11-06
+> 更新时间：2026-11-07
 > 状态：`todo` / `doing` / `review` / `done`
 
 ## 进行中
+
+### P1 — 编辑器 AI 改写 · 词级 diff · `review`（待老板确认 D1–D3）
+- spec：`.claude/team/specs/blog-ai-word-diff.md`
+- 用户问题：中文正文常“一段一行”，行级 diff 改一个词就把整段红绿复制；右侧预览按合并文本渲染，同一段出现两次，作者必须逐字比对才能判断改得对不对，审阅形同虚设。
+- 方向：保留行级 hunk 与接受/拒绝/撤销语义，只把行内高亮细化到词元（`Intl.Segmenter` 分词 + jsdiff `diffArrays`，每 hunk 限额、超限自动退化为行级）；新增行内深色 span（删除线/下划线，不单靠颜色）；审阅期间隐藏预览（`mode="editor"` 全宽，收尾恢复），避免预览出现两版；fenced code block 内只做行级。
+- 非目标：统一合并视图、子行级接受/拒绝、Markdown AST diff、字符级逐字动画、跨段语义 diff、流式、改后端。
+- 待确认：1）`Intl.Segmenter` 词元（备选字符级）；2）审阅期间隐藏预览（备选显示新文）；3）新增 `diff@^8.0.4` 依赖（备选手写 Myers）。
 
 ### P1 — 编辑器 AI 改写体验 · `done`（QA PASS，2026-11-07；词级 diff/流式另立项）
 - spec：`.claude/team/specs/blog-ai-rewrite-ux.md`
