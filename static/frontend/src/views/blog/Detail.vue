@@ -79,7 +79,7 @@
             </div>
             <div class="theme-picker">
               <span class="theme-label">主题</span>
-              <el-select v-model="theme" size="small" class="theme-select" filterable>
+              <el-select v-model="theme" size="small" class="theme-select" filterable @change="onReaderThemeChange">
                 <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
                   <el-option v-for="item in group.options" :key="item.key" :label="item.name" :value="item.key" />
                 </el-option-group>
@@ -294,7 +294,7 @@ async function loadSeriesOutline(slug) {
     let total = 0
     // 公开列表 pageSize 上限 50：长系列翻页拉全；页数兜底上限防异常响应死循环
     for (let page = 1; page <= 40; page += 1) {
-      const res = await blogApi.list({ page, pageSize: SERIES_PAGE_SIZE, series: slug })
+      const res = await blogApi.list({ page, pageSize: SERIES_PAGE_SIZE, series: slug }, { silent: true })
       if (seq !== seriesFetchSeq) return
       if (res.code !== 0) throw new Error(res.msg || '加载系列文章失败')
       const batch = res.data?.records || []
@@ -351,6 +351,11 @@ const customThemeCss = computed(() => {
   return `@scope (.blog-article[data-theme="${custom.key}"]) { ${custom.css} }`
 })
 
+// 读者主题偏好是全站 key：在任一文章选择的主题带到其它文章（含系列连读切篇，不再跳变）；
+// 旧版按文章存储的 blog_theme:<slug> 仅作迁移期读取兜底，不再写入
+// reader theme preference is global: the chosen theme carries across articles (incl. series nav);
+// legacy per-article keys are read as a migration fallback but no longer written
+const READER_THEME_KEY = 'blog_theme'
 const storageKey = computed(() => `blog_theme:${route.params.slug}`)
 const accessStorageKey = computed(() => `blog_access:${route.params.slug}`)
 
@@ -423,7 +428,7 @@ async function load() {
     }
     article.value = res.data
     if (article.value.series) loadSeriesOutline(article.value.series.slug)
-    const saved = localStorage.getItem(storageKey.value)
+    const saved = localStorage.getItem(READER_THEME_KEY) || localStorage.getItem(storageKey.value)
     theme.value = saved || article.value.themeKey || 'minimal'
     document.title = `${article.value.title} - 博客`
     blogApi.recordView(route.params.slug, accessToken).catch(() => {})
@@ -465,13 +470,17 @@ async function submitPassword() {
   }
 }
 
-watch(theme, (value) => {
+// 只在读者显式换主题时持久化：watch(theme) 会把 load() 里按文章 themeKey 的
+// 初始化赋值也写进全局偏好，读者访问任何文章都会污染全局选择，覆盖其它文章的作者主题
+// persist only on explicit reader change: a plain watcher would also capture the
+// per-article themeKey assigned in load(), contaminating the global preference
+function onReaderThemeChange(value) {
   try {
-    localStorage.setItem(storageKey.value, value)
+    localStorage.setItem(READER_THEME_KEY, value)
   } catch {
     // localStorage 不可用时忽略
   }
-})
+}
 
 watch(() => route.params.slug, () => {
   window.scrollTo({ top: 0 })

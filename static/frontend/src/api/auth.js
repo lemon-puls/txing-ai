@@ -147,7 +147,11 @@ export async function handle401Error(error, path, refreshTokenApi, retryRequest,
   }
 
   // 其他错误处理
-  ElMessage.error(error.message || '请求失败')
+  // 带 __silent 标记的调用（如博客公开页可选数据降级加载）不弹全局红 toast，由调用方自行降级
+  // calls marked __silent (optional data loads) skip the global error toast; callers degrade gracefully
+  if (!error || error.__silent !== true) {
+    ElMessage.error(error.message || '请求失败')
+  }
   if (onError) onError(error)
   return Promise.reject(error)
 }

@@ -3,11 +3,14 @@ import apiClient from './config'
 // 博客 API 封装（后端 OpenAPI 客户端尚未重新生成，先手工包装；
 // 与 generated 客户端共用同一 apiClient，自动附带 Authorization 与 401 刷新逻辑）
 
-const call = async (path, method, { query, body, headers } = {}) => {
+const call = async (path, method, { query, body, headers, silent } = {}) => {
   const res = await apiClient.callApi(
     path, method,
     {}, query || {}, headers || {}, {}, body || null,
-    [], ['application/json'], ['application/json'], Object, null
+    [], ['application/json'], ['application/json'], Object, null,
+    // 第 13 参数：silent=true 时非 401 失败不弹全局 toast（由调用方降级处理）
+    // 13th arg: silent=true suppresses the global non-401 error toast
+    silent ? { silent: true } : undefined
   )
   if (res && typeof res === 'object' && 'data' in res && 'response' in res) {
     return res.data ?? {}
@@ -91,7 +94,7 @@ export function askBlog(payload, options = {}) {
 
 export default {
   // --- 公开接口 ---
-  list: (params = {}) => call('/api/blog/articles', 'GET', { query: params }),
+  list: (params = {}, { silent = false } = {}) => call('/api/blog/articles', 'GET', { query: params, silent }),
   get: (slug, accessToken) => call(`/api/blog/articles/${encodeURIComponent(slug)}`, 'GET', {
     headers: accessToken ? { 'X-Blog-Access': accessToken } : {}
   }),
