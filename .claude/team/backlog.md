@@ -5,6 +5,12 @@
 
 ## 进行中
 
+### P2 — 全站暗色变量补齐 · `review`（2026-11-08 实施完成，QA 回归中）
+- spec：`.claude/team/specs/dark-vars.md`
+- 问题：未引入 EP 官方暗色变量，手写暗色遗漏 overlay/border-lighter/mask → 弹层白底、浅色分割线（阅读端 QA 观察项）。
+- 方案：`main.js` 引入 `element-plus/theme-chalk/dark/css-vars.css`，theme.js 内联覆盖仍优先；亮色不受影响（`405e391`）。
+- 验收：暗/亮跨页回归，弹层 6 类 + 主要页面无白底白字；报告 `.claude/team/reports/dark-vars-qa.md`。
+
 ### P2 — 阅读端移动体验 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-reader-mobile-qa.md`）
 - spec：`.claude/team/specs/blog-reader-mobile.md`
 - 方向：≤1024 目录改右下悬浮钮 + 右抽屉（系列+文章双目录）；字号四档/行距三档（「标准」=站点基线零注入，默认态逐像素一致；授权掘金主题绝对 px 字号经 calc 换算跟随）；图片灯箱（多图翻页/计数/三路关闭/滚动锁）
