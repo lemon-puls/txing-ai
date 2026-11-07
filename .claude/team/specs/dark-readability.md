@@ -1,6 +1,6 @@
 # Spec：暗色可读性修复
 
-> 状态：`doing`（2026-11-08 立项；来源 `dark-vars-qa.md` 存量缺陷）
+> 状态：`done`（2026-11-08，QA PASS，报告 `.claude/team/reports/dark-readability-qa.md`；P2-1/P2-4 已修复）
 >
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`；QA：`blog-qa-verifier`
@@ -83,3 +83,11 @@
 | `blog-ux-engineer` | 上述文件实现 + 自测截图（文章页/控制台/渠道/知识库 × 亮暗） |
 | `blog-qa-verifier` | 验收 7 条；报告 `.claude/team/reports/dark-readability-qa.md` |
 | `blog-director` | 验收、状态流转、技能包更新 |
+
+## 7. 变更记录
+
+| 日期 | 变更 |
+|---|---|
+| 2026-11-08 | 实施 `fcc1dd4`：文章暗色正文覆盖、控制台 `--dash-*` 色板 + ECharts computed、`applyPrimaryScale` 暗色混 `#141414`、表格 hover/按钮语义色、EP zh-cn。 |
+| 2026-11-08 | 独立 QA PASS（`b6561a4` 报告）：7/7 项通过，文章正文 15.26:1、plain primary 5.80:1、亮色逐值不变、light-N 亮色完全未变；发现 P2-1（profile hover）与存量 P2-4（404 暗色）。 |
+| 2026-11-08 | P2-1/P2-4 修复（`459893a`）：profile hover 改主色+白混色、404 暗色深底 + 图标主色；构建通过。P2-2/P2-3/P2-5 列为已知限制。 |

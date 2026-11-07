@@ -258,3 +258,10 @@
 - 表格 hover 的固定列坑（EP `el-table--enable-row-hover` 缺失）与 hidden tab 下 `getAnimations().finish()` 推进法。
 - `ElMessageBox` 中文 locale 验证。
 - 新增风险：`--el-color-primary-light-*` 暗色混合后，**用作文字色**（如 `/profile` hover `light-3`）会变暗；背景用法需页级对比度抽查。
+
+## 后续修复与复验（2026-11-08，director，commit `459893a`）
+
+- **P2-1（本次引入）**：`views/profile/index.vue` 安全操作按钮 hover `--el-color-primary-light-3` → `color-mix(in srgb, var(--el-color-primary) 72%, #ffffff)`，暗色下 ≈ `#71b7ff` on `#141414`（≈8:1），亮色与旧 hover 视觉接近。构建产物已确认选择器存在。
+- **P2-4（存量，顺手修）**：`views/error/404.vue` 暗色下补 `html.dark .not-found-container` 深色渐变（#141414→#1e1e1e），图标由 light-3 改为主色。浏览器复验：背景 `rgb(20,20,20)→rgb(30,30,30)`、标题 `rgb(229,234,243)`（≈15:1）、图标 `#409EFF`（≈5.8:1）。
+- P2-2（EP 默认白字按钮对比度）、P2-3（CodeMirror 暗色浅色语法）、P2-5（固定列表格无 hover）保持为已知限制，不在本轮范围。
+- `pnpm build` 32.43s 通过。

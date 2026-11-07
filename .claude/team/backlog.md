@@ -5,10 +5,10 @@
 
 ## 进行中
 
-### P1 — 暗色可读性修复 · `doing`（2026-11-08 立项，来源暗色 QA 存量缺陷）
+### P1 — 暗色可读性修复 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/dark-readability-qa.md`）
 - spec：`.claude/team/specs/dark-readability.md`
-- 问题：暗色下掘金主题正文 `#2b2b2b` on `#141414`（1.30）、控制台硬编码色、primary plain 按钮亮底浅字（1.10）、表格 hover 无反馈、danger plain 丢失红色、ElMessageBox 英文按钮。
-- 方向：文章页 `html.dark` 正文可读覆盖；dashboard 硬编码换 EP 变量+暗色分支；theme.js 暗色 light-* 改与 `#141414` 混合；dark.scss 按钮/表格权重修正；EP 配 zh-cn locale。
+- 方向：文章页 `html.dark` 正文可读覆盖（p/li/引用/表格/行内码，标题链接保留主题色）；控制台硬编码换 EP 变量 + 暗色分支 + ECharts computed；`theme.js` 暗色 `light-*` 改与 `#141414` 混合；表格 hover 权重、按钮语义色、EP zh-cn。
+- 验收：7/7 PASS（正文 15.26:1、plain primary 5.80:1、亮色逐值不变）；P2-1 profile hover 与 P2-4 404 暗色已修复；P2-2/2-3/2-5 列为已知限制。
 
 ### P2 — 全站暗色变量补齐 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/dark-vars-qa.md`）
 
@@ -75,6 +75,8 @@
 
 ## 最近完成
 
+- 暗色可读性修复（主题正文/控制台/主色浅阶/语义按钮；404 暗色与 profile hover 补修）
+- 全站暗色变量补齐（EP 官方 dark css-vars；弹层白底、浅色分割线）
 - 阅读端移动体验（目录悬浮钮+抽屉、字号/行距阅读设置、图片灯箱；授权主题字号缩放与长标题换行修复）
 - 系列连载阅读体验（顶部进度卡、文末上下篇、桌面系列目录；附带接口失败静默降级与读者主题全局记忆）
 - 后台移动端可用性（侧栏抽屉、博客列表卡片化、编辑器设置抽屉与底部保存条、窄屏正文单栏、后台弹窗宽度自适应；附带修复编辑器选项接口错名）

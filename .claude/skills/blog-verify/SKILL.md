@@ -88,3 +88,17 @@ cd static/frontend && pnpm build
 - 隐藏标签页会冻结 transition：先 `activate_tab(current_tab())`；症状是 tag 停在 `el-zoom-in-center-enter-from`、popper 高度 0、hover 过渡缺失。程序化 hover 用 `Input.dispatchMouseEvent(type='mouseMoved')`，并用 `document.querySelectorAll(':hover')` 验证链路。
 - 管理员登录态铸造：`runtime/config.yaml` `jwt_secret` + HS256，claims `{userId, role:1, iss:'txing-ai', exp}`；前端需同时写 localStorage `token`、`refreshToken`、`user-store`（pinia persist `paths:['token','refreshToken','userInfo']`）。
 - 证据命名：`evidence/darkqa-<page>-<light|dark>.png`，弹层再带类型（`-select/-popover/-dialog/-messagebox/-drawer/-toast`），报告中给出 computed 值与 A/B 计数。
+
+
+## 暗色可读性修复 QA（2026-11-08 实战补充，commit fcc1dd4）
+
+- 复验 `stores/theme.js::applyPrimaryScale`：亮色 `mix(primary,#ffffff,weight)`、暗色 `mix(primary,#141414,weight)`。数值断言（primary `#409EFF`）：亮 light-9 `rgba(236,245,255,1)`；暗 light-9 `rgba(24,34,43,1)`。换 `#67C23A` 后亮 `240,249,235` / 暗 `28,37,24`；必须做「亮→暗→亮」往返 + reload 两次（亮/暗各一次）验证无残留，测完恢复 `#409EFF`。可通过 `document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('theme')` 取 store，`setPrimaryColor/toggleTheme` 直接驱动真实逻辑。
+- 文章正文暗色抽样：`p/li 15.26`、行内 `code 12.41`、`thead 12.41`、`blockquote 11.42`、`strong/em 15.26`；h2/a 仍为 `rgb(77,208,225)`（10.02）。亮色基线必须逐值对齐：p `rgb(43,43,43)`、li `rgb(89,89,89)`、h2/a `rgb(77,208,225)`、code `rgb(38,198,218)`。文章没有 table/blockquote/strong 时，在 `.blog-article` 内注入同结构节点验证规则（不写库，reload 清除）。
+- 控制台 `--dash-*` 色板：暗色 `--dash-title #fff`、`--dash-label/--dash-note #a3a6ad`、`--dash-seg-bg #262727`、`--dash-seg-active-bg #141414`；亮色必须等于旧硬编码 `#1f1f1f/#52514e/#8a8984/#f2f3f5/#fff/#fafafa`。ECharts 颜色不要采样 canvas：取 `.dashboard-container` 的 `__vueParentComponent.setupState`，读 `chartTextColor/chartGridColor/chartSliceBorder`（暗 `#a3a6ad/#2b2b2b/#141414`，亮 `#52514e/#ececec/#fff`），并做一次实时 `toggleTheme()` 验证 computed 跟随。
+- plain 按钮断言：暗色 `.el-button--primary.is-plain` 文字 `#409EFF`、底 `#18222b`（5.80）；disabled（知识库「已编译」）文字 `#a3a6ad`、底 `#262727`（6.15）；danger plain `#f56c6c` 落在 `rgb(42,29,29)`（5.61）。success/warning/info plain 可用注入按钮验证（7.05/7.18/5.24）。亮色 plain primary 必须仍是 `rgb(236,245,255)` 底 + `rgb(64,158,255)` 字。
+- 表格 hover：暗色 td `rgb(38,39,39)`（`#262727`），亮色 `rgb(245,247,250)`（`#f5f7fa`）。坑：含 `fixed="right"` 的表 EP 不会加 `el-table--enable-row-hover`，**亮色本来就没有 hover**（别误判为回退），暗色靠新增高权重 `tr:hover>td` 规则生效；亮色 hover 要在 `el-table--enable-row-hover` 的表上验（如 `/admin/wiki` 草稿审核）。
+- 隐藏 tab 冻结 transition：本环境 `activate_tab()/Page.bringToFront/Page.setWebLifecycleState(active)` 都救不回 `visibilityState=hidden`。hover 判定前先 `Input.dispatchMouseEvent(mouseMoved)`，再 `document.getAnimations().forEach(a=>{try{a.finish()}catch(e){}})` 推进，然后读 td computed；截图也在 finish 后拍。`Input.dispatchMouseEvent` 偶发 5s 超时，重试即可。
+- `ElMessageBox` 中文：`app.use(ElementPlus,{locale:zhCn})` 后，删除确认按钮应为 `["取消","确定"]`；用 `.el-message-box__btns .el-button` 读文本，点「取消」后若 overlay 停在 `fade-in-linear-leave-from` 是隐藏 tab 过渡冻结，不代表未关闭。
+- 新增回归风险：`--el-color-primary-light-*` 暗色混合不仅影响背景，也影响**文字色**。全局扫描 `color: var(--el-color-primary-light-[0-9])`：`/profile` 安全操作按钮 hover 用 light-3，暗色变 `rgb(51,117,185)`（3.85:1）。改 light-N 基色后要同时抽查「light-N 作文字」的 hover 态；亮色 light-1..9 应逐值等于 EP 标准 `#53a8ff…#ecf5ff`。
+- 存量缺口（非本修复引入）：404 页暗色下 html/body/#app 背景透明（白画布）+ `#e5eaf3` 文字（1.21:1）。跨页回归若把未知路由纳入，会命中；先查该页是否调用 `themeStore.initTheme()`。
+- 证据命名：`evidence/darkrqa-<page>-<light|dark>.png`，正文/hover/展开态加后缀；报告中给出 computed 值与对比度。
