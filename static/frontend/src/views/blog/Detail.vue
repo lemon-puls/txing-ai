@@ -1386,53 +1386,6 @@ onBeforeUnmount(() => {
   }
 }
 
-/* ==========================================================================
-   暗色下掘金主题正文可读性（P1-1）
-   第三方掘金主题（如 jj-channing-cyan）把正文钉死 #2b2b2b / #595959，落在
-   #141414 上只有 1.30 / 2.63。这里只在文章页（.article-main）做暗色覆盖，
-   不动共享 blogThemes.js / MarkdownViewer，编辑器预览保持原样。
-   标题（#4dd0e1）与链接保留主题强调色（暗底对比 ~10:1）。
-   ========================================================================== */
-html.dark .article-main :deep(.blog-article[data-theme^='jj-']) {
-  color: var(--el-text-color-regular);
-}
-
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] p),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] li),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] td),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] th),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] blockquote),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] blockquote p),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] strong),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] em) {
-  color: var(--el-text-color-regular);
-}
-
-/* 表头主题是 #f6f6f6 底 + #000 字，暗色必须同时换底和字 */
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] thead) {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-regular);
-}
-
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] table),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] th),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] td) {
-  border-color: var(--el-border-color-light);
-}
-
-/* 行内 code：主题给的是浅青底 + 青字；只覆盖非 pre 上下文，代码块交给高亮主题 */
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] p code),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] li code),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] td code),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] th code),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] blockquote code),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] h1 code),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] h2 code),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] h3 code),
-html.dark .article-main :deep(.blog-article[data-theme^='jj-'] h4 code) {
-  background-color: var(--el-fill-color-light);
-  color: var(--el-text-color-regular);
-}
 </style>
 
 <!-- 抽屉/气泡 teleport 到 body，scoped 样式不可靠：统一非 scoped 前缀类

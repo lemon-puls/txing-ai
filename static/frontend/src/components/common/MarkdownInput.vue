@@ -1366,6 +1366,12 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
       border-left-color: var(--el-border-color-lighter);
     }
 
+    // 分栏线实际画在预览面板上（.bytemd-split .bytemd-preview{border-left:1px solid #e1e4e8}），
+    // 且 .bytemd 根同时带 bytemd-split（同一元素），不能用 `.bytemd .bytemd-split` 后代写法；
+    // 仅在暗色下覆盖，亮色保持 bytemd 原值
+    // the divider is on the preview pane; the split class lives on the same .bytemd root;
+    // override under dark only to keep light mode identical to upstream
+
     .bytemd-sidebar {
       background: var(--el-bg-color);
       border-color: var(--el-border-color-light);
@@ -1402,6 +1408,99 @@ const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
 
       .CodeMirror-placeholder {
         color: var(--el-text-color-placeholder);
+      }
+    }
+
+    // 暗色：CM5 默认主题的 token 颜色按浅底设计（cm-header/comment/variable-2 在 #141414 上
+    // 只有 2.1–3.5 对比），补一套 GitHub-dark 风格的语法色，全部 ≥4.5:1
+    // dark: CM5's default token colors assume a light background; use a GitHub-dark palette
+    html.dark & {
+      // 分栏线的上游值是 #e1e4e8，暗色下接近白色
+      &.bytemd-split .bytemd-preview {
+        border-left-color: var(--el-border-color-light);
+      }
+
+      .cm-header {
+        color: #79c0ff;
+        font-weight: 600;
+      }
+
+      .cm-formatting,
+      .cm-formatting-header {
+        color: #8b949e;
+      }
+
+      .cm-quote {
+        color: #8b949e;
+        font-style: italic;
+      }
+
+      .cm-comment,
+      .cm-meta,
+      .cm-hr,
+      .cm-strikethrough {
+        color: #8b949e;
+      }
+
+      .cm-link {
+        color: #a5d6ff;
+      }
+
+      .cm-url {
+        color: #79c0ff;
+      }
+
+      .cm-string,
+      .cm-string-2 {
+        color: #a5d6ff;
+      }
+
+      .cm-keyword {
+        color: #ff7b72;
+      }
+
+      .cm-variable-2,
+      .cm-def {
+        color: #d2a8ff;
+      }
+
+      .cm-variable-3,
+      .cm-type,
+      .cm-builtin {
+        color: #ffa657;
+      }
+
+      .cm-number,
+      .cm-atom,
+      .cm-attribute {
+        color: #79c0ff;
+      }
+
+      .cm-tag {
+        color: #7ee787;
+      }
+
+      .cm-bracket,
+      .cm-em {
+        color: #e5eaf3;
+      }
+
+      .cm-strong {
+        color: #ffffff;
+      }
+
+      // 选区/匹配高亮：CM 默认浅灰底在暗色下像一块白板
+      .CodeMirror-selected {
+        background: color-mix(in srgb, var(--el-color-primary) 28%, transparent) !important;
+      }
+
+      .CodeMirror-focused .CodeMirror-selected {
+        background: color-mix(in srgb, var(--el-color-primary) 34%, transparent) !important;
+      }
+
+      .CodeMirror-matchingbracket {
+        color: #7ee787 !important;
+        border-bottom-color: #7ee787;
       }
     }
 

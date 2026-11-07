@@ -468,6 +468,34 @@ html.dark .blog-article .blog-mermaid-chart {
   background: #f8fafc;
 }
 
+// 授权掘金主题的正文色按浅底设计（如 p #2b2b2b），暗色下几乎不可读。
+// 文章页（.blog-article）与后台编辑器预览（.markdown-body[data-theme]）共用这套覆盖；
+// 标题与链接保留主题强调色。licensed Juejin themes assume a light background; fix both
+// the article page and the editor preview under dark mode.
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] {
+  color: var(--el-text-color-regular);
+}
+
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] :is(p, li, td, th, blockquote, strong, em) {
+  color: var(--el-text-color-regular);
+}
+
+// 表头主题是浅底黑字，暗色必须同时换底和字
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] thead {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+}
+
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] :is(table, th, td) {
+  border-color: var(--el-border-color-light);
+}
+
+// 行内 code：主题给的是浅青底 + 青字；只覆盖非 pre 上下文，代码块交给高亮主题
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] :is(p, li, td, th, blockquote, h1, h2, h3, h4) code {
+  background-color: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+}
+
 html.dark .blog-theme-technical {
   --blog-inline-code-text: #93c5fd;
   --blog-code-bg: #0f172a;
