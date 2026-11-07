@@ -53,3 +53,13 @@ cd static/frontend && pnpm build
 ## 报告
 
 写入 `.claude/team/reports/<slug>-qa.md`，问题分 P0/P1/P2，附证据路径。BLOCKED 项单独列出，不计为通过。
+
+## 系列连载阅读 QA（2026-11-07 实战补充）
+
+- 测试系列造数配方：SQL 直插 `blog_series`（自选大 id 如 910100）+ `blog_articles.series_id/series_order`，文章 `content_md` 必须含多级标题（`##/###`）才有文章 TOC 可验双目录。密码篇 hash 用 python3 生成同格式：`$sha512$<salt-hex>$<hex(pbkdf2_hmac('sha512', pwd, salt, 100, dklen=32))>`，与 `utils.EncryptPasswd`（SaltLen16/Iter100/KeyLen32）互通，先用解锁 API 冒烟再上 UI。
+- 恢复必须覆盖衍生表：除了文章/系列本体，`blog_views`（`recordView` 自动写入）也要按 `article_id>=<测试id段>` 清；核对用「QA 前/后行集对照」写进报告。
+- 后台/遮挡 tab 输入通道会整体失效：CDP 合成鼠标事件（`click_at_xy`/裸 `Input.dispatchMouseEvent`）document 级 capture 监听 0 事件，`window.scrollTo` 也不派发 scroll 事件（activate_tab 恢复不了）。判定前先挂 `document.addEventListener('click', ..., true)` 看事件是否到达。功能验证降级用 `element.click()`（走真实框架 click handler，`e.defaultPrevented===true` 证明路由接管）；scroll 类断言用 `dispatchEvent(new Event('scroll'))`。这不是产品 bug，报告里单列环境限制。
+- scrollIntoView 断言留浮点容差：`curRect.bottom` 与容器 `listRect.bottom` 可能差 0.0001px，严格 `<=` 会误报不可见；用 ±1px 容差或比较 `offsetTop` 与 `scrollTop` 区间。
+- 跨 reload 的 console 探针配方（`Page.addScriptToEvaluateOnNewDocument`）：收集 `console.error`（记录 `a.stack || a`，非 Error 的 reject 对象会显示 `[object Object]`，属探针序列化限制非产品问题）、`unhandledrejection`、`window.onerror`，读 `window.__qaErrs`。
+- 「console.error 恰好 N 条」类断言：静默降级（如系列接口失败 `Network.setBlockedURLs ['*series=*']`）要数条数而不是只看有无——spec 要求单条不刷屏。
+- api 层全局 `ElMessage.error`（auth.js handle401Error 非 401 分支）会让"静默降级"弹红 toast；验证降级 UI 时把 toast 与组件内 console 分开记录，避免误判为组件缺陷。
