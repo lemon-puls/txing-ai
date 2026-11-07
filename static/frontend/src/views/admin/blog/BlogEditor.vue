@@ -90,6 +90,7 @@
           :preview-theme="form.themeKey"
           :preview-css="previewCustomCss"
           :preview-code-theme="form.codeTheme"
+          :default-mode="isMobile ? 'tab' : 'split'"
           @update:model-value="markDirty"
           @rewrite-pending="onRewritePending"
         />

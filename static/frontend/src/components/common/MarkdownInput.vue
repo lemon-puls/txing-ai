@@ -93,7 +93,10 @@ const props = defineProps({
   previewCodeTheme: { type: String, default: '' },
   // 图片上传：由宿主提供。bytemd 会用它接管工具栏上传、粘贴与拖拽
   // (files: File[]) => Promise<{url, alt?, title?}[]>
-  uploadImages: { type: Function, default: null }
+  uploadImages: { type: Function, default: null },
+  // 默认布局：'split' 分栏 / 'tab' 单栏（工具栏内切编辑/预览，窄屏用）
+  // default layout: 'split' side-by-side / 'tab' single pane with bytemd's own switch
+  defaultMode: { type: String, default: 'split' }
 })
 const emit = defineEmits(['update:modelValue', 'rewrite-pending'])
 
@@ -205,7 +208,15 @@ let undoState = null
 
 // 审阅期间强制单栏源码视图（隐藏预览、编辑区全宽），收尾恢复进入前的布局
 // during review force editor-only layout; restore the pre-review layout afterwards
-const editorMode = ref('split')
+const normalizeMode = (m) => (m === 'split' || m === 'tab' ? m : 'split')
+const editorMode = ref(normalizeMode(props.defaultMode))
+
+// 宿主跨断点切换（分栏 ↔ 单栏）：审阅期间不打断，收尾时会按进入前的布局恢复
+// host breakpoint switch (split ↔ tab): skip while reviewing; review restore handles it
+watch(() => props.defaultMode, (mode) => {
+  if (pendingRewrite) return
+  editorMode.value = normalizeMode(mode)
+})
 // bytemd 预览有 300ms debounce；立即切回分栏会短暂渲染旧的合并文本。
 // 等预览值落定后再恢复分栏，避免“两版正文”闪一下。
 // bytemd debounces preview updates (~300ms); switching back to split immediately would
@@ -587,7 +598,7 @@ function finishPending() {
 
   // 收尾恢复进入审阅前的布局（split / 单栏），随后重新测量编辑区
   // restore the pre-review layout, then re-measure after the mode switch
-  const restoreMode = p.previousMode === 'split' ? 'split' : 'editor'
+  const restoreMode = p.previousMode === 'split' || p.previousMode === 'tab' ? p.previousMode : 'editor'
   const restoreLayout = () => {
     editorMode.value = restoreMode
     // 布局恢复后刷新几何，并把视口带回处理后的正文
@@ -685,7 +696,11 @@ function showInlineDiff(ctx, nextText) {
   // 审阅期间隐藏预览：记录进入前布局，切到单栏源码（收尾恢复）
   // hide the preview during review: remember the pre-review layout, switch to editor-only
   const bytemdEl = rootRef.value?.querySelector('.bytemd') || null
-  const previousMode = bytemdEl?.classList.contains('bytemd-split') ? 'split' : 'editor'
+  // 单栏可能是 tab（工具栏内切编辑/预览），不能一律降级成 editor
+  // single-pane may be "tab" (with bytemd's own write/preview switch), not just editor
+  const previousMode = bytemdEl?.classList.contains('bytemd-split')
+    ? 'split'
+    : editorMode.value === 'tab' ? 'tab' : 'editor'
 
   // 在覆盖原文之前读取文档，判定选区起点是否已在 fenced code block 内
   // read the document before replacing it to know whether the selection starts inside a fence
