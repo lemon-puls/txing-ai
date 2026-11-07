@@ -264,7 +264,12 @@ const router = useRouter()
 
 const articleId = computed(() => Number(route.params.id) || 0)
 const isEdit = computed(() => articleId.value > 0)
-const autosaveKey = computed(() => `blog_autosave:${articleId.value || 'new'}`)
+// 本地草稿 key 用独立 id：离开路由时 route.params 会先失效，
+// 若直接读 computed articleId，卸载保存会误写到 blog_autosave:new
+// keep a stable autosave id: route.params becomes empty before unmount, which would
+// otherwise write the final draft to blog_autosave:new instead of the article key
+const autosaveArticleId = ref(Number(route.params.id) || 0)
+const autosaveKey = computed(() => `blog_autosave:${autosaveArticleId.value || 'new'}`)
 
 const saving = ref(false)
 const dirty = ref(false)
@@ -467,6 +472,7 @@ async function save(publish) {
     }
     ElMessage.success(publish ? '已保存并发布' : '已保存')
     if (!isEdit.value && id) {
+      autosaveArticleId.value = Number(id) || 0
       router.replace(`/admin/blog/editor/${id}`)
     }
   } catch (e) {
