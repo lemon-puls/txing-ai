@@ -501,14 +501,19 @@ function goBack() {
 
 // 抽屉打开时锁 body 滚动，关闭/离开路由时精确复位
 // lock body scroll while the drawer is open; restore it on close / route leave
+// 用独立锁标记：断点从窄屏切回桌面时 isMobile 已先变 false，若按 isMobile 判断会漏掉解锁
+// independent lock flag: on resize to desktop isMobile flips first, so gating on it would leak the lock
+let bodyLocked = false
 watch(sideOpen, (open) => {
-  if (!isMobile.value) return
   if (open) {
+    if (!isMobile.value || bodyLocked) return
     bodyOverflowBefore = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-  } else {
+    bodyLocked = true
+  } else if (bodyLocked) {
     document.body.style.overflow = bodyOverflowBefore
     bodyOverflowBefore = ''
+    bodyLocked = false
   }
 })
 
