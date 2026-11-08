@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### P2 — 文章「复制链接」入口 · `doing`（2026-11-08）
+- spec：`.claude/team/specs/blog-share-link.md`
+- 方向：文章顶栏工具簇新增链接图标胶囊，点击复制当前 URL；对勾/失败态自反馈，clipboard 失败回退 textarea；不弹全局 toast、不加依赖。
+- 验收：复制内容严格等于 `location.href`；三档视口不溢出；键盘可达；暗色可辨；build 通过、首屏请求不增加。
+
 ### P1 — 阅读控件视觉升级（主题/字号选择器）+ 箭头图标化 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-reader-controls-qa.md`）
 - spec：`.claude/team/specs/blog-reader-controls.md`
 - 方向：主题 el-select → 双色圆点胶囊 + 分组/搜索/色点/选中态面板；字号 el-segmented → 「Aa」胶囊 + 可视化 A 阶梯与行距线条图标（radio 语义）；模板文本箭头 `→/←` 全部换共享 SVG（`BlogArrow`，hover 微动效）。
