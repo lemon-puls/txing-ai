@@ -219,6 +219,10 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - **后台 tab 冻结 CSS transition 的截图坑（升级版）**：共享 Chrome 隐藏 tab 不产帧 → EP popper enter/leave 卡在 `*-enter-active`（display:block 不退）、截图拍到半透明面板、hover transform 停在 matrix(0,0,0,1,0,0)。断言/截图前 `activate_tab` + 轮询 computed `opacity`/className 直到稳定；还不行就重发一次 `Emulation.setDeviceMetricsOverride` 强制新帧。`js()` 里跑 rAF 链的 promise 会 5s 超时——rAF 在后台根本不调度，别用它泵帧。
 - 弹层内 `el-input` 暗色白底：`.blog-theme-pop` 的 `html.dark &` 里把 `--el-fill-color-blank: var(--el-fill-color-light)`（theme.js 暗色已设 #262727），比逐条覆盖 input 样式干净。
 - **多 worktree 端口归属不要信记忆**：先 `ls -l /proc/<vite-pid>/cwd` 确认（本次 5173 属 feat-about_me_opt，feat-blog 实为 5174 且带 `VITE_PROXY_TARGET=8083`）。导航后若 URL 变 `#/`、渲染的是 welcome 页，就是打错 worktree 了。
+- **popover 触发器的 ARIA 交给 EP**：`ElPopperTrigger` 会按 tooltip 注入的 `role` 生成 `aria-haspopup/aria-expanded/aria-controls`；popover 默认 `role=tooltip` 时这三个值均为 undefined，模板里自绑会被移除。给 `<el-popover role="dialog">`（值必须在 `roleTypes` 内）即可获得 `haspopup=dialog + expanded`，内容根也带 `role=dialog`。不要再手写 aria-haspopup。
+- **弹层贴边**：EP 的 `preventOverflow` 默认 `padding:0`，窄屏 `bottom-start` 时面板可以严丝合缝压到视口边（390 下 right=390，圆角被裁）。给 `:popper-options` 传 `{ modifiers: [{ name:'preventOverflow', options:{ padding:{ top:0,right:16,bottom:0,left:16 } } }] }`；EP 会把它 append 到内置 modifier 后，Popper 按 name 合并，不影响 offset/arrow。
+- **打开态统一**：popover 用 `v-model:visible` + 触发器 `:class="{ 'is-open': visible }"`，不要只给主题按钮加；否则同类控件反馈不一致（QA P2-3）。
+- **亮色弹层小字对比度**：EP `--el-text-color-secondary`(#909399)≈3.08:1、`--el-text-color-placeholder`(#a8abb2)≈2.3:1 不达 AA。弹层内 `html:not(.dark) & { --el-text-color-secondary: #6b7280; --el-text-color-placeholder: #6b7280 }`（≈4.83:1）局部压深即可，暗色 EP 值已达标不要动。
 
 ## 公开博客视觉系统（科技极简 + 推荐阅读）
 

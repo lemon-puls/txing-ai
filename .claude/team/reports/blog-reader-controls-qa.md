@@ -185,3 +185,17 @@
 | reader-controls-qa-toc-drawer-390.png | TOC 抽屉回归 @390 |
 | reader-controls-qa-lightbox-1440.png | 灯箱回归 @1440 |
 | reader-controls-qa-password-unlocked-1440.png | 密码文章解锁回归 |
+
+## QA 后修复与复验（导演，2026-11-08）
+
+| 缺陷 | 处理 | 复验 |
+|---|---|---|
+| P2-1 390 设置面板贴右边缘 | 两个 popover 统一 `:popper-options` 给 `preventOverflow` 左右 padding 16 | 390：设置面板 `x=87, right=375, w=288`（留 15–16px），主题面板 `x=16, right=320`；`scrollWidth=390` 无横滚。1440：主题 `right=889`、设置 `right=939` 正常 |
+| P2-2 触发器 ARIA 被 EP 移除 | popover 加 `role="dialog"`，由 EP `ElPopperTrigger` 托管 `aria-haspopup="dialog" / aria-expanded / aria-controls`；移除模板里无效的 `aria-haspopup="listbox"` | 390：主题触发器 `haspopup=dialog, expanded=true, controls=el-id-…`，弹层 `role=dialog`；完整 mousedown/mouseup/click 外部关闭后 `expanded=false`。Aa 同（`haspopup=dialog`，关闭态 `expanded=false`） |
+| P2-3 Aa 无打开态 | `v-model:visible` + `:class="{ 'is-open': settingsPanelVisible }"` | Aa 打开时 class 含 `is-open`（桌面/390 均验证） |
+| P2-4 亮色小字对比度 | 两个弹层内 `html:not(.dark)` 局部覆盖 `--el-text-color-secondary/placeholder: #6b7280`（≈4.83:1）；暗色不动 | 亮色 `.step-name` 计算色 `rgb(107,114,128)`，占位符变量 `#6b7280` |
+| P2-5 spec 字面偏差 | 评审接受现值为准（A 阶梯视觉差、标注 10.5、移动 36px 触摸目标），已记入 spec §7 | 无代码变更 |
+
+另：`getThemeDotColor` 的回落值缓存已在 QA 前由导演修复（`505c978`），QA 用延迟 2s 的 Fetch mock 复现并确认通过。
+
+构建：`pnpm build` 通过（35.8s，仅既有 chunk 体积警告）。

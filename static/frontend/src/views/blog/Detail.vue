@@ -53,7 +53,9 @@
               :placement="tocNarrow ? 'bottom-start' : 'bottom-end'"
               :width="tocNarrow ? 'min(304px, calc(100vw - 32px))' : 304"
               trigger="click"
+              role="dialog"
               popper-class="blog-theme-pop"
+              :popper-options="panelPopperOptions"
               @hide="themeFilter = ''"
             >
               <template #reference>
@@ -63,7 +65,6 @@
                   :class="{ 'is-open': themePanelVisible }"
                   title="正文主题"
                   :aria-label="`正文主题：${currentThemeOption.name}`"
-                  aria-haspopup="listbox"
                 >
                   <span class="theme-trigger-dot" :style="{ '--dot-c': currentThemeOption.dot }" aria-hidden="true"></span>
                   <span class="reader-pill-label">{{ currentThemeOption.name }}</span>
@@ -102,13 +103,22 @@
                setReaderPref（→ persistReadingPrefs）/ 恢复默认，严禁 watch
                （watch 会把默认值初始化写进偏好，系列连载 O2 事故的同款坑） -->
             <el-popover
+              v-model:visible="settingsPanelVisible"
               :placement="tocNarrow ? 'bottom-start' : 'bottom-end'"
               :width="tocNarrow ? 'min(288px, calc(100vw - 32px))' : 288"
               trigger="click"
+              role="dialog"
               popper-class="reader-settings-pop"
+              :popper-options="panelPopperOptions"
             >
               <template #reference>
-                <button type="button" class="reader-pill-btn reader-aa-btn" title="阅读设置" aria-label="阅读设置">Aa</button>
+                <button
+                  type="button"
+                  class="reader-pill-btn reader-aa-btn"
+                  :class="{ 'is-open': settingsPanelVisible }"
+                  title="阅读设置"
+                  aria-label="阅读设置"
+                >Aa</button>
               </template>
               <div class="reader-settings-panel">
                 <div class="reader-settings-block" role="radiogroup" aria-label="正文字号">
@@ -526,8 +536,17 @@ const themeGroups = computed(() => [
 
 // --- 主题面板（视觉化选择器）：搜索过滤 + 分组 + 主题色圆点 ---
 const themePanelVisible = ref(false)
+const settingsPanelVisible = ref(false)
 const themeFilter = ref('')
 const SearchIcon = Search
+
+// 窄屏弹层与视口左右边保持 16px：EP 默认 preventOverflow padding 为 0，
+// 390 下设置面板 bottom-start 对齐 Aa 后右边缘正好压到 390（贴屏、圆角被裁）
+const panelPopperOptions = {
+  modifiers: [
+    { name: 'preventOverflow', options: { padding: { top: 0, right: 16, bottom: 0, left: 16 } } }
+  ]
+}
 
 // 每个主题附上圆点色：掘金主题从自带 CSS 提取并 memoize，自定义主题用 API 返回的 css，
 // 内置主题用静态映射（minimal = 站点主色 CSS 变量），提不出色时回落中性灰
@@ -1871,6 +1890,13 @@ onBeforeUnmount(() => {
   // 本项目暗色下 --el-bg-color-overlay 未反转（EP 弹层默认底），局部变量映射到已反转的 --el-bg-color
   --pop-accent: color-mix(in srgb, var(--el-color-primary) 72%, #0a0a0a);
   --pop-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+
+  // 亮色下 EP secondary(#909399 ≈3.08:1) 与 placeholder(#a8abb2 ≈2.3:1) 的小字不达 4.5:1；
+  // 弹层内统一压深到 #6b7280(≈4.83:1)，暗色 EP 默认值已达标不动
+  html:not(.dark) & {
+    --el-text-color-secondary: #6b7280;
+    --el-text-color-placeholder: #6b7280;
+  }
 
   html.dark & {
     --el-bg-color-overlay: var(--el-bg-color);
