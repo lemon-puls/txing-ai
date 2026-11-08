@@ -23,13 +23,14 @@
       </div>
     </div>
 
-    <span class="ar-arrow" aria-hidden="true">→</span>
+    <span class="ar-arrow" aria-hidden="true"><BlogArrow :size="16" /></span>
   </router-link>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import { formatDate } from '@/utils/blogFormat'
+import BlogArrow from '@/components/blog/BlogArrow.vue'
 
 const props = defineProps({
   post: { type: Object, required: true },

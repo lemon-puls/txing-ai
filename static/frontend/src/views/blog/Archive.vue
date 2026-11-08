@@ -8,7 +8,7 @@
         :stats="[{ value: total, label: '篇文章' }]"
       >
         <template #actions>
-          <router-link to="/blog" class="header-link">← 全部文章</router-link>
+          <router-link to="/blog" class="header-link"><BlogArrow direction="left" :size="12" /> 全部文章</router-link>
         </template>
       </BlogPageHeader>
 
@@ -51,7 +51,7 @@
           <h3>暂无归档</h3>
           <p>公开文章发布后会按年月出现在这里。</p>
           <div class="state-actions">
-            <router-link to="/blog" class="state-link">浏览博客 →</router-link>
+            <router-link to="/blog" class="state-link">浏览博客 <BlogArrow :size="13" /></router-link>
           </div>
         </div>
       </div>
@@ -64,6 +64,7 @@ import { computed, onMounted, ref } from 'vue'
 import blogApi from '@/api/blog'
 import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
 import ArticleListRow from '@/components/blog/ArticleListRow.vue'
+import BlogArrow from '@/components/blog/BlogArrow.vue'
 
 defineOptions({ name: 'BlogArchive' })
 
@@ -156,6 +157,9 @@ onMounted(load)
 }
 
 .header-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: var(--bp-mono);
   font-size: 12px;
   letter-spacing: 0.04em;
@@ -166,6 +170,10 @@ onMounted(load)
 
 .header-link:hover {
   color: var(--bp-accent-text);
+}
+
+.header-link:hover .blog-arrow {
+  transform: translateX(-3px);
 }
 
 .archive-body {
@@ -271,6 +279,9 @@ onMounted(load)
 }
 
 .state-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
   color: var(--bp-text-muted);
   text-decoration: none;
@@ -278,6 +289,10 @@ onMounted(load)
 
 .state-link:hover {
   color: var(--bp-accent-text);
+}
+
+.state-link:hover .blog-arrow {
+  transform: translateX(3px);
 }
 
 @media (max-width: 720px) {

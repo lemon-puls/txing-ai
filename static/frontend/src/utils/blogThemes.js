@@ -76,6 +76,56 @@ export const JUEJIN_THEMES = JJ_KEYS.map((key) => ({
 
 const BUILT_IN_KEYS = ['minimal', 'editorial', 'technical', 'warm']
 
+// ==================== 主题色圆点（主题面板取色） ====================
+// 内置主题的强调色取自 themes.scss 的 --blog-accent（minimal 用站点主色，直接给 CSS 变量）；
+// 掘金/自定义主题从主题 CSS 字符串里提取第一个「有饱和度」的 hex 颜色，带缓存。
+// Accent dot colors for the theme panel: built-ins are static (minimal uses the site
+// primary as a CSS var), juejin/custom themes are extracted from their CSS with memoization.
+
+const BUILT_IN_DOT_COLORS = {
+  minimal: 'var(--el-color-primary)',
+  editorial: '#8a5a2b',
+  technical: '#2563eb',
+  warm: '#b45309'
+}
+
+// 提不出饱和色的主题（少数自定义主题）给中性灰点
+const FALLBACK_DOT_COLOR = '#9ca3af'
+
+const dotColorCache = new Map()
+
+// 跳过近黑白灰（max-min < 40）与过亮/过暗的颜色，取第一个有辨识度的 hex
+function pickSaturatedHex(css) {
+  if (typeof css !== 'string') return ''
+  const re = /#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/gi
+  let m
+  while ((m = re.exec(css)) !== null) {
+    let h = m[1]
+    if (h.length === 3) h = `${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`
+    const r = parseInt(h.slice(0, 2), 16)
+    const g = parseInt(h.slice(2, 4), 16)
+    const b = parseInt(h.slice(4, 6), 16)
+    if (Math.max(r, g, b) - Math.min(r, g, b) < 40) continue
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    if (luminance > 232 || luminance < 24) continue
+    return `#${h.toLowerCase()}`
+  }
+  return ''
+}
+
+// 主题色圆点：themeKey 支持 minimal/editorial/technical/warm 与 jj-*；
+// extraCss 供自定义主题传入 API 返回的 css（同 key 结果 memoize，同一会话内复用）
+export function getThemeDotColor(themeKey, extraCss = '') {
+  if (dotColorCache.has(themeKey)) return dotColorCache.get(themeKey)
+  let color = ''
+  if (isBuiltInTheme(themeKey)) color = BUILT_IN_DOT_COLORS[themeKey] || ''
+  if (!color && isJuejinTheme(themeKey)) color = pickSaturatedHex(juejinThemes[themeKey.slice(3)]?.style)
+  if (!color && extraCss) color = pickSaturatedHex(extraCss)
+  const resolved = color || FALLBACK_DOT_COLOR
+  dotColorCache.set(themeKey, resolved)
+  return resolved
+}
+
 export function isBuiltInTheme(themeKey) {
   return BUILT_IN_KEYS.includes(themeKey)
 }

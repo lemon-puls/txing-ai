@@ -13,7 +13,7 @@
           <div class="hero-links">
             <router-link to="/blog/archive">归档</router-link>
             <a href="/api/blog/rss.xml" target="_blank" rel="noopener">RSS</a>
-            <router-link to="/wiki" class="is-strong">知识库 →</router-link>
+            <router-link to="/wiki" class="is-strong">知识库 <BlogArrow :size="12" /></router-link>
           </div>
         </template>
       </BlogPageHeader>
@@ -113,7 +113,7 @@
               共 {{ editorPicks.length }} 篇
             </span>
           </h2>
-          <button type="button" class="section-link" @click="scrollToPosts">全部文章 →</button>
+          <button type="button" class="section-link" @click="scrollToPosts">全部文章 <BlogArrow :size="12" /></button>
         </div>
 
         <div
@@ -210,7 +210,7 @@
             <p>换个关键词，或清除时间筛选后再看看。</p>
             <div class="state-actions">
               <el-button round @click="resetFilters">清除筛选</el-button>
-              <router-link to="/blog/archive" class="state-link">浏览归档 →</router-link>
+              <router-link to="/blog/archive" class="state-link">浏览归档 <BlogArrow :size="13" /></router-link>
             </div>
           </div>
 
@@ -221,7 +221,7 @@
             <p v-else>作者还在整理第一批内容，敬请期待。</p>
             <div class="state-actions">
               <router-link v-if="isAdmin" to="/admin/blog/editor" class="state-btn">写第一篇文章</router-link>
-              <router-link to="/wiki" class="state-link">先逛逛知识库 →</router-link>
+              <router-link to="/wiki" class="state-link">先逛逛知识库 <BlogArrow :size="13" /></router-link>
             </div>
           </div>
         </div>
@@ -242,6 +242,7 @@ import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
 import ArticleCard from '@/components/blog/ArticleCard.vue'
 import ArticleListRow from '@/components/blog/ArticleListRow.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
+import BlogArrow from '@/components/blog/BlogArrow.vue'
 
 defineOptions({ name: 'BlogList' })
 
@@ -478,6 +479,13 @@ onMounted(() => {
 
 .hero-links a.is-strong {
   color: var(--bp-accent-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hero-links a:hover .blog-arrow {
+  transform: translateX(3px);
 }
 
 /* --- 筛选条 --- */
@@ -668,6 +676,9 @@ onMounted(() => {
 }
 
 .section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: none;
   background: transparent;
   padding: 0;
@@ -681,6 +692,10 @@ onMounted(() => {
 
 .section-link:hover {
   color: var(--bp-accent-text);
+}
+
+.section-link:hover .blog-arrow {
+  transform: translateX(3px);
 }
 
 .section-count {
@@ -803,6 +818,9 @@ onMounted(() => {
 }
 
 .state-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
   color: var(--bp-text-muted);
   text-decoration: none;
@@ -810,6 +828,10 @@ onMounted(() => {
 
 .state-link:hover {
   color: var(--bp-accent-text);
+}
+
+.state-link:hover .blog-arrow {
+  transform: translateX(3px);
 }
 
 .state-btn {

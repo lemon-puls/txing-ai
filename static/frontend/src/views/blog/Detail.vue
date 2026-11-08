@@ -46,42 +46,112 @@
           </nav>
 
           <div class="article-actions-tools">
-            <div class="theme-picker">
-              <span class="theme-label">主题</span>
-              <el-select v-model="theme" size="small" class="theme-select" filterable @change="onReaderThemeChange">
-                <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
-                  <el-option v-for="item in group.options" :key="item.key" :label="item.name" :value="item.key" />
-                </el-option-group>
-              </el-select>
-            </div>
-            <!-- 阅读设置：持久化只挂下面两个 segmented 的 change / 恢复默认，严禁 watch
-               （watch 会把默认值初始化写进偏好，系列连载 O2 事故的同款坑） -->
-            <el-popover placement="bottom-end" :width="264" trigger="click" popper-class="reader-settings-pop">
+            <!-- 正文主题：胶囊触发（主题色圆点 + 当前主题名）+ 分组搜索面板；
+                 持久化只挂 selectTheme 里的显式选择（onReaderThemeChange），严禁 watch -->
+            <el-popover
+              v-model:visible="themePanelVisible"
+              :placement="tocNarrow ? 'bottom-start' : 'bottom-end'"
+              :width="tocNarrow ? 'min(304px, calc(100vw - 32px))' : 304"
+              trigger="click"
+              popper-class="blog-theme-pop"
+              @hide="themeFilter = ''"
+            >
               <template #reference>
-                <el-button size="small" round class="reader-settings-btn">字号</el-button>
+                <button
+                  type="button"
+                  class="reader-pill-btn theme-trigger"
+                  :class="{ 'is-open': themePanelVisible }"
+                  title="正文主题"
+                  :aria-label="`正文主题：${currentThemeOption.name}`"
+                  aria-haspopup="listbox"
+                >
+                  <span class="theme-trigger-dot" :style="{ '--dot-c': currentThemeOption.dot }" aria-hidden="true"></span>
+                  <span class="reader-pill-label">{{ currentThemeOption.name }}</span>
+                  <el-icon class="reader-pill-chevron" :size="12"><ArrowDown /></el-icon>
+                </button>
+              </template>
+              <div class="blog-theme-panel">
+                <div class="theme-panel-search">
+                  <el-input v-model="themeFilter" placeholder="搜索主题" clearable :prefix-icon="SearchIcon" />
+                </div>
+                <div class="theme-panel-groups" role="listbox" aria-label="选择正文主题">
+                  <template v-if="filteredThemeGroups.length">
+                    <section v-for="group in filteredThemeGroups" :key="group.label" class="theme-group">
+                      <div class="theme-group-name">{{ group.label }}</div>
+                      <button
+                        v-for="item in group.options"
+                        :key="item.key"
+                        type="button"
+                        class="theme-option"
+                        :class="{ 'is-active': theme === item.key }"
+                        role="option"
+                        :aria-selected="theme === item.key ? 'true' : 'false'"
+                        @click="selectTheme(item.key)"
+                      >
+                        <span class="theme-dot" :style="{ '--dot-c': item.dot }" aria-hidden="true"></span>
+                        <span class="theme-option-name">{{ item.name }}</span>
+                        <el-icon v-if="theme === item.key" class="theme-option-check" :size="14"><Check /></el-icon>
+                      </button>
+                    </section>
+                  </template>
+                  <div v-else class="theme-panel-empty">没有匹配的主题</div>
+                </div>
+              </div>
+            </el-popover>
+            <!-- 阅读设置：可视化档位面板；持久化只挂下面各档位按钮的
+               setReaderPref（→ persistReadingPrefs）/ 恢复默认，严禁 watch
+               （watch 会把默认值初始化写进偏好，系列连载 O2 事故的同款坑） -->
+            <el-popover
+              :placement="tocNarrow ? 'bottom-start' : 'bottom-end'"
+              :width="tocNarrow ? 'min(288px, calc(100vw - 32px))' : 288"
+              trigger="click"
+              popper-class="reader-settings-pop"
+            >
+              <template #reference>
+                <button type="button" class="reader-pill-btn reader-aa-btn" title="阅读设置" aria-label="阅读设置">Aa</button>
               </template>
               <div class="reader-settings-panel">
-                <div class="reader-settings-row">
-                  <span class="reader-settings-label">字号</span>
-                  <el-segmented
-                    v-model="readerPrefs.fs"
-                    :options="readerFsOptions"
-                    size="small"
-                    @change="persistReadingPrefs"
-                  />
+                <div class="reader-settings-block" role="radiogroup" aria-label="正文字号">
+                  <div class="reader-settings-caption">字号</div>
+                  <div class="reader-settings-scale fs-scale">
+                    <button
+                      v-for="opt in readerFsOptions"
+                      :key="opt.value"
+                      type="button"
+                      class="scale-step"
+                      :class="{ 'is-active': readerPrefs.fs === opt.value }"
+                      role="radio"
+                      :aria-checked="readerPrefs.fs === opt.value ? 'true' : 'false'"
+                      @click="setReaderPref('fs', opt.value)"
+                    >
+                      <span class="step-glyph" :style="{ fontSize: `${fsVisualPx[opt.value]}px` }" aria-hidden="true">A</span>
+                      <span class="step-name">{{ opt.label }}</span>
+                      <span class="step-dot" aria-hidden="true"></span>
+                    </button>
+                  </div>
                 </div>
-                <div class="reader-settings-row">
-                  <span class="reader-settings-label">行距</span>
-                  <el-segmented
-                    v-model="readerPrefs.lh"
-                    :options="readerLhOptions"
-                    size="small"
-                    @change="persistReadingPrefs"
-                  />
+                <div class="reader-settings-block" role="radiogroup" aria-label="正文行距">
+                  <div class="reader-settings-caption">行距</div>
+                  <div class="reader-settings-scale lh-scale">
+                    <button
+                      v-for="opt in readerLhOptions"
+                      :key="opt.value"
+                      type="button"
+                      class="scale-step"
+                      :class="{ 'is-active': readerPrefs.lh === opt.value }"
+                      role="radio"
+                      :aria-checked="readerPrefs.lh === opt.value ? 'true' : 'false'"
+                      @click="setReaderPref('lh', opt.value)"
+                    >
+                      <span class="lh-glyph" :style="{ rowGap: `${lhVisualGap[opt.value]}px` }" aria-hidden="true"><i></i><i></i><i></i></span>
+                      <span class="step-name">{{ opt.label }}</span>
+                      <span class="step-dot" aria-hidden="true"></span>
+                    </button>
+                  </div>
                 </div>
                 <div class="reader-settings-footer">
                   <span class="reader-settings-hint">仅作用于文章正文</span>
-                  <el-button link type="primary" size="small" @click="resetReadingPrefs">恢复默认</el-button>
+                  <button type="button" class="reader-settings-reset" @click="resetReadingPrefs">恢复默认</button>
                 </div>
               </div>
             </el-popover>
@@ -96,7 +166,7 @@
         >
           <div class="series-card-row">
             <span class="series-card-title">《{{ article.series.title }}》</span>
-            <span class="series-card-more">查看系列 →</span>
+            <span class="series-card-more">查看系列 <BlogArrow :size="12" /></span>
           </div>
           <div class="series-card-meta">
             <span v-if="currentIndex >= 0">第 {{ currentIndex + 1 }} / {{ seriesOutline.length }} 篇</span>
@@ -145,12 +215,12 @@
           aria-label="系列上一篇/下一篇"
         >
           <router-link v-if="prevSeriesPost" :to="`/blog/${prevSeriesPost.slug}`" class="series-nav-card">
-            <span class="series-nav-direction">← 上一篇</span>
+            <span class="series-nav-direction"><BlogArrow direction="left" :size="12" /> 上一篇</span>
             <span class="series-nav-title">{{ prevSeriesPost.title }}</span>
             <span class="series-nav-index">第 {{ currentIndex }} / {{ seriesOutline.length }} 篇</span>
           </router-link>
           <router-link v-if="nextSeriesPost" :to="`/blog/${nextSeriesPost.slug}`" class="series-nav-card is-next">
-            <span class="series-nav-direction">下一篇 →</span>
+            <span class="series-nav-direction">下一篇 <BlogArrow :size="12" /></span>
             <span class="series-nav-title">{{ nextSeriesPost.title }}</span>
             <span class="series-nav-index">第 {{ currentIndex + 2 }} / {{ seriesOutline.length }} 篇</span>
           </router-link>
@@ -180,7 +250,7 @@
             <div class="related-title">相关文章</div>
             <div class="related-posts">
               <router-link v-for="item in article.relatedPosts" :key="item.slug" :to="`/blog/${item.slug}`" class="related-post">
-                {{ item.title }} <span>→</span>
+                {{ item.title }} <span><BlogArrow :size="13" /></span>
               </router-link>
             </div>
           </div>
@@ -189,7 +259,7 @@
             本文还没有关联知识页。在正文中用 [[wiki:slug]] 引用知识页即可建立关联；知识页发布后，读者也能在文末看到。
             <span class="author-related-actions">
               <router-link :to="`/admin/blog/editor/${article.id}`">去编辑</router-link>
-              <router-link to="/wiki">浏览知识库 →</router-link>
+              <router-link to="/wiki">浏览知识库 <BlogArrow :size="12" /></router-link>
             </span>
           </p>
         </section>
@@ -202,7 +272,7 @@
               本文还没有关联知识页。在正文中用 [[wiki:slug]] 引用知识页即可建立关联；知识页发布后，读者也能在文末看到。
               <span class="author-related-actions">
                 <router-link :to="`/admin/blog/editor/${article.id}`">去编辑</router-link>
-                <router-link to="/wiki">浏览知识库 →</router-link>
+                <router-link to="/wiki">浏览知识库 <BlogArrow :size="12" /></router-link>
               </span>
             </p>
           </div>
@@ -211,7 +281,7 @@
         <footer class="article-footer">
           <div class="footer-rule"></div>
           <div class="footer-row">
-            <router-link to="/blog" class="back-link">← 返回博客</router-link>
+            <router-link to="/blog" class="back-link"><BlogArrow direction="left" :size="13" /> 返回博客</router-link>
             <span class="footer-note">本文由作者以 Markdown 撰写</span>
           </div>
         </footer>
@@ -333,9 +403,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
-import { JUEJIN_THEMES, buildJuejinThemeCSS, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
+import { JUEJIN_THEMES, buildJuejinThemeCSS, getThemeDotColor, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
+import BlogArrow from '@/components/blog/BlogArrow.vue'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ImgLightbox from '@/components/blog/ImgLightbox.vue'
@@ -451,6 +523,58 @@ const themeGroups = computed(() => [
     ? [{ label: '自定义主题', options: customThemes.value.map((t) => ({ key: t.key, name: t.name })) }]
     : [])
 ])
+
+// --- 主题面板（视觉化选择器）：搜索过滤 + 分组 + 主题色圆点 ---
+const themePanelVisible = ref(false)
+const themeFilter = ref('')
+const SearchIcon = Search
+
+// 每个主题附上圆点色：掘金主题从自带 CSS 提取并 memoize，自定义主题用 API 返回的 css，
+// 内置主题用静态映射（minimal = 站点主色 CSS 变量），提不出色时回落中性灰
+const themeOptionsDotted = computed(() =>
+  themeGroups.value.map((group) => ({
+    ...group,
+    options: group.options.map((item) => ({
+      ...item,
+      dot: getThemeDotColor(item.key, customThemes.value.find((t) => t.key === item.key)?.css || '')
+    }))
+  }))
+)
+
+const filteredThemeGroups = computed(() => {
+  const kw = themeFilter.value.trim().toLowerCase()
+  if (!kw) return themeOptionsDotted.value
+  return themeOptionsDotted.value
+    .map((group) => ({
+      ...group,
+      options: group.options.filter(
+        (item) => item.name.toLowerCase().includes(kw) || item.key.toLowerCase().includes(kw)
+      )
+    }))
+    .filter((group) => group.options.length)
+})
+
+// 触发按钮展示当前主题（找不到时按 key 兜底，如作者删了自定义主题）
+const currentThemeOption = computed(() => {
+  for (const group of themeOptionsDotted.value) {
+    const hit = group.options.find((item) => item.key === theme.value)
+    if (hit) return hit
+  }
+  return {
+    key: theme.value,
+    name: theme.value,
+    dot: getThemeDotColor(theme.value, customThemes.value.find((t) => t.key === theme.value)?.css || '')
+  }
+})
+
+function selectTheme(key) {
+  if (theme.value !== key) {
+    theme.value = key
+    // 持久化只挂显式选择，纪律同前：watch(theme) 会把 load() 的初始化赋值写进全局偏好
+    onReaderThemeChange(key)
+  }
+  themePanelVisible.value = false
+}
 
 // 相关知识页来自正文中的 [[wiki:slug]] 显式链接；汇入知识库不会自动建立关联
 const hasRelatedWiki = computed(() => Boolean(article.value?.relatedWiki?.length))
@@ -684,6 +808,20 @@ function resetReadingPrefs() {
   } catch {
     // localStorage 不可用时忽略
   }
+}
+
+// --- 阅读设置面板可视化档位（仅面板展示，不影响正文实际取值） ---
+// A 字形按档位视觉字号渲染：md 与 lg 档位差 2.5px，避免视觉上过近
+const fsVisualPx = { sm: 13, md: 15.5, lg: 18, xl: 20.5 }
+// 行距线条图标的行间距（紧凑/标准/宽松）
+const lhVisualGap = { tight: 2.5, normal: 4.5, loose: 7 }
+
+// 档位点击：先改值再持久化（persistReadingPrefs 读 readerPrefs 现值），
+// 与旧 el-segmented 的 @change 纪律一致：只在显式选择时落盘，全组件无 watch
+function setReaderPref(key, value) {
+  if (readerPrefs.value[key] === value) return
+  readerPrefs.value[key] = value
+  persistReadingPrefs()
 }
 
 // --- ≤1024px 目录抽屉 + 右下悬浮钮 ---
@@ -975,6 +1113,9 @@ onBeforeUnmount(() => {
 
 .series-card-more {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
   color: var(--el-text-color-secondary);
   transition: color 0.2s ease;
@@ -982,6 +1123,10 @@ onBeforeUnmount(() => {
 
 .series-card:hover .series-card-more {
   color: var(--bp-accent-text);
+}
+
+.series-card:hover .series-card-more .blog-arrow {
+  transform: translateX(3px);
 }
 
 .series-card-meta {
@@ -1043,30 +1188,80 @@ onBeforeUnmount(() => {
   color: var(--bp-accent-text);
 }
 
-/* header 右侧工具簇：主题选择器 + 阅读设置 */
+/* header 右侧工具簇：正文主题 + 阅读设置，同族胶囊触发按钮 */
 .article-actions-tools {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--bp-space-3);
+  gap: var(--bp-space-2);
   flex-shrink: 0;
 }
 
-.theme-picker {
-  display: flex;
+/* 胶囊触发按钮：等宽小字 + 细线描边，hover 主色提亮；主题/Aa 两枚同族 */
+.reader-pill-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-}
-
-.theme-label {
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--bp-line-strong);
+  border-radius: var(--bp-radius-pill);
+  background: color-mix(in srgb, var(--bp-surface) 72%, transparent);
   font-family: var(--bp-mono);
-  font-size: 11.5px;
-  color: var(--bp-text-faint);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--bp-text-muted);
+  cursor: pointer;
+  transition: border-color var(--bp-ease), color var(--bp-ease), background var(--bp-ease), box-shadow var(--bp-ease);
 }
 
-.theme-select {
-  width: 150px;
+.reader-pill-btn:hover,
+.reader-pill-btn.is-open {
+  border-color: var(--bp-accent-line);
+  color: var(--bp-accent-text);
+  background: color-mix(in srgb, var(--el-color-primary) 6%, var(--bp-surface));
+}
+
+.reader-pill-btn:focus-visible {
+  outline: 2px solid var(--bp-accent);
+  outline-offset: 2px;
+}
+
+.reader-pill-btn.is-open {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+}
+
+/* 主题触发：双色圆点（主题主色实心 + 同色细环） */
+.theme-trigger-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--dot-c, #9ca3af);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dot-c, #9ca3af) 30%, transparent);
+}
+
+.reader-pill-chevron {
+  color: var(--bp-text-faint);
+  transition: transform var(--bp-ease);
+}
+
+.reader-pill-btn:hover .reader-pill-chevron,
+.reader-pill-btn.is-open .reader-pill-chevron {
+  color: var(--bp-accent-text);
+}
+
+.reader-pill-btn.is-open .reader-pill-chevron {
+  transform: rotate(180deg);
+}
+
+/* 「Aa」字形按钮：衬线体，与主题胶囊同尺寸 */
+.reader-aa-btn {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  padding: 0 11px;
 }
 
 .article-cover {
@@ -1142,7 +1337,18 @@ onBeforeUnmount(() => {
 }
 
 .related-post span {
+  display: inline-flex;
+  align-items: center;
   opacity: 0.5;
+  transition: opacity var(--bp-ease);
+}
+
+.related-post:hover span {
+  opacity: 0.9;
+}
+
+.related-post:hover .blog-arrow {
+  transform: translateX(3px);
 }
 
 /* 作者专用提示：低干扰小号文字 */
@@ -1162,12 +1368,19 @@ onBeforeUnmount(() => {
 }
 
 .author-related-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--bp-accent-text);
   text-decoration: none;
 }
 
 .author-related-actions a:hover {
   text-decoration: underline;
+}
+
+.author-related-actions a:hover .blog-arrow {
+  transform: translateX(3px);
 }
 
 /* 文末上一篇/下一篇：整卡可点、hover 主色描边；仅剩一张卡时居中 */
@@ -1210,6 +1423,9 @@ onBeforeUnmount(() => {
 }
 
 .series-nav-direction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-family: var(--bp-mono);
   font-size: 11.5px;
   letter-spacing: 0.08em;
@@ -1232,6 +1448,15 @@ onBeforeUnmount(() => {
 .series-nav-card:hover .series-nav-direction,
 .series-nav-card:hover .series-nav-title {
   color: var(--bp-accent-text);
+}
+
+/* 上一篇箭头向左、下一篇箭头向右平移微动效 */
+.series-nav-card:not(.is-next):hover .series-nav-direction .blog-arrow {
+  transform: translateX(-3px);
+}
+
+.series-nav-card.is-next:hover .series-nav-direction .blog-arrow {
+  transform: translateX(3px);
 }
 
 .series-nav-index {
@@ -1257,6 +1482,9 @@ onBeforeUnmount(() => {
 }
 
 .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--bp-text-muted);
   text-decoration: none;
   font-size: 14px;
@@ -1264,6 +1492,10 @@ onBeforeUnmount(() => {
 
 .back-link:hover {
   color: var(--bp-accent-text);
+}
+
+.back-link:hover .blog-arrow {
+  transform: translateX(-3px);
 }
 
 .footer-note {
@@ -1442,6 +1674,11 @@ onBeforeUnmount(() => {
   .article-actions-tools {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  /* 触摸目标 ≥36px：胶囊触发按钮略放大 */
+  .reader-pill-btn {
+    height: 36px;
   }
 
   .article-title {
@@ -1626,31 +1863,129 @@ onBeforeUnmount(() => {
   }
 }
 
-/* --- 阅读设置气泡（el-popover 内容 teleport 到 body） --- */
+/* --- 阅读设置 / 主题面板气泡（el-popover 内容 teleport 到 body，scoped 不可靠：
+       统一非 scoped 前缀类；弹层继承不到 .blog-public 的 --bp-* tokens，
+       等宽字体直接写字体栈，强调色用局部变量 --pop-accent（亮色压深保对比度）） --- */
+.blog-theme-pop,
 .reader-settings-pop {
   // 本项目暗色下 --el-bg-color-overlay 未反转（EP 弹层默认底），局部变量映射到已反转的 --el-bg-color
+  --pop-accent: color-mix(in srgb, var(--el-color-primary) 72%, #0a0a0a);
+  --pop-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+
   html.dark & {
     --el-bg-color-overlay: var(--el-bg-color);
+    --pop-accent: var(--el-color-primary);
     border-color: var(--el-border-color-light);
   }
+}
 
+/* --- 阅读设置面板：可视化档位（A 阶梯 + 行距线条图标） --- */
+.reader-settings-pop {
   .reader-settings-panel {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
 
-  .reader-settings-row {
+  .reader-settings-caption {
+    font-family: var(--pop-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--el-text-color-placeholder);
+    margin-bottom: 8px;
+  }
+
+  .reader-settings-scale {
+    display: grid;
+    gap: 6px;
+  }
+
+  .fs-scale {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .lh-scale {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  // 档位按钮：纵向 A/图标 + 标注 + 选中圆点；min-height ≥ 触摸目标
+  .scale-step {
+    position: relative;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: flex-start;
+    gap: 3px;
+    min-height: 64px;
+    padding: 10px 4px 6px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+    transition: background 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
   }
 
-  .reader-settings-label {
-    flex-shrink: 0;
-    font-size: 13px;
+  .scale-step:hover {
+    background: var(--el-fill-color-light);
     color: var(--el-text-color-regular);
+  }
+
+  .scale-step:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 1px;
+  }
+
+  .scale-step.is-active {
+    background: color-mix(in srgb, var(--el-color-primary) 9%, transparent);
+    border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+    color: var(--pop-accent);
+  }
+
+  .step-glyph {
+    line-height: 1;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-weight: 600;
+  }
+
+  // 行距线条图标：三条横线，行间距随档位变化（row-gap 由模板内联给出）
+  .lh-glyph {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 20px;
+
+    i {
+      display: block;
+      width: 20px;
+      height: 1.6px;
+      border-radius: 1px;
+      background: currentColor;
+    }
+  }
+
+  .step-name {
+    font-size: 10.5px;
+    line-height: 1;
+    color: var(--el-text-color-placeholder);
+  }
+
+  .scale-step.is-active .step-name {
+    color: var(--pop-accent);
+  }
+
+  // 选中指示小圆点：占位固定高度，选中才显示，避免布局抖动
+  .step-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: transparent;
+    transition: background 150ms ease-out;
+  }
+
+  .scale-step.is-active .step-dot {
+    background: var(--pop-accent);
   }
 
   .reader-settings-footer {
@@ -1663,7 +1998,130 @@ onBeforeUnmount(() => {
   }
 
   .reader-settings-hint {
-    font-size: 12px;
+    font-size: 11.5px;
+    color: var(--el-text-color-placeholder);
+  }
+
+  .reader-settings-reset {
+    border: none;
+    background: transparent;
+    padding: 2px 0;
+    font-size: 12.5px;
+    color: var(--pop-accent);
+    cursor: pointer;
+    transition: opacity 150ms ease-out;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--el-color-primary);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+}
+
+/* --- 正文主题面板：搜索 + 分组 + 主题色圆点 --- */
+.blog-theme-pop {
+  padding: 0;
+  overflow: hidden;
+
+  // 暗色下 EP 输入框的 fill-color-blank 未反转（近白底），映射到已反转的浅填充
+  html.dark & {
+    --el-fill-color-blank: var(--el-fill-color-light);
+  }
+
+  .theme-panel-search {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--el-border-color-light);
+  }
+
+  .theme-panel-groups {
+    max-height: 320px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 8px 10px;
+  }
+
+  .theme-group-name {
+    font-family: var(--pop-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--el-text-color-placeholder);
+    padding: 12px 8px 6px;
+  }
+
+  .theme-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    transition: background 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+
+  .theme-option:hover {
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-primary);
+  }
+
+  .theme-option:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: -2px;
+  }
+
+  // 当前主题：accent 描边 + 淡主色底 + 圆点光环
+  .theme-option.is-active {
+    border-color: color-mix(in srgb, var(--el-color-primary) 42%, transparent);
+    background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+    color: var(--el-text-color-primary);
+  }
+
+  .theme-dot {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--dot-c, #9ca3af);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    transition: box-shadow 150ms ease-out;
+  }
+
+  .theme-option.is-active .theme-dot {
+    box-shadow:
+      inset 0 0 0 1px rgba(0, 0, 0, 0.08),
+      0 0 0 3px color-mix(in srgb, var(--dot-c, #9ca3af) 28%, transparent);
+  }
+
+  .theme-option-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .theme-option-check {
+    flex-shrink: 0;
+    color: var(--pop-accent);
+  }
+
+  .theme-panel-empty {
+    padding: 24px 10px;
+    text-align: center;
+    font-size: 12.5px;
     color: var(--el-text-color-placeholder);
   }
 }

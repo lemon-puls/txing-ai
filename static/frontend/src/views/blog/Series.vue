@@ -8,7 +8,7 @@
         :stats="[{ value: total, label: '篇文章' }]"
       >
         <template #actions>
-          <router-link to="/blog" class="header-link">← 全部文章</router-link>
+          <router-link to="/blog" class="header-link"><BlogArrow direction="left" :size="12" /> 全部文章</router-link>
         </template>
       </BlogPageHeader>
 
@@ -27,7 +27,7 @@
           <h3>该系列下还没有文章</h3>
           <p>作者可能还在整理这个系列，先去读读其它文章吧。</p>
           <div class="state-actions">
-            <router-link to="/blog" class="state-link">浏览全部文章 →</router-link>
+            <router-link to="/blog" class="state-link">浏览全部文章 <BlogArrow :size="13" /></router-link>
           </div>
         </div>
       </section>
@@ -41,6 +41,7 @@ import { useRoute } from 'vue-router'
 import blogApi from '@/api/blog'
 import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
 import ArticleListRow from '@/components/blog/ArticleListRow.vue'
+import BlogArrow from '@/components/blog/BlogArrow.vue'
 
 defineOptions({ name: 'BlogSeries' })
 
@@ -100,6 +101,9 @@ onMounted(() => {
 }
 
 .header-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: var(--bp-mono);
   font-size: 12px;
   letter-spacing: 0.04em;
@@ -110,6 +114,10 @@ onMounted(() => {
 
 .header-link:hover {
   color: var(--bp-accent-text);
+}
+
+.header-link:hover .blog-arrow {
+  transform: translateX(-3px);
 }
 
 .post-list {
@@ -153,6 +161,9 @@ onMounted(() => {
 }
 
 .state-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
   color: var(--bp-text-muted);
   text-decoration: none;
@@ -160,6 +171,10 @@ onMounted(() => {
 
 .state-link:hover {
   color: var(--bp-accent-text);
+}
+
+.state-link:hover .blog-arrow {
+  transform: translateX(3px);
 }
 
 @media (max-width: 720px) {

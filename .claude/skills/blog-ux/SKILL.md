@@ -209,7 +209,19 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 独立 preview 的后端用普通 Node HTTP server 放在代理目标端口（`VITE_PROXY_TARGET=http://localhost:8099`），按路径返回 `{code,msg,data}` 即可；比浏览器拦截稳，且能随时用 `kill` 模拟列表/详情失败与重试。
 - 弹窗离场过渡在未激活 tab 会卡在 `dialog-fade-leave-active`；断言“弹窗已关闭”前先 `activate_tab(current_tab())`，或直接判断 `.el-overlay` 的 `display`。
 
+## 阅读控件可视化（主题面板 / 阅读设置 / BlogArrow）
+
+- **el-tooltip 不能包 el-popover 的 `#reference`**（两层 popper 互抢事件：popover 打不开）。直接把原生 button 作为 reference；hover 提示用原生 `title`。另外 EP 的 popper trigger 会托管 aria 属性——`role=tooltip` 时 `aria-expanded` 被 removeAttribute，模板里自绑 `:aria-expanded` 是无效代码，开合态用 class（`is-open`）表达。
+- EP popover 的 `width` prop 走 `addUnit`：传 `'min(304px, calc(100vw - 32px))'` 这类字符串有效（数字才加 px）。窄屏防贴边 = `:placement="isNarrow ? 'bottom-start' : 'bottom-end'"` + 响应式 width（复用已有 matchMedia ref，不要新建）；`bottom-end` 在移动端会把弹层推到 x=0 贴左边缘。
+- 主题色圆点取色：`blogThemes.js` 导出 `getThemeDotColor(key, extraCss)`——hex 正则 + 饱和度过滤（max-min<40 或亮度过高/过低跳过）+ Map memoize；内置主题静态映射，minimal 直接给 `'var(--el-color-primary)'`（CSS 变量可以做 `--dot-c` 再被 color-mix 消费出同色细环/光环，弹层 teleport 到 body 也解析得到）。掘金包 import 只在 blogThemes.js，不要扩散到其它 chunk。
+- `BlogArrow.vue`：子组件根 svg 会同时带自身与父级两个 data-v 属性，父级**顶层**规则 `.x:hover .blog-arrow { transform: translateX(3px) }` 能命中（嵌套 :deep 依旧不行）；左箭头用内层 `<g class="blog-arrow-flip">` scaleX(-1) 翻转，与父级打在根元素上的 hover 平移互不覆盖。
+- **后台 tab 冻结 CSS transition 的截图坑（升级版）**：共享 Chrome 隐藏 tab 不产帧 → EP popper enter/leave 卡在 `*-enter-active`（display:block 不退）、截图拍到半透明面板、hover transform 停在 matrix(0,0,0,1,0,0)。断言/截图前 `activate_tab` + 轮询 computed `opacity`/className 直到稳定；还不行就重发一次 `Emulation.setDeviceMetricsOverride` 强制新帧。`js()` 里跑 rAF 链的 promise 会 5s 超时——rAF 在后台根本不调度，别用它泵帧。
+- 弹层内 `el-input` 暗色白底：`.blog-theme-pop` 的 `html.dark &` 里把 `--el-fill-color-blank: var(--el-fill-color-light)`（theme.js 暗色已设 #262727），比逐条覆盖 input 样式干净。
+- **多 worktree 端口归属不要信记忆**：先 `ls -l /proc/<vite-pid>/cwd` 确认（本次 5173 属 feat-about_me_opt，feat-blog 实为 5174 且带 `VITE_PROXY_TARGET=8083`）。导航后若 URL 变 `#/`、渲染的是 welcome 页，就是打错 worktree 了。
+
 ## 公开博客视觉系统（科技极简 + 推荐阅读）
+
+
 
 - tokens 统一在 `src/styles/blog/public.scss`，全局 import 一次，作用域 `.blog-public`；暗色写在 `html.dark .blog-public`（普通全局 CSS，别写 `:global`）。页面根节点加 `class="blog-public"`，共享组件只消费 `--bp-*`，不要回退页面级 `--bg-primary`。
 - 轻量文本强调色：`--bp-accent-text: color-mix(in srgb, var(--el-color-primary) 70%, #0a0a0a)`（亮色），暗色覆盖回主色。主色 `#409EFF` 在白底只有 ~2.9:1，小字号标签/链接必须用该变量；淡文字 `--bp-text-faint` 亮色取 `#6b7280`、暗色取 `#8b909a`，否则 11–12px 元信息不达 4.5:1。
