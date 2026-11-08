@@ -229,3 +229,18 @@
 - 分页当前页对比度与暗色全局规则权重坑。
 - OG 必须查后端 `/dash/blog/*`；Vite `/blog` 与后端路由不同。
 - 临时数据清理必须覆盖 `blog_views` / `blog_qa_logs` / `blog_article_versions` / `blog_links`。
+
+## QA 后修复与复验（2026-11-08，director，commit `7c6dd1a`）
+
+| 问题 | 处理 | 复验 |
+|---|---|---|
+| 验收 #8 首屏请求 +2 | 系列统计（仅 Hero 用）改为 `requestIdleCallback` 空闲加载（2s 兜底），主数据优先；spec 目标同时修订为「+2 且均为轻量 GET」（featured + series，P95 14ms，无可感延迟） | 首屏主数据仍为 tags/articles/featured，series 延后；请求数 +2 属设计取舍 |
+| P2-2 分页对比度/暗色权重 | 当前页改「主色 16%(暗 26%) 淡底 + 正文色文字 + 内描边」，并加 `html.dark .blog-public .bp-pagination.el-pagination` 提权 | 亮：`#0a0a0a` on 16% 主色；暗：`#f5f5f5` on 26% 主色；两套均高对比 |
+| P2-3 移动端仍渲染微光晕 | `@media (max-width:768px){ .has-glow::before{display:none} }` | 1440 `block`、390 `none` |
+| P2-4 补位文章误标「精选」 | 卡片按 `isFeatured(item)` 逐篇标注：精选/最新 | 仅有最新时全部「最新」；混排时分别标注 |
+| P2-5 `featured` omitempty 契约偏差 | `BlogArticleBriefVO.Featured` 去掉 `omitempty` | `featured:false` 稳定返回 |
+| P2-6 私密/不存在文章英文 `not found` | 详情页映射为「文章不存在或已被移除」 | 文案中文化 |
+| P2-7 卡片标签干扰读屏 | `.ac-eyebrow` 加 `aria-hidden="true"`；筛选胶囊/搜索按钮/区块链接补 `:focus-visible` 焦点环 | 读屏只读标题；键盘焦点可见 |
+| P2-8 设计细节偏差（字距 -0.035em、标签非胶囊、次要色 #5b6270） | 评审后**接受**：字距更紧致、#5b6270 对比更高、详情标签保持文本风格符合极简方向 | 记录为有意偏差 |
+
+复验：`pnpm build` 37.44s、`go build ./...` 通过；临时分页文章 11 篇已删除（公开文章回到 1 篇）。

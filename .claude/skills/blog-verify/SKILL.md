@@ -102,3 +102,61 @@ cd static/frontend && pnpm build
 - 新增回归风险：`--el-color-primary-light-*` 暗色混合不仅影响背景，也影响**文字色**。全局扫描 `color: var(--el-color-primary-light-[0-9])`：`/profile` 安全操作按钮 hover 用 light-3，暗色变 `rgb(51,117,185)`（3.85:1）。改 light-N 基色后要同时抽查「light-N 作文字」的 hover 态；亮色 light-1..9 应逐值等于 EP 标准 `#53a8ff…#ecf5ff`。
 - 存量缺口（非本修复引入）：404 页暗色下 html/body/#app 背景透明（白画布）+ `#e5eaf3` 文字（1.21:1）。跨页回归若把未知路由纳入，会命中；先查该页是否调用 `themeStore.initTheme()`。
 - 证据命名：`evidence/darkrqa-<page>-<light|dark>.png`，正文/hover/展开态加后缀；报告中给出 computed 值与对比度。
+
+## 公开页视觉重构 + 推荐阅读 QA（2026-11-08 实战补充，commit 6601eca）
+
+### 环境与路由
+
+- Vite dev `5174` 直接服务 `/blog`；后端 `8083` 的 SPA 入口是 `/dash/blog`（`/blog` 直连后端会 404）。OG 必须查 `curl /dash/blog/<slug>`，不要用 Vite 页面判断。
+- `/` 欢迎页会强制暗色；亮暗截图一律从 `/blog` 起步，`localStorage.theme=light|dark` + reload。
+- 30 组截图矩阵：`home|detail|series|tag|archive × 1440/768/390 × light/dark`；全页截图用 `Page.captureScreenshot(captureBeyondViewport, clip=cssContentSize)`，先连发 3 帧 + `document.getAnimations().forEach(a=>a.finish())`，否则首帧图片未绘制、弹层停在过渡起点。Vue DevTools 悬浮球截图前临时 `display:none`（不是产品元素）。
+
+### 视觉 tokens / 布局断言
+
+- 亮：`--bp-bg-page #fafafa`、`--bp-surface #ffffff`、`--bp-text #0a0a0a`、`--bp-line rgba(0,0,0,.08)`、card 16 / cover 18 / pill 999、container 1120、article 720。
+- 暗：`#0a0a0a / #141414 / #f5f5f5 / #9ca3af / rgba(255,255,255,.1)`；`html.dark .blog-public` 作用域正确。
+- 溢出：`documentElement.scrollWidth == clientWidth`；再扫 `.blog-shell/.detail-container/.article-main/.article-card/.rr-grid/.toc-aside` 的 `scrollWidth > clientWidth`。1440/1024 有滚动条时 clientWidth 会比视口少约 6px，属正常。
+- hover：卡片 `translateY(-2px)` + 边框提亮 + shadow；列表行同款。隐藏 tab 会冻结 transition，先 `Input.dispatchMouseEvent(mouseMoved)` 再 `finish()`。
+- 微光晕 `.has-glow::before` 在 390/768 仍是 `display:block`（实现未按 spec「仅桌面」关闭）——实测记录，别当成测量误差。
+
+### 首页精选/搜索/分页
+
+- 三种形态用 SQL 切 `featured`：3 篇精选、1 篇精选、0 篇精选；断言标题「精选/FEATURED」vs「最新/LATEST」、卡数、`featured-grid is-grid`、无封面卡 `:not(.has-cover)`。
+- 1 篇精选时补位卡也带「精选」label（P2 语义问题）；无封面卡不应有 `.ac-cover`，`height:auto`。
+- 搜索空态用 `qqqqqq`（不含常见 2-gram）；`zzzz-no-match` 会命中 ngram 的 `no`/`ch` 属正常。`Docker` 正例应命中标题/摘要/正文。
+- 分页断言：12 篇 → 第 2 页 2 条、精选区隐藏、回第 1 页恢复。
+- 首屏请求数：`performance.getEntriesByType('resource')` 过滤 `/api/`；当前 4 个（tags/series/featured/articles），重构前 2 个 → +2（spec 目标 ≤+1，FAIL 记录）。
+- 分页当前页对比度坑：亮色 `#409EFF` on 9% 主色底 ≈2.46；暗色白字 on `#409EFF` ≈2.78。原因是 `:root.dark .el-pagination .el-pager li.is-active`（0,5,1）压过 `.blog-public .bp-pagination ... is-active`（0,4,1）。断言时直接读 computed color/backgroundColor 并手算对比度。
+
+### 推荐接口 / 详情推荐
+
+- 推荐排序断言：featured 优先；exclude 当前；同标签/同系列补位（造一篇仅同系列、无共享标签且发布时间更旧的文章，验证它仍排在非相关新文章前）；limit=99 需 ≥11 篇候选才能验证上限 10；limit≤0 默认 3；无 exclude 退化；空数据。
+- 空数据最稳做法：临时把除当前文章外的 published+public 全置 private，调用接口应 `data:[]`，随即按 ID 恢复（勿用改代码/重启）。
+- 详情降级：`Network.setBlockedURLs(['*recommendations*'])` 验证整块隐藏；组件只 `console.warn`，控制台 error 应仍为 0。
+- 推荐卡 AX name 会拼接 label+标题，出现标题重复；无显式 aria-label。
+
+### 后台 featured
+
+- 编辑器「推荐」开关 dirty 基线：初次加载无「未保存」；开→出现、关→消失、再开→出现；保存后消失。
+- 保存 XHR 抓包：页面内 wrap `XMLHttpRequest.prototype.open/send`，过滤 `/api/admin/blog/articles/<id>`，断言 body 含 `"featured":true`；再用 DB/公开 `featured=1` 双验。
+- 管理端列表 VO 的 `featured` 带 `omitempty`，false 时字段缺失；前端 `v-if` 正常，但契约断言要按「true 存在」而不是「字段恒存在」。
+- 列表标记：桌面 `.el-table .featured-tag`、移动 `.post-card .featured-tag`。
+
+### 详情回归
+
+- 文末顺序选择器：`.series-nav → .recommend-section → .related-section → .article-footer`（`.series-card` 在正文顶部）。
+- 隐藏 tab 下 theme select / EP popover 的 option rect 可能为 0，点击坐标会打空；可改用组件实例 `setupState.handleOptionSelect(option, true)` 验证 v-model+change，再读 `data-theme`/computed。阅读设置的 `el-segmented__item input.click()` 可用。
+- TOC 移动抽屉：`aside display:none`、FAB 48×48 aria、抽屉 320px、body 加 `el-popup-parent--hidden`；点目录项关闭并滚动。
+- 灯箱用 `img.click()` 走 `.article-main` 委托；`body overflow:hidden`、焦点在关闭按钮、`aria-label=图片预览：…`。
+- 私密篇 UI 目前显示接口英文 `not found`（P2 文案）；密码篇 code 6/7/0 + 中文错误提示。
+- AI 伴侣：隐藏 tab 下 drawer rect 可能为 0，但 role/aria 与流式问答可用；点击 suggestion 可直接发问，观察 `.message` 与停止按钮状态。
+
+### 临时数据清理（本轮新增表）
+
+除 articles/series/tags/article_tags/views 外，还要清：
+
+- `blog_qa_logs`（详情 AI 问答会写一条，article_id=临时 id）
+- `blog_article_versions`（管理端保存会写版本）
+- `blog_links`（正文 `[[post:...]]`/`[[wiki:...]]` 可能生成）
+- 临时封面放 `static/frontend/public/`，测完删除（含 `dist/` 副本）
+- 管理端保存可能按名称新建同义 tag（测试造数 slug 与名称不一致时），按 id/slug 一并清理。
