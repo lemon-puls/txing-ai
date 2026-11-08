@@ -139,3 +139,18 @@ html.dark .blog-public .bp-pagination.el-pagination .el-pager li.is-active {
   color: var(--bp-text);
   box-shadow: inset 0 0 0 1px var(--bp-accent-line);
 }
+
+/* --- 触屏点按区（P3-2） ---
+   归档/系列/标签页的文字型返回链接只有 ~19px 高：用伪元素把命中区纵向补到 44px，
+   视觉尺寸与排版不变。 */
+.header-link,
+.state-link {
+  position: relative;
+}
+
+.header-link::after,
+.state-link::after {
+  content: '';
+  position: absolute;
+  inset: -12px 0;
+}

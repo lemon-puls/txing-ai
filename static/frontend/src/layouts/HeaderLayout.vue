@@ -102,10 +102,10 @@
       </div>
     </el-drawer>
 
-    <!-- 页面内容 -->
-    <div class="layout-content">
+    <!-- 页面内容：公开站主内容区用 <main> landmark，读屏可直接跳到正文 -->
+    <main class="layout-content">
       <router-view />
-    </div>
+    </main>
   </div>
 </template>
 
@@ -240,6 +240,13 @@ onBeforeUnmount(() => {
           position: relative;
           white-space: nowrap;
           transition: color 0.3s ease;
+
+          /* 扩大点按区域到 45px，不改变视觉尺寸（P3-2） */
+          &::before {
+            content: '';
+            position: absolute;
+            inset: -7px 0;
+          }
 
           &:hover, &.active {
             color: var(--el-color-primary);

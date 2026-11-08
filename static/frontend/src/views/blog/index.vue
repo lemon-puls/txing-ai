@@ -590,6 +590,7 @@ onBeforeUnmount(() => {
 }
 
 .filter-pill {
+  position: relative;
   padding: 6px 14px;
   border: 1px solid transparent;
   border-radius: var(--bp-radius-pill);
@@ -600,6 +601,14 @@ onBeforeUnmount(() => {
   font-weight: 500;
   cursor: pointer;
   transition: background var(--bp-ease), color var(--bp-ease), border-color var(--bp-ease);
+}
+
+/* 触屏点按高度补到 44px：伪元素扩命中区，视觉尺寸不变（P3-2） */
+.filter-pill::after,
+.search-chip::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
 }
 
 .filter-pill:hover {
@@ -615,6 +624,7 @@ onBeforeUnmount(() => {
 
 /* 搜索关键词 chip：激活筛选语义（同 is-active 胶囊族），单击整体即清除 */
 .search-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -680,6 +690,7 @@ onBeforeUnmount(() => {
 }
 
 .search-toggle {
+  position: relative;
   display: none;
   flex-shrink: 0;
   width: 36px;
@@ -692,6 +703,12 @@ onBeforeUnmount(() => {
   color: var(--bp-text-muted);
   cursor: pointer;
   transition: color var(--bp-ease), border-color var(--bp-ease);
+}
+
+.search-toggle::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 
 .search-toggle:hover {
@@ -708,6 +725,7 @@ onBeforeUnmount(() => {
 }
 
 .filter-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--bp-space-2);
@@ -719,6 +737,12 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   text-decoration: none;
   transition: transform var(--bp-ease), border-color var(--bp-ease), color var(--bp-ease);
+}
+
+.filter-chip::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
 }
 
 .filter-chip:hover {
@@ -805,6 +829,7 @@ onBeforeUnmount(() => {
 }
 
 .section-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -817,6 +842,13 @@ onBeforeUnmount(() => {
   letter-spacing: 0.04em;
   cursor: pointer;
   transition: color var(--bp-ease);
+}
+
+/* 14px 高的文字链接：纵向补到 44px 命中区 */
+.section-link::after {
+  content: '';
+  position: absolute;
+  inset: -15px 0;
 }
 
 .section-link:hover {

@@ -237,6 +237,7 @@ onMounted(load)
 }
 
 .toolbar-link {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -244,6 +245,13 @@ onMounted(load)
   font-size: 14px;
   color: var(--el-text-color-secondary);
   text-decoration: none;
+}
+
+/* 22px 高的文字链接：纵向补到 44px 命中区（P3-2） */
+.toolbar-link::after {
+  content: '';
+  position: absolute;
+  inset: -11px 0;
 }
 
 .toolbar-link:hover {
@@ -387,6 +395,13 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 14px;
+}
+
+/* 只有一个词条的分组：跨两列展示，避免右侧两个空列像「没加载完」（P3-3） */
+@media (min-width: 721px) {
+  .wiki-grid:has(.wiki-card:only-child) .wiki-card {
+    grid-column: span 2;
+  }
 }
 
 .wiki-card {
