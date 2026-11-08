@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### P1 — 阅读控件视觉升级（主题/字号选择器）+ 箭头图标化 · `review`（2026-11-08）
+- spec：`.claude/team/specs/blog-reader-controls.md`
+- 方向：主题 el-select → 双色圆点胶囊 + 分组/搜索/色点/选中态面板；字号 el-segmented → 「Aa」胶囊 + 可视化 A 阶梯与行距线条图标（radio 语义）；模板文本箭头 `→/←` 全部换共享 SVG（`BlogArrow`，hover 微动效）。
+- 验收：待 QA（面板功能/持久化纪律/亮暗/390–1440/箭头无残留/build）。
+
 ### P1 — 博客公开页视觉重构（科技极简）+ 推荐阅读 · `done`（QA 7/8 + 修复后通过，2026-11-08；报告 `.claude/team/reports/blog-visual-redesign-qa.md`）
 - spec：`.claude/team/specs/blog-visual-redesign.md`
 - 方向：科技极简设计系统（tokens/共享组件）；首页 Hero + 精选区 + 统一列表行 + 筛选条；详情新头部 + 文末推荐阅读 3 卡；系列/标签/归档统一；后台「推荐」开关（featured），推荐=精选优先 + 相关/最新补位。
