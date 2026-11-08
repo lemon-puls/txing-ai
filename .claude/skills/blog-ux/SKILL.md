@@ -200,6 +200,19 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 亮色语义色要深一档：`--share-ok: #15803d` / `--share-fail: #b91c1c`（EP 默认 success/danger 在浅底 <3:1）；暗色再 `html.dark .reader-share-btn { --share-ok: var(--el-color-success); --share-fail: var(--el-color-danger) }`（scoped 里顶层 `html.dark .xxx` 可用）。
 - 复制链路 `navigator.clipboard.writeText` → 不可用/reject 回退 `textarea + execCommand`；回退用 `try/catch/finally { ta?.remove() }`，卸载时 `shareSeq += 1` 作废在途结果并清复位 timer。
 
+## 侧边阅读进度小书虫（ReadingBuddy）
+
+- `components/blog/ReadingBuddy.vue`：props `progress`（0–100）纯展示，复用 Detail 的 `updateProgress`。根节点 `pointer-events:none` + `aria-hidden="true"`，SVG 无 `tabindex`，实测 Tab 不新增焦点。
+- 纯 CSS 动画，不注册 timer：摇摆 2.4s；眨眼用一个 4.2s 长周期 keyframe（前 90% 保持 `scaleY(1)`，93–96% 压到 0.12）实现“每 ~4s 眨一次”。SVG 子部件动画加 `transform-box: fill-box; transform-origin: center`。
+- **SVG 定位与动画必须分层**：CSS `transform` 会覆盖 SVG 的 `transform` 属性，同一元素上不能既写 `transform="translate(...)"` 又跑 keyframes。外层 `<g>` 静态定位，动画加在内层 `<path>`/`<g>`。
+- 暗色：根节点定义 `--rb-*` 局部变量，`html.dark .reading-buddy` 覆盖身体/眼睛/轨道/描边。轨道点线在暗色用 `color-mix(--el-text-color-secondary 50%, transparent)`；`--el-border-color-light` 混在 #0a0a0a 上几乎看不见。
+- 固定层 z-index 必须低于顶栏：本项目 `HeaderLayout .nav-header` 是 z=10，所以用 9（spec 建议的 15 会压过顶栏）。TOC FAB / AI FAB 是 30/40，抽屉 overlay 2000+。
+- **窄屏净空要按正文实际左缘算**：正文左缘就是页面 padding（≤720 为 16px，721–768 为 24px，`.blog-article` 本身无 padding），22px 吉祥物居中在轨道上必然压字。窄屏把轨道 `left` 收到 8–9px 并整体 `scale(.85)`（721–820 用 .82）。身体 ink 只占 viewBox 中间约 51%，实际离正文还有 1–2px；验收用 `.blog-article p` 的 `getBoundingClientRect().left` 对比 `.rb-worm` 盒，不要只看轨道盒。
+- 位置精度断言：`(worm中心 - rail顶)/rail高*100` 必须等于 `scrollY/max*100`（本次 390/768/1024/1440 误差 ≤0.01%）；`fill` 高度同比例。文章滚动高度 ≤ 视口时 `max=0` → progress 固定 0%，组件停在起点不闪烁。
+- reduced-motion 用 CDP `Emulation.setEmulatedMedia(features=[{name:'prefers-reduced-motion',value:'reduce'}])`；除 keyframes 外，`.rb-worm/.rb-rail-fill/.rb-glow` 的 transition 也要置 none。完成态保留静态花/笑脸，星星保持 opacity 0。
+- 完成态只由 `progress>=99.5` 加 `.is-done` 触发一次性开花/星星动画（`animation: ... both`），回到 100% 以下移除 class 即复位；不要用 JS 计时器驱动渲染。
+- 证据命名 `reading-buddy-<宽>-<亮/暗>-<0/50/100>.png`，另附局部放大图便于检查眼睛/腮红/花。
+
 ## 自测（浏览器链路）
 
 - WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。
