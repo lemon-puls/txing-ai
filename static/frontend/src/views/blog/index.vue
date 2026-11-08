@@ -139,17 +139,15 @@
             show-views
             class="featured-hero"
           />
-          <!-- 侧排卡数 1–3 自适应：不足 3 张时不留空列 -->
-          <div v-if="sidePicks.length" class="featured-side" :class="`is-${sidePicks.length}`">
-            <!-- 侧列三张标准卡：保留封面与标题层级，靠覆盖比例与紧凑排版控制高度 -->
+          <div v-if="sidePicks.length" class="featured-side">
+            <!-- 侧列三张横向卡：缩略图 160px、标题两行 + 一行摘要 + 元信息，不是只有标题的窄条 -->
             <ArticleCard
               v-for="(item, index) in sidePicks"
               :key="item.id || item.slug"
               :article="item"
-              variant="card"
+              variant="row"
               :index="index + 1"
               :label="pickLabel(item)"
-              :show-summary="false"
             />
           </div>
         </div>
@@ -847,44 +845,42 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 }
 
-/* 版式：通栏 hero 领读，下面三张标准卡并排；比「hero + 侧列」更适合 4 篇且不压缩卡片 */
+/* 版式：hero 7 列 + 右侧 5 列竖排三张横向卡（原版布局） */
 .featured-hero {
-  grid-column: span 12;
+  grid-column: span 7;
 }
 
 .featured-side {
-  grid-column: span 12;
+  grid-column: span 5;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--bp-space-6);
+  /* 三行等高：内容长短不一时卡片底边仍然对齐，不留参差 */
+  grid-auto-rows: 1fr;
+  gap: var(--bp-space-4);
   min-width: 0;
 }
 
-/* 精选只有 1–2 篇（含补位不足）时按内容自适应，不留下空列 */
-.featured-side.is-1,
-.featured-side.is-2 {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+/* 侧排卡：缩略图 160px + 标题两行 + 一行摘要，留白给足，避免「窄条」观感 */
+.featured-side :deep(.article-card.is-row .ac-cover) {
+  flex-basis: 160px;
+  min-height: 150px;
 }
 
-/* 侧列三张标准卡：封面压到 16/6、内边距收紧、标题 17px 两行，
-   3 张叠起来与 hero 等高；hero 封面不设 440px 上限，改为填满侧列高度 */
-.featured-side :deep(.article-card .ac-cover) {
-  aspect-ratio: 16 / 6;
+.featured-side :deep(.article-card.is-row .ac-body) {
+  padding: var(--bp-space-4) var(--bp-space-6);
+  justify-content: center;
 }
 
-.featured-side :deep(.article-card .ac-body) {
-  padding: var(--bp-space-4);
+.featured-side :deep(.article-card.is-row .ac-title) {
+  font-size: 18px;
 }
 
-.featured-side :deep(.article-card .ac-title) {
-  font-size: 17px;
-  -webkit-line-clamp: 2;
+.featured-side :deep(.article-card.is-row .ac-summary) {
+  -webkit-line-clamp: 1;
 }
 
-/* 通栏 hero 是「领读横幅」而不是整屏海报：压低封面高度，正文仍在首屏可见 */
-.featured-section :deep(.article-card.is-hero .ac-cover) {
-  aspect-ratio: 16 / 4.6;
-  max-height: 320px;
+/* 侧排卡不再显示标签：三行高度一致，元信息也不会折到第二行 */
+.featured-side :deep(.article-card .ac-tags) {
+  display: none;
 }
 
 .featured-grid.is-single .featured-hero {
@@ -999,10 +995,6 @@ onBeforeUnmount(() => {
   .featured-side,
   .featured-grid.is-single .featured-hero {
     grid-column: span 1;
-  }
-
-  .featured-side {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .featured-grid.is-grid {
