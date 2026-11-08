@@ -42,11 +42,17 @@ var (
 
 // Service 博客业务逻辑
 type Service struct {
-	db *gorm.DB
+	db  *gorm.DB
+	cos *utils.COSClient // 可选：用于把 COS key 现签成可访问 URL
 }
 
-func NewService(db *gorm.DB) *Service {
-	return &Service{db: db}
+// NewService 构造 Service；cosClient 可选，未提供时封面按存库值原样返回
+func NewService(db *gorm.DB, cosClients ...*utils.COSClient) *Service {
+	s := &Service{db: db}
+	if len(cosClients) > 0 {
+		s.cos = cosClients[0]
+	}
+	return s
 }
 
 // --- 公开读 ---
@@ -610,7 +616,7 @@ func (s *Service) Create(ctx context.Context, authorID int64, req *dto.BlogSaveR
 		Slug:           slug,
 		Title:          strings.TrimSpace(req.Title),
 		Summary:        req.Summary,
-		CoverURL:       req.CoverURL,
+		CoverURL:       coverKey(req.CoverURL),
 		ContentMD:      req.ContentMD,
 		Status:         domain.BlogStatusDraft,
 		Visibility:     visibility,
@@ -670,7 +676,7 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 
 	article.Title = strings.TrimSpace(req.Title)
 	article.Summary = req.Summary
-	article.CoverURL = req.CoverURL
+	article.CoverURL = coverKey(req.CoverURL)
 	article.ContentMD = req.ContentMD
 	article.Visibility = visibility
 	article.SeriesId = req.SeriesID
@@ -1181,7 +1187,7 @@ func (s *Service) toBriefList(records []domain.BlogArticle, admin bool) []vo.Blo
 			Slug:           a.Slug,
 			Title:          a.Title,
 			Summary:        a.Summary,
-			CoverURL:       a.CoverURL,
+			CoverURL:       s.resolveCoverURL(a.CoverURL),
 			ThemeKey:       a.ThemeKey,
 			PublishedAt:    a.PublishedAt,
 			ReadingMinutes: a.ReadingMinutes,
@@ -1208,7 +1214,7 @@ func (s *Service) toDetailVO(a domain.BlogArticle, admin bool) *vo.BlogArticleVO
 			Slug:           a.Slug,
 			Title:          a.Title,
 			Summary:        a.Summary,
-			CoverURL:       a.CoverURL,
+			CoverURL:       s.resolveCoverURL(a.CoverURL),
 			ThemeKey:       a.ThemeKey,
 			PublishedAt:    a.PublishedAt,
 			ReadingMinutes: a.ReadingMinutes,

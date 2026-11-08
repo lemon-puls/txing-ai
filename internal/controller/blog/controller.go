@@ -23,7 +23,8 @@ import (
 
 func newService(ctx *gin.Context) *blogsvc.Service {
 	db := utils.GetDBFromContext[*gorm.DB](ctx)
-	return blogsvc.NewService(db)
+	// COS 客户端来自全局中间件；用于把封面 key 现签成可访问 URL
+	return blogsvc.NewService(db, utils.GetFromContext[*utils.COSClient](ctx, "cos"))
 }
 
 func getRedis(ctx *gin.Context) *redis.Client {
