@@ -107,7 +107,7 @@
       <section v-if="featuredItems.length" class="featured-section" aria-labelledby="featured-title">
         <div class="section-head">
           <h2 id="featured-title" class="section-title">
-            精选
+            {{ hasEditorPicks ? '精选' : '最新' }}
             <span class="section-en">{{ hasEditorPicks ? 'FEATURED' : 'LATEST' }}</span>
           </h2>
           <button type="button" class="section-link" @click="scrollToPosts">全部文章 →</button>
