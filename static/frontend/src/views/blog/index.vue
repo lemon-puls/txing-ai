@@ -104,11 +104,14 @@
       </div>
 
       <!-- 精选区：编辑精选优先，不足用最新文章补位；无精选时最新 3 篇三等分卡 -->
-      <section v-if="featuredItems.length" class="featured-section" aria-labelledby="featured-title">
+      <section v-if="displayPicks.length" class="featured-section" aria-labelledby="featured-title">
         <div class="section-head">
           <h2 id="featured-title" class="section-title">
             {{ hasEditorPicks ? '精选' : '最新' }}
             <span class="section-en">{{ hasEditorPicks ? 'FEATURED' : 'LATEST' }}</span>
+            <span v-if="hasEditorPicks && editorPicks.length > 3" class="section-count">
+              共 {{ editorPicks.length }} 篇
+            </span>
           </h2>
           <button type="button" class="section-link" @click="scrollToPosts">全部文章 →</button>
         </div>
@@ -116,18 +119,18 @@
         <div
           v-if="hasEditorPicks"
           class="featured-grid"
-          :class="{ 'is-single': featuredItems.length === 1 }"
+          :class="{ 'is-single': displayPicks.length === 1 }"
         >
           <ArticleCard
-            :article="featuredItems[0]"
+            :article="displayPicks[0]"
             variant="hero"
-            :label="pickLabel(featuredItems[0])"
+            :label="pickLabel(displayPicks[0])"
             show-views
             class="featured-hero"
           />
-          <div v-if="featuredItems.length > 1" class="featured-side">
+          <div v-if="sidePicks.length" class="featured-side">
             <ArticleCard
-              v-for="(item, index) in featuredItems.slice(1)"
+              v-for="(item, index) in sidePicks"
               :key="item.id || item.slug"
               :article="item"
               variant="card"
@@ -139,12 +142,23 @@
 
         <div v-else class="featured-grid is-grid">
           <ArticleCard
-            v-for="(item, index) in featuredItems"
+            v-for="(item, index) in displayPicks"
             :key="item.id || item.slug"
             :article="item"
-            :variant="featuredItems.length === 1 ? 'hero' : 'card'"
+            :variant="displayPicks.length === 1 ? 'hero' : 'card'"
             :index="index"
             label="最新"
+          />
+        </div>
+
+        <!-- 超出首行的精选文章：3 列网格继续展示（最多 6 篇，合计 9） -->
+        <div v-if="extraPicks.length" class="featured-extra">
+          <ArticleCard
+            v-for="item in extraPicks"
+            :key="item.id || item.slug"
+            :article="item"
+            variant="card"
+            :label="pickLabel(item)"
           />
         </div>
       </section>
@@ -276,21 +290,28 @@ function pickLabel(item) {
   return isFeatured(item) ? '精选' : '最新'
 }
 
-const editorPicks = computed(() => featuredRaw.value.filter(isFeatured))
-const hasEditorPicks = computed(() => editorPicks.value.length > 0)
+// 精选区容量：1 张 hero + 2 张侧卡 + 最多 6 张网格卡（合计 9 篇）
+// featured capacity: 1 hero + 2 side cards + up to 6 grid cards (9 total)
+const FEATURED_MAX = 9
 
-// 精选优先；不足 3 篇时用最新文章补位；无精选时退化为最新 3 篇
-const featuredItems = computed(() => {
+const editorPicks = computed(() => featuredRaw.value.filter(isFeatured))
+
+const displayPicks = computed(() => {
   // 搜索 / 时间筛选 / 翻页时隐藏精选区，避免与结果集错位
   if (isFilteredEmpty.value || page.value !== 1) return []
-  const picks = editorPicks.value
-  if (picks.length) {
-    const pickIds = new Set(picks.map((item) => item.id))
-    const fillers = posts.value.filter((item) => !pickIds.has(item.id))
-    return [...picks, ...fillers].slice(0, 3)
-  }
-  return posts.value.slice(0, 3)
+  const picks = editorPicks.value.slice(0, FEATURED_MAX)
+  // 精选不足 3 篇时用最新文章补位，保证首行排版完整
+  if (picks.length >= 3) return picks
+  const pickIds = new Set(picks.map((item) => item.id))
+  const fillers = posts.value.filter((item) => !pickIds.has(item.id))
+  return [...picks, ...fillers].slice(0, 3)
 })
+
+const hasEditorPicks = computed(
+  () => editorPicks.value.length > 0 && displayPicks.value.length > 0
+)
+const sidePicks = computed(() => displayPicks.value.slice(1, 3))
+const extraPicks = computed(() => (hasEditorPicks.value ? displayPicks.value.slice(3) : []))
 
 async function loadTags() {
   try {
@@ -313,7 +334,7 @@ async function loadSeries() {
 
 async function loadFeatured() {
   try {
-    const res = await blogApi.list({ page: 1, pageSize: 3, featured: 1 }, { silent: true })
+    const res = await blogApi.list({ page: 1, pageSize: FEATURED_MAX, featured: 1 }, { silent: true })
     if (res.code === 0) featuredRaw.value = res.data?.records || []
   } catch (e) {
     // 接口尚未提供 featured 参数时静默退化到最新文章
@@ -698,6 +719,15 @@ onMounted(() => {
   grid-column: span 12;
 }
 
+/* 超出首行（hero + 侧卡）的精选文章：3 列卡片网格继续展示 */
+/* additional featured articles beyond the first row: a 3-column card grid */
+.featured-extra {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bp-space-6);
+  margin-top: var(--bp-space-6);
+}
+
 /* --- 全部文章 --- */
 .all-posts {
   margin-top: var(--bp-space-16);
@@ -798,6 +828,10 @@ onMounted(() => {
   .featured-grid.is-grid {
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   }
+
+  .featured-extra {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
@@ -835,6 +869,10 @@ onMounted(() => {
   }
 
   .featured-grid.is-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .featured-extra {
     grid-template-columns: minmax(0, 1fr);
   }
 
