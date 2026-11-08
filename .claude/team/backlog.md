@@ -135,11 +135,16 @@
 ### P3 — 可访问性补完（`<main>` landmark、移动端点击区 44px、wiki 单卡跨列） · `done`（浏览器验收 6/6 PASS，2026-11-08；报告 `.claude/team/reports/blog-a11y-polish-qa.md`）
 - 实现：HeaderLayout 内容区改 `<main>`（6 条公开路由各 1 个）；7 类小目标用伪元素把命中区补到 43–45px（视觉不变）；wiki 单卡分组在 ≥721px 跨 2 列。
 - 验收：命中测试逐项通过、390 点击回归正常、无横向溢出、0 error、build 33.94s。
+### P2 — SEO 收尾 · `done`（curl + 浏览器 PASS，2026-11-08；报告 `.claude/team/reports/blog-seo-qa.md`）
+- 实现：根路径 `robots.txt`；sitemap 追加 `/wiki` 与 8 个知识页（41→50 条）；新增 `utils/seo.js`，博客列表/文章/知识库列表/知识页接入 description、canonical、og:*、JSON-LD，离开页面自动清理，封面转绝对地址。
+- 验收：robots 200；文章页 BlogPosting 可解析；`/about` 残留 0；0 error、build 32.99s。
+- 已知限制：客户端 og:* 对社交平台抓取不可见，需服务端渲染。
 ### P2 — 向量语义检索（需向量库基建）
 ### P2 — 评论/互动（未定）
 
 ## 最近完成
 
+- SEO 收尾（robots.txt、sitemap 补知识库页、博客/知识页 description+canonical+OG+JSON-LD 与离页清理）
 - 封面存储改为「只存 key + 读取时现签」（修复签名 URL 过期导致封面丢失；历史数据读取时自动重签，无需迁移）
 - 知识库公开搜索补正文（正文参与匹配、LIKE 通配符转义、标题命中优先）
 - AI 问答站内检索一致性（共享 searchtext 包；博客/知识库工具三档召回 + 命中字段排序；知识库工具补上关键词过滤）

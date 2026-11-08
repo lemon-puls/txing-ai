@@ -451,6 +451,7 @@ import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import { stripLeadingArticleTitle } from '@/utils/blogMarkdown'
 import { JUEJIN_THEMES, buildJuejinThemeCSS, getThemeDotColor, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
+import { applySeo, articleJsonLd, absoluteUrl, clearSeo } from '@/utils/seo'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
@@ -976,7 +977,22 @@ async function load() {
     if (article.value.series) loadSeriesOutline(article.value.series.slug)
     const saved = localStorage.getItem(READER_THEME_KEY) || localStorage.getItem(storageKey.value)
     theme.value = saved || article.value.themeKey || 'minimal'
-    document.title = `${article.value.title} - 博客`
+    const articleUrl = absoluteUrl(`/blog/${article.value.slug}`)
+    applySeo({
+      title: `${article.value.title} - 博客`,
+      description: article.value.summary || '',
+      canonical: articleUrl,
+      image: article.value.coverUrl || '',
+      type: 'article',
+      jsonLd: articleJsonLd({
+        title: article.value.title,
+        description: article.value.summary || '',
+        image: article.value.coverUrl || '',
+        publishedAt: article.value.publishedAt || undefined,
+        updatedAt: article.value.updateTime || undefined,
+        url: articleUrl
+      })
+    })
     blogApi.recordView(route.params.slug, accessToken).catch(() => {})
   } catch (e) {
     console.error('[blog] load article failed', e)
@@ -1192,6 +1208,7 @@ onBeforeUnmount(() => {
   // 作废仍在等待的复制结果，避免卸载后再起复位计时器
   shareSeq += 1
   resetShareTimer()
+  clearSeo()
   document.title = 'Txing AI'
   document.getElementById('blog-code-theme-article')?.remove()
 })

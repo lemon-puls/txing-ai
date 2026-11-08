@@ -74,6 +74,7 @@ import { useRoute } from 'vue-router'
 import wikiApi from '@/api/wiki'
 import blogApi from '@/api/blog'
 import { formatDate } from '@/utils/blogFormat'
+import { applySeo, articleJsonLd, absoluteUrl, clearSeo } from '@/utils/seo'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 
@@ -132,7 +133,20 @@ async function load() {
       return
     }
     page.value = res.data
-    document.title = `${page.value.title} - 知识库`
+    const pageUrl = absoluteUrl(`/wiki/${page.value.slug}`)
+    applySeo({
+      title: `${page.value.title} - 知识库`,
+      description: page.value.summary || '',
+      canonical: pageUrl,
+      type: 'article',
+      jsonLd: articleJsonLd({
+        type: 'Article',
+        title: page.value.title,
+        description: page.value.summary || '',
+        updatedAt: page.value.updateTime || undefined,
+        url: pageUrl
+      })
+    })
 
     const [articlesRes, listRes] = await Promise.allSettled([
       blogApi.byWiki(route.params.slug),
@@ -158,6 +172,7 @@ watch(() => route.params.slug, load)
 
 onMounted(load)
 onBeforeUnmount(() => {
+  clearSeo()
   document.title = 'Txing AI'
 })
 </script>

@@ -261,6 +261,24 @@ func RSS(ctx *gin.Context) {
 // @Produce application/xml
 // @Success 200 {string} string "sitemap"
 // @Router /sitemap.xml [get]
+// Robots 爬虫协议：公开页可抓取，后台禁止；指向 sitemap
+// @Summary 站点爬虫协议（公开）
+// @Tags 博客
+// @Produce text/plain
+// @Success 200 {string} string "robots.txt"
+// @Router /robots.txt [get]
+func Robots(ctx *gin.Context) {
+	body := strings.Join([]string{
+		"User-agent: *",
+		"Allow: /",
+		"Disallow: /admin",
+		"",
+		"Sitemap: " + siteBaseURL(ctx) + "/sitemap.xml",
+		"",
+	}, "\n")
+	ctx.Data(http.StatusOK, "text/plain; charset=utf-8", []byte(body))
+}
+
 func Sitemap(ctx *gin.Context) {
 	content, err := newService(ctx).Sitemap(ctx, siteBaseURL(ctx))
 	if err != nil {

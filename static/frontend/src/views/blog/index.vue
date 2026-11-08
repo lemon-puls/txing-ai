@@ -250,6 +250,7 @@ import ArticleCard from '@/components/blog/ArticleCard.vue'
 import ArticleListRow from '@/components/blog/ArticleListRow.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
+import { applySeo, absoluteUrl, clearSeo } from '@/utils/seo'
 
 defineOptions({ name: 'BlogList' })
 
@@ -502,6 +503,12 @@ watch([year, month], () => {
 })
 
 onMounted(() => {
+  applySeo({
+    title: '博客 - Txing AI',
+    description: '记录工程实践、产品设计与日常思考的博客：AI 工程、知识管理与设计系统。',
+    canonical: absoluteUrl('/blog'),
+    type: 'website'
+  })
   keyword.value = String(route.query.keyword || '')
   narrowQuery.addEventListener('change', syncNarrow)
   compactQuery.addEventListener('change', syncCompact)
@@ -519,6 +526,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearSeo()
   narrowQuery.removeEventListener('change', syncNarrow)
   compactQuery.removeEventListener('change', syncCompact)
 })

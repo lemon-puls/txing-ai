@@ -89,12 +89,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import wikiApi from '@/api/wiki'
 import { formatDate } from '@/utils/blogFormat'
 import { useUserStore } from '@/stores/user'
+import { applySeo, absoluteUrl, clearSeo } from '@/utils/seo'
 
 defineOptions({ name: 'WikiHome' })
 
@@ -172,7 +173,17 @@ function clearSearch() {
   load()
 }
 
-onMounted(load)
+onMounted(() => {
+  applySeo({
+    title: '知识库 - Txing AI',
+    description: '由博客文章持续编译而成的知识网络：概览、实体与概念页。',
+    canonical: absoluteUrl('/wiki'),
+    type: 'website'
+  })
+  load()
+})
+
+onBeforeUnmount(clearSeo)
 </script>
 
 <style scoped>

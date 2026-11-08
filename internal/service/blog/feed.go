@@ -9,6 +9,7 @@ import (
 	"github.com/gorilla/feeds"
 
 	"txing-ai/internal/domain"
+	wikisvc "txing-ai/internal/service/wiki"
 	"txing-ai/internal/vo"
 )
 
@@ -110,6 +111,21 @@ func (s *Service) Sitemap(ctx context.Context, siteURL string) (string, error) {
 		}
 		writeURL(base+"/blog/"+a.Slug, lastmod)
 	}
+
+	// 公开知识库页：与 /wiki 页面展示范围一致（blog 库 + 已发布）
+	if kbID, err := wikisvc.ResolveKBID(ctx, s.db, wikisvc.BlogKBKey()); err == nil && kbID > 0 {
+		var pages []domain.WikiPage
+		if err := s.db.WithContext(ctx).
+			Select("slug, update_time").
+			Where("kb_id = ? AND status = ?", kbID, domain.WikiPageStatusPublished).
+			Find(&pages).Error; err == nil && len(pages) > 0 {
+			writeURL(base+"/wiki", now)
+			for _, p := range pages {
+				writeURL(base+"/wiki/"+p.Slug, p.UpdateTime)
+			}
+		}
+	}
+
 	b.WriteString("</urlset>")
 	return b.String(), nil
 }
