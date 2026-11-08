@@ -51,7 +51,21 @@
           </el-input>
         </div>
 
+        <!-- 搜索状态 chip：窄屏输入框收起时提示当前关键词并提供清除入口（P2-3）；
+             桌面输入框常驻可见，不重复渲染 -->
         <button
+          v-if="searchChipVisible"
+          type="button"
+          class="search-chip"
+          :aria-label="`清除搜索：${keyword.trim()}`"
+          @click="clearSearch"
+        >
+          <span class="search-chip-text">搜索：<strong>{{ keyword.trim() }}</strong></span>
+          <el-icon :size="12" aria-hidden="true"><Close /></el-icon>
+        </button>
+
+        <button
+          ref="searchToggleRef"
           type="button"
           class="search-toggle"
           :aria-label="searchOpen ? '收起搜索' : '展开搜索'"
@@ -233,9 +247,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Search } from '@element-plus/icons-vue'
+import { Close, Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { useUserStore } from '@/stores/user'
 import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
@@ -263,7 +277,17 @@ const pageSize = 10
 const keyword = ref('')
 const searchOpen = ref(false)
 const searchInputRef = ref(null)
+const searchToggleRef = ref(null)
 const activeTab = ref('all')
+
+// 窄屏（≤720，与筛选条折叠断点一致）输入框默认收起，搜索状态需要 chip 提示；
+// 桌面输入框常驻可见，chip 不渲染避免重复展示同一关键词
+const narrowQuery = window.matchMedia('(max-width: 720px)')
+const isNarrow = ref(narrowQuery.matches)
+function syncNarrow(e) {
+  isNarrow.value = e.matches
+}
+const searchChipVisible = computed(() => Boolean(keyword.value.trim()) && isNarrow.value)
 
 const tabs = [
   { key: 'all', label: '全部' },
@@ -414,6 +438,28 @@ async function toggleSearch() {
   }
 }
 
+// chip 清除：回到全量结果并同步移除 URL 中的 keyword（深链场景），焦点回搜索按钮；
+// 与 clearYear/resetFilters 的 URL 语义一致：只删自己的 query 键，保留其余筛选
+async function clearSearch() {
+  keyword.value = ''
+  searchOpen.value = false
+  page.value = 1
+  loadPosts()
+  if (route.query.keyword) {
+    const query = { ...route.query }
+    delete query.keyword
+    router.push({ path: '/blog', query })
+  }
+  await nextTick()
+  const toggle = searchToggleRef.value
+  // 窄屏搜索按钮常在；兜底：按钮不可聚焦（display:none）时回搜索输入框
+  if (toggle && toggle.offsetParent !== null) {
+    toggle.focus()
+  } else {
+    searchInputRef.value?.focus?.()
+  }
+}
+
 function scrollToPosts() {
   document.getElementById('all-posts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
@@ -425,6 +471,7 @@ watch([year, month], () => {
 
 onMounted(() => {
   keyword.value = String(route.query.keyword || '')
+  narrowQuery.addEventListener('change', syncNarrow)
   loadTags()
   loadFeatured()
   loadPosts()
@@ -436,6 +483,10 @@ onMounted(() => {
   } else {
     setTimeout(loadSeriesIdle, 1200)
   }
+})
+
+onBeforeUnmount(() => {
+  narrowQuery.removeEventListener('change', syncNarrow)
 })
 </script>
 
@@ -526,6 +577,50 @@ onMounted(() => {
   color: var(--bp-accent-text);
   border-color: var(--bp-accent-line);
   background: var(--bp-accent-soft);
+}
+
+/* 搜索关键词 chip：激活筛选语义（同 is-active 胶囊族），单击整体即清除 */
+.search-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 31px;
+  padding: 6px 12px;
+  border: 1px solid var(--bp-accent-line);
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-accent-soft);
+  color: var(--bp-accent-text);
+  font-family: var(--bp-sans);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background var(--bp-ease), color var(--bp-ease), border-color var(--bp-ease);
+}
+
+.search-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-chip-text strong {
+  font-weight: 600;
+}
+
+.search-chip .el-icon {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.search-chip:hover {
+  border-color: var(--bp-accent-text);
+  background: color-mix(in srgb, var(--bp-accent-text) 12%, transparent);
+}
+
+.search-chip:hover .el-icon {
+  opacity: 1;
 }
 
 .filter-search {
@@ -937,6 +1032,7 @@ onMounted(() => {
 /* visible focus ring for filter pills, search toggle and section links */
 .filter-pill:focus-visible,
 .search-toggle:focus-visible,
+.search-chip:focus-visible,
 .section-link:focus-visible {
   outline: 2px solid var(--bp-accent);
   outline-offset: 2px;

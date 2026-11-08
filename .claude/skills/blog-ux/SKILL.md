@@ -280,6 +280,16 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 自测 mock 数据可走 CDP Fetch：`Fetch.enable(patterns=[...])` → 页面导航后用 `drain_events()` 过滤 `Fetch.requestPaused`，按 URL 选择 `Fetch.fulfillRequest`（body 需 base64）或 `Fetch.continueRequest`。适合验证精选/无精选、无封面卡、分页与空态，不必起 mock 后端。
 - 已知后端行为：公开列表 `keyword` 走 MySQL ngram FULLTEXT，无意义关键词也可能命中（`zzzz-no-match` 返回全量），前端空态需用年份筛选或 mock 验证；不要据此改前端搜索逻辑。
 
+## 阅读交互补漏（搜索chip / 弹层键盘焦点 / FAB避让）
+
+- **列表页搜索状态 chip（P2-3 模式）**：显示条件 = `keyword.trim()` 非空 && 输入行不可见（`matchMedia('(max-width: 720px)')`，与 `.filter-search` 折叠断点同源抽 ref + change 监听）。桌面输入框常驻可见时永不渲染 chip（否则与输入框重复展示同一关键词）。清除 = 清 keyword + `searchOpen=false` + `page=1; loadPosts()` + `route.query.keyword` 存在才 `router.push` 删键（保留 year/month，与 clearYear 同法）+ `nextTick` 后焦点回搜索按钮（`offsetParent === null` 时兜底聚焦输入框）。单 `<button>` 承载「搜索：{kw} ×」，Enter/Space 原生激活；长关键词 `text-overflow: ellipsis` 防溢出。现有搜索语义（applySearch 不写 URL）保持不变，chip 只负责清除深链场景的 `?keyword=`。
+- **EP popover 键盘焦点（P2-6 通用解法）**：EP popover（click 触发）不管理焦点——tooltip/popover 源码无 escape 逻辑，且离场 `onTransitionLeave` 会把焦点丢给 body。需自实现三件：① watch(visible) open→`nextTick` 后 `querySelector(popper-class)` 内目标 `focus({preventScroll:true})`；close→若 `activeElement` 仍在 popper 内则触发器 `focus()`（watch 默认 pre-flush 在 DOM patch 前跑，v-show 还没隐藏，时机正好，不会与 EP 的 body 兜底打架）；② window keydown 绑 Esc（焦点在面板内或触发器上才关，双面板各自判定）；③ 面板根容器 `tabindex="-1"` 兜底。既有 `role="dialog"`/`aria-haspopup/expanded/controls` 由 EP 托管不要手写。
+- **触屏焦点门控**：把焦点移进弹层输入框会在触屏弹软键盘盖住面板——用 `(hover: hover) and (pointer: fine)` 门控，非精确指针改聚焦第一个选项按钮（按钮不弹键盘），无选项时聚焦容器。CDP `Emulation.setEmulatedMedia` 的 features 在共享 Chrome 上不生效（返回成功但 matchMedia 不变），验证时用 `Page.addScriptToEvaluateOnNewDocument` 包一层 matchMedia 对目标 query 强制 false，reload 后走真实点击路径验证。
+- **radio 档位键盘**：roving tabindex（选中档 0、其余 -1）+ 组容器 `@keydown`：↑↓←→ 循环移动并**选中**、Home/End 到端点；选中后 `nextTick` 再 `querySelector('.is-active').focus()`（类名更新是异步 patch）。焦点移入面板后 Tab 自然继续（非模态 disclosure，无 trap，桌面 shift+Tab 需 CDP 真实带修饰键的 keyDown 序列）。
+- **CDP 键盘验证坑**：`Input.dispatchKeyEvent` 参数不齐时**事件到达但不激活**（hook document keydown/click 对照事件流定位）：Enter 对原生 button 在此环境不合成 click；Space 必须 `key=" "` 且带 `text=" "` 才触发；Shift+Tab 要 Shift keyDown → Tab down/up → Shift keyUp 分开发。一切键盘/几何断言前先 `activate_tab`；隐藏 tab 里 scrollTo 后 scrollY 是新值但 gBCR 冻结在旧滚动位（新旧混读会得出假相交/假相离），滚动扫描加新鲜度守卫：`hero元素rect.top + scrollY ≈ 常量`，不满足就 activate 后重测。
+- **fixed FAB 与全宽文本「重叠为 0」（P2-7 唯一可行解）**：文本流全宽时收缩成图标态仍相交（48px 圆 × 全宽摘要 ~2000px²），「收缩为紧凑态」方案实测不达标；唯一达标 = 滚动方向避让：下滚（delta>0 且过顶阈值且内容带宽够到 FAB）整体滑出视口，idle ≥400ms 或上滚时**遮挡判定通过才恢复**。三个关键实现点：① 隐藏态判遮挡不能读 gBCR（矩形已移出 → 恒无重叠 → 恢复循环抖动），要缓存可见时的 right/bottom 偏移 + 尺寸重建「驻留位矩形」；② 严格 rect 求交=0 需要 display:none 兜底（内容盒延伸到视口外，滑出视口的矩形仍可能与下方盒子的视口外部分相交），过渡 240ms 后定时器 300ms 置 `is-fab-gone{display:none}`；显示时同帧移除两个类（瞬时出现，不做两段式入场，避免隐藏 tab 定时器节流把恢复卡在中间态）；③ 遮挡对象只取可见文本与既有控件（`.ar-title/.ar-summary/.ar-foot/.bp-pagination` + 6px 呼吸边距），`.blog-shell` 右缘 vs FAB 左缘探测让宽屏（1440）自然不参与避让。副作用：页底若与分页近距（实测 4px 间隙 < 边距）FAB 会隐藏——保护既有控件优先于「页底常显」，上滚或间隙位即恢复。
+- 证据命名 `reading-interactions-{chip,chip-focus,chip-open,fab-visible,fab-hiding,fab-hidden,fab-restored,aa-panel-focus,aa-panel-dark}-<宽>-<亮/暗>.png`。
+
 ## 自测
 
 - 1440 桌面 + 390 移动 + 暗色
@@ -289,3 +299,5 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - **hover 断言优先 `CSS.forcePseudoState`**：`DOM.enable` + `CSS.enable` 后用 `DOM.querySelector` 取 nodeId，再 `CSS.forcePseudoState(nodeId, ["hover"])`。共享 Chrome 切 tab 后 `Input.dispatchMouseEvent` 常命中不了（`:hover` false），隐藏 tab 下 transition 还会冻结；截图前仍要 `activate_tab`。
 - **后台空态/待审核态不写库触发**：从目标元素 `__vueParentComponent` 向上找带 `setupState.list` / `versions` / `data` 的组件，临时 `list=[]; loading=false` 或 `row.ingest.state='pending_review'` 即可渲染真实模板；版本弹窗可向 `detailCache` 注入旧 title/summary 再 `loadDiff()` 造出 meta diff。导航即恢复，无需还原数据库。
 - `capture_screenshot` 同一脚本内连续调用偶发 60s IPC 超时；拆成单次调用重试即可，页面状态不受影响。
+
+

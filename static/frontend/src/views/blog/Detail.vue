@@ -61,6 +61,7 @@
             >
               <template #reference>
                 <button
+                  ref="themeTriggerRef"
                   type="button"
                   class="reader-pill-btn theme-trigger"
                   :class="{ 'is-open': themePanelVisible }"
@@ -72,11 +73,11 @@
                   <el-icon class="reader-pill-chevron" :size="12"><ArrowDown /></el-icon>
                 </button>
               </template>
-              <div class="blog-theme-panel">
+              <div ref="themePanelEl" class="blog-theme-panel" tabindex="-1">
                 <div class="theme-panel-search">
                   <el-input v-model="themeFilter" placeholder="搜索主题" clearable :prefix-icon="SearchIcon" />
                 </div>
-                <div class="theme-panel-groups" role="listbox" aria-label="选择正文主题">
+                <div class="theme-panel-groups" role="listbox" aria-label="选择正文主题" @keydown="onThemeListKeydown">
                   <template v-if="filteredThemeGroups.length">
                     <section v-for="group in filteredThemeGroups" :key="group.label" class="theme-group">
                       <div class="theme-group-name">{{ group.label }}</div>
@@ -114,6 +115,7 @@
             >
               <template #reference>
                 <button
+                  ref="settingsTriggerRef"
                   type="button"
                   class="reader-pill-btn reader-aa-btn"
                   :class="{ 'is-open': settingsPanelVisible }"
@@ -121,10 +123,10 @@
                   aria-label="阅读设置"
                 >Aa</button>
               </template>
-              <div class="reader-settings-panel">
+              <div ref="settingsPanelEl" class="reader-settings-panel" tabindex="-1">
                 <div class="reader-settings-block" role="radiogroup" aria-label="正文字号">
                   <div class="reader-settings-caption">字号</div>
-                  <div class="reader-settings-scale fs-scale">
+                  <div class="reader-settings-scale fs-scale" @keydown="onScaleKeydown($event, 'fs')">
                     <button
                       v-for="opt in readerFsOptions"
                       :key="opt.value"
@@ -132,6 +134,7 @@
                       class="scale-step"
                       :class="{ 'is-active': readerPrefs.fs === opt.value }"
                       role="radio"
+                      :tabindex="readerPrefs.fs === opt.value ? 0 : -1"
                       :aria-checked="readerPrefs.fs === opt.value ? 'true' : 'false'"
                       @click="setReaderPref('fs', opt.value)"
                     >
@@ -143,7 +146,7 @@
                 </div>
                 <div class="reader-settings-block" role="radiogroup" aria-label="正文行距">
                   <div class="reader-settings-caption">行距</div>
-                  <div class="reader-settings-scale lh-scale">
+                  <div class="reader-settings-scale lh-scale" @keydown="onScaleKeydown($event, 'lh')">
                     <button
                       v-for="opt in readerLhOptions"
                       :key="opt.value"
@@ -151,6 +154,7 @@
                       class="scale-step"
                       :class="{ 'is-active': readerPrefs.lh === opt.value }"
                       role="radio"
+                      :tabindex="readerPrefs.lh === opt.value ? 0 : -1"
                       :aria-checked="readerPrefs.lh === opt.value ? 'true' : 'false'"
                       @click="setReaderPref('lh', opt.value)"
                     >
@@ -577,6 +581,114 @@ const themePanelVisible = ref(false)
 const settingsPanelVisible = ref(false)
 const themeFilter = ref('')
 const SearchIcon = Search
+
+// --- 弹层键盘焦点（P2-6）：打开移入面板、关闭归还触发器、Esc 关闭 ---
+// EP popover 对 click 触发不管理焦点（离场后还会把焦点丢给 body），行为需自行补齐；
+// 非模态 disclosure：不做 focus trap，Tab 自然走出面板。
+// 触屏（非精确指针）不把焦点移进主题搜索框，避免点击后立即弹起软键盘——聚焦面板容器兜底。
+const themeTriggerRef = ref(null)
+const settingsTriggerRef = ref(null)
+const themePanelEl = ref(null)
+const settingsPanelEl = ref(null)
+const finePointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)')
+
+const PANEL_ROOTS = { theme: '.blog-theme-pop', settings: '.reader-settings-pop' }
+
+function panelRootOf(kind) {
+  return document.querySelector(PANEL_ROOTS[kind])
+}
+
+function focusPanelContent(kind) {
+  const root = panelRootOf(kind)
+  if (!root) return
+  let target = null
+  if (kind === 'theme' && finePointerQuery.matches) {
+    target = root.querySelector('.theme-panel-search input')
+  }
+  if (!target && kind === 'theme') target = root.querySelector('.theme-option')
+  if (!target && kind === 'settings') target = root.querySelector('.scale-step')
+  // 面板内容为空（如搜索无结果）时聚焦容器兜底（容器带 tabindex="-1"）
+  if (!target) target = kind === 'theme' ? themePanelEl.value : settingsPanelEl.value
+  target?.focus({ preventScroll: true })
+}
+
+function restorePanelFocus(kind) {
+  const trigger = kind === 'theme' ? themeTriggerRef.value : settingsTriggerRef.value
+  if (!trigger) return
+  // 仅当焦点还在面板内时归还（点外部关闭时焦点已离开，不抢焦点）
+  const root = panelRootOf(kind)
+  const active = document.activeElement
+  if (root && active instanceof Node && root.contains(active)) {
+    trigger.focus({ preventScroll: true })
+  }
+}
+
+watch(settingsPanelVisible, async (open) => {
+  if (open) {
+    await nextTick()
+    focusPanelContent('settings')
+  } else {
+    restorePanelFocus('settings')
+  }
+})
+
+watch(themePanelVisible, async (open) => {
+  if (open) {
+    await nextTick()
+    focusPanelContent('theme')
+  } else {
+    restorePanelFocus('theme')
+  }
+})
+
+// EP 未处理 Esc（tooltip/popover 源码无 escape 逻辑）：焦点在面板内或触发器上时关闭并归还
+function onPanelEscKeydown(e) {
+  if (e.key !== 'Escape') return
+  const closeIfHit = (visible, kind, trigger, setter) => {
+    if (!visible.value) return false
+    const root = panelRootOf(kind)
+    const active = document.activeElement
+    const hit = (root && active instanceof Node && root.contains(active)) || active === trigger?.value
+    if (hit) {
+      setter(false)
+      return true
+    }
+    return false
+  }
+  if (closeIfHit(settingsPanelVisible, 'settings', settingsTriggerRef, (v) => (settingsPanelVisible.value = v))) return
+  closeIfHit(themePanelVisible, 'theme', themeTriggerRef, (v) => (themePanelVisible.value = v))
+}
+
+// Aa 档位为 radio 语义：roving tabindex + ↑↓/←→ 在组内移动并选中（Home/End 到端点）
+function onScaleKeydown(e, key) {
+  const options = key === 'fs' ? readerFsOptions : readerLhOptions
+  const current = options.findIndex((opt) => opt.value === readerPrefs.value[key])
+  let next = -1
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (current + 1) % options.length
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (current - 1 + options.length) % options.length
+  else if (e.key === 'Home') next = 0
+  else if (e.key === 'End') next = options.length - 1
+  if (next < 0) return
+  e.preventDefault()
+  const container = e.currentTarget
+  setReaderPref(key, options[next].value)
+  nextTick(() => {
+    container?.querySelector('.scale-step.is-active')?.focus({ preventScroll: true })
+  })
+}
+
+// 主题列表方向键增强：焦点在选项间循环移动（Enter/Space 由原生 button 语义触发 click）
+function onThemeListKeydown(e) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  const root = panelRootOf('theme')
+  if (!root) return
+  const options = Array.from(root.querySelectorAll('.theme-option'))
+  if (!options.length) return
+  e.preventDefault()
+  const idx = options.indexOf(document.activeElement)
+  const next = e.key === 'ArrowDown' ? (idx + 1) % options.length : idx <= 0 ? options.length - 1 : idx - 1
+  options[next]?.focus({ preventScroll: true })
+}
 
 // --- 复制文章链接：仅读 window.location.href，不追加参数；反馈只留在按钮自身 ---
 const SHARE_RESET_MS = 1600
@@ -1067,6 +1179,7 @@ watch(() => route.params.slug, () => {
 onMounted(() => {
   window.addEventListener('scroll', updateProgress, { passive: true })
   tocNarrowQuery.addEventListener('change', syncTocNarrow)
+  window.addEventListener('keydown', onPanelEscKeydown)
   loadThemes()
   load()
 })
@@ -1074,6 +1187,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateProgress)
   tocNarrowQuery.removeEventListener('change', syncTocNarrow)
+  window.removeEventListener('keydown', onPanelEscKeydown)
   teardownTocObserver()
   // 作废仍在等待的复制结果，避免卸载后再起复位计时器
   shareSeq += 1

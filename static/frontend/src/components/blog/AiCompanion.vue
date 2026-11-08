@@ -1,7 +1,13 @@
 <template>
   <div class="companion">
     <el-tooltip :content="isGlobal ? '问博客 / 知识库' : 'AI 阅读伴侣'" placement="left">
-      <button type="button" class="companion-trigger" @click="open = true">
+      <button
+        ref="fabTriggerRef"
+        type="button"
+        class="companion-trigger"
+        :class="{ 'is-fab-hidden': fabHidden, 'is-fab-gone': fabGone }"
+        @click="open = true"
+      >
         <el-icon class="trigger-icon"><MagicStick /></el-icon>
         <span class="trigger-label">{{ isGlobal ? '问博客' : 'AI' }}</span>
       </button>
@@ -105,6 +111,116 @@ let controller = null
 const publicKbTotal = ref(null)
 const kbProbed = ref(false)
 const kbEmpty = computed(() => isGlobal.value && publicKbTotal.value === 0)
+
+// --- 列表页 FAB 避让（仅 global 模式）---
+// 实测 390 下滚动位 ≥3200 起触发器持续压住卡片标题/摘要（最高 ~4200px²），
+// 收缩为图标态仍与全宽文本相交，无法做到重叠为 0；改为滚动方向避让：
+// 向下滚动整体移出视口（隐藏态矩形在视口外，与内容求交恒为 0），
+// 停止 ≥400ms 或向上滚动时，若与卡片文字/分页不再相交则恢复完整态。
+// article 模式（详情页）不启用，行为保持原样。
+const fabTriggerRef = ref(null)
+const fabHidden = ref(false)
+// 视觉隐藏（滑出视口）落定后再 display:none：rect 归零，
+// 与任何内容 rect（含延伸到视口外的盒子）求交严格为 0
+const fabGone = ref(false)
+const FAB_IDLE_RESTORE_MS = 400
+// 呼吸边距：文字与 FAB 之间至少留 6px，重叠严格为 0
+const FAB_CLEARANCE = 6
+// 遮挡判定对象：列表卡片可见文字与分页控件
+const FAB_AVOID_SELECTOR = '.ar-title, .ar-summary, .ar-foot, .bp-pagination'
+let fabIdleTimer = null
+let fabGoneTimer = null
+let fabLastY = 0
+
+// FAB 的「驻留位」矩形（fixed 定位在右下角的原始盒子）。
+// 隐藏态元素已被位移出视口，不能直接读 gBCR（会把矩形误判为不在内容上 → 恢复循环）；
+// 用可见时缓存的右/下偏移与尺寸重建驻留位，遮挡判定始终对齐用户实际看到的位置。
+let fabRestBox = null
+
+function fabRestingRect() {
+  const fab = fabTriggerRef.value
+  if (!fab) return null
+  const r = fab.getBoundingClientRect()
+  if (!fabHidden.value && !fabGone.value && r.width) {
+    fabRestBox = { right: r.right - window.innerWidth, bottom: r.bottom - window.innerHeight, w: r.width, h: r.height }
+    return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+  }
+  if (!fabRestBox) return null
+  const right = window.innerWidth + fabRestBox.right
+  const bottom = window.innerHeight + fabRestBox.bottom
+  return { left: right - fabRestBox.w, right, top: bottom - fabRestBox.h, bottom }
+}
+
+function fabOverlapsContent() {
+  const fr = fabRestingRect()
+  if (!fr) return false
+  const nodes = document.querySelectorAll(FAB_AVOID_SELECTOR)
+  for (const el of nodes) {
+    const r = el.getBoundingClientRect()
+    const ox = Math.min(fr.right + FAB_CLEARANCE, r.right) - Math.max(fr.left - FAB_CLEARANCE, r.left)
+    const oy = Math.min(fr.bottom + FAB_CLEARANCE, r.bottom) - Math.max(fr.top - FAB_CLEARANCE, r.top)
+    if (ox > 0 && oy > 0) return true
+  }
+  return false
+}
+
+// 内容是否可能进入 FAB 的横向带宽：桌面宽屏下列表容器右缘够不到 FAB，无需避让（1440 不受影响）
+function fabContentReachesBand() {
+  const shell = document.querySelector('.blog-shell')
+  const fab = fabTriggerRef.value
+  if (!shell || !fab) return true
+  return shell.getBoundingClientRect().right > fab.getBoundingClientRect().left
+}
+
+function scheduleFabIdleRestore() {
+  if (fabIdleTimer) clearTimeout(fabIdleTimer)
+  fabIdleTimer = setTimeout(() => {
+    fabIdleTimer = null
+    if (!fabOverlapsContent()) setFabHidden(false)
+  }, FAB_IDLE_RESTORE_MS)
+}
+
+// 隐藏/显示统一入口。隐藏：240ms 滑出过渡后置 display:none（无过渡场景由定时器兜底）；
+// 显示：display 与隐藏类同帧移除，立即出现（不做两段式入场，避免隐藏 tab 定时器
+// 节流把恢复流程卡在中间态）
+function setFabHidden(hidden) {
+  if (hidden === fabHidden.value) {
+    // 重复 hide：重排 display:none 兜底计时（连续滚动时它会被不断推迟）
+    if (hidden) scheduleFabGone()
+    return
+  }
+  clearTimeout(fabGoneTimer)
+  fabGoneTimer = null
+  fabHidden.value = hidden
+  if (hidden) {
+    scheduleFabGone()
+  } else {
+    fabGone.value = false
+  }
+}
+
+function scheduleFabGone() {
+  clearTimeout(fabGoneTimer)
+  fabGoneTimer = setTimeout(() => {
+    fabGoneTimer = null
+    if (fabHidden.value) fabGone.value = true
+  }, 300)
+}
+
+function onFabAvoidScroll() {
+  if (!isGlobal.value) return
+  const y = window.scrollY
+  const delta = y - fabLastY
+  fabLastY = y
+  if (delta > 0 && y > 60 && fabContentReachesBand()) {
+    // 向下滚动：立即移出视口
+    setFabHidden(true)
+  } else if (delta < 0) {
+    // 向上滚动：无遮挡立即恢复，有遮挡保持隐藏
+    setFabHidden(fabOverlapsContent())
+  }
+  scheduleFabIdleRestore()
+}
 
 const welcomeText = computed(() => {
   if (!isGlobal.value) return '我是这篇文章的 AI 阅读伴侣。'
@@ -232,6 +348,8 @@ function stop() {
 
 function syncDrawerSize() {
   drawerSize.value = window.innerWidth <= 720 ? '100%' : '420px'
+  // 视口变化后重判遮挡：宽屏下不再相交时恢复显示
+  if (isGlobal.value) setFabHidden(fabOverlapsContent())
 }
 
 watch(open, (value) => {
@@ -244,11 +362,16 @@ watch(open, (value) => {
 onMounted(() => {
   initSession()
   syncDrawerSize()
+  fabLastY = window.scrollY
   window.addEventListener('resize', syncDrawerSize)
+  window.addEventListener('scroll', onFabAvoidScroll, { passive: true })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', syncDrawerSize)
+  window.removeEventListener('scroll', onFabAvoidScroll)
+  if (fabIdleTimer) clearTimeout(fabIdleTimer)
+  if (fabGoneTimer) clearTimeout(fabGoneTimer)
   controller?.abort()
 })
 </script>
@@ -270,12 +393,35 @@ onBeforeUnmount(() => {
   color: #fff;
   background: linear-gradient(135deg, var(--el-color-primary), color-mix(in srgb, var(--el-color-primary) 55%, #7c3aed));
   box-shadow: 0 12px 30px color-mix(in srgb, var(--el-color-primary) 35%, transparent);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.24s ease, visibility 0s;
 }
 
 .companion-trigger:hover {
   transform: translateY(-2px);
   box-shadow: 0 16px 36px color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+}
+
+/* 避让隐藏态：整体滑到视口下方并淡出，visibility 延迟到过渡结束后再生效；
+   放在 :hover 之后，同特异性下覆盖 hover 位移。
+   过渡落定（300ms）后补 is-fab-gone → display:none，rect 归零 */
+.companion-trigger.is-fab-hidden {
+  opacity: 0;
+  transform: translateY(calc(100vh + 100% + 40px));
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.24s ease, opacity 0.24s ease, box-shadow 0.2s ease,
+    visibility 0s linear 0.24s;
+}
+
+.companion-trigger.is-fab-gone {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-trigger,
+  .companion-trigger.is-fab-hidden {
+    transition: none;
+  }
 }
 
 .trigger-icon {
