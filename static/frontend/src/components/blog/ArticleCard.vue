@@ -217,6 +217,9 @@ const labelText = computed(() => {
 /* --- hero：精选大卡 --- */
 .article-card.is-hero .ac-cover {
   aspect-ratio: 16 / 8.4;
+  /* 拉伸增高时的安全上限：避免侧卡很高时封面占满整屏 */
+  /* cap for the stretched case so the cover never dominates the viewport */
+  max-height: 440px;
 }
 
 /* 网格会把 hero 拉到与右侧侧卡列等高；让封面弹性吸收多余高度（杂志式全高封面），

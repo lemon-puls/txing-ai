@@ -711,8 +711,23 @@ onMounted(() => {
   display: grid;
   /* 行高由内容决定，剩余空间留在卡片之间而非卡片内部（无封面卡不留空洞） */
   align-content: space-between;
-  gap: var(--bp-space-6);
+  gap: var(--bp-space-4);
   min-width: 0;
+}
+
+/* 侧卡用更矮的封面比例与更紧凑的排版，控制整行高度，
+   hero 封面只需少量增高且不会占满屏幕（顶层规则：纯 CSS scoped 里嵌套 :deep() 不生效） */
+/* side cards use shorter covers and tighter type to keep the row height sane */
+.featured-side :deep(.article-card .ac-cover) {
+  aspect-ratio: 16 / 6;
+}
+
+.featured-side :deep(.article-card .ac-body) {
+  padding: var(--bp-space-4);
+}
+
+.featured-side :deep(.article-card .ac-title) {
+  font-size: 18px;
 }
 
 .featured-grid.is-single .featured-hero {
