@@ -194,6 +194,12 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 截图验证遮罩类 UI 别靠目测：用 PIL 采样角/边像素 RGB（rgba(0,0,0,.86) 盖白底 = rgb(36,36,36)），headless 合成时偶发截图缺层，目测误判。
 - 测试图片用 data URI 直接 UPDATE 进 `content_md`（python zlib 手搓 PNG → base64 → SQL），零外网依赖、验证完按备份还原；注意 `SELECT INTO DUMPFILE` 被 secure-file-priv 禁，备份走公开 API curl。
 
+## 复制链接按钮（文章页顶栏）
+
+- `Detail.vue` 顶栏图标胶囊复用 `.reader-pill-btn` + 固定 `width`（桌面 32 / ≤720 36），只覆盖 `padding: 0; justify-content: center`；成功/失败态用 class 换色，文案走 `title`/`aria-label`，不弹 toast。
+- 亮色语义色要深一档：`--share-ok: #15803d` / `--share-fail: #b91c1c`（EP 默认 success/danger 在浅底 <3:1）；暗色再 `html.dark .reader-share-btn { --share-ok: var(--el-color-success); --share-fail: var(--el-color-danger) }`（scoped 里顶层 `html.dark .xxx` 可用）。
+- 复制链路 `navigator.clipboard.writeText` → 不可用/reject 回退 `textarea + execCommand`；回退用 `try/catch/finally { ta?.remove() }`，卸载时 `shareSeq += 1` 作废在途结果并清复位 timer。
+
 ## 自测（浏览器链路）
 
 - WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。
@@ -208,6 +214,9 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 组件级独立 preview（不登录后台）：在 frontend 根目录临时加 `xxx-preview.html` + `src/xxx-preview.js`，`createApp` 里只挂目标组件并用 mock 数据。**入口必须先 `import '@/api/index.js'` 再 import 组件**：只引 `@/api/blog` 时会走 `api/config.js → api/index.js → api/config.js` 循环，触发 `Cannot access 'apiClient' before initialization`（真实应用由 router/store 的加载顺序侥幸避开）。组件若初始 `modelValue=true`，加载逻辑的 watcher 必须 `{ immediate: true }`。
 - 独立 preview 的后端用普通 Node HTTP server 放在代理目标端口（`VITE_PROXY_TARGET=http://localhost:8099`），按路径返回 `{code,msg,data}` 即可；比浏览器拦截稳，且能随时用 `kill` 模拟列表/详情失败与重试。
 - 弹窗离场过渡在未激活 tab 会卡在 `dialog-fade-leave-active`；断言“弹窗已关闭”前先 `activate_tab(current_tab())`，或直接判断 `.el-overlay` 的 `display`。
+- **隐藏 tab 下 `js()` 能跑，但可信输入可能不生效**（`click_at_xy` / `Input.dispatchKeyEvent` 全部无反应，DOM 坐标与焦点都正常）：先 `cdp("Emulation.setFocusEmulationEnabled", enabled=True)` 把 `visibilityState` 变成 visible；仍不行就用 `cdp("Runtime.evaluate", expression="<el>.click()", userGesture=True)`（剪贴板写入需要用户激活）。
+- 剪贴板断言：先 `cdp("Browser.grantPermissions", origin="http://127.0.0.1:5174", permissions=["clipboardReadWrite","clipboardSanitizedWrite"])`，再在点击后立刻 `navigator.clipboard.readText()`；共享 Chrome 的剪贴板会被并行会话覆盖，必要时 hook `navigator.clipboard.writeText` 记录入参。
+- 短计时（如 1.6s 复位）在后台 tab 会被整秒节流，别用 wall-clock 卡点；wrap `setTimeout/clearTimeout` 只统计目标毫秒数，用 clear/set 次数验证“连续点击重置计时器”。
 
 ## 阅读控件可视化（主题面板 / 阅读设置 / BlogArrow）
 
