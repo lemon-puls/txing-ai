@@ -165,6 +165,20 @@
                 </div>
               </div>
             </el-popover>
+            <!-- 复制链接：阅读端保持安静，仅按钮自身反馈（成功对勾 1.6s / 失败短暂提示） -->
+            <button
+              type="button"
+              class="reader-pill-btn reader-share-btn"
+              :class="{ 'is-copied': shareState === 'copied', 'is-failed': shareState === 'failed' }"
+              :title="shareLabel"
+              :aria-label="shareLabel"
+              @click="copyArticleLink"
+            >
+              <el-icon class="reader-share-icon" :size="14">
+                <Check v-if="shareState === 'copied'" />
+                <Link v-else />
+              </el-icon>
+            </button>
           </div>
         </div>
 
@@ -539,6 +553,75 @@ const themePanelVisible = ref(false)
 const settingsPanelVisible = ref(false)
 const themeFilter = ref('')
 const SearchIcon = Search
+
+// --- 复制文章链接：仅读 window.location.href，不追加参数；反馈只留在按钮自身 ---
+const SHARE_RESET_MS = 1600
+const shareState = ref('idle') // idle | copied | failed
+const shareLabel = computed(() => {
+  if (shareState.value === 'copied') return '链接已复制'
+  if (shareState.value === 'failed') return '复制失败'
+  return '复制链接'
+})
+let shareResetTimer = null
+let shareSeq = 0
+
+function resetShareTimer() {
+  if (shareResetTimer) {
+    clearTimeout(shareResetTimer)
+    shareResetTimer = null
+  }
+}
+
+function setShareState(next) {
+  shareState.value = next
+  resetShareTimer()
+  shareResetTimer = setTimeout(() => {
+    shareResetTimer = null
+    shareState.value = 'idle'
+  }, SHARE_RESET_MS)
+}
+
+// 非安全上下文 / 权限拒绝时的兜底：临时 textarea + execCommand
+function fallbackCopy(text) {
+  let ta = null
+  try {
+    ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.top = '-9999px'
+    ta.style.left = '-9999px'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    return document.execCommand('copy')
+  } catch (e) {
+    return false
+  } finally {
+    ta?.remove()
+  }
+}
+
+async function writeClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch (e) {
+      // 回退到 execCommand，不在此处输出 error（阅读端保持安静）
+    }
+  }
+  return fallbackCopy(text)
+}
+
+async function copyArticleLink() {
+  const seq = ++shareSeq
+  const ok = await writeClipboard(window.location.href)
+  // 连续点击时只认最后一次请求的结果
+  if (seq !== shareSeq) return
+  if (!ok) console.warn('[blog] copy link failed')
+  setShareState(ok ? 'copied' : 'failed')
+}
 
 // 窄屏弹层与视口左右边保持 16px：EP 默认 preventOverflow padding 为 0，
 // 390 下设置面板 bottom-start 对齐 Aa 后右边缘正好压到 390（贴屏、圆角被裁）
@@ -915,6 +998,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateProgress)
   tocNarrowQuery.removeEventListener('change', syncTocNarrow)
+  // 作废仍在等待的复制结果，避免卸载后再起复位计时器
+  shareSeq += 1
+  resetShareTimer()
   document.title = 'Txing AI'
   document.getElementById('blog-code-theme-article')?.remove()
 })
@@ -1207,7 +1293,7 @@ onBeforeUnmount(() => {
   color: var(--bp-accent-text);
 }
 
-/* header 右侧工具簇：正文主题 + 阅读设置，同族胶囊触发按钮 */
+/* header 右侧工具簇：正文主题 + 阅读设置 + 复制链接，同族胶囊触发按钮 */
 .article-actions-tools {
   display: flex;
   align-items: center;
@@ -1217,7 +1303,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
-/* 胶囊触发按钮：等宽小字 + 细线描边，hover 主色提亮；主题/Aa 两枚同族 */
+/* 胶囊触发按钮：等宽小字 + 细线描边，hover 主色提亮；主题/Aa/复制链接三枚同族 */
 .reader-pill-btn {
   display: inline-flex;
   align-items: center;
@@ -1281,6 +1367,39 @@ onBeforeUnmount(() => {
   font-weight: 600;
   letter-spacing: 0;
   padding: 0 11px;
+}
+
+/* 「复制链接」图标按钮：与 Aa 同尺寸的方形胶囊，图标继承 currentColor */
+.reader-share-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+  /* 亮色下用深一档语义色，保证图标与浅底 ≥3:1（EP 默认 success/danger 偏亮） */
+  --share-ok: #15803d;
+  --share-fail: #b91c1c;
+}
+
+.reader-share-icon {
+  color: currentColor;
+}
+
+/* 成功/失败只在按钮自身短暂换色，不弹全局提示 */
+.reader-share-btn.is-copied {
+  border-color: color-mix(in srgb, var(--share-ok) 50%, transparent);
+  background: color-mix(in srgb, var(--share-ok) 8%, var(--bp-surface));
+  color: var(--share-ok);
+}
+
+.reader-share-btn.is-failed {
+  border-color: color-mix(in srgb, var(--share-fail) 50%, transparent);
+  background: color-mix(in srgb, var(--share-fail) 8%, var(--bp-surface));
+  color: var(--share-fail);
+}
+
+/* 暗色底提升亮度：EP 语义色在 #141414 上对比度更足 */
+html.dark .reader-share-btn {
+  --share-ok: var(--el-color-success);
+  --share-fail: var(--el-color-danger);
 }
 
 .article-cover {
@@ -1698,6 +1817,10 @@ onBeforeUnmount(() => {
   /* 触摸目标 ≥36px：胶囊触发按钮略放大 */
   .reader-pill-btn {
     height: 36px;
+  }
+
+  .reader-share-btn {
+    width: 36px;
   }
 
   .article-title {
