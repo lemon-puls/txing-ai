@@ -5,10 +5,10 @@
 
 ## 进行中
 
-### P2 — 文章「复制链接」入口 · `doing`（2026-11-08）
+### P2 — 文章「复制链接」入口 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-share-link-qa.md`）
 - spec：`.claude/team/specs/blog-share-link.md`
 - 方向：文章顶栏工具簇新增链接图标胶囊，点击复制当前 URL；对勾/失败态自反馈，clipboard 失败回退 textarea；不弹全局 toast、不加依赖。
-- 验收：复制内容严格等于 `location.href`；三档视口不溢出；键盘可达；暗色可辨；build 通过、首屏请求不增加。
+- 验收：PASS 6 / FAIL 0，无 P0-P2；复制内容严格等于 `location.href`；回退与失败态、键盘 Enter/Space、375–1440 无溢出、亮暗对比度均通过；点击前后首屏请求 +0。
 
 ### P1 — 阅读控件视觉升级（主题/字号选择器）+ 箭头图标化 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-reader-controls-qa.md`）
 - spec：`.claude/team/specs/blog-reader-controls.md`
@@ -90,6 +90,7 @@
 
 ## 最近完成
 
+- 文章「复制链接」入口（顶栏第三枚胶囊，对勾/失败自反馈，clipboard 回退；QA 零缺陷）
 - 阅读控件视觉升级（主题胶囊+分组搜索面板、Aa+可视化档位面板、全站文本箭头图标化；P2 修复与 ARIA 补齐）
 - 博客公开页视觉重构（科技极简设计系统、首页精选区、统一列表、详情推荐阅读、后台推荐开关）
 - 暗色可读性修复（主题正文/控制台/主色浅阶/语义按钮；404 暗色与 profile hover 补修）

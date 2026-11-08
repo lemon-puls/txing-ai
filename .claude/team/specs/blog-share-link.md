@@ -1,6 +1,6 @@
 # Spec：文章「复制链接」入口
 
-> 状态：`review`（实现已提交 `143167b`，待 QA）
+> 状态：`done`（2026-11-08，QA 通过 PASS 6 / FAIL 0，无 P0-P2；报告 `.claude/team/reports/blog-share-link-qa.md`）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`
 > QA：`blog-qa-verifier`
@@ -41,3 +41,4 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-11-08 | 立项；spec 就绪，派工 `blog-ux-engineer`。 |
+| 2026-11-08 | 实现 `143167b`；QA 通过（PASS 6 / FAIL 0，无 P0-P2；报告 `.claude/team/reports/blog-share-link-qa.md`）。首屏基线更正：非系列 4 个 API（themes/detail/view/recommendations）、系列 5 个；点击复制前后请求数 +0。 |
