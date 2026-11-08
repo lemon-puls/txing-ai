@@ -208,6 +208,7 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 暗色：根节点定义 `--rb-*` 局部变量，`html.dark .reading-buddy` 覆盖身体/眼睛/轨道/描边。轨道点线在暗色用 `color-mix(--el-text-color-secondary 50%, transparent)`；`--el-border-color-light` 混在 #0a0a0a 上几乎看不见。
 - 固定层 z-index 必须低于顶栏：本项目 `HeaderLayout .nav-header` 是 z=10，所以用 9（spec 建议的 15 会压过顶栏）。TOC FAB / AI FAB 是 30/40，抽屉 overlay 2000+。
 - **窄屏净空要按正文实际左缘算**：正文左缘就是页面 padding（≤720 为 16px，721–768 为 24px，`.blog-article` 本身无 padding），22px 吉祥物居中在轨道上必然压字。窄屏把轨道 `left` 收到 8–9px 并整体 `scale(.85)`（721–820 用 .82）。身体 ink 只占 viewBox 中间约 51%，实际离正文还有 1–2px；验收用 `.blog-article p` 的 `getBoundingClientRect().left` 对比 `.rb-worm` 盒，不要只看轨道盒。
+- **桌面 TOC 侧栏断点也要收窄轨道**：`Detail.vue` 的 TOC aside 在 `>1024px` 出现，正文从居中变左对齐，1025–1100 时首字 x 仅 24–49px；默认 `left: clamp(10px, 3vw, 36px)`（约 31–33px）会让 22px 虫体压首字与封面左缘。加 `@media (min-width:1025px) and (max-width:1100px) { left:8px; transform:scale(.82); transform-origin:left top }`（与 721–820 同策略）；1101+ 正文重新居中，默认布局不变。只改窄屏断点会漏掉这一整段真实视口宽度。
 - 位置精度断言：`(worm中心 - rail顶)/rail高*100` 必须等于 `scrollY/max*100`（本次 390/768/1024/1440 误差 ≤0.01%）；`fill` 高度同比例。文章滚动高度 ≤ 视口时 `max=0` → progress 固定 0%，组件停在起点不闪烁。
 - reduced-motion 用 CDP `Emulation.setEmulatedMedia(features=[{name:'prefers-reduced-motion',value:'reduce'}])`；除 keyframes 外，`.rb-worm/.rb-rail-fill/.rb-glow` 的 transition 也要置 none。完成态保留静态花/笑脸，星星保持 opacity 0。
 - 完成态只由 `progress>=99.5` 加 `.is-done` 触发一次性开花/星星动画（`animation: ... both`），回到 100% 以下移除 class 即复位；不要用 JS 计时器驱动渲染。
@@ -224,6 +225,7 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 移动端点汉堡/遮罩用 JS 触发即可，但 `el-overlay` 的关闭依赖 `useSameTarget`，合成测试必须依次派发 `mousedown` → `mouseup` → `click`，只派发 `click` 不会关闭。Esc 用 `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', ... }))`。
 - 抽屉断言清单：`aria-expanded` 随开合变化、`#mobile-nav` 8 项、当前项 `aria-current="page"`、`body.el-popup-parent--hidden` 滚动锁、关闭后 `document.activeElement === .nav-toggle`、`scrollWidth === clientWidth`（320/375/390/960/961/1440）。
 - 后台（隐藏 tab）的 `setTimeout` 会被 Chrome 节流：80ms 的 popup 重定位、8s 的撤销过期在未激活的 tab 里会延后甚至“看起来不生效”。做此类计时断言前先 `activate_tab(current_tab())`，并留足余量（撤销过期等 10s）。
+- **隐藏 tab 里 CSS transition 不推进、程序化 scroll 不派发真实 scroll 事件**：`window.scrollTo()` 后 `scrollY` 已是新值、inline style 也已更新，但 `getBoundingClientRect()` 仍停在旧位置（transition 冻结），滚动监听也不会跑。做位置/遮挡断言前先 `activate_tab(current_tab())`；每次 `scrollTo` 后等一帧再手动 `window.dispatchEvent(new Event('scroll'))`（同一句里 scroll 后立刻派发，监听读到的还是旧 scrollY）。
 - 组件级独立 preview（不登录后台）：在 frontend 根目录临时加 `xxx-preview.html` + `src/xxx-preview.js`，`createApp` 里只挂目标组件并用 mock 数据。**入口必须先 `import '@/api/index.js'` 再 import 组件**：只引 `@/api/blog` 时会走 `api/config.js → api/index.js → api/config.js` 循环，触发 `Cannot access 'apiClient' before initialization`（真实应用由 router/store 的加载顺序侥幸避开）。组件若初始 `modelValue=true`，加载逻辑的 watcher 必须 `{ immediate: true }`。
 - 独立 preview 的后端用普通 Node HTTP server 放在代理目标端口（`VITE_PROXY_TARGET=http://localhost:8099`），按路径返回 `{code,msg,data}` 即可；比浏览器拦截稳，且能随时用 `kill` 模拟列表/详情失败与重试。
 - 弹窗离场过渡在未激活 tab 会卡在 `dialog-fade-leave-active`；断言“弹窗已关闭”前先 `activate_tab(current_tab())`，或直接判断 `.el-overlay` 的 `display`。

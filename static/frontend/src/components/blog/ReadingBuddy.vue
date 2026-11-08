@@ -372,6 +372,17 @@ html.dark .rb-svg {
   }
 }
 
+/* 1025–1100：桌面 TOC 侧栏出现，正文改为左对齐后左槽只剩 24px；
+   默认轨道 left 为 clamp(10px, 3vw, 36px)（此区间约 31–33px）会压首字与封面左缘。
+   与 721–820 同策略：贴左缘并缩小，1101+ 正文重新居中、保持默认布局。 */
+@media (min-width: 1025px) and (max-width: 1100px) {
+  .reading-buddy {
+    left: 8px;
+    transform: scale(0.82);
+    transform-origin: left top;
+  }
+}
+
 /* 减少动态：关闭摇摆/眨眼/星星与位置过渡，保留静态完成态 */
 @media (prefers-reduced-motion: reduce) {
   .rb-sway,
