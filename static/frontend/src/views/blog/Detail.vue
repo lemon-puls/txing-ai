@@ -190,7 +190,7 @@
         >
           <div class="series-card-row">
             <span class="series-card-title">《{{ article.series.title }}》</span>
-            <span class="series-card-more">查看系列 <BlogArrow :size="12" /></span>
+            <span class="series-card-more">查看系列 <ArrowIcon :size="12" /></span>
           </div>
           <div class="series-card-meta">
             <span v-if="currentIndex >= 0">第 {{ currentIndex + 1 }} / {{ seriesOutline.length }} 篇</span>
@@ -239,12 +239,12 @@
           aria-label="系列上一篇/下一篇"
         >
           <router-link v-if="prevSeriesPost" :to="`/blog/${prevSeriesPost.slug}`" class="series-nav-card">
-            <span class="series-nav-direction"><BlogArrow direction="left" :size="12" /> 上一篇</span>
+            <span class="series-nav-direction"><ArrowIcon direction="left" :size="12" /> 上一篇</span>
             <span class="series-nav-title">{{ prevSeriesPost.title }}</span>
             <span class="series-nav-index">第 {{ currentIndex }} / {{ seriesOutline.length }} 篇</span>
           </router-link>
           <router-link v-if="nextSeriesPost" :to="`/blog/${nextSeriesPost.slug}`" class="series-nav-card is-next">
-            <span class="series-nav-direction">下一篇 <BlogArrow :size="12" /></span>
+            <span class="series-nav-direction">下一篇 <ArrowIcon :size="12" /></span>
             <span class="series-nav-title">{{ nextSeriesPost.title }}</span>
             <span class="series-nav-index">第 {{ currentIndex + 2 }} / {{ seriesOutline.length }} 篇</span>
           </router-link>
@@ -274,7 +274,7 @@
             <div class="related-title">相关文章</div>
             <div class="related-posts">
               <router-link v-for="item in article.relatedPosts" :key="item.slug" :to="`/blog/${item.slug}`" class="related-post">
-                {{ item.title }} <span><BlogArrow :size="13" /></span>
+                {{ item.title }} <span><ArrowIcon :size="13" /></span>
               </router-link>
             </div>
           </div>
@@ -283,7 +283,7 @@
             本文还没有关联知识页。在正文中用 [[wiki:slug]] 引用知识页即可建立关联；知识页发布后，读者也能在文末看到。
             <span class="author-related-actions">
               <router-link :to="`/admin/blog/editor/${article.id}`">去编辑</router-link>
-              <router-link to="/wiki">浏览知识库 <BlogArrow :size="12" /></router-link>
+              <router-link to="/wiki">浏览知识库 <ArrowIcon :size="12" /></router-link>
             </span>
           </p>
         </section>
@@ -296,7 +296,7 @@
               本文还没有关联知识页。在正文中用 [[wiki:slug]] 引用知识页即可建立关联；知识页发布后，读者也能在文末看到。
               <span class="author-related-actions">
                 <router-link :to="`/admin/blog/editor/${article.id}`">去编辑</router-link>
-                <router-link to="/wiki">浏览知识库 <BlogArrow :size="12" /></router-link>
+                <router-link to="/wiki">浏览知识库 <ArrowIcon :size="12" /></router-link>
               </span>
             </p>
           </div>
@@ -305,7 +305,7 @@
         <footer class="article-footer">
           <div class="footer-rule"></div>
           <div class="footer-row">
-            <router-link to="/blog" class="back-link"><BlogArrow direction="left" :size="13" /> 返回博客</router-link>
+            <router-link to="/blog" class="back-link"><ArrowIcon direction="left" :size="13" /> 返回博客</router-link>
             <span class="footer-note">本文由作者以 Markdown 撰写</span>
           </div>
         </footer>
@@ -431,7 +431,7 @@ import { Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import { JUEJIN_THEMES, buildJuejinThemeCSS, getThemeDotColor, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
-import BlogArrow from '@/components/blog/BlogArrow.vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ImgLightbox from '@/components/blog/ImgLightbox.vue'
@@ -1230,7 +1230,7 @@ onBeforeUnmount(() => {
   color: var(--bp-accent-text);
 }
 
-.series-card:hover .series-card-more .blog-arrow {
+.series-card:hover .series-card-more .arrow-icon {
   transform: translateX(3px);
 }
 
@@ -1485,7 +1485,7 @@ html.dark .reader-share-btn {
   opacity: 0.9;
 }
 
-.related-post:hover .blog-arrow {
+.related-post:hover .arrow-icon {
   transform: translateX(3px);
 }
 
@@ -1517,7 +1517,7 @@ html.dark .reader-share-btn {
   text-decoration: underline;
 }
 
-.author-related-actions a:hover .blog-arrow {
+.author-related-actions a:hover .arrow-icon {
   transform: translateX(3px);
 }
 
@@ -1589,11 +1589,11 @@ html.dark .reader-share-btn {
 }
 
 /* 上一篇箭头向左、下一篇箭头向右平移微动效 */
-.series-nav-card:not(.is-next):hover .series-nav-direction .blog-arrow {
+.series-nav-card:not(.is-next):hover .series-nav-direction .arrow-icon {
   transform: translateX(-3px);
 }
 
-.series-nav-card.is-next:hover .series-nav-direction .blog-arrow {
+.series-nav-card.is-next:hover .series-nav-direction .arrow-icon {
   transform: translateX(3px);
 }
 
@@ -1632,7 +1632,7 @@ html.dark .reader-share-btn {
   color: var(--bp-accent-text);
 }
 
-.back-link:hover .blog-arrow {
+.back-link:hover .arrow-icon {
   transform: translateX(-3px);
 }
 

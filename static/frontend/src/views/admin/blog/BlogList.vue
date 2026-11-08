@@ -129,7 +129,7 @@
                     type="primary"
                     class="ingest-action"
                     @click="goReview(row)"
-                  >去审核 →</el-button>
+                  >去审核 <ArrowIcon :size="12" /></el-button>
                   <el-button
                     v-else
                     link
@@ -238,7 +238,7 @@
                   type="primary"
                   class="ingest-action"
                   @click.stop="goReview(row)"
-                >去审核 →</el-button>
+                >去审核 <ArrowIcon :size="12" /></el-button>
                 <el-button
                   v-else
                   link
@@ -287,6 +287,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document, Loading, Refresh, Search } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import blogApi from '@/api/blog'
 import { formatDate, formatViews } from '@/utils/blogFormat'
 
@@ -378,7 +379,7 @@ function ingestAction(ingest) {
     case 'outdated':
       return { key: 'ingest', label: '重新汇入', type: 'primary' }
     case 'pending_review':
-      return { key: 'review', label: '去审核 →', type: 'primary' }
+      return { key: 'review', label: '去审核', type: 'primary' }
     default:
       return null
   }
@@ -854,6 +855,14 @@ html.dark .featured-tag {
   padding: 0;
   height: 22px;
   font-size: 12.5px;
+}
+
+.ingest-action .arrow-icon {
+  margin-left: 4px;
+}
+
+.ingest-action:hover .arrow-icon {
+  transform: translateX(3px);
 }
 
 .pagination-wrap {

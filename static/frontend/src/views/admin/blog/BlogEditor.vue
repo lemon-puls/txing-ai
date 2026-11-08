@@ -2,7 +2,7 @@
   <div class="editor-page">
     <header class="editor-topbar">
       <div class="topbar-left">
-        <el-button text @click="goBack">← 返回</el-button>
+        <el-button text class="back-btn" @click="goBack"><ArrowIcon direction="left" :size="12" /> 返回</el-button>
         <span class="topbar-title">{{ isEdit ? '编辑文章' : '新建文章' }}</span>
         <el-tag v-if="form.status" size="small" :type="statusType(form.status)" round>{{ statusText(form.status) }}</el-tag>
         <span v-if="dirty" class="dirty-dot">未保存</span>
@@ -321,6 +321,7 @@ import blogApi from '@/api/blog'
 import wikiApi from '@/api/wiki'
 import { BUILT_IN_THEMES, formatViews } from '@/utils/blogFormat'
 import { JUEJIN_THEMES, CODE_THEMES } from '@/utils/blogThemes'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
 import VersionHistoryDialog from './VersionHistoryDialog.vue'
@@ -1196,6 +1197,14 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+
+.back-btn .arrow-icon {
+  margin-right: 4px;
+}
+
+.back-btn:hover .arrow-icon {
+  transform: translateX(-3px);
 }
 
 .topbar-title {

@@ -49,8 +49,8 @@
           description="汇入文章并确认草稿后，知识页会出现在公开知识库 /wiki。"
         >
           <template #actions>
-            <el-button round type="primary" plain @click="$router.push('/admin/blog')">
-              去博客文章列表 →
+            <el-button round type="primary" plain class="to-blog-btn" @click="$router.push('/admin/blog')">
+              去博客文章列表 <ArrowIcon :size="12" />
             </el-button>
             <el-button round @click="goDrafts">去草稿审核</el-button>
           </template>
@@ -140,6 +140,7 @@ import { computed, reactive, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Download, Refresh } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
 import blogApi from '@/api/blog'
@@ -436,5 +437,10 @@ defineExpose({ refresh: fetchList })
       &::before { content: '🔗 '; font-size: 11px; }
     }
   }
+}
+.to-blog-btn {
+  .arrow-icon { margin-left: 4px; }
+
+  &:hover .arrow-icon { transform: translateX(3px); }
 }
 </style>

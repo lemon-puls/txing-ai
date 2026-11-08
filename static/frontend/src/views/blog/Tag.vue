@@ -8,7 +8,7 @@
         :stats="[{ value: total, label: '篇文章' }]"
       >
         <template #actions>
-          <router-link to="/blog" class="header-link"><BlogArrow direction="left" :size="12" /> 全部文章</router-link>
+          <router-link to="/blog" class="header-link"><ArrowIcon direction="left" :size="12" /> 全部文章</router-link>
         </template>
       </BlogPageHeader>
 
@@ -38,7 +38,7 @@
           <h3>该标签下还没有文章</h3>
           <p>换个标签，或回到博客首页看看最新内容。</p>
           <div class="state-actions">
-            <router-link to="/blog" class="state-link">浏览全部文章 <BlogArrow :size="13" /></router-link>
+            <router-link to="/blog" class="state-link">浏览全部文章 <ArrowIcon :size="13" /></router-link>
           </div>
         </div>
       </section>
@@ -52,7 +52,7 @@ import { useRoute } from 'vue-router'
 import blogApi from '@/api/blog'
 import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
 import ArticleListRow from '@/components/blog/ArticleListRow.vue'
-import BlogArrow from '@/components/blog/BlogArrow.vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 
 defineOptions({ name: 'BlogTag' })
 
@@ -137,7 +137,7 @@ onMounted(() => {
   color: var(--bp-accent-text);
 }
 
-.header-link:hover .blog-arrow {
+.header-link:hover .arrow-icon {
   transform: translateX(-3px);
 }
 
@@ -200,7 +200,7 @@ onMounted(() => {
   color: var(--bp-accent-text);
 }
 
-.state-link:hover .blog-arrow {
+.state-link:hover .arrow-icon {
   transform: translateX(3px);
 }
 

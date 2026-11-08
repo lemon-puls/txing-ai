@@ -11,7 +11,7 @@
 
       <div v-else-if="page" class="detail-layout">
         <article class="wiki-article">
-          <router-link to="/wiki" class="back-link">← 知识库</router-link>
+          <router-link to="/wiki" class="back-link"><ArrowIcon direction="left" :size="12" /> 知识库</router-link>
 
           <header class="article-header">
             <div class="article-meta">
@@ -30,7 +30,7 @@
             <h3>相关博客文章</h3>
             <div class="related-posts">
               <router-link v-for="article in relatedArticles" :key="article.slug" :to="`/blog/${article.slug}`" class="related-post">
-                {{ article.title }} <span>→</span>
+                {{ article.title }} <ArrowIcon :size="13" />
               </router-link>
             </div>
           </section>
@@ -45,8 +45,8 @@
           </section>
 
           <footer class="article-footer">
-            <router-link to="/wiki">← 返回知识库</router-link>
-            <router-link to="/blog">浏览博客 →</router-link>
+            <router-link to="/wiki" class="footer-back"><ArrowIcon direction="left" :size="13" /> 返回知识库</router-link>
+            <router-link to="/blog">浏览博客 <ArrowIcon :size="13" /></router-link>
           </footer>
         </article>
 
@@ -75,6 +75,7 @@ import wikiApi from '@/api/wiki'
 import blogApi from '@/api/blog'
 import { formatDate } from '@/utils/blogFormat'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 
 defineOptions({ name: 'WikiPage' })
 
@@ -194,6 +195,9 @@ onBeforeUnmount(() => {
 }
 
 .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 14px;
   color: var(--el-text-color-secondary);
   text-decoration: none;
@@ -201,6 +205,10 @@ onBeforeUnmount(() => {
 
 .back-link:hover {
   color: var(--el-color-primary);
+}
+
+.back-link:hover .arrow-icon {
+  transform: translateX(-3px);
 }
 
 .article-header {
@@ -276,8 +284,13 @@ onBeforeUnmount(() => {
   color: var(--el-color-primary);
 }
 
-.related-post span {
+.related-post .arrow-icon {
   opacity: 0.5;
+}
+
+.related-post:hover .arrow-icon {
+  opacity: 1;
+  transform: translateX(3px);
 }
 
 .related-chips {
@@ -311,12 +324,23 @@ onBeforeUnmount(() => {
 }
 
 .article-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--el-text-color-secondary);
   text-decoration: none;
 }
 
 .article-footer a:hover {
   color: var(--el-color-primary);
+}
+
+.article-footer a:hover .arrow-icon {
+  transform: translateX(3px);
+}
+
+.article-footer a.footer-back:hover .arrow-icon {
+  transform: translateX(-3px);
 }
 
 .toc-aside {

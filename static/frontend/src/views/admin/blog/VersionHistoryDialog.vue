@@ -117,7 +117,7 @@
                 </template>
                 <em v-else class="vhd-empty-value">（空）</em>
               </span>
-              <span class="vhd-meta-arrow" aria-hidden="true">→</span>
+              <span class="vhd-meta-arrow" aria-hidden="true"><ArrowIcon :size="12" /></span>
               <span class="vhd-meta-new">
                 <template v-if="segmentsText(metaDiff.title.new)">
                   <span
@@ -143,7 +143,7 @@
                 </template>
                 <em v-else class="vhd-empty-value">（空）</em>
               </span>
-              <span class="vhd-meta-arrow" aria-hidden="true">→</span>
+              <span class="vhd-meta-arrow" aria-hidden="true"><ArrowIcon :size="12" /></span>
               <span class="vhd-meta-new">
                 <template v-if="segmentsText(metaDiff.summary.new)">
                   <span
@@ -362,6 +362,7 @@
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import blogApi from '@/api/blog'
 import { formatDate } from '@/utils/blogFormat'
 import {

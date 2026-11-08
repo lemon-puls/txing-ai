@@ -50,8 +50,8 @@
       description="先汇入博客文章并确认草稿，知识页之间的引用关系会在这里形成图谱。"
     >
       <template #actions>
-        <el-button round type="primary" plain @click="$router.push('/admin/blog')">
-          去博客文章列表 →
+        <el-button round type="primary" plain class="to-blog-btn" @click="$router.push('/admin/blog')">
+          去博客文章列表 <ArrowIcon :size="12" />
         </el-button>
       </template>
     </WikiEmptyState>
@@ -129,6 +129,7 @@
 import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, RefreshRight } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import { use } from 'echarts/core'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -644,5 +645,10 @@ defineExpose({ refresh: fetchGraph })
 
     &::before { content: '🔗 '; font-size: 11px; }
   }
+}
+.to-blog-btn {
+  .arrow-icon { margin-left: 4px; }
+
+  &:hover .arrow-icon { transform: translateX(3px); }
 }
 </style>

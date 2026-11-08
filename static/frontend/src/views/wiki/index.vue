@@ -19,7 +19,7 @@
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <router-link to="/blog" class="toolbar-link">← 返回博客</router-link>
+        <router-link to="/blog" class="toolbar-link"><ArrowIcon direction="left" :size="12" /> 返回博客</router-link>
       </div>
 
       <div v-loading="loading" class="wiki-body">
@@ -42,7 +42,7 @@
                 </div>
                 <h3>{{ page.title }}</h3>
                 <p v-if="page.summary">{{ page.summary }}</p>
-                <span class="card-arrow">→</span>
+                <span class="card-arrow"><ArrowIcon :size="13" /></span>
               </router-link>
             </div>
           </section>
@@ -65,7 +65,7 @@
           <p>没有与「{{ keyword.trim() }}」相关的已发布知识页。换个关键词，或查看全部知识页。</p>
           <div class="empty-actions">
             <el-button type="primary" round @click="clearSearch">查看全部知识页</el-button>
-            <router-link to="/blog" class="empty-link">去读博客 →</router-link>
+            <router-link to="/blog" class="empty-link">去读博客 <ArrowIcon :size="13" /></router-link>
           </div>
         </section>
 
@@ -75,12 +75,12 @@
           <h2>知识页正在生长</h2>
           <p>知识库由博客文章汇入后自动编译而成。作者审核发布知识页后，它们会按概览、实体、概念分组出现在这里。</p>
           <div class="empty-actions">
-            <router-link to="/blog" class="empty-primary">去读博客 →</router-link>
+            <router-link to="/blog" class="empty-primary">去读博客 <ArrowIcon :size="13" /></router-link>
           </div>
           <div v-if="userStore.isAdmin" class="author-entry">
             <span class="author-label">作者视角</span>
-            <router-link to="/admin/blog" class="empty-link">去后台汇入文章 →</router-link>
-            <router-link to="/admin/wiki?kb=blog&tab=sources" class="empty-link">进入博客知识库 →</router-link>
+            <router-link to="/admin/blog" class="empty-link">去后台汇入文章 <ArrowIcon :size="13" /></router-link>
+            <router-link to="/admin/wiki?kb=blog&tab=sources" class="empty-link">进入博客知识库 <ArrowIcon :size="13" /></router-link>
           </div>
         </section>
       </div>
@@ -91,6 +91,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import wikiApi from '@/api/wiki'
 import { formatDate } from '@/utils/blogFormat'
 import { useUserStore } from '@/stores/user'
@@ -236,6 +237,9 @@ onMounted(load)
 }
 
 .toolbar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-left: auto;
   font-size: 14px;
   color: var(--el-text-color-secondary);
@@ -244,6 +248,10 @@ onMounted(load)
 
 .toolbar-link:hover {
   color: var(--el-color-primary);
+}
+
+.toolbar-link:hover .arrow-icon {
+  transform: translateX(-3px);
 }
 
 .wiki-body {
@@ -299,6 +307,7 @@ onMounted(load)
   justify-content: center;
   min-height: 36px;
   padding: 0 24px;
+  gap: 6px;
   border-radius: 999px;
   font-size: 14px;
   color: #fff;
@@ -311,7 +320,14 @@ onMounted(load)
   background: var(--el-color-primary-light-3);
 }
 
+.empty-primary:hover .arrow-icon {
+  transform: translateX(3px);
+}
+
 .empty-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13.5px;
   color: var(--el-text-color-secondary);
   text-decoration: none;
@@ -320,6 +336,10 @@ onMounted(load)
 
 .empty-link:hover {
   color: var(--el-color-primary);
+}
+
+.empty-link:hover .arrow-icon {
+  transform: translateX(3px);
 }
 
 .author-entry {

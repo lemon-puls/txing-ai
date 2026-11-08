@@ -26,8 +26,8 @@
           description="在博客文章列表点击「汇入」，文章会成为知识库来源，并自动开始编译。"
         >
           <template #actions>
-            <el-button round type="primary" plain @click="$router.push('/admin/blog')">
-              去博客文章列表 →
+            <el-button round type="primary" plain class="to-blog-btn" @click="$router.push('/admin/blog')">
+              去博客文章列表 <ArrowIcon :size="12" />
             </el-button>
           </template>
         </WikiEmptyState>
@@ -148,6 +148,7 @@
 import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled, Link, Refresh, Document, Loading } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import wikiApi from '@/api/wiki'
 import WikiEmptyState from './WikiEmptyState.vue'
 
@@ -399,5 +400,10 @@ defineExpose({ refresh: fetchList })
   text-align: right;
 
   &.is-over { color: var(--el-color-danger); }
+}
+.to-blog-btn {
+  .arrow-icon { margin-left: 4px; }
+
+  &:hover .arrow-icon { transform: translateX(3px); }
 }
 </style>

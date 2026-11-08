@@ -79,8 +79,8 @@
           description="汇入博客文章后，AI 生成的知识页草稿会出现在这里，等待你确认发布。"
         >
           <template #actions>
-            <el-button round type="primary" plain @click="$router.push('/admin/blog')">
-              去博客文章列表 →
+            <el-button round type="primary" plain class="to-blog-btn" @click="$router.push('/admin/blog')">
+              去博客文章列表 <ArrowIcon :size="12" />
             </el-button>
           </template>
         </WikiEmptyState>
@@ -160,6 +160,7 @@
 import { computed, ref, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Close, Filter, Select, Refresh, Search } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
 import PageEditDialog from './PageEditDialog.vue'
@@ -507,5 +508,10 @@ defineExpose({ refresh: fetchList })
       &::before { content: '🔗 '; font-size: 11px; }
     }
   }
+}
+.to-blog-btn {
+  .arrow-icon { margin-left: 4px; }
+
+  &:hover .arrow-icon { transform: translateX(3px); }
 }
 </style>

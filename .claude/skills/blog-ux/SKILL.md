@@ -224,7 +224,9 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - EP popover 的 `width` prop 走 `addUnit`：传 `'min(304px, calc(100vw - 32px))'` 这类字符串有效（数字才加 px）。窄屏防贴边 = `:placement="isNarrow ? 'bottom-start' : 'bottom-end'"` + 响应式 width（复用已有 matchMedia ref，不要新建）；`bottom-end` 在移动端会把弹层推到 x=0 贴左边缘。
 - 主题色圆点取色：`blogThemes.js` 导出 `getThemeDotColor(key, extraCss)`——hex 正则 + 饱和度过滤（max-min<40 或亮度过高/过低跳过）+ Map memoize；内置主题静态映射，minimal 直接给 `'var(--el-color-primary)'`（CSS 变量可以做 `--dot-c` 再被 color-mix 消费出同色细环/光环，弹层 teleport 到 body 也解析得到）。掘金包 import 只在 blogThemes.js，不要扩散到其它 chunk。
 - **memoize 别缓存“数据未到时的回落值”**：自定义主题的 css 来自异步 API，首屏 `getThemeDotColor(key)` 只能拿到回落灰并被 Map 缓存 → API 返回后永远灰点（触发胶囊在首屏就渲染，必然踩中）。修法：命中缓存但值为回落灰且本次带了 `extraCss` 时重算；带 css 仍提不出颜色则不写缓存。通用规则：缓存 key 要包含输入维度，或只缓存“确定结果”。
-- `BlogArrow.vue`：子组件根 svg 会同时带自身与父级两个 data-v 属性，父级**顶层**规则 `.x:hover .blog-arrow { transform: translateX(3px) }` 能命中（嵌套 :deep 依旧不行）；左箭头用内层 `<g class="blog-arrow-flip">` scaleX(-1) 翻转，与父级打在根元素上的 hover 平移互不覆盖。
+- `components/common/ArrowIcon.vue`（原 `BlogArrow.vue`）：子组件根 svg 会同时带自身与父级两个 data-v 属性，父级**顶层**规则 `.x:hover .arrow-icon { transform: translateX(3px) }` 能命中（嵌套 :deep 依旧不行）；左箭头用内层 `<g class="arrow-icon-flip">` scaleX(-1) 翻转，与父级打在根元素上的 hover 平移互不覆盖。
+- **文本箭头换图标要“不像字符”**：不要用「横线 + 箭头头」（`M4 12h15` + `M13 6...`），12px 下与 `→` 几乎同形，会被直接判定“没换”。用无横线 chevron 单路径 `M9 18l6-6-6-6`（viewBox 24、stroke 2、圆头圆角），一眼可辨。默认 14、链接内 12–13。
+- 通用组件改名/迁移时，父级 scoped 里所有 `.旧根类名` 的 hover 选择器必须同步改（本次 6 个博客文件 `.blog-arrow` → `.arrow-icon`）；grep 旧类名确认无残留，否则 hover 位移静默失效。
 - **后台 tab 冻结 CSS transition 的截图坑（升级版）**：共享 Chrome 隐藏 tab 不产帧 → EP popper enter/leave 卡在 `*-enter-active`（display:block 不退）、截图拍到半透明面板、hover transform 停在 matrix(0,0,0,1,0,0)。断言/截图前 `activate_tab` + 轮询 computed `opacity`/className 直到稳定；还不行就重发一次 `Emulation.setDeviceMetricsOverride` 强制新帧。`js()` 里跑 rAF 链的 promise 会 5s 超时——rAF 在后台根本不调度，别用它泵帧。
 - 弹层内 `el-input` 暗色白底：`.blog-theme-pop` 的 `html.dark &` 里把 `--el-fill-color-blank: var(--el-fill-color-light)`（theme.js 暗色已设 #262727），比逐条覆盖 input 样式干净。
 - **多 worktree 端口归属不要信记忆**：先 `ls -l /proc/<vite-pid>/cwd` 确认（本次 5173 属 feat-about_me_opt，feat-blog 实为 5174 且带 `VITE_PROXY_TARGET=8083`）。导航后若 URL 变 `#/`、渲染的是 welcome 页，就是打错 worktree 了。
@@ -255,3 +257,6 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 文章页与编辑器预览对比同一主题
 - 控制台无 error，长文滚动/TOC 正常
 - 后台状态列：7 态逐一核对标签/操作/tooltip；编译中页停留 >8s 看静默轮询；断网时轮询不弹 toast
+- **hover 断言优先 `CSS.forcePseudoState`**：`DOM.enable` + `CSS.enable` 后用 `DOM.querySelector` 取 nodeId，再 `CSS.forcePseudoState(nodeId, ["hover"])`。共享 Chrome 切 tab 后 `Input.dispatchMouseEvent` 常命中不了（`:hover` false），隐藏 tab 下 transition 还会冻结；截图前仍要 `activate_tab`。
+- **后台空态/待审核态不写库触发**：从目标元素 `__vueParentComponent` 向上找带 `setupState.list` / `versions` / `data` 的组件，临时 `list=[]; loading=false` 或 `row.ingest.state='pending_review'` 即可渲染真实模板；版本弹窗可向 `detailCache` 注入旧 title/summary 再 `loadDiff()` 造出 meta diff。导航即恢复，无需还原数据库。
+- `capture_screenshot` 同一脚本内连续调用偶发 60s IPC 超时；拆成单次调用重试即可，页面状态不受影响。
