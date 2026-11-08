@@ -201,3 +201,15 @@ cd static/frontend && pnpm build
 - 主题/Aa 触发器 ARIA 运行时正常：`aria-haspopup="dialog"`、`aria-expanded` 随开合变化；EP popover 不支持 Escape 关闭，用触发器切换或点外部关闭来验证开合，别把 Escape 当缺陷。
 - 阅读偏好测量取 `.article-main .blog-article p`，不要取 `.article-main p`（后者可能命中 `article-header` 摘要段，恒 16px/28px，误判偏好失效）。基线桌面 17px/31.45px，`lg+loose` 为 18.5px/37px。
 - 首屏 API 基线（`fetch` + `XMLHttpRequest` 全量 hook）：非系列 4 个（themes/detail/view/recommendations）、系列 5 个（+`articles?series=`）；复制按钮点击新增 0。spec 里的「3 个」是旧口径，别按它判 FAIL。
+
+## 箭头图标化补完 QA（2026-11-08 实战补充，commit 79be4e1）
+
+- 造型判定看 path 而不是 class：`svg.arrow-icon path` 必须为 `M9 18l6-6-6-6`（无横线 chevron）；旧「横线+箭头头」与文本 `→` 同形，老板会判定“没换”。
+- 残留 grep：`grep -rn '[→←]' static/frontend/src --include='*.vue' --include='*.js' --include='*.ts'` 的模板层允许命中仅 `views/admin/wiki/GraphPanel.vue` 图关系标签（`A →` / `← A`）与 ECharts tooltip；其余应为注释。`grep -rn 'BlogArrow\|blog-arrow' static/frontend/src` 必须 0。
+- hover 断言：右箭头 +3、左箭头 −3，读 computed `matrix(1,0,0,1,±3,0)`；wiki 卡片的位移作用在父级 `.card-arrow`（`getComputedStyle(parent).transform`），不要只读 svg 根误判为 none。
+- `pending_review`「去审核」真实数据配方：选已发布公开文章，插 `wiki_sources(kb_id=2, source_type='blog', source_ref_id=<articleId>, status='ingested')` + `wiki_pages(kb_id=2, status='draft', source_refs=[{"sourceId":<sid>}])`；桌面表格与 390 移动卡片都应出现「去审核 ›」。测后硬删。
+- wiki 四面板空态配方：临时建 `wiki_kbs`（`visibility='private'`，`scenario` 必须为 `blog` 才渲染博客专属「去博客文章列表」空态），访问 `/admin/wiki?kb=<key>&tab=sources|drafts|pages|graph`。所有 tab 面板都保留在 DOM 中（隐藏面板按钮 rect 为 0），按“可见 rect > 0”定位目标；按钮 `.to-blog-btn` 验证 `centerDelta=0`。
+- 版本弹窗的 `.vhd-meta-arrow` 只在两版本标题/摘要不同时出现：临时插 `blog_article_versions`（同 article_id、version 更大、旧 title/summary、任意 content_md），打开「版本」弹窗后默认选中新版本，元信息 diff 才渲染箭头；测后删除。
+- public wiki 真空态（`viewState=empty`）用 CDP Fetch mock `/api/wiki/pages` → `{"code":0,"data":{"list":[],"total":0}}` 验证（同一次 CLI 调用内 `drain_events()` 轮询 `Fetch.requestPaused` 并 fulfill，结束 `Fetch.disable`）；搜索空态则用真实无匹配关键词验证，不必 mock。
+- 形态对照证据：在页面内 DOM 注入真实 `svg.arrow-icon` 与文本 `→` 并排截图，报告注明“合成对照、不写库”，比单纯描述更能回应“看着没换”的质疑。
+- 后台 960 桌面表格「系列」列会被右侧固定操作列遮挡（EP 内部滚动既有行为），页面级 `scrollWidth==clientWidth`，不要误判为箭头导致溢出。
