@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### P1 — 阅读端体验修复批次（标题去重 / TOC 粘性 / 封面兜底） · `doing`（2026-11-08）
+- spec：`.claude/team/specs/blog-reading-polish.md`；来源审计 `.claude/team/reports/blog-ux-audit-2026-11-08.md`
+- 方向：正文首个同名 H1 去重；移除 `#app` overflow 恢复 TOC sticky + 当前章节高亮 + 锚点偏移；封面加载失败统一占位；文章错误/密码态隐藏小书虫。
+- 验收：13 篇单 H1；1025–1440 TOC 全程可见且高亮正确；全站各主路由滚动回归；破图无图标/alt/CLS；build 通过。
+
 ### P1 — 侧边阅读进度「小书虫」（替换顶部横线） · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-reading-buddy-qa.md` + `-reverify.md`）
 - spec：`.claude/team/specs/blog-reading-buddy.md`
 - 背景：老板反馈顶部横线进度影响美观，要求侧边可爱风进度动画。
