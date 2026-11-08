@@ -139,13 +139,14 @@
             show-views
             class="featured-hero"
           />
-          <div v-if="sidePicks.length" class="featured-side">
-            <!-- 侧列用横向紧凑卡：桌面 3 条与 hero 等高，移动 2 条不拖长首屏 -->
+          <!-- 侧排卡数 1–3 自适应：不足 3 张时不留空列 -->
+          <div v-if="sidePicks.length" class="featured-side" :class="`is-${sidePicks.length}`">
+            <!-- 侧列三张标准卡：保留封面与标题层级，靠覆盖比例与紧凑排版控制高度 -->
             <ArticleCard
               v-for="(item, index) in sidePicks"
               :key="item.id || item.slug"
               :article="item"
-              variant="row"
+              variant="card"
               :index="index + 1"
               :label="pickLabel(item)"
               :show-summary="false"
@@ -846,23 +847,44 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 }
 
+/* 版式：通栏 hero 领读，下面三张标准卡并排；比「hero + 侧列」更适合 4 篇且不压缩卡片 */
 .featured-hero {
-  grid-column: span 7;
+  grid-column: span 12;
 }
 
 .featured-side {
-  grid-column: span 5;
+  grid-column: span 12;
   display: grid;
-  /* 行高由内容决定，剩余空间留在卡片之间而非卡片内部（无封面卡不留空洞） */
-  align-content: space-between;
-  gap: var(--bp-space-4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--bp-space-6);
   min-width: 0;
 }
 
-/* 侧列用横向紧凑卡（row）：缩略图固定 132px，标题两行 + 元信息，
-   3 条与 hero 齐高，不会像整卡那样把首屏拉长 */
-.featured-side :deep(.article-card.is-row .ac-cover) {
-  flex-basis: 132px;
+/* 精选只有 1–2 篇（含补位不足）时按内容自适应，不留下空列 */
+.featured-side.is-1,
+.featured-side.is-2 {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+/* 侧列三张标准卡：封面压到 16/6、内边距收紧、标题 17px 两行，
+   3 张叠起来与 hero 等高；hero 封面不设 440px 上限，改为填满侧列高度 */
+.featured-side :deep(.article-card .ac-cover) {
+  aspect-ratio: 16 / 6;
+}
+
+.featured-side :deep(.article-card .ac-body) {
+  padding: var(--bp-space-4);
+}
+
+.featured-side :deep(.article-card .ac-title) {
+  font-size: 17px;
+  -webkit-line-clamp: 2;
+}
+
+/* 通栏 hero 是「领读横幅」而不是整屏海报：压低封面高度，正文仍在首屏可见 */
+.featured-section :deep(.article-card.is-hero .ac-cover) {
+  aspect-ratio: 16 / 4.6;
+  max-height: 320px;
 }
 
 .featured-grid.is-single .featured-hero {
@@ -977,6 +999,10 @@ onBeforeUnmount(() => {
   .featured-side,
   .featured-grid.is-single .featured-hero {
     grid-column: span 1;
+  }
+
+  .featured-side {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .featured-grid.is-grid {

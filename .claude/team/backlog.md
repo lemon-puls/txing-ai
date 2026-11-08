@@ -8,7 +8,8 @@
 ### P2 — 首页精选收敛 + Hero 统计语义 + 小书虫 1440 放大 · `done`（浏览器验收 7/7 PASS，2026-11-08；报告 `.claude/team/reports/blog-home-converge-qa.md`）
 - spec：`.claude/team/specs/blog-home-converge.md`；来源审计 P2-1 / P2-4 / P3-4
 - 口径（老板 2026-11-08 拍板）：精选桌面 4（1 hero + 3 横向卡）/ 窄屏 3；Hero 恒显示站点总量，筛选数下移到「全部文章」与空态；小书虫 ≥1200 放大到 28×42、轨道 4px、对比度约 2:1，≤720 摇摆收窄到 ±2°。
-- 验收：1440 全部文章 1.17 屏、390 1.77 屏（原 4.5）；featured 0/1/2/4 无空洞；year=1999 Hero 仍 13；1025–1440 全滚动位零重叠；搜索 chip/暗色/0 error/build 通过。
+- 版式：首版右侧 3 张横向紧凑卡经老板评审「过于紧凑」，改为通栏领读 hero + 下排 3 张标准卡（封面上限 320px）。
+- 验收：1440 全部文章 1.49 屏、768 1.15、390 1.67（原 4.5）；featured 0–4 无空洞/空列；year=1999 Hero 仍 13；1025–1440 小书虫全滚动位零重叠；搜索 chip/暗色/0 error/build 通过。
 
 ### P2 — 阅读交互补漏（搜索关键词 chip / 弹层键盘焦点 / 移动 FAB 避让） · `done`（浏览器验收 PASS，2026-11-08；报告 `.claude/team/reports/blog-reading-interactions-qa.md`）
 - spec：`.claude/team/specs/blog-reading-interactions.md`；来源审计 P2-3/P2-6/P2-7
