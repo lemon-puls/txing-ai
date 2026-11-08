@@ -24,9 +24,10 @@
 
 ## 2. 方案
 
-### 2.1 共享组件改名
+### 2.1 共享组件改名 + 造型改版
 
 - `components/blog/BlogArrow.vue` → `components/common/ArrowIcon.vue`（`git mv`，保留 props `direction/size`、内层 `g` 翻转、`currentColor`、200ms transition）。
+- **造型改为无横线 chevron**（单路径 `M9 18l6-6-6-6`，viewBox 24，stroke 1.75–2 圆头圆角），去掉原 `M4 12h15` 横线。原因：旧「横线+箭头头」与文本字符 `→` 几乎同形，老板截图判定“没换”；chevron 视觉可辨、符合科技极简（Lucide/Tabler 同款造型）。
 - 更新现有 6 处引用（`views/blog/{index,Detail,Series,Tag,Archive}.vue`、`components/blog/ArticleListRow.vue`）为 `ArrowIcon`；`BlogArrow.vue` 不再保留。
 - 新使用处显式 import；hover 位移规则写在各文件**顶层**（scoped 嵌套 `:deep()` 命不中，见技能包）。
 
@@ -50,3 +51,4 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-11-08 | 立项（老板追问）；派工 `blog-ux-engineer`。 |
+| 2026-11-08 | 造型裁决：旧 SVG 与文本字符同形被老板判定“没换”，改为无横线 chevron（›/‹），范围不变。 |
