@@ -323,6 +323,61 @@ func COSKeyFromURL(raw string) string {
 	return strings.TrimPrefix(u.EscapedPath(), "/")
 }
 
+// OwnsURL 判断 URL 是否属于本桶（base_url / cdn_url 的域名）。
+// 用于区分「我们自己的图片」与其他外链图片：只有前者需要现签。
+func (c *COSClient) OwnsURL(raw string) bool {
+	if c == nil || c.config == nil {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return false
+	}
+	host := strings.ToLower(u.Host)
+	for _, base := range []string{c.config.BaseURL, c.config.CDNURL} {
+		bu, err := url.Parse(base)
+		if err != nil || bu.Host == "" {
+			continue
+		}
+		if strings.ToLower(bu.Host) == host {
+			return true
+		}
+	}
+	return false
+}
+
+// PresignURL 本桶 URL 换成现签链接；其他 URL 原样返回。
+// 签名失败时保留原值，避免把不可访问的裸 key 抛给前端。
+func (c *COSClient) PresignURL(raw string) string {
+	if !c.OwnsURL(raw) {
+		return raw
+	}
+	key := COSKeyFromURL(raw)
+	if key == "" {
+		return raw
+	}
+	signed, err := c.GenerateDownloadPresignedURL(key)
+	if err != nil || signed == "" {
+		return raw
+	}
+	return signed
+}
+
+// CanonicalURL 本桶 URL 去掉签名参数（保留 host 与 path），用于落库。
+// 这样正文里保存的是稳定地址，读取时再统一现签。
+func (c *COSClient) CanonicalURL(raw string) string {
+	if !c.OwnsURL(raw) {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String()
+}
+
 // ConvertSliceFieldToPresignedURL 将切片中每个元素的指定字段转换为预签名URL
 // slice: 要处理的切片
 // fieldName: 要转换的字段名

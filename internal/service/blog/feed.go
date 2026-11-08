@@ -32,9 +32,10 @@ func (s *Service) RSS(ctx context.Context, siteURL string) (string, error) {
 	}
 
 	for _, a := range articles {
-		content := a.ContentHTML
+		// 正文图片以稳定地址入库，进 RSS 前现签，避免订阅端拿到过期链接
+		content := s.presignContent(a.ContentHTML)
 		if content == "" {
-			rendered, err := renderMarkdownHTML(a.ContentMD)
+			rendered, err := renderMarkdownHTML(s.presignContent(a.ContentMD))
 			if err == nil {
 				content = rendered
 			}

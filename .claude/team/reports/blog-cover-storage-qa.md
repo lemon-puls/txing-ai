@@ -42,6 +42,16 @@ PASS
 
 **环境限制**：本机 CDP Chrome 无法访问任何外网（`https://example.com/favicon.ico` 同样加载失败），因此 COS/CDN 图片无法在浏览器中肉眼验证；签名正确性以 API + 探针为准。真实浏览器环境不受此限制。
 
+## 4.1 正文内插图
+
+- 单测 `TestContentImageCanonicalAndPresign`：签名 URL → 稳定地址（去掉 `q-sign`）；稳定地址 → 现签（带 `q-sign` 且保留对象路径）；外链图片原样返回；未配置 COS 时原样返回。
+- 集成测试 `TestContentImagePersistIntegration`（真实 MySQL，事务内执行并回滚）：
+  - `Create` 后从库中读回：`content_md` 不含 `q-sign`（落库为稳定地址）
+  - `toDetailVO` 返回的 `contentMd` 含 `q-sign`（读取现签）
+  - 回滚后线上文章总数仍为 13，未留下测试数据
+- RSS：`/api/blog/rss.xml` 200、13 条 item；正文输出前同样现签。
+- 浏览器：文章页 1 个 h1、无新增图片、控制台 0 error；首页列表 10 行正常。
+
 ## 5. 工程
 
 - `go build ./...` 通过；`gofmt` 无新增差异；后端已用新二进制重启（8083）。
@@ -50,5 +60,5 @@ PASS
 ## 6. 观察项（P3）
 
 1. 历史数据无需迁移：读取时自动提取 key 重签；下次在后台保存文章时落库值归一化为 key。
-2. 正文内插图仍会存签名 URL（当前 0 张），后续启用时需要同样处理。
+2. 正文内插图已接入同一策略（保存稳定地址 / 读取现签 / 外链不改写），历史正文无需迁移。
 3. 若要彻底摆脱「每次现签」，可把封面前缀设为公有读并优先返回 CDN 固定地址（方案 A+B）。

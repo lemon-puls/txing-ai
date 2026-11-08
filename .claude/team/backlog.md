@@ -113,10 +113,10 @@
 
 ## 待办
 
-### P1 — 封面存储改为「只存 key + 读取时现签」 · `done`（单测 + API PASS，2026-11-08；报告 `.claude/team/reports/blog-cover-storage-qa.md`）
-- 问题：编辑器把 1 小时过期的 COS 签名 URL 落库（`cover_url`），过期后封面 403；实测 Docker 篇存量为已过期 6 天的签名。
-- 实现：保存时 `coverKey()` 归一化为对象 key（兼容历史签名/裸 URL），读取时 `resolveCoverURL()` 现签；Service 注入 COS 客户端，历史数据无需迁移。
-- 验收：单测覆盖 6 类输入；API 返回 `q-sign-time` 起点=当前时间、服务端请求 200；私有桶裸链 403；静态封面前端渲染正常。
+### P1 — 封面与正文插图改为「存稳定地址 + 读取时现签」 · `done`（单测 + 集成测试 + API PASS，2026-11-08；报告 `.claude/team/reports/blog-cover-storage-qa.md`）
+- 问题：编辑器把 1 小时过期的 COS 签名 URL 落库（`cover_url` 与正文 Markdown 插图），过期后 403；实测 Docker 篇封面存量为已过期 6 天的签名。
+- 实现：封面保存 `coverKey()` 归一化为 key、读取 `resolveCoverURL()` 现签；正文 `canonicalContent()` 去签名、`presignContent()` 现签（详情/版本/RSS）；Service 注入 COS 客户端，历史数据无需迁移。
+- 验收：封面单测 6 类输入 + API 现签；正文单测 + 事务内集成测试（落库无 `q-sign`、详情带签名、回滚无残留）；RSS 200/13 条；浏览器文章页与首页 0 error。
 
 ### P2 — 知识库公开搜索补正文 · `done`（API + 浏览器 PASS，2026-11-08；报告 `.claude/team/reports/wiki-search-qa.md`）
 - 问题：`/wiki` 搜索只匹配标题/slug/摘要；`%` 未转义会返回全部页面；无标题优先排序。

@@ -610,14 +610,16 @@ func (s *Service) Create(ctx context.Context, authorID int64, req *dto.BlogSaveR
 		return nil, err
 	}
 
-	wordCount := countWords(req.ContentMD)
+	// 正文里的本桶图片统一存稳定地址，读取时再现签
+	contentMD := s.canonicalContent(req.ContentMD)
+	wordCount := countWords(contentMD)
 	article := domain.BlogArticle{
 		AuthorId:       authorID,
 		Slug:           slug,
 		Title:          strings.TrimSpace(req.Title),
 		Summary:        req.Summary,
 		CoverURL:       coverKey(req.CoverURL),
-		ContentMD:      req.ContentMD,
+		ContentMD:      contentMD,
 		Status:         domain.BlogStatusDraft,
 		Visibility:     visibility,
 		SeriesId:       req.SeriesID,
@@ -677,7 +679,7 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 	article.Title = strings.TrimSpace(req.Title)
 	article.Summary = req.Summary
 	article.CoverURL = coverKey(req.CoverURL)
-	article.ContentMD = req.ContentMD
+	article.ContentMD = s.canonicalContent(req.ContentMD)
 	article.Visibility = visibility
 	article.SeriesId = req.SeriesID
 	article.SeriesOrder = req.SeriesOrder
@@ -685,7 +687,7 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 	article.CodeTheme = req.CodeTheme
 	article.AllowIngest = req.AllowIngest
 	article.Featured = req.Featured
-	article.WordCount = countWords(req.ContentMD)
+	article.WordCount = countWords(article.ContentMD)
 	article.ReadingMinutes = readingMinutes(article.WordCount)
 
 	if visibility == domain.BlogVisibilityPassword {
@@ -822,7 +824,7 @@ func (s *Service) GetVersion(ctx context.Context, articleID, versionID int64) (*
 		ArticleId:  version.ArticleId,
 		Title:      version.Title,
 		Summary:    version.Summary,
-		ContentMD:  version.ContentMD,
+		ContentMD:  s.presignContent(version.ContentMD),
 		Version:    version.Version,
 		CreateTime: version.CreateTime,
 	}, nil
@@ -1223,7 +1225,7 @@ func (s *Service) toDetailVO(a domain.BlogArticle, admin bool) *vo.BlogArticleVO
 			Tags:           []vo.BlogTagVO{},
 			Featured:       a.Featured,
 		},
-		ContentMD:   a.ContentMD,
+		ContentMD:   s.presignContent(a.ContentMD),
 		CodeTheme:   a.CodeTheme,
 		SeriesID:    a.SeriesId,
 		SeriesOrder: a.SeriesOrder,
