@@ -119,7 +119,8 @@ const done = computed(() => pct.value >= 99.5)
 /* 左侧固定轨道 + 小书虫。只占左侧 padding 区，不接收指针事件。 */
 .reading-buddy {
   --rb-accent: var(--bp-accent, var(--el-color-primary));
-  --rb-track: color-mix(in srgb, var(--el-text-color-secondary, #909399) 28%, transparent);
+  /* 浅色轨道底对比度约 2:1（审计 P3-4）：点缀线条要能撑住“进度”语义，而不只是装饰 */
+  --rb-track: color-mix(in srgb, var(--el-text-color-secondary, #909399) 68%, transparent);
   --rb-line: color-mix(in srgb, var(--rb-accent) 46%, #5b6472);
   --rb-body: #fffaf0;
   --rb-glint: #ffffff;
@@ -301,6 +302,16 @@ html.dark .rb-svg {
   }
 }
 
+@keyframes rb-sway-narrow {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
 @keyframes rb-blink {
   0%,
   90%,
@@ -369,6 +380,32 @@ html.dark .rb-svg {
     top: 22vh;
     height: 48vh;
     transform: scale(0.85);
+  }
+
+  /* 窄屏左槽只有 16px：摇摆收到 ±2°，避免摆动时越过卡片左缘造成贴边错觉 */
+  .rb-sway {
+    animation-name: rb-sway-narrow;
+  }
+}
+
+/* 1440 大屏放大一档（审计 §4）：左槽 219px 足够，22×34 → 28×42 才看得出是进度 */
+@media (min-width: 1200px) {
+  .reading-buddy,
+  .rb-rail {
+    width: 4px;
+  }
+
+  .rb-rail-base {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      var(--rb-track) 0 4px,
+      transparent 4px 10px
+    );
+  }
+
+  .rb-worm {
+    width: 28px;
+    height: 42px;
   }
 }
 

@@ -123,9 +123,6 @@
           <h2 id="featured-title" class="section-title">
             {{ hasEditorPicks ? '精选' : '最新' }}
             <span class="section-en">{{ hasEditorPicks ? 'FEATURED' : 'LATEST' }}</span>
-            <span v-if="hasEditorPicks && editorPicks.length > 3" class="section-count">
-              共 {{ editorPicks.length }} 篇
-            </span>
           </h2>
           <button type="button" class="section-link" @click="scrollToPosts">全部文章 <ArrowIcon :size="12" /></button>
         </div>
@@ -143,13 +140,15 @@
             class="featured-hero"
           />
           <div v-if="sidePicks.length" class="featured-side">
+            <!-- 侧列用横向紧凑卡：桌面 3 条与 hero 等高，移动 2 条不拖长首屏 -->
             <ArticleCard
               v-for="(item, index) in sidePicks"
               :key="item.id || item.slug"
               :article="item"
-              variant="card"
+              variant="row"
               :index="index + 1"
               :label="pickLabel(item)"
+              :show-summary="false"
             />
           </div>
         </div>
@@ -165,16 +164,6 @@
           />
         </div>
 
-        <!-- 超出首行的精选文章：3 列网格继续展示（最多 6 篇，合计 9） -->
-        <div v-if="extraPicks.length" class="featured-extra">
-          <ArticleCard
-            v-for="item in extraPicks"
-            :key="item.id || item.slug"
-            :article="item"
-            variant="card"
-            :label="pickLabel(item)"
-          />
-        </div>
       </section>
 
       <!-- 全部文章：统一列表行 + 极简分页 -->
@@ -184,7 +173,10 @@
             全部文章
             <span class="section-en">ALL POSTS</span>
           </h2>
-          <span class="section-count">{{ total }} 篇</span>
+          <!-- Hero 恒显示站点总量；筛选结果数在这里体现，避免两处数字语义混淆 -->
+          <span class="section-count">
+            {{ total }} 篇<template v-if="isFilteredEmpty && siteTotal"> / 全站 {{ siteTotal }} 篇</template>
+          </span>
         </div>
 
         <div v-loading="loading" class="post-list">
@@ -222,6 +214,7 @@
             <div class="state-eyebrow">NO MATCHES</div>
             <h3>没有找到匹配的文章</h3>
             <p>换个关键词，或清除时间筛选后再看看。</p>
+            <p v-if="siteTotal" class="state-hint">全站共 {{ siteTotal }} 篇文章，清除筛选后即可浏览。</p>
             <div class="state-actions">
               <el-button round @click="resetFilters">清除筛选</el-button>
               <router-link to="/blog/archive" class="state-link">浏览归档 <ArrowIcon :size="13" /></router-link>
@@ -272,6 +265,8 @@ const seriesList = ref([])
 const loading = ref(false)
 const loadError = ref(false)
 const total = ref(0)
+// 站点总量（不受筛选影响）：Hero 是站点自我介绍，不能跟着筛选变成「0 篇文章」
+const siteTotal = ref(0)
 const page = ref(1)
 const pageSize = 10
 const keyword = ref('')
@@ -289,6 +284,13 @@ function syncNarrow(e) {
 }
 const searchChipVisible = computed(() => Boolean(keyword.value.trim()) && isNarrow.value)
 
+// 精选展示上限：桌面 4（1 hero + 3），窄屏 3；与 featured 标记数量解耦
+const compactQuery = window.matchMedia('(max-width: 960px)')
+const isCompact = ref(compactQuery.matches)
+function syncCompact(e) {
+  isCompact.value = e.matches
+}
+
 const tabs = [
   { key: 'all', label: '全部' },
   { key: 'series', label: '系列' },
@@ -300,7 +302,7 @@ const month = computed(() => Number(route.query.month) || 0)
 const isFilteredEmpty = computed(() => Boolean(keyword.value.trim()) || year.value > 0)
 
 const heroStats = computed(() => [
-  { value: total.value, label: '篇文章' },
+  { value: siteTotal.value, label: '篇文章' },
   { value: seriesList.value.length, label: '系列' },
   { value: tags.value.length, label: '标签' }
 ])
@@ -315,16 +317,20 @@ function pickLabel(item) {
   return isFeatured(item) ? '精选' : '最新'
 }
 
-// 精选区容量：1 张 hero + 2 张侧卡 + 最多 6 张网格卡（合计 9 篇）
-// featured capacity: 1 hero + 2 side cards + up to 6 grid cards (9 total)
-const FEATURED_MAX = 9
+// 精选区展示上限：1 张 hero + 3 张侧卡（窄屏 1 + 2），与 featured 标记数量解耦
+// featured capacity: 1 hero + 3 side cards on desktop, 1 + 2 on compact screens
+const FEATURED_CAP_DESKTOP = 4
+const FEATURED_CAP_COMPACT = 3
+const featuredCap = computed(() =>
+  isCompact.value ? FEATURED_CAP_COMPACT : FEATURED_CAP_DESKTOP
+)
 
 const editorPicks = computed(() => featuredRaw.value.filter(isFeatured))
 
 const displayPicks = computed(() => {
   // 搜索 / 时间筛选 / 翻页时隐藏精选区，避免与结果集错位
   if (isFilteredEmpty.value || page.value !== 1) return []
-  const picks = editorPicks.value.slice(0, FEATURED_MAX)
+  const picks = editorPicks.value.slice(0, featuredCap.value)
   // 精选不足 3 篇时用最新文章补位，保证首行排版完整
   if (picks.length >= 3) return picks
   const pickIds = new Set(picks.map((item) => item.id))
@@ -335,8 +341,7 @@ const displayPicks = computed(() => {
 const hasEditorPicks = computed(
   () => editorPicks.value.length > 0 && displayPicks.value.length > 0
 )
-const sidePicks = computed(() => displayPicks.value.slice(1, 3))
-const extraPicks = computed(() => (hasEditorPicks.value ? displayPicks.value.slice(3) : []))
+const sidePicks = computed(() => displayPicks.value.slice(1))
 
 async function loadTags() {
   try {
@@ -359,7 +364,10 @@ async function loadSeries() {
 
 async function loadFeatured() {
   try {
-    const res = await blogApi.list({ page: 1, pageSize: FEATURED_MAX, featured: 1 }, { silent: true })
+    const res = await blogApi.list(
+      { page: 1, pageSize: FEATURED_CAP_DESKTOP, featured: 1 },
+      { silent: true }
+    )
     if (res.code === 0) featuredRaw.value = res.data?.records || []
   } catch (e) {
     // 接口尚未提供 featured 参数时静默退化到最新文章
@@ -382,6 +390,7 @@ async function loadPosts() {
     if (res.code === 0) {
       posts.value = res.data?.records || []
       total.value = res.data?.total || 0
+      syncSiteTotal()
     } else {
       loadError.value = true
     }
@@ -390,6 +399,29 @@ async function loadPosts() {
     loadError.value = true
   } finally {
     loading.value = false
+  }
+}
+
+// Hero 统计恒为站点总量：无筛选时直接复用列表 total，筛选/深链时补一次轻量全量请求
+function syncSiteTotal() {
+  if (!isFilteredEmpty.value) {
+    siteTotal.value = total.value
+  } else if (!siteTotal.value) {
+    loadSiteTotal()
+  }
+}
+
+let siteTotalLoading = false
+async function loadSiteTotal() {
+  if (siteTotalLoading) return
+  siteTotalLoading = true
+  try {
+    const res = await blogApi.list({ page: 1, pageSize: 1 }, { silent: true })
+    if (res.code === 0) siteTotal.value = res.data?.total || 0
+  } catch (e) {
+    console.warn('[blog] site total unavailable', e)
+  } finally {
+    siteTotalLoading = false
   }
 }
 
@@ -472,6 +504,7 @@ watch([year, month], () => {
 onMounted(() => {
   keyword.value = String(route.query.keyword || '')
   narrowQuery.addEventListener('change', syncNarrow)
+  compactQuery.addEventListener('change', syncCompact)
   loadTags()
   loadFeatured()
   loadPosts()
@@ -487,6 +520,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   narrowQuery.removeEventListener('change', syncNarrow)
+  compactQuery.removeEventListener('change', syncCompact)
 })
 </script>
 
@@ -825,32 +859,14 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-/* 侧卡用更矮的封面比例与更紧凑的排版，控制整行高度，
-   hero 封面只需少量增高且不会占满屏幕（顶层规则：纯 CSS scoped 里嵌套 :deep() 不生效） */
-/* side cards use shorter covers and tighter type to keep the row height sane */
-.featured-side :deep(.article-card .ac-cover) {
-  aspect-ratio: 16 / 6;
-}
-
-.featured-side :deep(.article-card .ac-body) {
-  padding: var(--bp-space-4);
-}
-
-.featured-side :deep(.article-card .ac-title) {
-  font-size: 18px;
+/* 侧列用横向紧凑卡（row）：缩略图固定 132px，标题两行 + 元信息，
+   3 条与 hero 齐高，不会像整卡那样把首屏拉长 */
+.featured-side :deep(.article-card.is-row .ac-cover) {
+  flex-basis: 132px;
 }
 
 .featured-grid.is-single .featured-hero {
   grid-column: span 12;
-}
-
-/* 超出首行（hero + 侧卡）的精选文章：3 列卡片网格继续展示 */
-/* additional featured articles beyond the first row: a 3-column card grid */
-.featured-extra {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--bp-space-6);
-  margin-top: var(--bp-space-6);
 }
 
 /* --- 全部文章 --- */
@@ -902,6 +918,12 @@ onBeforeUnmount(() => {
   font-size: 14px;
   line-height: 1.7;
   color: var(--bp-text-muted);
+}
+
+.state-card .state-hint {
+  font-family: var(--bp-mono);
+  font-size: 12.5px;
+  color: var(--bp-text-faint);
 }
 
 .state-actions {
@@ -960,10 +982,6 @@ onBeforeUnmount(() => {
   .featured-grid.is-grid {
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   }
-
-  .featured-extra {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 720px) {
@@ -1001,10 +1019,6 @@ onBeforeUnmount(() => {
   }
 
   .featured-grid.is-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .featured-extra {
     grid-template-columns: minmax(0, 1fr);
   }
 
