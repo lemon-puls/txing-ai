@@ -213,3 +213,16 @@ cd static/frontend && pnpm build
 - public wiki 真空态（`viewState=empty`）用 CDP Fetch mock `/api/wiki/pages` → `{"code":0,"data":{"list":[],"total":0}}` 验证（同一次 CLI 调用内 `drain_events()` 轮询 `Fetch.requestPaused` 并 fulfill，结束 `Fetch.disable`）；搜索空态则用真实无匹配关键词验证，不必 mock。
 - 形态对照证据：在页面内 DOM 注入真实 `svg.arrow-icon` 与文本 `→` 并排截图，报告注明“合成对照、不写库”，比单纯描述更能回应“看着没换”的质疑。
 - 后台 960 桌面表格「系列」列会被右侧固定操作列遮挡（EP 内部滚动既有行为），页面级 `scrollWidth==clientWidth`，不要误判为箭头导致溢出。
+
+## 侧边阅读进度装饰 QA（2026-11-08 实战补充，commit 72fde09）
+
+- 固定左侧装饰的**断点缝隙**比规格矩阵更容易漏：本页 TOC 侧栏在 1025px 出现，正文首字 x 从 149.2 骤降到 24，而缩小规则只写到 820px，导致 1025–1080px 轨道压字（1050 处头部遮挡约 11×12px）。验收只点名 390/768/1024/1440 时，必须补测断点两侧 ±1 与 1025–1100 连续段；用 `Range.getClientRects()` 按当前 scrollY 取真实字形矩形，不要用固定虫心估算。
+- 视觉遮挡 ≠ 命中遮挡：`pointer-events:none` 只能证明点击穿透（`elementFromPoint` 命中文正文），不能证明不遮挡；两者要分别断言。弹层（全宽 AI 抽屉）与小虫矩形相交是正常的，按 z-index/实际绘制判定，不要只比 rect。
+- Vue scoped CSS 会给 `@keyframes` 名称加哈希后缀：`getAnimations({subtree:true})` 读到的 `animationName` 是 `rb-star-pop-2f051302`。断言用 `startsWith('rb-star-pop')`，不要全等；CSSTransition 的 `animationName` 为 `null`。完成态星星用 `pause()` + `currentTime = delay + 360ms` 定格取证。
+- `Page.captureScreenshot` 的 `clip` 是**文档坐标**：滚动后截局部放大图必须把 `scrollY` 加进 `clip.y`，否则拍到空白/错误区域（本次一度误判“完成态不可见”）。
+- dev 模式资源时序缓冲（默认 250 条）会被 Vite 的 `/src/api/*.js` 模块塞满，后发的 recommendations 可能读不到。导航前用 `Page.addScriptToEvaluateOnNewDocument("performance.setResourceTimingBufferSize(3000)")`，统计时排除 `/src/api/`；系列文章详情基线为 5 个 API（themes/detail/series/view/recommendations）。
+- 纯展示组件的定时器泄漏要“无自扰”测量：页面内 `setTimeout` 等待会把自己计入。改用 Python `sleep` 夹在 CDP 调用之间，再读 hook 的 `setTimeout/setInterval/requestAnimationFrame` 计数；正常应为 0，滚动监听应恰好 1 个且 `passive=true`。
+- 短文章 `max=0`：用 1440×3000 高视口打开真实短文，连续 10 次 `scrollTo` 后断言 progress=0、填充 0%、无 `is-done`、内联 style 无变化；比只看首屏更稳。
+- reduced-motion 用 `Emulation.setEmulatedMedia(features=[{name:'prefers-reduced-motion',value:'reduce'}])` 后 **reload**，断言 `.rb-sway/.rb-eyes/.rb-star` 的 `animationName` 为 `none`、花朵静态 `opacity:1`、位置精确；嘴部 `opacity` 过渡可能保留（终值 1），按 spec 只判摆动/眨眼/星星。
+- Tab 顺序测试会把焦点推到页尾并滚动页面；之后断言屏幕内面板 rect 前先 `scrollTo(0,0)`，否则会读到负的 y 误判“面板在视口外”。TOC 按钮文本也未必等于目标元素 id，跳跃验证改为断言 `scrollY` 变化量。
+- 灯箱回归无正文图片时：向 `.blog-article` 注入 data-URI `img`，走委托点击/关闭，reload 即清除；不写库、不落 `public/`。
