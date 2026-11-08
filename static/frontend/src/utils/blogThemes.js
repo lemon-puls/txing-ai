@@ -116,13 +116,17 @@ function pickSaturatedHex(css) {
 // 主题色圆点：themeKey 支持 minimal/editorial/technical/warm 与 jj-*；
 // extraCss 供自定义主题传入 API 返回的 css（同 key 结果 memoize，同一会话内复用）
 export function getThemeDotColor(themeKey, extraCss = '') {
-  if (dotColorCache.has(themeKey)) return dotColorCache.get(themeKey)
+  const cached = dotColorCache.get(themeKey)
+  // 自定义主题首屏（API 未返回）会先算到回落灰；拿到 css 后必须重算，否则永久灰点
+  // a fallback grey computed before the custom theme's css arrived must be retried
+  if (cached && (cached !== FALLBACK_DOT_COLOR || !extraCss)) return cached
   let color = ''
   if (isBuiltInTheme(themeKey)) color = BUILT_IN_DOT_COLORS[themeKey] || ''
   if (!color && isJuejinTheme(themeKey)) color = pickSaturatedHex(juejinThemes[themeKey.slice(3)]?.style)
   if (!color && extraCss) color = pickSaturatedHex(extraCss)
   const resolved = color || FALLBACK_DOT_COLOR
-  dotColorCache.set(themeKey, resolved)
+  // 带 css 仍提不出颜色时不写缓存（避免把「暂不可判」固化成永久灰）
+  if (resolved !== FALLBACK_DOT_COLOR || !extraCss) dotColorCache.set(themeKey, resolved)
   return resolved
 }
 
