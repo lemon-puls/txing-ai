@@ -1,6 +1,6 @@
 # Spec：UI 文本箭头图标化补完（wiki 公开页 + 后台）
 
-> 状态：`in-progress`
+> 状态：`review`（实现已提交 `79be4e1`，待 QA）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`
 > QA：`blog-qa-verifier`
