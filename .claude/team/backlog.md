@@ -5,11 +5,11 @@
 
 ## 进行中
 
-### P1 — UI 文本箭头图标化补完（wiki 公开页 + 后台） · `doing`（2026-11-08）
+### P1 — UI 文本箭头图标化补完（wiki 公开页 + 后台） · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-arrow-sweep-qa.md`）
 - spec：`.claude/team/specs/blog-arrow-sweep.md`
-- 背景：老板追问「← → 图标没有替换吗」；上一轮只覆盖博客公开页，wiki 公开页与后台仍有文本箭头。
-- 方向：`BlogArrow` 改名 `components/common/ArrowIcon.vue`；替换 wiki 列表/详情、博客后台列表/编辑器/版本弹窗、wiki 四个后台面板的导航箭头；图关系标签与注释保留字符。
-- 验收：模板层无残留（注释/关系标签除外）；hover 微动效；后台按钮不撑高；390/768/1440 无溢出；博客公开页回归；build 通过。
+- 背景：老板追问「← → 图标没有替换吗」；上一轮只覆盖博客公开页，wiki 公开页与后台仍有文本箭头；且旧 SVG 与字符同形被判“没换”。
+- 方向：`BlogArrow` 改名 `components/common/ArrowIcon.vue`，造型改无横线 chevron（›/‹）；替换 wiki 列表/详情、博客后台列表/编辑器/版本弹窗、wiki 四个后台面板的导航箭头；图关系标签与注释保留字符。
+- 验收：6/6 PASS、子项 34 PASS，无 P0/P1；模板层无残留（图关系标签除外）；hover ±3px；真实 pending_review 与四面板空态复验；390–1440 无溢出；build 通过。
 
 ### P2 — 文章「复制链接」入口 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-share-link-qa.md`）
 - spec：`.claude/team/specs/blog-share-link.md`
@@ -96,6 +96,7 @@
 
 ## 最近完成
 
+- UI 箭头图标化补完（全站 chevron 造型；wiki 公开页 + 后台补齐，旧 SVG 同形问题修复）
 - 文章「复制链接」入口（顶栏第三枚胶囊，对勾/失败自反馈，clipboard 回退；QA 零缺陷）
 - 阅读控件视觉升级（主题胶囊+分组搜索面板、Aa+可视化档位面板、全站文本箭头图标化；P2 修复与 ARIA 补齐）
 - 博客公开页视觉重构（科技极简设计系统、首页精选区、统一列表、详情推荐阅读、后台推荐开关）

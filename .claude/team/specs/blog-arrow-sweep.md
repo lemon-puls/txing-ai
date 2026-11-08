@@ -1,6 +1,6 @@
 # Spec：UI 文本箭头图标化补完（wiki 公开页 + 后台）
 
-> 状态：`review`（实现已提交 `79be4e1`，待 QA）
+> 状态：`done`（2026-11-08，QA 通过 6/6 + 34 子项，无 P0/P1；报告 `.claude/team/reports/blog-arrow-sweep-qa.md`）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`
 > QA：`blog-qa-verifier`
@@ -52,3 +52,4 @@
 |---|---|
 | 2026-11-08 | 立项（老板追问）；派工 `blog-ux-engineer`。 |
 | 2026-11-08 | 造型裁决：旧 SVG 与文本字符同形被老板判定“没换”，改为无横线 chevron（›/‹），范围不变。 |
+| 2026-11-08 | 实现 `79be4e1`；QA 通过（6/6 + 子项 34，无 P0/P1；报告 `.claude/team/reports/blog-arrow-sweep-qa.md`）。真实数据复验 pending_review「去审核 ›」与 wiki 四面板空态；图关系标签按非目标保留。观察项：编辑器 text button hover 不变 accent（按钮语义，接受）；后台 960「系列」列被固定操作列遮挡为 EP 既有行为。 |
