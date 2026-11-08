@@ -9,17 +9,18 @@ package wiki
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/cloudwego/eino/components/tool"
 	toolutils "github.com/cloudwego/eino/components/tool/utils"
 
 	"txing-ai/internal/domain"
 	mytool "txing-ai/internal/tool"
+	"txing-ai/internal/utils/searchtext"
 )
 
 // 工具名称
@@ -183,26 +184,63 @@ func (d *QAToolDeps) searchPages(ctx context.Context, p *searchPagesParams) (sea
 		Content  string
 	}
 
-	var rows []row
 	cond, args := publishedScope()
-	// 优先 ngram FULLTEXT；索引未建（迁移未执行）时降级 LIKE（设计文档 §13 风险预案）
-	err := d.DB.WithContext(ctx).Table("wiki_pages").
-		Select("slug, title, page_type, summary, content").
-		Where(cond, args...).
-		Where("kb_id = ?", d.KBID).
-		Order(clause.Expr{SQL: "MATCH(title, content) AGAINST(? IN NATURAL LANGUAGE MODE) DESC", Vars: []interface{}{p.Keyword}}).
-		Limit(searchPageLimit).Scan(&rows).Error
-	if err != nil {
-		like := "%" + p.Keyword + "%"
-		rows = nil
-		d.DB.WithContext(ctx).Table("wiki_pages").
+	scope := func() *gorm.DB {
+		return d.DB.WithContext(ctx).Table("wiki_pages").
 			Select("slug, title, page_type, summary, content").
 			Where(cond, args...).
-			Where("kb_id = ?", d.KBID).
-			Where("title LIKE ? OR content LIKE ? OR summary LIKE ? OR aliases LIKE ?",
-				like, like, like, like).
-			Limit(searchPageLimit).Scan(&rows)
+			Where("kb_id = ?", d.KBID)
 	}
+
+	// 原实现只对 MATCH 排序、没有 WHERE 过滤，等价于「返回库里任意 8 页」，
+	// 关键词不相关时也会给出 8 条命中（RAG 查到 Docker 页面即由此而来）。
+	// 现改为与博客检索一致的三档召回：AND 短语 → OR 短语 → LIKE 子串。
+	terms := searchtext.Terms(p.Keyword)
+	var rows []row
+	recall := func(where string, whereArgs ...interface{}) bool {
+		rows = nil
+		if err := scope().Where(where, whereArgs...).Limit(searchPageLimit).Scan(&rows).Error; err != nil {
+			return false
+		}
+		return len(rows) > 0
+	}
+
+	found := false
+	if expr := searchtext.BooleanAnd(terms); expr != "" {
+		found = recall("MATCH(title, content) AGAINST(? IN BOOLEAN MODE)", expr)
+	}
+	if !found {
+		if expr := searchtext.BooleanOr(terms); expr != "" {
+			found = recall("MATCH(title, content) AGAINST(? IN BOOLEAN MODE)", expr)
+		}
+	}
+	if !found {
+		patterns := searchtext.LikePatterns(terms)
+		if len(patterns) > 0 {
+			conds := make([]string, 0, len(patterns))
+			likeArgs := make([]interface{}, 0, len(patterns)*4)
+			for _, pattern := range patterns {
+				conds = append(conds, "(title LIKE ? OR content LIKE ? OR summary LIKE ? OR aliases LIKE ?)")
+				likeArgs = append(likeArgs, pattern, pattern, pattern, pattern)
+			}
+			if !recall(strings.Join(conds, " OR "), likeArgs...) {
+				rows = nil
+			}
+		}
+	}
+	rank := func(r row) int {
+		switch {
+		case searchtext.ContainsAnyFold(r.Title, terms):
+			return 3
+		case searchtext.ContainsAnyFold(r.Summary, terms):
+			return 2
+		case searchtext.ContainsAnyFold(r.Content, terms):
+			return 1
+		default:
+			return 0
+		}
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rank(rows[i]) > rank(rows[j]) })
 
 	for _, r := range rows {
 		line := fmt.Sprintf("[[%s|%s]] (%s)", r.Slug, r.Title, r.PageType)

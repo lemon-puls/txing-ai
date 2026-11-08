@@ -113,8 +113,10 @@
 
 ## 待办
 
-### P3 — AI 站内检索工具同源问题 · `todo`
-- `internal/tool/blog/tools.go` 的 `searchArticles` 仍用 NATURAL LANGUAGE + 发布时间排序，短英文词误召回与公开搜索改造前一致；建议复用布尔短语方案，但需跑 AI 问答链路回归。
+### P3 — AI 站内检索工具同源问题 · `done`（集成测试 + API + 浏览器 PASS，2026-11-08；报告 `.claude/team/reports/blog-ai-search-qa.md`）
+- 问题：博客工具仍是 NATURAL LANGUAGE 旧写法；知识库工具只排序不过滤（等价返回库内任意 8 页）；模型的多词查询被 AND 短语判零命中。
+- 实现：新增 `internal/utils/searchtext` 共享包；两个工具改「AND 短语 → OR 短语 → LIKE」三档召回 + Go 侧按命中字段排序；知识库工具补上关键词过滤；公开列表搜索同步复用共享包。
+- 验收：两个集成测试通过（`BLOG_DB_DSN` 开启）；`/api/blog/ask` 问 RAG 正确给出文章、问 SSE 无夹带；浏览器「问博客」回答正常；公开搜索五项回归一致。
 
 ### P2 — 搜索可信度：布尔短语召回 + 相关度排序 + 命中片段 · `done`（浏览器验收 6/6 PASS，2026-11-08；报告 `.claude/team/reports/blog-search-relevance-qa.md`）
 - 来源审计 P2-2：`keyword=SSE` 返回 3 篇，其中 2 篇正文不含 SSE，且按发布时间而非相关度排序。
@@ -128,6 +130,7 @@
 
 ## 最近完成
 
+- AI 问答站内检索一致性（共享 searchtext 包；博客/知识库工具三档召回 + 命中字段排序；知识库工具补上关键词过滤）
 - 可访问性与点按区补完（公开站 `<main>` landmark；筛选/搜索/返回链接等命中区补到 44px；wiki 单卡跨两列）
 - 搜索可信度（MySQL 布尔短语召回 + 相关度排序 + 命中片段与高亮；SSE 3→1 篇，RAG/AI 短术语零结果回退 LIKE）
 - 首页精选收敛 + Hero 统计语义 + 小书虫 1440 放大（精选桌面 4/窄屏 3、侧列横向卡；Hero 恒为站点总量；≥1200 小虫 28×42、轨道 4px、对比 2:1，390 摇摆 ±2°）

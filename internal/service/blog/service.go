@@ -25,6 +25,7 @@ import (
 	"txing-ai/internal/dto"
 	"txing-ai/internal/utils"
 	"txing-ai/internal/utils/page"
+	"txing-ai/internal/utils/searchtext"
 	"txing-ai/internal/vo"
 )
 
@@ -54,10 +55,10 @@ func NewService(db *gorm.DB) *Service {
 func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.PageVo[vo.BlogArticleBriefVO], error) {
 	pageNum, pageSize := normalizePage(req.Page, req.PageSize, 10)
 	keyword := strings.TrimSpace(req.Keyword)
-	terms := parseSearchTerms(keyword)
+	terms := searchtext.Terms(keyword)
 	// ngram 的最小 token 是 2 个字符：单字关键词无 token 可匹配，直接走 LIKE
-	useFulltext := fulltextIndexable(terms)
-	matchExpr := buildBooleanMatch(terms)
+	useFulltext := searchtext.Indexable(terms)
+	matchExpr := searchtext.BooleanAnd(terms)
 	keywordLike := "%" + escapeLike(keyword) + "%"
 
 	// 关键词优先走 MySQL ngram FULLTEXT；索引缺失时自动降级 LIKE

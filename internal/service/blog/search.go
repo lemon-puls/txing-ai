@@ -3,7 +3,8 @@ package blog
 import (
 	"regexp"
 	"strings"
-	"unicode/utf8"
+
+	"txing-ai/internal/utils/searchtext"
 )
 
 // 搜索：MySQL ngram FULLTEXT 的布尔短语召回 + 命中字段优先级 + 正文片段。
@@ -11,9 +12,6 @@ import (
 // NATURAL LANGUAGE MODE 下各 token 是「或」关系，短英文词（如 SSE → SS/SE）
 // 会命中 process、usage 一类无关正文；BOOLEAN MODE 的短语（"SSE"）要求二元组
 // 相邻，等价于整词匹配，能在索引层就排掉误召回。
-
-// minFulltextTermRunes ngram 最小 token 长度，短于它的词无法命中 FULLTEXT 索引。
-const minFulltextTermRunes = 2
 
 // snippetRadius 命中位置前后各保留的字符数。
 const snippetRadius = 40
@@ -26,79 +24,18 @@ var (
 	spacesRe    = regexp.MustCompile(`\s+`)
 )
 
-// parseSearchTerms 按空白拆词并去重（保留原始大小写，用于片段与展示）。
-func parseSearchTerms(keyword string) []string {
-	fields := strings.Fields(keyword)
-	terms := make([]string, 0, len(fields))
-	seen := make(map[string]bool, len(fields))
-	for _, f := range fields {
-		f = strings.TrimSpace(f)
-		if f == "" {
-			continue
-		}
-		key := strings.ToLower(f)
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		terms = append(terms, f)
-	}
-	return terms
-}
-
-// fulltextIndexable 判断所有词是否都能被 ngram 索引命中（长度 ≥ 2 个字符）。
-func fulltextIndexable(terms []string) bool {
-	if len(terms) == 0 {
-		return false
-	}
-	for _, t := range terms {
-		if utf8.RuneCountInString(t) < minFulltextTermRunes {
-			return false
-		}
-	}
-	return true
-}
-
-// buildBooleanMatch 生成 BOOLEAN MODE 表达式：每个词包成必需短语 `+"词"`（AND 语义）。
-// 双引号在短语内是定界符，先剔除，避免用户输入破坏语法。
-func buildBooleanMatch(terms []string) string {
-	parts := make([]string, 0, len(terms))
-	for _, t := range terms {
-		cleaned := strings.ReplaceAll(t, `"`, "")
-		cleaned = strings.TrimSpace(cleaned)
-		if cleaned == "" {
-			continue
-		}
-		parts = append(parts, `+"`+cleaned+`"`)
-	}
-	return strings.Join(parts, " ")
-}
-
 // matchField 返回关键词命中优先级最高的字段：title / summary / content。
 func matchField(title, summary, content string, terms []string) string {
-	if containsAnyFold(title, terms) {
+	if searchtext.ContainsAnyFold(title, terms) {
 		return "title"
 	}
-	if containsAnyFold(summary, terms) {
+	if searchtext.ContainsAnyFold(summary, terms) {
 		return "summary"
 	}
-	if containsAnyFold(content, terms) {
+	if searchtext.ContainsAnyFold(content, terms) {
 		return "content"
 	}
 	return ""
-}
-
-func containsAnyFold(text string, terms []string) bool {
-	if text == "" {
-		return false
-	}
-	lower := strings.ToLower(text)
-	for _, t := range terms {
-		if t != "" && strings.Contains(lower, strings.ToLower(t)) {
-			return true
-		}
-	}
-	return false
 }
 
 // buildContentSnippet 从正文中截取首个命中位置前后各 radius 个字符，

@@ -67,6 +67,6 @@
 
 ## 5. 观察项（P3）
 
-1. `internal/tool/blog/tools.go` 的 AI 站内检索仍用 NATURAL LANGUAGE 且无相关度排序，存在同样的短词误召回；已记入 backlog 跟进，本轮未改（需 AI 链路验证）。
+1. `internal/tool/blog/tools.go` 的 AI 站内检索当时仍用 NATURAL LANGUAGE 且无相关度排序；已在 `blog-ai-search` 批次修复（共享 `searchtext` + 三档召回 + 命中字段排序）。
 2. 零结果回退会对 `content_md` 做一次全表 LIKE 扫描；当前 13 篇文章无感（≈9ms），文章量上千后建议加短词专用索引或改为标题/摘要 LIKE + 正文 FULLTEXT。
 3. 片段只取首个命中位置；多关键词时取最靠前的一个，不做多段拼接。

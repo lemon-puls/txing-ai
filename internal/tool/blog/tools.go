@@ -10,6 +10,7 @@ package blog
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -20,6 +21,7 @@ import (
 
 	"txing-ai/internal/domain"
 	mytool "txing-ai/internal/tool"
+	"txing-ai/internal/utils/searchtext"
 )
 
 const (
@@ -28,10 +30,12 @@ const (
 )
 
 const (
-	searchLimit      = 8
-	snippetRunes     = 160
-	readMaxRunes     = 8000
-	relatedWikiLimit = 5
+	searchLimit = 8
+	// searchCandidateLimit 召回候选上限：先多取再在 Go 侧按命中字段排序
+	searchCandidateLimit = 40
+	snippetRunes         = 160
+	readMaxRunes         = 8000
+	relatedWikiLimit     = 5
 )
 
 // QAToolDeps QA 工具依赖（按请求构造）
@@ -88,23 +92,54 @@ func (d *QAToolDeps) searchArticles(ctx context.Context, p *searchParams) (searc
 		return searchResult{Note: "empty query"}, nil
 	}
 
-	var articles []domain.BlogArticle
-	db := d.DB.WithContext(ctx).Model(&domain.BlogArticle{}).
-		Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
-
-	err := db.Where("MATCH(title, summary, content_md) AGAINST(? IN NATURAL LANGUAGE MODE)", query).
-		Order("published_at DESC, id DESC").Limit(searchLimit).Find(&articles).Error
-	if err != nil {
-		// FULLTEXT 索引缺失时降级 LIKE
-		like := "%" + escapeLike(query) + "%"
-		articles = nil
-		err = d.DB.WithContext(ctx).Model(&domain.BlogArticle{}).
-			Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic).
-			Where("(title LIKE ? OR summary LIKE ? OR content_md LIKE ?)", like, like, like).
-			Order("published_at DESC, id DESC").Limit(searchLimit).Find(&articles).Error
+	// 三档召回（与公开列表同一套 ngram 规则）：
+	// 1) AND 短语：多词都要命中，最精确；
+	// 2) OR 短语：模型常给「RAG 检索增强生成」这类长查询，AND 过严时放宽；
+	// 3) LIKE 子串：ngram 停用词（RAG → ra/ag）或短词时兜底。
+	terms := searchtext.Terms(query)
+	scope := func() *gorm.DB {
+		return d.DB.WithContext(ctx).Model(&domain.BlogArticle{}).
+			Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
 	}
-	if err != nil {
-		return searchResult{}, err
+
+	var candidates []domain.BlogArticle
+	recall := func(where string, args ...interface{}) bool {
+		candidates = nil
+		if err := scope().Where(where, args...).Limit(searchCandidateLimit).Find(&candidates).Error; err != nil {
+			return false
+		}
+		return len(candidates) > 0
+	}
+
+	found := false
+	if expr := searchtext.BooleanAnd(terms); expr != "" {
+		found = recall("MATCH(title, summary, content_md) AGAINST(? IN BOOLEAN MODE)", expr)
+	}
+	if !found {
+		if expr := searchtext.BooleanOr(terms); expr != "" {
+			found = recall("MATCH(title, summary, content_md) AGAINST(? IN BOOLEAN MODE)", expr)
+		}
+	}
+	if !found {
+		patterns := searchtext.LikePatterns(terms)
+		if len(patterns) > 0 {
+			conds := make([]string, 0, len(patterns))
+			args := make([]interface{}, 0, len(patterns)*3)
+			for _, pattern := range patterns {
+				conds = append(conds, "(title LIKE ? OR summary LIKE ? OR content_md LIKE ?)")
+				args = append(args, pattern, pattern, pattern)
+			}
+			if !recall(strings.Join(conds, " OR "), args...) {
+				candidates = nil
+			}
+		}
+	}
+
+	// 排序在 Go 侧做：命中标题 > 摘要 > 正文，同级按发布时间倒序
+	sortArticlesByRelevance(candidates, terms)
+	articles := candidates
+	if len(articles) > searchLimit {
+		articles = articles[:searchLimit]
 	}
 
 	items := make([]searchItem, 0, len(articles))
@@ -245,4 +280,34 @@ func escapeLike(s string) string {
 	s = strings.ReplaceAll(s, "%", "\\%")
 	s = strings.ReplaceAll(s, "_", "\\_")
 	return s
+}
+
+// sortArticlesByRelevance 命中标题 > 摘要 > 正文，同级按发布时间倒序、ID 倒序。
+func sortArticlesByRelevance(items []domain.BlogArticle, terms []string) {
+	rank := func(a domain.BlogArticle) int {
+		switch {
+		case searchtext.ContainsAnyFold(a.Title, terms):
+			return 3
+		case searchtext.ContainsAnyFold(a.Summary, terms):
+			return 2
+		case searchtext.ContainsAnyFold(a.ContentMD, terms):
+			return 1
+		default:
+			return 0
+		}
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		ri, rj := rank(items[i]), rank(items[j])
+		if ri != rj {
+			return ri > rj
+		}
+		ti, tj := items[i].PublishedAt, items[j].PublishedAt
+		if ti != nil && tj != nil && !ti.Equal(*tj) {
+			return ti.After(*tj)
+		}
+		if (ti != nil) != (tj != nil) {
+			return ti != nil
+		}
+		return items[i].Id > items[j].Id
+	})
 }
