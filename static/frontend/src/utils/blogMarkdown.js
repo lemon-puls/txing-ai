@@ -82,11 +82,53 @@ function normalizeTitleText(text) {
     .toLowerCase()
 }
 
+// 字符 bigram Dice 系数：统计相邻字符二元组（多重集）的重合度，用于容忍
+// 「同一标题的轻微改写」（如 Docker 篇：title「…并启用管理界面与延时队列插件」、
+// 正文 H1「…：管理界面与延时队列插件一步到位」）。归一化后实测约 0.83；
+// 真正不同的标题（如「前言」/「写在前面」对长标题）为 0，因此阈值取 0.7。
+// Character-bigram Dice coefficient (multiset overlap) of two normalized headings.
+function bigramDice(a, b) {
+  if (!a || !b) return 0
+  if (a.length < 2 || b.length < 2) return a === b ? 1 : 0
+  const countBigrams = (text) => {
+    const counts = new Map()
+    for (let i = 0; i < text.length - 1; i++) {
+      const gram = text.slice(i, i + 2)
+      counts.set(gram, (counts.get(gram) || 0) + 1)
+    }
+    return counts
+  }
+  const left = countBigrams(a)
+  const right = countBigrams(b)
+  let overlap = 0
+  for (const [gram, count] of left) {
+    const other = right.get(gram)
+    if (other) overlap += Math.min(count, other)
+  }
+  return (2 * overlap) / (a.length - 1 + (b.length - 1))
+}
+
+// 相似标题判定仅用于「正文首个 H1 与 title」这一处比较，且双方归一化后
+// 都至少 6 个字符才启用；短标题（如「前言」「写在前面」）只做精确匹配，避免误删。
+const SIMILAR_TITLE_MIN_LENGTH = 6
+const SIMILAR_TITLE_DICE = 0.7
+
+/** 首个 H1 是否与文章标题重复：精确相等，或（长标题）高相似改写 */
+function isDuplicateTitle(heading, target) {
+  if (heading === target) return true
+  if (heading.length < SIMILAR_TITLE_MIN_LENGTH || target.length < SIMILAR_TITLE_MIN_LENGTH) {
+    return false
+  }
+  return bigramDice(heading, target) >= SIMILAR_TITLE_DICE
+}
+
 /**
- * 去掉正文开头与文章标题重复的一级标题（展示归一化，不改原文/数据库）。
- * 跳过 BOM 与空行后，仅当首个非空行是 ATX `# 标题` 且归一化文本等于 title 时，
- * 移除该行及其后最多一个空行；其余内容逐字保留。
- * Only strips the leading same-title H1 (plus one following blank line); body stays byte-identical.
+ * 去掉正文开头与文章标题重复（或高相似改写）的一级标题（展示归一化，不改原文/数据库）。
+ * 跳过 BOM 与空行后，仅当首个非空行是 ATX `# 标题` 且归一化文本等于 title、
+ * 或双方都是长标题且字符 bigram Dice ≥ 0.7 时，移除该行及其后最多一个空行；
+ * 其余内容逐字保留。
+ * Only strips the leading duplicate/near-duplicate H1 (plus one following blank line);
+ * body stays byte-identical.
  *
  * @param {string} markdown
  * @param {string} title
@@ -114,7 +156,7 @@ export function stripLeadingArticleTitle(markdown, title) {
   const heading = /^ {0,3}#(?:[ \t]+(.*?)(?:[ \t]+#+)?)?[ \t]*$/.exec(firstLine)
   if (!heading) return source
   const headingText = heading[1] || ''
-  if (normalizeTitleText(headingText) !== target) return source
+  if (!isDuplicateTitle(normalizeTitleText(headingText), target)) return source
 
   // 移除标题行 + 其后最多一个空行
   let removeEnd = lineEnd === -1 ? source.length : lineEnd + 1
