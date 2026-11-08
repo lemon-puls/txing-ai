@@ -160,3 +160,32 @@ cd static/frontend && pnpm build
 - `blog_links`（正文 `[[post:...]]`/`[[wiki:...]]` 可能生成）
 - 临时封面放 `static/frontend/public/`，测完删除（含 `dist/` 副本）
 - 管理端保存可能按名称新建同义 tag（测试造数 slug 与名称不一致时），按 id/slug 一并清理。
+
+## 阅读控件视觉升级 QA（2026-11-08 实战补充，commit 0cc43b3 + 505c978）
+
+### 主题面板 / 阅读设置
+
+- 主题面板选项清点：`document.querySelectorAll('.theme-option')` 应为 35（内置 4 + 掘金 31）；同时统计 `getComputedStyle(dot).backgroundColor`，0 个回落灰、约 30 个不同色值。色点回落值 `rgb(156,163,175)`（`#9ca3af`）。
+- 自定义主题异步圆点（`505c978`）验证优先用 CDP Fetch mock，不写 DB：`Fetch.disable` → 刷事件 → `Fetch.enable` → `goto_url` → 在**同一次 CLI 调用**内轮询 `Fetch.requestPaused`；先采样触发器圆点为灰色，`sleep(2)` 后 `Fetch.fulfillRequest`（body 里塞一条 name「QA 玫瑰」、css 含 `#e11d48` 的主题），再采样应变为 `rgb(225,29,72)`。`Fetch.enable` 不跨 CLI 调用保持，中断拦截会留下一条 `[blog] load themes failed` console.error；撤拦截后干净刷新确认 `__qaErrs=[]`。
+- 面板宽度断言：主题面板 390 下应 `x≈16, width≈304`；阅读设置面板当前 `x≈102, width=288`，右边缘恰为 390（贴屏，P2）。用 `getBoundingClientRect()` 同时断言 `right` 与视口差 >0。
+- 触发器 ARIA 坑：模板里的 `aria-haspopup="listbox"` 会被 Element Plus `ElPopperTrigger` 移除（role 非 tooltip 时 `ariaHaspopup=undefined` → `removeAttribute`），`aria-expanded` 也不存在；要测 ARIA 弹层语义必须读运行时 DOM，不要只看源码。设置面板的 `role=radiogroup` / `role=radio` + `aria-checked` 是自绘的，正常保留。
+- 「Aa」active/open 态：主题触发器有 `.is-open`（光环 + 箭头旋转），Aa 面板打开时无样式变化——按 spec 6.3 逐项断言，别只看 hover。
+- A 阶梯视觉尺寸与档位文案：实测字形约 13/15.5/18/20.5px、档位标注 10.5px、移动端触发器 36px / 桌面 32px；spec 写 15/16/18.5/20、11px、同尺寸，属 P2 字面偏差，报告单列。
+- 阅读设置基线仍为桌面 17px/31.45px、390 16px/28.8px；四档 15/基线/18.5/20，三档行距 1.65/基线/2.0。恢复默认必须断言 `localStorage.blog_reading === null` + computed 回基线；初始化路径不得写盘，只有显式点击后 key 才出现。
+- 暗色次要文字对比度：亮色 `--el-text-color-placeholder` `#909399` 白底约 3.08:1、placeholder `#a8abb2` 约 2.3:1，低于 AA；暗色约 5.75/4.68。判定要读 computed 并手算，不能只看截图。
+
+### 箭头图标化
+
+- `grep -rn '[→←]' static/frontend/src/views/blog static/frontend/src/components/blog` 只允许命中 JS 注释；模板层不得有文本箭头。
+- hover 位移：`Input.dispatchMouseEvent(mouseMoved)` 后 `finish()` 过渡，读 SVG `getBoundingClientRect().x` 差值，右 +3 / 左 -3；注意 `ArticleListRow` 是既有的 `-4px → 0` 淡入，不要按 ±3 误判。
+- 390 下箭头不得换行/错位；列表行箭头 ≤720 隐藏属既有行为。
+
+### 首屏请求数
+
+- 文章详情首屏业务 API 当前 3 个：`/api/blog/articles/<slug>`、`/api/blog/articles/<slug>/view`、`/api/blog/recommendations?...`；主题面板的 35 个主题来自前端静态数据，不新增首屏请求。统计时用 `performance.getEntriesByType('resource')` 过滤 `/api/`，排除 `/src/api/*` 与 `?t=` 开发资源。
+
+### 数据与状态恢复
+
+- 临时文章/图片清理后要复查 `GET /api/blog/articles/<temp-slug>` 返回 `{"code":3,"msg":"not found"}`；`blog_views` 等衍生表按 article_id 清并复查 0 行。
+- 主题相关 localStorage 键：`blog_theme`（全局正文主题）、`blog_reading`（阅读设置）、`theme`（站点亮暗）；测试完恢复快照（本轮为 `theme=dark`、`blog_theme=warm`、`blog_reading=null`），清 `sessionStorage` 的 `blog_access:<slug>`，并 `Emulation.clearDeviceMetricsOverride`。
+- 证据命名：`evidence/reader-controls-qa-<area>-<width>-<light|dark>.png`；自定义主题异步场景用 `-before-api` / `-after-api`。
