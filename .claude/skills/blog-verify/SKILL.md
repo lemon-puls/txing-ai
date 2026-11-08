@@ -226,3 +226,15 @@ cd static/frontend && pnpm build
 - reduced-motion 用 `Emulation.setEmulatedMedia(features=[{name:'prefers-reduced-motion',value:'reduce'}])` 后 **reload**，断言 `.rb-sway/.rb-eyes/.rb-star` 的 `animationName` 为 `none`、花朵静态 `opacity:1`、位置精确；嘴部 `opacity` 过渡可能保留（终值 1），按 spec 只判摆动/眨眼/星星。
 - Tab 顺序测试会把焦点推到页尾并滚动页面；之后断言屏幕内面板 rect 前先 `scrollTo(0,0)`，否则会读到负的 y 误判“面板在视口外”。TOC 按钮文本也未必等于目标元素 id，跳跃验证改为断言 `scrollY` 变化量。
 - 灯箱回归无正文图片时：向 `.blog-article` 注入 data-URI `img`，走委托点击/关闭，reload 即清除；不写库、不落 `public/`。
+
+## 小书虫 P1 修复复验（2026-11-08 实战补充，commit 3aa795c）
+
+- 断点修复复验要同时验「断点两侧 ±1」和「区间内每个宽度 × 0/50/100% + 100% 动画多帧」；1025 起 TOC 侧栏出现，正文左缘从 149.2 跳到 24，遮挡判定用正文文本节点 `Range.getClientRects()` 的行盒（`pointer-events:none` 只能证明点击穿透，不能证明不遮挡）。
+- 小书虫遮挡测量配方：取 `.rb-worm/.rb-rail/.rb-glow/.rb-sway/.rb-svg/.rb-star` 的 rect；文本用 TreeWalker 遍历 `.blog-article` 文本节点 + `Range.getClientRects()`；功能元素 `.article-cover/.toc-aside/.nav-header/.toc-fab/.companion-trigger`；另断言 `scrollWidth-clientWidth===0`。
+- 100% 完成态要「9 帧 × ~180ms」覆盖星星动画（star3 延迟 0.4s，总约 1.6s）；`.rb-star` 在 `opacity:0` 时仍能取到几何，报告要区分「几何相交」与「可见」。
+- 行盒相交 ≠ 字形被盖：冻结动画（`a.pause(); a.currentTime=1200`）后，隐藏/显示 `.reading-buddy` 同 clip（`scale=2`，clip 用文档坐标 = scrollY + viewport y）截图做像素差分，统计虫体 bbox 内深色字形像素与被改写像素。390 中间档行盒相交但墨迹改写 0，属 P3 观察；1050 修复后墨迹 0。
+- 390/768 的中间滚动档（5% 步长）会暴露 0/50/100 采样漏掉的行盒相交：390 在 20/25/60% 有 2.6–3.7px 行盒相交、15% 虫体压封面左缘约 3.4px（存量，非本次修复引入，像素级 0 字形覆盖）。回归报告务必写明「存量 / 本次引入」。
+- 断点实时复验：`Emulation.setDeviceMetricsOverride` 来回切 1100↔1101、1024↔1025（不 reload）逐帧采样；该命令偶发把请求宽度报成 +1（1101→innerWidth 1102），精确尺寸断言以 reload 后为准。
+- 1025–1100 缩小档规则与 721–820 完全一致（`left:8px; scale(.82); origin left top`），可直接断言 computed `matrix(0.82,...)` + `left:8px` 证明「观感一致」。
+- 控制台探针用 `Page.addScriptToEvaluateOnNewDocument` 带幂等 guard（`if(!window.__qaErrs){...}`），否则多次注入会重复包裹 `console.error`。
+- 复验证据命名：`evidence/reading-buddy-reverify-<width>-<light|dark>[-zoom|-orig706].png`；本页系列文章首屏 API 基线 5 个，滚动不新增。

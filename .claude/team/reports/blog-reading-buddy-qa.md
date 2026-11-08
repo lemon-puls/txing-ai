@@ -101,3 +101,9 @@
 - 灯箱测试图片为 DOM 注入的 data-URI，reload 后已消失；未写入 `public/`。
 - localStorage 保持 `theme=light`、`blog_theme=warm`、`blog_reading=null`；未留下测试键。
 - 已清除设备仿真（视口恢复 2048×1018 实际尺寸）。
+
+## 7. P1 修复复验（2026-11-08，commit 3aa795c）
+
+- 复验报告：**[`blog-reading-buddy-reverify.md`](./blog-reading-buddy-reverify.md)**
+- 结论：**PASS**。亮/暗 23 个宽度 × 0/50/100%（100% 动画 9 帧）与正文文字、封面、TOC、顶栏、TOC FAB、AI FAB 的可见重叠均为 0；1025–1100 缩小档最小水平余量 4.92px，原始复现点（1050、scrollY=706）文字重叠 0；1100↔1101、1024↔1025 边界实时来回 resize 无重叠；390/768/1440 布局比例、reduced-motion、短文 max=0、完成态重放、请求数、控制台、`pnpm build` 均通过。
+- 本报告 §3 P1-1 已关闭；§4 的 P3 观察项维持。复验另记录 2 条**存量** P3 观察（非本提交引入）：390 中间滚动档存在行盒级相交但像素级 0 字形覆盖；1101 去掉缩放后余量 3.5–4.4px 偏紧但无遮挡。
