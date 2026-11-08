@@ -1,5 +1,5 @@
 <template>
-  <header class="bp-page-header" :class="{ 'has-glow': glow }">
+  <header class="bp-page-header" :class="{ 'has-glow': glow, 'is-dense': dense }">
     <div class="bp-header-main">
       <div v-if="eyebrow" class="bp-eyebrow">{{ eyebrow }}</div>
       <h1 class="bp-title" :class="{ 'is-display': size === 'display' }">
@@ -7,7 +7,7 @@
       </h1>
       <p v-if="description" class="bp-desc">{{ description }}</p>
       <slot name="description" />
-      <div v-if="stats && stats.length" class="bp-stats">
+      <div v-if="stats && stats.length && !dense" class="bp-stats">
         <span v-for="(item, index) in stats" :key="index" class="bp-stat">
           <span class="bp-stat-value">{{ item.value }}</span>
           <span class="bp-stat-label">{{ item.label }}</span>
@@ -15,7 +15,15 @@
       </div>
       <slot />
     </div>
-    <div v-if="$slots.actions" class="bp-header-actions">
+    <div v-if="$slots.actions || (dense && stats && stats.length)" class="bp-header-actions">
+      <!-- dense：统计移到右侧，与操作链接同一行，压缩头部高度 -->
+      <!-- dense: stats sit on the right, sharing the row with the action links -->
+      <div v-if="dense && stats && stats.length" class="bp-stats bp-stats--inline">
+        <span v-for="(item, index) in stats" :key="index" class="bp-stat">
+          <span class="bp-stat-value">{{ item.value }}</span>
+          <span class="bp-stat-label">{{ item.label }}</span>
+        </span>
+      </div>
       <slot name="actions" />
     </div>
   </header>
@@ -30,6 +38,9 @@ defineProps({
   stats: { type: Array, default: () => [] },
   /** display = 首页 Hero（56/40），page = 系列/标签/归档（40/30） */
   size: { type: String, default: 'page' },
+  /** 紧凑模式：小标题 + 描述与标题同行 + 统计移到右侧（首页用，压缩首屏高度） */
+  /** compact mode: smaller title, inline description, stats on the right */
+  dense: { type: Boolean, default: false },
   /** 首页微光晕：仅桌面显示，不遮挡文字 */
   glow: { type: Boolean, default: false }
 })
@@ -120,6 +131,44 @@ defineProps({
   gap: var(--bp-space-3);
   flex-shrink: 0;
   padding-bottom: 4px;
+}
+
+/* --- dense：紧凑头部（首页） --- */
+/* --- dense: compact header (home) --- */
+.bp-page-header.is-dense {
+  align-items: center;
+  gap: var(--bp-space-4);
+  padding-bottom: var(--bp-space-4);
+  margin-bottom: var(--bp-space-6);
+}
+
+.is-dense .bp-header-main {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--bp-space-3);
+  row-gap: var(--bp-space-1);
+}
+
+.is-dense .bp-eyebrow {
+  width: 100%;
+  font-size: 11px;
+}
+
+.is-dense .bp-title {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 32px);
+}
+
+.is-dense .bp-desc {
+  margin: 0;
+  font-size: 14px;
+}
+
+.bp-stats--inline {
+  margin-top: 0;
+  gap: var(--bp-space-2) var(--bp-space-4);
 }
 
 /* 首页微光晕：绝对定位在头部后方，不拦截交互、不遮挡文字 */

@@ -4,9 +4,9 @@
       <BlogPageHeader
         eyebrow="TXING AI · BLOG"
         title="Blog"
-        size="display"
+        dense
         glow
-        description="记录 AI 工程实践与产品思考"
+        description="记录工程实践、产品设计与日常思考"
         :stats="heroStats"
       >
         <template #actions>
