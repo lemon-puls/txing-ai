@@ -1,6 +1,6 @@
 # Spec：阅读控件视觉升级（主题/字号选择器）+ 箭头图标化
 
-> 状态：`review`（实现已提交 `0cc43b3`，待 QA）
+> 状态：`done`（2026-11-08，QA 通过 + P2 修复复验；报告 `.claude/team/reports/blog-reader-controls-qa.md`）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`
 > QA：`blog-qa-verifier`
@@ -92,3 +92,7 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-11-08 | 立项（老板截图反馈）；spec 就绪，派工 `blog-ux-engineer`。 |
+| 2026-11-08 | 实现 `0cc43b3`；导演评审补修自定义主题圆点回落值缓存（`505c978`）。 |
+| 2026-11-08 | QA 通过（PASS 4 / 部分通过 2 / FAIL 0，无 P0/P1；报告 `.claude/team/reports/blog-reader-controls-qa.md`）。 |
+| 2026-11-08 | P2 修复：390 设置面板贴右边缘（Popper `preventOverflow` padding 16）、主题面板 ARIA（popover `role="dialog"` 由 EP 托管 `aria-haspopup/aria-expanded/aria-controls`，模板自绑无效已移除）、Aa 打开态（`is-open`）、亮色弹层次要文字/占位符对比度（局部压深 `#6b7280`，≈4.83:1）。 |
+| 2026-11-08 | §2.2/§3.1 字面偏差经评审接受并以此为准：A 字形 13/15.5/18/20.5px（低档拉开视觉差）、档位标注 10.5px、移动端触发器 36px（触摸目标 ≥36，与 §3.2 一致；桌面 32px）。 |

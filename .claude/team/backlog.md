@@ -5,10 +5,10 @@
 
 ## 进行中
 
-### P1 — 阅读控件视觉升级（主题/字号选择器）+ 箭头图标化 · `review`（2026-11-08）
+### P1 — 阅读控件视觉升级（主题/字号选择器）+ 箭头图标化 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-reader-controls-qa.md`）
 - spec：`.claude/team/specs/blog-reader-controls.md`
 - 方向：主题 el-select → 双色圆点胶囊 + 分组/搜索/色点/选中态面板；字号 el-segmented → 「Aa」胶囊 + 可视化 A 阶梯与行距线条图标（radio 语义）；模板文本箭头 `→/←` 全部换共享 SVG（`BlogArrow`，hover 微动效）。
-- 验收：待 QA（面板功能/持久化纪律/亮暗/390–1440/箭头无残留/build）。
+- 验收：6 条验收 PASS 4 / 部分通过 2 / FAIL 0，无 P0/P1；自定义主题异步圆点（Fetch 延迟 2s）复现修复通过；首屏请求无新增。P2×5 已修复：390 面板贴边、ARIA、Aa 打开态、亮色小字对比度；字面偏差（A 阶梯/标注/移动触发器 36px）评审接受并记入 spec。
 
 ### P1 — 博客公开页视觉重构（科技极简）+ 推荐阅读 · `done`（QA 7/8 + 修复后通过，2026-11-08；报告 `.claude/team/reports/blog-visual-redesign-qa.md`）
 - spec：`.claude/team/specs/blog-visual-redesign.md`
@@ -85,6 +85,7 @@
 
 ## 最近完成
 
+- 阅读控件视觉升级（主题胶囊+分组搜索面板、Aa+可视化档位面板、全站文本箭头图标化；P2 修复与 ARIA 补齐）
 - 博客公开页视觉重构（科技极简设计系统、首页精选区、统一列表、详情推荐阅读、后台推荐开关）
 - 暗色可读性修复（主题正文/控制台/主色浅阶/语义按钮；404 暗色与 profile hover 补修）
 - 全站暗色变量补齐（EP 官方 dark css-vars；弹层白底、浅色分割线）
