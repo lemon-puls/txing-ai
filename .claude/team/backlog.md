@@ -5,6 +5,13 @@
 
 ## 进行中
 
+### P1 — 博客公开页视觉重构（科技极简）+ 推荐阅读 · `doing`（2026-11-08 老板确认）
+- spec：`.claude/team/specs/blog-visual-redesign.md`
+- 用户问题：公开博客版式过素、层级平、缺少视觉锚点；没有「推荐阅读」承接。
+- 方向：科技极简 tokens（等宽元信息/细线/微光晕/卡片网格）；首页 Hero + 精选区 + 统一列表行；详情文末推荐阅读 3 卡；系列/标签/归档统一头与列表；后台「推荐」开关（featured），推荐=精选优先 + 相关/最新自动补。
+- 范围：全部博客公开页；知识库公开页只对齐顶部。
+- 验收：8 条（视觉一致性/响应式/推荐接口/全功能回归）。
+
 ### P1 — 暗色可读性修复 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/dark-readability-qa.md`）
 - spec：`.claude/team/specs/dark-readability.md`
 - 方向：文章页 `html.dark` 正文可读覆盖（p/li/引用/表格/行内码，标题链接保留主题色）；控制台硬编码换 EP 变量 + 暗色分支 + ECharts computed；`theme.js` 暗色 `light-*` 改与 `#141414` 混合；表格 hover 权重、按钮语义色、EP zh-cn。
