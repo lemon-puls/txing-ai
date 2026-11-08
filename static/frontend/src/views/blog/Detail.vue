@@ -1,6 +1,7 @@
 <template>
   <div class="detail-page blog-public">
-    <div class="reading-progress" :style="{ width: `${progress}%` }"></div>
+    <!-- 侧边阅读进度（小书虫）：固定定位、纯展示，替换原来的顶部横线 -->
+    <ReadingBuddy :progress="progress" />
 
     <div v-if="loading" class="detail-container">
       <el-skeleton :rows="8" animated />
@@ -435,6 +436,7 @@ import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ImgLightbox from '@/components/blog/ImgLightbox.vue'
+import ReadingBuddy from '@/components/blog/ReadingBuddy.vue'
 import RecommendedReading from '@/components/blog/RecommendedReading.vue'
 import { useUserStore } from '@/stores/user'
 
@@ -1017,16 +1019,6 @@ onBeforeUnmount(() => {
     color-mix(in srgb, var(--el-color-primary) 5%, transparent),
     transparent 72%
   );
-}
-
-.reading-progress {
-  position: fixed;
-  top: 64px;
-  left: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--bp-accent), color-mix(in srgb, var(--el-color-primary) 35%, transparent));
-  z-index: 20;
-  transition: width 0.1s linear;
 }
 
 .detail-container {
@@ -1797,10 +1789,6 @@ html.dark .reader-share-btn {
 @media (max-width: 720px) {
   .detail-page {
     padding: 36px 16px 90px;
-  }
-
-  .reading-progress {
-    top: 56px;
   }
 
   /* 窄屏顶栏工具簇换行，标题占满整行 */
