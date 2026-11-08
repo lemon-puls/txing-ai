@@ -21,6 +21,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
@@ -30,6 +31,7 @@ import (
 	"txing-ai/internal/iface/wikiagent"
 	mytool "txing-ai/internal/tool"
 	"txing-ai/internal/utils"
+	"txing-ai/internal/utils/searchtext"
 	wikibuiltin "txing-ai/internal/wiki/agent/builtin"
 )
 
@@ -418,11 +420,14 @@ func (s *Service) listPublishedBriefs(ctx context.Context) ([]wikiagent.PageBrie
 
 // --- 草稿审核流 ---
 
-// applyPageFilters 列表通用过滤：keyword 模糊匹配标题/slug/摘要，pageType 精确匹配类型
+// applyPageFilters 列表通用过滤：keyword 模糊匹配标题/slug/摘要/正文，pageType 精确匹配类型。
+// 关键词统一转义 LIKE 通配符，避免 `%`、`_` 被当成模式；正文也参与匹配，
+// 否则只在正文出现的概念（如具体命令、类名）搜不到。
 func applyPageFilters(q *gorm.DB, keyword, pageType string) *gorm.DB {
+	keyword = strings.TrimSpace(keyword)
 	if keyword != "" {
-		like := "%" + keyword + "%"
-		q = q.Where("title LIKE ? OR slug LIKE ? OR summary LIKE ?", like, like, like)
+		like := "%" + searchtext.EscapeLike(keyword) + "%"
+		q = q.Where("(title LIKE ? OR slug LIKE ? OR summary LIKE ? OR content LIKE ?)", like, like, like, like)
 	}
 	if pageType != "" {
 		q = q.Where("page_type = ?", pageType)
@@ -610,8 +615,15 @@ func (s *Service) PublicListPublished(ctx context.Context, pageNum, pageSize int
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	err := q.Select("id, slug, title, page_type, summary, version, update_time").
-		Order("update_time DESC").
+	finder := q.Select("id, slug, title, page_type, summary, version, update_time")
+	// 标题命中优先，其余按更新时间；Count 之后再排序，避免 ORDER BY 混进计数查询
+	if kw := strings.TrimSpace(keyword); kw != "" {
+		finder = finder.Order(clause.Expr{
+			SQL:  "CASE WHEN title LIKE ? THEN 0 ELSE 1 END",
+			Vars: []interface{}{"%" + searchtext.EscapeLike(kw) + "%"},
+		})
+	}
+	err := finder.Order("update_time DESC").
 		Scopes(config.Paginate(pageNum, pageSize)).
 		Scan(&list).Error
 	return list, total, err

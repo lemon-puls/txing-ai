@@ -113,6 +113,11 @@
 
 ## 待办
 
+### P2 — 知识库公开搜索补正文 · `done`（API + 浏览器 PASS，2026-11-08；报告 `.claude/team/reports/wiki-search-qa.md`）
+- 问题：`/wiki` 搜索只匹配标题/slug/摘要；`%` 未转义会返回全部页面；无标题优先排序。
+- 实现：`applyPageFilters` 扩展 `content` 并转义通配符；公开列表改为标题命中优先、其余按更新时间。
+- 验收：`3.13-management` 3 条（正文命中）、`%` 0 条空态、`Docker` 首条为标题命中页、控制台 0 error。
+
 ### P3 — AI 站内检索工具同源问题 · `done`（集成测试 + API + 浏览器 PASS，2026-11-08；报告 `.claude/team/reports/blog-ai-search-qa.md`）
 - 问题：博客工具仍是 NATURAL LANGUAGE 旧写法；知识库工具只排序不过滤（等价返回库内任意 8 页）；模型的多词查询被 AND 短语判零命中。
 - 实现：新增 `internal/utils/searchtext` 共享包；两个工具改「AND 短语 → OR 短语 → LIKE」三档召回 + Go 侧按命中字段排序；知识库工具补上关键词过滤；公开列表搜索同步复用共享包。
@@ -130,6 +135,7 @@
 
 ## 最近完成
 
+- 知识库公开搜索补正文（正文参与匹配、LIKE 通配符转义、标题命中优先）
 - AI 问答站内检索一致性（共享 searchtext 包；博客/知识库工具三档召回 + 命中字段排序；知识库工具补上关键词过滤）
 - 可访问性与点按区补完（公开站 `<main>` landmark；筛选/搜索/返回链接等命中区补到 44px；wiki 单卡跨两列）
 - 搜索可信度（MySQL 布尔短语召回 + 相关度排序 + 命中片段与高亮；SSE 3→1 篇，RAG/AI 短术语零结果回退 LIKE）
