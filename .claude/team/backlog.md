@@ -5,6 +5,12 @@
 
 ## 进行中
 
+### P1 — UI 文本箭头图标化补完（wiki 公开页 + 后台） · `doing`（2026-11-08）
+- spec：`.claude/team/specs/blog-arrow-sweep.md`
+- 背景：老板追问「← → 图标没有替换吗」；上一轮只覆盖博客公开页，wiki 公开页与后台仍有文本箭头。
+- 方向：`BlogArrow` 改名 `components/common/ArrowIcon.vue`；替换 wiki 列表/详情、博客后台列表/编辑器/版本弹窗、wiki 四个后台面板的导航箭头；图关系标签与注释保留字符。
+- 验收：模板层无残留（注释/关系标签除外）；hover 微动效；后台按钮不撑高；390/768/1440 无溢出；博客公开页回归；build 通过。
+
 ### P2 — 文章「复制链接」入口 · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-share-link-qa.md`）
 - spec：`.claude/team/specs/blog-share-link.md`
 - 方向：文章顶栏工具簇新增链接图标胶囊，点击复制当前 URL；对勾/失败态自反馈，clipboard 失败回退 textarea；不弹全局 toast、不加依赖。
