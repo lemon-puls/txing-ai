@@ -54,6 +54,11 @@ func NewService(db *gorm.DB) *Service {
 func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.PageVo[vo.BlogArticleBriefVO], error) {
 	pageNum, pageSize := normalizePage(req.Page, req.PageSize, 10)
 	keyword := strings.TrimSpace(req.Keyword)
+	terms := parseSearchTerms(keyword)
+	// ngram 的最小 token 是 2 个字符：单字关键词无 token 可匹配，直接走 LIKE
+	useFulltext := fulltextIndexable(terms)
+	matchExpr := buildBooleanMatch(terms)
+	keywordLike := "%" + escapeLike(keyword) + "%"
 
 	// 关键词优先走 MySQL ngram FULLTEXT；索引缺失时自动降级 LIKE
 	buildQuery := func(useFulltext bool) *gorm.DB {
@@ -83,21 +88,32 @@ func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.P
 		}
 		if keyword != "" {
 			if useFulltext {
-				q = q.Where("MATCH(title, summary, content_md) AGAINST(? IN NATURAL LANGUAGE MODE)", keyword)
+				// BOOLEAN MODE 短语：ngram 二元组必须相邻，等价于整词匹配，
+				// 避免 NATURAL LANGUAGE MODE 下 SS/SE 之类的宽松「或」召回
+				q = q.Where("MATCH(title, summary, content_md) AGAINST(? IN BOOLEAN MODE)", matchExpr)
 			} else {
-				like := "%" + escapeLike(keyword) + "%"
-				q = q.Where("(title LIKE ? OR summary LIKE ? OR content_md LIKE ?)", like, like, like)
+				q = q.Where("(title LIKE ? OR summary LIKE ? OR content_md LIKE ?)", keywordLike, keywordLike, keywordLike)
 			}
 		}
 		return q
 	}
 
-	q := buildQuery(keyword != "")
+	q := buildQuery(keyword != "" && useFulltext)
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		if keyword == "" {
 			return nil, err
 		}
+		useFulltext = false
+		q = buildQuery(false)
+		if err := q.Count(&total).Error; err != nil {
+			return nil, err
+		}
+	}
+	// ngram 会把「含停用词的二元组」排除出索引（如 RAG → ra/ag 含 a，AI → ai 含 a），
+	// 这类短英文词 FULLTEXT 命中为 0；此时退回 LIKE 子串匹配，保证技术术语可搜到
+	if keyword != "" && useFulltext && total == 0 {
+		useFulltext = false
 		q = buildQuery(false)
 		if err := q.Count(&total).Error; err != nil {
 			return nil, err
@@ -109,14 +125,48 @@ func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.P
 		// 系列页按作者指定的顺序阅读
 		order = "series_order ASC, published_at ASC, id ASC"
 	}
+
+	// 关键词检索：先按命中字段（标题 > 摘要 > 正文），再按 FULLTEXT 相关度，最后按时间
+	findQ := q
+	if keyword != "" && req.Series == "" {
+		const fieldRank = "CASE WHEN title LIKE ? THEN 3 WHEN summary LIKE ? THEN 2 ELSE 1 END AS field_rank"
+		if useFulltext {
+			findQ = findQ.Select(
+				"blog_articles.*, MATCH(title, summary, content_md) AGAINST(? IN BOOLEAN MODE) AS relevance, "+fieldRank,
+				matchExpr, keywordLike, keywordLike,
+			).Order("field_rank DESC, relevance DESC, " + order)
+		} else {
+			findQ = findQ.Select("blog_articles.*, "+fieldRank, keywordLike, keywordLike).
+				Order("field_rank DESC, " + order)
+		}
+	} else {
+		findQ = findQ.Order(order)
+	}
+
 	var records []domain.BlogArticle
-	if err := q.Order(order).
+	if err := findQ.
 		Limit(pageSize).Offset((pageNum - 1) * pageSize).
 		Find(&records).Error; err != nil {
 		return nil, err
 	}
 
 	items := s.toBriefList(records, false)
+	// 命中正文时补一段片段，读者才能理解「为什么这篇结果会出现」
+	if keyword != "" && req.Series == "" {
+		for i := range items {
+			if i >= len(records) {
+				break
+			}
+			field := matchField(records[i].Title, records[i].Summary, records[i].ContentMD, terms)
+			if field == "" {
+				continue
+			}
+			items[i].MatchField = field
+			if field == "content" {
+				items[i].MatchSnippet = buildContentSnippet(records[i].ContentMD, terms, snippetRadius)
+			}
+		}
+	}
 	return &page.PageVo[vo.BlogArticleBriefVO]{
 		Total:   total,
 		Page:    pageNum,

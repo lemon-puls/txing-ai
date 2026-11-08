@@ -185,6 +185,7 @@
               :key="post.id"
               :post="post"
               :index="(page - 1) * pageSize + index"
+              :keyword="keyword"
             />
 
             <div v-if="total > pageSize" class="pagination-wrap">
@@ -211,7 +212,7 @@
 
           <div v-else-if="!loading && isFilteredEmpty" class="state-card">
             <div class="state-eyebrow">NO MATCHES</div>
-            <h3>没有找到匹配的文章</h3>
+            <h3>{{ keyword.trim() ? `没有找到包含「${keyword.trim()}」的文章` : '没有找到匹配的文章' }}</h3>
             <p>换个关键词，或清除时间筛选后再看看。</p>
             <p v-if="siteTotal" class="state-hint">全站共 {{ siteTotal }} 篇文章，清除筛选后即可浏览。</p>
             <div class="state-actions">

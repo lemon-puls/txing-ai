@@ -118,6 +118,9 @@ type BlogArticleBriefVO struct {
 	Visibility     string             `json:"visibility,omitempty"`
 	Featured       bool               `json:"featured"`
 	UpdateTime     time.Time          `json:"updateTime"`
+	// 搜索结果上下文：仅公开列表带 keyword 时填充
+	MatchField   string `json:"matchField,omitempty"`   // title / summary / content
+	MatchSnippet string `json:"matchSnippet,omitempty"` // 命中正文时的上下文片段
 	// Ingest 仅管理端列表填充；公开列表保持 nil（不序列化）
 	Ingest *BlogIngestStatusVO `json:"ingest,omitempty"`
 }
