@@ -116,7 +116,7 @@ type BlogArticleBriefVO struct {
 	Series         *BlogSeriesBriefVO `json:"series,omitempty"`
 	Status         string             `json:"status,omitempty"`
 	Visibility     string             `json:"visibility,omitempty"`
-	Featured       bool               `json:"featured,omitempty"`
+	Featured       bool               `json:"featured"`
 	UpdateTime     time.Time          `json:"updateTime"`
 	// Ingest 仅管理端列表填充；公开列表保持 nil（不序列化）
 	Ingest *BlogIngestStatusVO `json:"ingest,omitempty"`

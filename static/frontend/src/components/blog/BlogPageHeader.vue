@@ -186,4 +186,12 @@ defineProps({
     left: -4%;
   }
 }
+
+/* 微光晕是桌面装饰：平板/手机隐藏，避免与内容挤在一起（媒体查询顺序放在最后保证覆盖） */
+/* the glow is a desktop flourish; hide it on tablet/phone */
+@media (max-width: 768px) {
+  .has-glow::before {
+    display: none;
+  }
+}
 </style>

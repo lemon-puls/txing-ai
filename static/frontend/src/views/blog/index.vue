@@ -121,7 +121,7 @@
           <ArticleCard
             :article="featuredItems[0]"
             variant="hero"
-            label="精选"
+            :label="pickLabel(featuredItems[0])"
             show-views
             class="featured-hero"
           />
@@ -132,7 +132,7 @@
               :article="item"
               variant="card"
               :index="index + 1"
-              label="精选"
+              :label="pickLabel(item)"
             />
           </div>
         </div>
@@ -270,6 +270,12 @@ function isFeatured(post) {
   return post?.featured === true || post?.featured === 1 || post?.featured === 'true'
 }
 
+// 编辑精选与自动补位文章混排时分别标注，避免补位文章被误读成「精选」
+// label fillers separately from editor picks so auto-filled posts aren't read as featured
+function pickLabel(item) {
+  return isFeatured(item) ? '精选' : '最新'
+}
+
 const editorPicks = computed(() => featuredRaw.value.filter(isFeatured))
 const hasEditorPicks = computed(() => editorPicks.value.length > 0)
 
@@ -398,9 +404,16 @@ watch([year, month], () => {
 onMounted(() => {
   keyword.value = String(route.query.keyword || '')
   loadTags()
-  loadSeries()
   loadFeatured()
   loadPosts()
+  // 系列数只用于 Hero 统计：放到空闲时加载，首屏请求数只多 featured 一个
+  // series count is hero-stat only → load when idle so first paint adds a single request
+  const loadSeriesIdle = () => loadSeries()
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(loadSeriesIdle, { timeout: 2000 })
+  } else {
+    setTimeout(loadSeriesIdle, 1200)
+  }
 })
 </script>
 
@@ -843,5 +856,15 @@ onMounted(() => {
     justify-content: center;
     min-height: 40px;
   }
+}
+
+/* 自定义焦点环：筛选胶囊/搜索按钮/区块链接在键盘导航下可见 */
+/* visible focus ring for filter pills, search toggle and section links */
+.filter-pill:focus-visible,
+.search-toggle:focus-visible,
+.section-link:focus-visible {
+  outline: 2px solid var(--bp-accent);
+  outline-offset: 2px;
+  border-radius: var(--bp-radius-pill);
 }
 </style>

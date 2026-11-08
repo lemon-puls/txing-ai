@@ -120,11 +120,22 @@ html.dark .blog-public {
 .blog-public .bp-pagination .btn-prev:hover,
 .blog-public .bp-pagination .btn-next:hover {
   background: var(--bp-accent-soft);
-  color: var(--bp-accent);
+  color: var(--bp-accent-text);
 }
 
+/* 当前页：主色淡底 + 正文色文字（亮色 #409EFF 字对比仅 2.46:1），并用内描边标识选中 */
+/* active page: accent-tinted background with body text color (accent text alone is 2.46:1) */
 .blog-public .bp-pagination .el-pager li.is-active {
-  background: var(--bp-accent-soft);
-  color: var(--bp-accent);
+  background: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+  color: var(--bp-text);
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--bp-accent-line);
+}
+
+/* 暗色：EP 自带 `:root.dark .el-pagination ... li.is-active` 权重更高，这里再加一级类名压过它 */
+/* dark: outrank EP's own :root.dark pagination rule */
+html.dark .blog-public .bp-pagination.el-pagination .el-pager li.is-active {
+  background: color-mix(in srgb, var(--el-color-primary) 26%, transparent);
+  color: var(--bp-text);
+  box-shadow: inset 0 0 0 1px var(--bp-accent-line);
 }

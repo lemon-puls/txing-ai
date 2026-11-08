@@ -553,7 +553,9 @@ async function load() {
       return
     }
     if (res.code !== 0) {
-      error.value = res.msg || '文章不存在'
+      // 公开接口对不存在/私密统一返回英文 "not found"，读者侧中文化
+      // the public API returns "not found" for missing/private articles → localize for readers
+      error.value = res.msg === 'not found' ? '文章不存在或已被移除' : (res.msg || '文章不存在')
       return
     }
     article.value = res.data

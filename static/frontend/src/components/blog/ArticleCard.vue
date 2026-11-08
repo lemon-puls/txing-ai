@@ -9,7 +9,7 @@
     </div>
 
     <div class="ac-body">
-      <div class="ac-eyebrow">
+      <div class="ac-eyebrow" aria-hidden="true">
         <span class="ac-label">{{ labelText }}</span>
         <span v-if="article.featured && !label" class="ac-featured">推荐</span>
       </div>
