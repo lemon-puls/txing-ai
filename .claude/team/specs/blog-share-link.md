@@ -1,6 +1,6 @@
 # Spec：文章「复制链接」入口
 
-> 状态：`in-progress`
+> 状态：`review`（实现已提交 `143167b`，待 QA）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`
 > QA：`blog-qa-verifier`
