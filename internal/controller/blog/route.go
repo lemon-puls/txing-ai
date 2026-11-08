@@ -10,6 +10,7 @@ import (
 func Register(router gin.IRouter) {
 	// 公开接口
 	router.GET("/blog/articles", ListPublic)
+	router.GET("/blog/recommendations", ListRecommendations)
 	router.GET("/blog/articles/:slug", GetPublic)
 	router.POST("/blog/articles/:slug/access", AccessPassword)
 	router.POST("/blog/articles/:slug/view", RecordView)

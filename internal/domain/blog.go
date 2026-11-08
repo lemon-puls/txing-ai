@@ -45,6 +45,7 @@ type BlogArticle struct {
 	ThemeKey       string     `gorm:"column:theme_key;type:varchar(64);comment:正文主题 key" json:"themeKey"`
 	CodeTheme      string     `gorm:"column:code_theme;type:varchar(64);comment:代码高亮主题(highlight.js style，空=跟随正文主题)" json:"codeTheme"`
 	AllowIngest    bool       `gorm:"column:allow_ingest;type:tinyint(1);default:0;comment:是否允许汇入知识库" json:"allowIngest"`
+	Featured       bool       `gorm:"column:featured;type:tinyint(1);default:0;comment:是否推荐" json:"featured"`
 	WordCount      int        `gorm:"column:word_count;type:int;default:0;comment:字数" json:"wordCount"`
 	ReadingMinutes int        `gorm:"column:reading_minutes;type:int;default:0;comment:阅读时长(分钟)" json:"readingMinutes"`
 	Views          int64      `gorm:"type:bigint;default:0;comment:浏览量" json:"views"`

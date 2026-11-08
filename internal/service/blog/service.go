@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -59,6 +60,9 @@ func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.P
 		q := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).
 			Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
 
+		if req.Featured {
+			q = q.Where("featured = ?", true)
+		}
 		if req.Tag != "" {
 			q = q.Joins("JOIN blog_article_tags AS bat ON bat.article_id = blog_articles.id").
 				Joins("JOIN blog_tags AS bt ON bt.id = bat.tag_id").
@@ -119,6 +123,129 @@ func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.P
 		Limit:   pageSize,
 		Records: items,
 	}, nil
+}
+
+// Recommendations 公开推荐阅读：精选 → 与当前文章共享标签/系列 → 其余最新。
+// 候选集一次查出后在内存排序/去重，避免逐篇查询（N+1）。
+func (s *Service) Recommendations(ctx context.Context, req *dto.BlogRecommendReq) ([]vo.BlogArticleBriefVO, error) {
+	limit := req.Limit
+	if limit <= 0 {
+		limit = 3
+	}
+	if limit > 10 {
+		limit = 10
+	}
+	exclude := strings.TrimSpace(req.Exclude)
+
+	// 排他文章可能不是公开文章（密码/私密详情页也会请求推荐），仅用于取 ID/系列/标签。
+	var excludeID, excludeSeriesID int64
+	tagSet := make(map[int64]bool)
+	if exclude != "" {
+		var current domain.BlogArticle
+		err := s.db.WithContext(ctx).Select("id, series_id").Where("slug = ?", exclude).First(&current).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
+		if err == nil {
+			excludeID = current.Id
+			excludeSeriesID = current.SeriesId
+		}
+	}
+
+	// 候选集一次查出（只取列表所需列）。
+	q := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).
+		Select("id, slug, title, summary, cover_url, theme_key, series_id, featured, published_at, reading_minutes, word_count, views, update_time").
+		Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
+	if excludeID > 0 {
+		q = q.Where("id <> ?", excludeID)
+	}
+	var candidates []domain.BlogArticle
+	if err := q.Find(&candidates).Error; err != nil {
+		return nil, err
+	}
+	if len(candidates) == 0 {
+		return []vo.BlogArticleBriefVO{}, nil
+	}
+
+	// 一次查出候选集标签；有 exclude 时同时取当前文章标签集合。
+	candidateTags := make(map[int64]map[int64]bool, len(candidates))
+	ids := make([]int64, 0, len(candidates)+1)
+	for _, c := range candidates {
+		ids = append(ids, c.Id)
+	}
+	if excludeID > 0 {
+		ids = append(ids, excludeID)
+	}
+	var rows []struct {
+		ArticleId int64 `gorm:"column:article_id"`
+		TagId     int64 `gorm:"column:tag_id"`
+	}
+	if err := s.db.WithContext(ctx).Table("blog_article_tags").
+		Select("article_id, tag_id").Where("article_id IN ?", ids).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if r.ArticleId == excludeID {
+			tagSet[r.TagId] = true
+			continue
+		}
+		if candidateTags[r.ArticleId] == nil {
+			candidateTags[r.ArticleId] = make(map[int64]bool)
+		}
+		candidateTags[r.ArticleId][r.TagId] = true
+	}
+
+	// 分组：0=精选，1=相关（共享标签/同系列），2=其余最新。
+	rank := make(map[int64]int, len(candidates))
+	for _, c := range candidates {
+		switch {
+		case c.Featured:
+			rank[c.Id] = 0
+		case excludeID > 0 && (isRelated(c, excludeSeriesID, candidateTags[c.Id], tagSet)):
+			rank[c.Id] = 1
+		default:
+			rank[c.Id] = 2
+		}
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		a, b := candidates[i], candidates[j]
+		if rank[a.Id] != rank[b.Id] {
+			return rank[a.Id] < rank[b.Id]
+		}
+		return publishedAtDesc(a, b)
+	})
+	if len(candidates) > limit {
+		candidates = candidates[:limit]
+	}
+	return s.toBriefList(candidates, false), nil
+}
+
+// isRelated 判断候选文章是否与当前文章相关（共享标签或同系列）。
+func isRelated(c domain.BlogArticle, excludeSeriesID int64, tags map[int64]bool, tagSet map[int64]bool) bool {
+	if excludeSeriesID > 0 && c.SeriesId == excludeSeriesID {
+		return true
+	}
+	for tagID := range tags {
+		if tagSet[tagID] {
+			return true
+		}
+	}
+	return false
+}
+
+// publishedAtDesc 按发布时间倒序，空发布时间视为最旧；时间相同按 ID 倒序保证稳定。
+func publishedAtDesc(a, b domain.BlogArticle) bool {
+	var at, bt time.Time
+	if a.PublishedAt != nil {
+		at = *a.PublishedAt
+	}
+	if b.PublishedAt != nil {
+		bt = *b.PublishedAt
+	}
+	if !at.Equal(bt) {
+		return at.After(bt)
+	}
+	return a.Id > b.Id
 }
 
 // GetPublicBySlug 公开文章详情（仅 public + published）
@@ -441,6 +568,7 @@ func (s *Service) Create(ctx context.Context, authorID int64, req *dto.BlogSaveR
 		ThemeKey:       req.ThemeKey,
 		CodeTheme:      req.CodeTheme,
 		AllowIngest:    req.AllowIngest,
+		Featured:       req.Featured,
 		WordCount:      wordCount,
 		ReadingMinutes: readingMinutes(wordCount),
 	}
@@ -499,6 +627,7 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 	article.ThemeKey = req.ThemeKey
 	article.CodeTheme = req.CodeTheme
 	article.AllowIngest = req.AllowIngest
+	article.Featured = req.Featured
 	article.WordCount = countWords(req.ContentMD)
 	article.ReadingMinutes = readingMinutes(article.WordCount)
 
@@ -1009,6 +1138,7 @@ func (s *Service) toBriefList(records []domain.BlogArticle, admin bool) []vo.Blo
 			Views:          a.Views,
 			Tags:           tagMap[a.Id],
 			Series:         seriesMap[a.SeriesId],
+			Featured:       a.Featured,
 			UpdateTime:     a.UpdateTime,
 		}
 		if admin {
@@ -1034,6 +1164,7 @@ func (s *Service) toDetailVO(a domain.BlogArticle, admin bool) *vo.BlogArticleVO
 			WordCount:      a.WordCount,
 			Views:          a.Views,
 			Tags:           []vo.BlogTagVO{},
+			Featured:       a.Featured,
 		},
 		ContentMD:   a.ContentMD,
 		CodeTheme:   a.CodeTheme,

@@ -38,6 +38,15 @@ go test ./...
 - 新增 GET 子路径与已有 `.../versions/:versionId/restore` 不冲突；注册顺序无要求，但统一放在 `adminRouter` 组内。
 - 快照生成/恢复语义本轮不动：`Publish` 存“本次发布内容”，`RestoreVersion` 先存当前内容再覆盖；不要顺手加裁剪。
 
+## 精选标记与推荐阅读
+
+- `blog_articles.featured`（tinyint(1) default 0）由 AutoMigrate 加列；实体 `Featured bool`，保存 DTO 同名布尔，VO 用 `json:"featured,omitempty"`（false 不序列化，前端按缺省 false 处理）。
+- 公开列表 `featured=1` 直接走 `BlogListReq.Featured bool`（gin form 绑定支持 `1`），与 tag/series/year/keyword 条件在同一 query builder 内叠加。
+- `Recommendations(exclude, limit)` 的做法：先一次查出全部 `published + public` 候选（Select 只取列表列），再一次查 `blog_article_tags`（`article_id IN (候选+exclude)`）得到标签集；内存打 rank（0 featured / 1 共享标签或同系列 / 2 其余），`sort.SliceStable` 内按 rank → `published_at DESC` → `id DESC`，截断后再 `toBriefList`。全程 3 条查询，勿逐篇查。
+- exclude 按 slug 查时**不带** status/visibility 条件（密码/私密详情页也要能推荐），仅用于取 id/series_id/tags，不返回任何 exclude 数据；slug 不存在则退化为“精选 → 最新”。
+- limit 归一：`<=0 → 3`，`>10 → 10`；候选为空返回 `[]vo.BlogArticleBriefVO{}`（非 nil）。
+- 冒烟要覆盖：`featured=1` 只含公开精选、草稿/私密 featured=true 不泄露、推荐排除当前、共享标签/同系列补位、limit 上限、exclude 不存在。测试文章用 SQL 硬删（连同 `blog_article_tags`/`blog_links`/`blog_article_versions`），不要留软删残影。
+
 ## 坑
 
 - `(kb_id, slug)` 不能做唯一索引：草稿与已发布页可并存；用应用层 upsert。

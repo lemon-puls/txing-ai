@@ -4129,6 +4129,12 @@ const docTemplate = `{
                         "description": "关键词",
                         "name": "keyword",
                         "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "传 1 仅返回精选文章",
+                        "name": "featured",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -4322,6 +4328,55 @@ const docTemplate = `{
                         "description": "SSE stream",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/blog/recommendations": {
+            "get": {
+                "description": "仅返回已发布且公开的文章；排序优先级：精选 → 与 exclude 共享标签/同系列 → 其余最新",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客"
+                ],
+                "summary": "博客推荐阅读（公开）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "排除的文章 slug（当前文章），可空",
+                        "name": "exclude",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "返回数量，默认 3，上限 10",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.BlogArticleBriefVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -7075,6 +7130,9 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 1024
                 },
+                "featured": {
+                    "type": "boolean"
+                },
                 "password": {
                     "type": "string",
                     "maxLength": 128
@@ -9069,6 +9127,70 @@ const docTemplate = `{
                 }
             }
         },
+        "vo.BlogArticleBriefVO": {
+            "type": "object",
+            "properties": {
+                "coverUrl": {
+                    "type": "string"
+                },
+                "featured": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "ingest": {
+                    "description": "Ingest 仅管理端列表填充；公开列表保持 nil（不序列化）",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/vo.BlogIngestStatusVO"
+                        }
+                    ]
+                },
+                "publishedAt": {
+                    "type": "string"
+                },
+                "readingMinutes": {
+                    "type": "integer"
+                },
+                "series": {
+                    "$ref": "#/definitions/vo.BlogSeriesBriefVO"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.BlogTagVO"
+                    }
+                },
+                "themeKey": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updateTime": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                },
+                "visibility": {
+                    "type": "string"
+                },
+                "wordCount": {
+                    "type": "integer"
+                }
+            }
+        },
         "vo.BlogArticleVO": {
             "type": "object",
             "properties": {
@@ -9086,6 +9208,9 @@ const docTemplate = `{
                 },
                 "createTime": {
                     "type": "string"
+                },
+                "featured": {
+                    "type": "boolean"
                 },
                 "id": {
                     "type": "integer"

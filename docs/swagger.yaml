@@ -271,6 +271,8 @@ definitions:
       coverUrl:
         maxLength: 1024
         type: string
+      featured:
+        type: boolean
       password:
         maxLength: 128
         type: string
@@ -1672,6 +1674,47 @@ definitions:
       year:
         type: integer
     type: object
+  vo.BlogArticleBriefVO:
+    properties:
+      coverUrl:
+        type: string
+      featured:
+        type: boolean
+      id:
+        type: integer
+      ingest:
+        allOf:
+        - $ref: '#/definitions/vo.BlogIngestStatusVO'
+        description: Ingest 仅管理端列表填充；公开列表保持 nil（不序列化）
+      publishedAt:
+        type: string
+      readingMinutes:
+        type: integer
+      series:
+        $ref: '#/definitions/vo.BlogSeriesBriefVO'
+      slug:
+        type: string
+      status:
+        type: string
+      summary:
+        type: string
+      tags:
+        items:
+          $ref: '#/definitions/vo.BlogTagVO'
+        type: array
+      themeKey:
+        type: string
+      title:
+        type: string
+      updateTime:
+        type: string
+      views:
+        type: integer
+      visibility:
+        type: string
+      wordCount:
+        type: integer
+    type: object
   vo.BlogArticleVO:
     properties:
       allowIngest:
@@ -1684,6 +1727,8 @@ definitions:
         type: string
       createTime:
         type: string
+      featured:
+        type: boolean
       id:
         type: integer
       ingest:
@@ -5072,6 +5117,10 @@ paths:
         in: query
         name: keyword
         type: string
+      - description: 传 1 仅返回精选文章
+        in: query
+        name: featured
+        type: integer
       produces:
       - application/json
       responses:
@@ -5199,6 +5248,35 @@ paths:
           schema:
             type: string
       summary: 博客与知识库联合问答（公开）
+      tags:
+      - 博客
+  /api/blog/recommendations:
+    get:
+      description: 仅返回已发布且公开的文章；排序优先级：精选 → 与 exclude 共享标签/同系列 → 其余最新
+      parameters:
+      - description: 排除的文章 slug（当前文章），可空
+        in: query
+        name: exclude
+        type: string
+      - description: 返回数量，默认 3，上限 10
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogArticleBriefVO'
+                  type: array
+              type: object
+      summary: 博客推荐阅读（公开）
       tags:
       - 博客
   /api/blog/rss.xml:

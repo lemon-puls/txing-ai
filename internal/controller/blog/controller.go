@@ -56,6 +56,7 @@ func fail(ctx *gin.Context, err error) {
 // @Param series query string false "系列 slug"
 // @Param year query int false "年份"
 // @Param keyword query string false "关键词"
+// @Param featured query int false "传 1 仅返回精选文章"
 // @Success 200 {object} utils.Response
 // @Router /api/blog/articles [get]
 func ListPublic(ctx *gin.Context) {
@@ -65,6 +66,29 @@ func ListPublic(ctx *gin.Context) {
 		return
 	}
 	result, err := newService(ctx).ListPublic(ctx, &req)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, result)
+}
+
+// ListRecommendations 推荐阅读（公开）
+// @Summary 博客推荐阅读（公开）
+// @Description 仅返回已发布且公开的文章；排序优先级：精选 → 与 exclude 共享标签/同系列 → 其余最新
+// @Tags 博客
+// @Produce json
+// @Param exclude query string false "排除的文章 slug（当前文章），可空"
+// @Param limit query int false "返回数量，默认 3，上限 10"
+// @Success 200 {object} utils.Response{data=[]vo.BlogArticleBriefVO}
+// @Router /api/blog/recommendations [get]
+func ListRecommendations(ctx *gin.Context) {
+	var req dto.BlogRecommendReq
+	if err := ctx.ShouldBindQuery(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	result, err := newService(ctx).Recommendations(ctx, &req)
 	if err != nil {
 		fail(ctx, err)
 		return

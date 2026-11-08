@@ -9,7 +9,14 @@ type BlogListReq struct {
 	Year     int    `form:"year" json:"year"`
 	Month    int    `form:"month" json:"month"`
 	Keyword  string `form:"keyword" json:"keyword"`
-	Status   string `form:"status" json:"status"` // 仅后台列表使用
+	Status   string `form:"status" json:"status"`     // 仅后台列表使用
+	Featured bool   `form:"featured" json:"featured"` // 公开列表：featured=1 仅返回精选
+}
+
+// BlogRecommendReq 推荐阅读查询参数
+type BlogRecommendReq struct {
+	Exclude string `form:"exclude" json:"exclude"` // 当前文章 slug，可空
+	Limit   int    `form:"limit" json:"limit"`     // 返回数量，默认 3，上限 10
 }
 
 // BlogSaveReq 新建/更新文章
@@ -26,6 +33,7 @@ type BlogSaveReq struct {
 	ThemeKey    string   `json:"themeKey" binding:"omitempty,max=64"`
 	CodeTheme   string   `json:"codeTheme" binding:"omitempty,max=64"`
 	AllowIngest bool     `json:"allowIngest"`
+	Featured    bool     `json:"featured"`
 	Tags        []string `json:"tags"`
 }
 
