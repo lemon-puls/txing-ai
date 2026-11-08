@@ -59,3 +59,9 @@ git log --oneline -15 && git status --short
 ## 关键设计确认项
 
 数据模型、路由/URL、第三方依赖、跨模块契约、影响面大的重构、可见性/隐私相关变更，必须列给老板确认；其余按 backlog 直接推进。
+
+## 并行协作的 git 纪律（2026-11-08 实战）
+
+- 多个 agent 共用同一个 worktree 时 **git index 也是共享的**：导演 `git add <docs>` 后直接 `git commit` 会把工程师此刻已暂存（`git add` 过）的代码一起提交，产生「docs commit 里夹带半成品代码」的历史（本轮 `85c346d` 误收录了 `BlogArrow → ArrowIcon` 的改名）。
+- 规则：导演只提交文档时用 `git commit -- <path1> <path2>`（按路径提交，绕过 index 其余内容），或先 `git status --short` 确认没有他人 staged 项；工程师派工期间不要做全量 `git add -A`。
+- 派工中的 agent 自行提交代码/证据，导演只做文档与裁决提交；发现 index 混入时不要 rewrite 已推送历史，用后续 commit 修正并在 spec 变更记录中说明。
