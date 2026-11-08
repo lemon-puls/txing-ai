@@ -189,3 +189,15 @@ cd static/frontend && pnpm build
 - 临时文章/图片清理后要复查 `GET /api/blog/articles/<temp-slug>` 返回 `{"code":3,"msg":"not found"}`；`blog_views` 等衍生表按 article_id 清并复查 0 行。
 - 主题相关 localStorage 键：`blog_theme`（全局正文主题）、`blog_reading`（阅读设置）、`theme`（站点亮暗）；测试完恢复快照（本轮为 `theme=dark`、`blog_theme=warm`、`blog_reading=null`），清 `sessionStorage` 的 `blog_access:<slug>`，并 `Emulation.clearDeviceMetricsOverride`。
 - 证据命名：`evidence/reader-controls-qa-<area>-<width>-<light|dark>.png`；自定义主题异步场景用 `-before-api` / `-after-api`。
+
+## 复制链接入口 QA（2026-11-08 实战补充，commit 143167b）
+
+- 剪贴板三视口断言：`Browser.grantPermissions(origin, ["clipboardReadWrite","clipboardSanitizedWrite"])`，点击前 hook `navigator.clipboard.writeText` 记录入参，`click_at_xy` 后立即 `navigator.clipboard.readText()`，两者都必须严格等于 `location.href`。共享 Chrome 剪贴板会被并行会话覆盖，必须「即时读 + hook 入参」双断言。
+- 成功/失败图标区分读 SVG path 前缀：`Check` 抛勾 path 以 `M406.656 706.944…` 开头，`Link` 链环以 `M715.648 625.152…` 开头；不要只读 class。
+- 回退链路注入：`navigator.clipboard.writeText=()=>Promise.reject()` 验证 textarea+`execCommand`；再 `document.execCommand=()=>false` 验证 `is-failed`。hook 原 `execCommand` 记录 `{cmd,ok}`，并断言临时 `textarea` 执行后数量为 0。失败态只允许 `console.warn('[blog] copy link failed')`，`window.__qaErrs` 必须为空。
+- 1.6s 复位与连续点击：wrap `window.setTimeout/clearTimeout` 只统计 `ms===1600` 的 set/clear 次数；后台 tab 计时会被整秒节流，按可见 tab 或放宽阈值，别用 wall-clock 卡点。
+- 隐藏 tab 重绘坑：`activeElement`/class 已更新但 `Page.captureScreenshot` 与 idle 图 md5 完全相同；截图前 `window.scrollBy(0,1); window.scrollBy(0,-1)` 推一帧再拍，否则「成功态截图」其实是旧帧。可见性用 `Page.bringToFront` + `Emulation.setFocusEmulationEnabled(true)` 恢复（单独 `activate_tab` 可能仍 hidden）。
+- 键盘：从 body 起真实 `Input.dispatchKeyEvent` 连按 Tab（本页第 16 次到复制按钮），断言 `:focus-visible` + `outline`；Enter 需 `rawKeyDown → char(text="\r") → keyUp`，Space 同法（char text=" "）。
+- 主题/Aa 触发器 ARIA 运行时正常：`aria-haspopup="dialog"`、`aria-expanded` 随开合变化；EP popover 不支持 Escape 关闭，用触发器切换或点外部关闭来验证开合，别把 Escape 当缺陷。
+- 阅读偏好测量取 `.article-main .blog-article p`，不要取 `.article-main p`（后者可能命中 `article-header` 摘要段，恒 16px/28px，误判偏好失效）。基线桌面 17px/31.45px，`lg+loose` 为 18.5px/37px。
+- 首屏 API 基线（`fetch` + `XMLHttpRequest` 全量 hook）：非系列 4 个（themes/detail/view/recommendations）、系列 5 个（+`articles?series=`）；复制按钮点击新增 0。spec 里的「3 个」是旧口径，别按它判 FAIL。
