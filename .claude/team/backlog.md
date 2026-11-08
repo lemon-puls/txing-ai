@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### P2 — 阅读交互补漏（搜索关键词 chip / 弹层键盘焦点 / 移动 FAB 避让） · `doing`（2026-11-08）
+- spec：`.claude/team/specs/blog-reading-interactions.md`；来源审计 P2-3/P2-6/P2-7
+- 方向：移动端搜索收起后常驻可清除关键词 chip；Aa/主题面板打开时焦点移入、Esc 归还、方向键选档；「问博客」FAB 滚动收缩或避让使重叠为 0。
+- 验收：chip 可见可清除且 URL/统计同步；键盘全链路可用；FAB 与标题重叠 0 且不抖动；回归鼠标路径不变；build 通过。
+
 ### P1 — 阅读端体验修复批次（标题去重 / TOC 粘性 / 封面兜底） · `done`（QA PASS 6/6，2026-11-08；报告 `.claude/team/reports/blog-reading-polish-qa.md`）
 - spec：`.claude/team/specs/blog-reading-polish.md`；来源审计 `.claude/team/reports/blog-ux-audit-2026-11-08.md`
 - 方向：正文首个同名/高相似 H1 去重（展示层，Dice ≥ 0.7）；移除 `#app` overflow 恢复 TOC sticky + IntersectionObserver 当前章节高亮 + 88px 锚点偏移；封面失败统一占位（alt 置空）；文章错误/密码态隐藏小书虫。
