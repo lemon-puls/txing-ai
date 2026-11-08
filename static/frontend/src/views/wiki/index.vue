@@ -186,12 +186,13 @@ onMounted(load)
 }
 
 .wiki-shell {
-  max-width: 1080px;
+  /* 与公开博客统一内容宽（顶部/导航对齐，不重构内部卡片） */
+  max-width: 1120px;
   margin: 0 auto;
 }
 
 .wiki-hero {
-  padding-bottom: 34px;
+  padding-bottom: 32px;
   border-bottom: 1px solid var(--el-border-color-lighter);
   margin-bottom: 32px;
 }

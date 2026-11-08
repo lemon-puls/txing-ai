@@ -108,6 +108,9 @@ export default {
   themes: () => call('/api/blog/themes', 'GET'),
   series: () => call('/api/blog/series', 'GET'),
   archive: () => call('/api/blog/archive', 'GET'),
+  // 推荐阅读：精选优先 → 同标签/同系列 → 最新；exclude 排除当前文章
+  recommendations: (params = {}, { silent = false } = {}) =>
+    call('/api/blog/recommendations', 'GET', { query: params, silent }),
 
   // --- 管理端 ---
   adminList: (params = {}) => call('/api/admin/blog/articles', 'GET', { query: params }),

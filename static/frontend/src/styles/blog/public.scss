@@ -1,0 +1,130 @@
+/* 公开博客视觉 tokens —— 科技极简（亮 / 暗两套）
+   只作用于 `.blog-public` 容器，避免污染后台、聊天页与正文主题。
+   Public-blog-only design tokens, scoped under `.blog-public`.
+
+   约定：
+   - 页面底 / 表面 / 主次文字 / 细线一律消费本文件变量；
+   - 暗色覆盖使用 `html.dark .blog-public`（scoped 内不要 :global(.dark)）；
+   - 透明主色染色统一用 color-mix，禁止 --el-color-primary-rgb（项目内是坏值）；
+   - 禁止 --el-fill-color-blank / --el-border-color-lighter（暗色不反转）。 */
+
+.blog-public {
+  /* --- 表面 --- */
+  --bp-bg-page: #fafafa;
+  --bp-surface: #ffffff;
+  --bp-surface-soft: #f4f4f5;
+
+  /* --- 文字 --- */
+  --bp-text: #0a0a0a;
+  --bp-text-secondary: #374151;
+  --bp-text-muted: #5b6270;
+  --bp-text-faint: #6b7280;
+
+  /* --- 细线 / 强调 --- */
+  --bp-line: rgba(0, 0, 0, 0.08);
+  --bp-line-strong: rgba(0, 0, 0, 0.16);
+  --bp-accent: var(--el-color-primary);
+  /* 文本级强调色：亮色下把主色压深，保证小字号 ≥4.5:1；暗色直接用主色 */
+  --bp-accent-text: color-mix(in srgb, var(--el-color-primary) 70%, #0a0a0a);
+  --bp-accent-soft: color-mix(in srgb, var(--el-color-primary) 9%, transparent);
+  --bp-accent-line: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+
+  /* --- 圆角 --- */
+  --bp-radius-card: 16px;
+  --bp-radius-cover: 18px;
+  --bp-radius-pill: 999px;
+
+  /* --- 布局 --- */
+  --bp-container: 1120px;
+  --bp-article: 720px;
+
+  /* --- 间距刻度 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 / 96 --- */
+  --bp-space-1: 4px;
+  --bp-space-2: 8px;
+  --bp-space-3: 12px;
+  --bp-space-4: 16px;
+  --bp-space-6: 24px;
+  --bp-space-8: 32px;
+  --bp-space-12: 48px;
+  --bp-space-16: 64px;
+  --bp-space-24: 96px;
+
+  /* --- 字体 --- */
+  --bp-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --bp-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono',
+    Menlo, monospace;
+
+  /* --- 动效 / 阴影 --- */
+  --bp-ease: 200ms ease-out;
+  --bp-shadow-hover: 0 12px 32px rgba(0, 0, 0, 0.07);
+  --bp-glow: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--el-color-primary) 10%, transparent),
+    transparent
+  );
+
+  background-color: var(--bp-bg-page);
+  color: var(--bp-text);
+  font-family: var(--bp-sans);
+}
+
+html.dark .blog-public {
+  --bp-bg-page: #0a0a0a;
+  --bp-surface: #141414;
+  --bp-surface-soft: #1b1b1c;
+
+  --bp-text: #f5f5f5;
+  --bp-text-secondary: #c9ccd1;
+  --bp-text-muted: #9ca3af;
+  --bp-text-faint: #8b909a;
+
+  --bp-line: rgba(255, 255, 255, 0.1);
+  --bp-line-strong: rgba(255, 255, 255, 0.2);
+  --bp-accent-text: var(--el-color-primary);
+  --bp-accent-soft: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+  --bp-accent-line: color-mix(in srgb, var(--el-color-primary) 48%, transparent);
+
+  --bp-shadow-hover: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* 共用基础件：等宽元信息 */
+.blog-public .bp-mono {
+  font-family: var(--bp-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 共用极简分页：去背景、细线胶囊，亮暗都消费 tokens */
+.blog-public .bp-pagination.el-pagination {
+  --el-pagination-bg-color: transparent;
+  --el-pagination-button-bg-color: transparent;
+  --el-pagination-hover-color: var(--bp-accent);
+  --el-pagination-text-color: var(--bp-text-muted);
+  gap: 6px;
+}
+
+.blog-public .bp-pagination .el-pager li,
+.blog-public .bp-pagination .btn-prev,
+.blog-public .bp-pagination .btn-next {
+  min-width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  font-family: var(--bp-mono);
+  font-size: 12.5px;
+  color: var(--bp-text-muted);
+  background: transparent;
+  transition: background var(--bp-ease), color var(--bp-ease);
+}
+
+.blog-public .bp-pagination .el-pager li:hover,
+.blog-public .bp-pagination .btn-prev:hover,
+.blog-public .bp-pagination .btn-next:hover {
+  background: var(--bp-accent-soft);
+  color: var(--bp-accent);
+}
+
+.blog-public .bp-pagination .el-pager li.is-active {
+  background: var(--bp-accent-soft);
+  color: var(--bp-accent);
+  font-weight: 600;
+}

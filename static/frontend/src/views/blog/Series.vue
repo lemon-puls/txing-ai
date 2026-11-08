@@ -1,36 +1,35 @@
 <template>
-  <div class="series-page">
-    <div class="series-container">
-      <header class="series-header">
-        <router-link to="/blog" class="back-link">← 博客</router-link>
-        <div class="series-label">SERIES</div>
-        <h1>{{ series?.title || route.params.slug }}</h1>
-        <p v-if="series?.description">{{ series.description }}</p>
-        <span class="series-count">{{ total }} 篇 · 按推荐顺序阅读</span>
-      </header>
+  <div class="series-page blog-public">
+    <div class="page-shell">
+      <BlogPageHeader
+        eyebrow="SERIES"
+        :title="series?.title || route.params.slug"
+        :description="series?.description || ''"
+        :stats="[{ value: total, label: '篇文章' }]"
+      >
+        <template #actions>
+          <router-link to="/blog" class="header-link">← 全部文章</router-link>
+        </template>
+      </BlogPageHeader>
 
-      <section v-loading="loading" class="series-list">
+      <section v-loading="loading" class="post-list">
         <template v-if="posts.length">
-          <router-link
+          <ArticleListRow
             v-for="(post, index) in posts"
             :key="post.id"
-            :to="`/blog/${post.slug}`"
-            class="series-item"
-          >
-            <span class="series-index">{{ String(index + 1).padStart(2, '0') }}</span>
-            <div class="series-body">
-              <h2>{{ post.title }}</h2>
-              <p v-if="post.summary">{{ post.summary }}</p>
-              <div class="series-meta">
-                <span>{{ formatDate(post.publishedAt) }}</span>
-                <span class="dot">·</span>
-                <span>{{ post.readingMinutes }} 分钟</span>
-              </div>
-            </div>
-            <span class="arrow">→</span>
-          </router-link>
+            :post="post"
+            :index="index"
+          />
         </template>
-        <el-empty v-else-if="!loading" description="该系列下还没有文章" />
+
+        <div v-else-if="!loading" class="state-card">
+          <div class="state-eyebrow">EMPTY SERIES</div>
+          <h3>该系列下还没有文章</h3>
+          <p>作者可能还在整理这个系列，先去读读其它文章吧。</p>
+          <div class="state-actions">
+            <router-link to="/blog" class="state-link">浏览全部文章 →</router-link>
+          </div>
+        </div>
       </section>
     </div>
   </div>
@@ -40,7 +39,8 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import blogApi from '@/api/blog'
-import { formatDate } from '@/utils/blogFormat'
+import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
+import ArticleListRow from '@/components/blog/ArticleListRow.vue'
 
 defineOptions({ name: 'BlogSeries' })
 
@@ -92,129 +92,74 @@ onMounted(() => {
   flex: 1;
   min-height: calc(100vh - 64px);
   padding: 64px 24px 110px;
-  background-color: var(--el-bg-color);
 }
 
-.series-container {
-  max-width: 940px;
+.page-shell {
+  max-width: var(--bp-container);
   margin: 0 auto;
 }
 
-.back-link {
-  font-size: 14px;
-  color: var(--el-text-color-secondary);
+.header-link {
+  font-family: var(--bp-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--bp-text-muted);
   text-decoration: none;
+  transition: color var(--bp-ease);
 }
 
-.back-link:hover {
-  color: var(--el-color-primary);
+.header-link:hover {
+  color: var(--bp-accent-text);
 }
 
-.series-label {
-  margin-top: 22px;
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  color: var(--el-text-color-placeholder);
-}
-
-.series-header h1 {
-  margin: 8px 0 0;
-  font-size: clamp(34px, 5vw, 50px);
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  color: var(--el-text-color-primary);
-}
-
-.series-header p {
-  margin: 14px 0 0;
-  max-width: 620px;
-  font-size: 15.5px;
-  line-height: 1.8;
-  color: var(--el-text-color-secondary);
-}
-
-.series-count {
-  display: inline-block;
-  margin-top: 14px;
-  font-size: 13px;
-  color: var(--el-text-color-placeholder);
-}
-
-.series-list {
-  margin-top: 44px;
+.post-list {
   min-height: 180px;
 }
 
-.series-item {
+.state-card {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 20px;
-  padding: 24px 4px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  text-decoration: none;
-  color: inherit;
-  transition: transform 0.25s ease;
+  gap: var(--bp-space-2);
+  padding: var(--bp-space-8);
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius-card);
+  background: var(--bp-surface);
 }
 
-.series-item:hover {
-  transform: translateX(4px);
+.state-eyebrow {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--bp-text-faint);
 }
 
-.series-index {
-  padding-top: 4px;
-  font-family: 'JetBrains Mono', Consolas, monospace;
-  font-size: 13px;
-  color: var(--el-color-primary);
-  opacity: 0.7;
+.state-card h3 {
+  margin: var(--bp-space-2) 0 0;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--bp-text);
 }
 
-.series-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.series-body h2 {
+.state-card p {
   margin: 0;
-  font-size: 21px;
-  line-height: 1.45;
-  color: var(--el-text-color-primary);
-  transition: color 0.2s ease;
-}
-
-.series-item:hover h2 {
-  color: var(--el-color-primary);
-}
-
-.series-body p {
-  margin: 8px 0 0;
   font-size: 14px;
   line-height: 1.7;
-  color: var(--el-text-color-secondary);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  color: var(--bp-text-muted);
 }
 
-.series-meta {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: 12.5px;
-  color: var(--el-text-color-placeholder);
+.state-actions {
+  margin-top: var(--bp-space-3);
 }
 
-.arrow {
-  padding-top: 4px;
-  color: var(--el-text-color-placeholder);
-  opacity: 0;
-  transition: all 0.25s ease;
+.state-link {
+  font-size: 13px;
+  color: var(--bp-text-muted);
+  text-decoration: none;
 }
 
-.series-item:hover .arrow {
-  opacity: 1;
-  color: var(--el-color-primary);
-  transform: translateX(3px);
+.state-link:hover {
+  color: var(--bp-accent-text);
 }
 
 @media (max-width: 720px) {

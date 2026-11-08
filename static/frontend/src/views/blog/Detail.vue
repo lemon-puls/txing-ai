@@ -1,5 +1,5 @@
 <template>
-  <div class="detail-page">
+  <div class="detail-page blog-public">
     <div class="reading-progress" :style="{ width: `${progress}%` }"></div>
 
     <div v-if="loading" class="detail-container">
@@ -35,6 +35,59 @@
     <div v-else-if="article" class="detail-container">
       <!-- 读者字号/行距挂在 .article-main 的 CSS 变量上，正文渲染容器消费（见 :deep 规则）；点击委托给图片灯箱 -->
       <article class="article-main" :style="articleMainStyle" @click="onArticleMainClick">
+        <div class="article-topbar">
+          <nav class="article-breadcrumb" aria-label="面包屑">
+            <router-link to="/blog">博客</router-link>
+            <span class="crumb-sep" aria-hidden="true">/</span>
+            <router-link v-if="article.series" :to="`/blog/series/${article.series.slug}`">
+              {{ article.series.title }}
+            </router-link>
+            <span v-else class="crumb-current">文章</span>
+          </nav>
+
+          <div class="article-actions-tools">
+            <div class="theme-picker">
+              <span class="theme-label">主题</span>
+              <el-select v-model="theme" size="small" class="theme-select" filterable @change="onReaderThemeChange">
+                <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
+                  <el-option v-for="item in group.options" :key="item.key" :label="item.name" :value="item.key" />
+                </el-option-group>
+              </el-select>
+            </div>
+            <!-- 阅读设置：持久化只挂下面两个 segmented 的 change / 恢复默认，严禁 watch
+               （watch 会把默认值初始化写进偏好，系列连载 O2 事故的同款坑） -->
+            <el-popover placement="bottom-end" :width="264" trigger="click" popper-class="reader-settings-pop">
+              <template #reference>
+                <el-button size="small" round class="reader-settings-btn">字号</el-button>
+              </template>
+              <div class="reader-settings-panel">
+                <div class="reader-settings-row">
+                  <span class="reader-settings-label">字号</span>
+                  <el-segmented
+                    v-model="readerPrefs.fs"
+                    :options="readerFsOptions"
+                    size="small"
+                    @change="persistReadingPrefs"
+                  />
+                </div>
+                <div class="reader-settings-row">
+                  <span class="reader-settings-label">行距</span>
+                  <el-segmented
+                    v-model="readerPrefs.lh"
+                    :options="readerLhOptions"
+                    size="small"
+                    @change="persistReadingPrefs"
+                  />
+                </div>
+                <div class="reader-settings-footer">
+                  <span class="reader-settings-hint">仅作用于文章正文</span>
+                  <el-button link type="primary" size="small" @click="resetReadingPrefs">恢复默认</el-button>
+                </div>
+              </div>
+            </el-popover>
+          </div>
+        </div>
+
         <!-- 系列连载卡：有系列且公开列表拉取成功才显示；整卡可点进系列页 -->
         <router-link
           v-if="seriesCardVisible"
@@ -55,6 +108,8 @@
         </router-link>
 
         <header class="article-header">
+          <h1 class="article-title">{{ article.title }}</h1>
+          <p v-if="article.summary" class="article-summary">{{ article.summary }}</p>
           <div class="article-meta">
             <span>{{ formatDate(article.publishedAt) }}</span>
             <span class="dot">·</span>
@@ -65,66 +120,43 @@
               <router-link :to="`/blog/series/${article.series.slug}`">{{ article.series.title }}</router-link>
             </span>
           </div>
-          <h1 class="article-title">{{ article.title }}</h1>
-          <p v-if="article.summary" class="article-summary">{{ article.summary }}</p>
-          <div class="article-actions">
-            <div v-if="article.tags && article.tags.length" class="article-tags">
-              <router-link
-                v-for="tag in article.tags"
-                :key="tag.id"
-                :to="`/blog/tags/${tag.slug}`"
-                class="article-tag"
-              >
-                #{{ tag.name }}
-              </router-link>
-            </div>
-            <div class="article-actions-tools">
-              <div class="theme-picker">
-                <span class="theme-label">主题</span>
-                <el-select v-model="theme" size="small" class="theme-select" filterable @change="onReaderThemeChange">
-                  <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
-                    <el-option v-for="item in group.options" :key="item.key" :label="item.name" :value="item.key" />
-                  </el-option-group>
-                </el-select>
-              </div>
-              <!-- 阅读设置：持久化只挂下面两个 segmented 的 change / 恢复默认，严禁 watch
-                 （watch 会把默认值初始化写进偏好，系列连载 O2 事故的同款坑） -->
-              <el-popover placement="bottom-end" :width="264" trigger="click" popper-class="reader-settings-pop">
-                <template #reference>
-                  <el-button size="small" round class="reader-settings-btn">字号</el-button>
-                </template>
-                <div class="reader-settings-panel">
-                  <div class="reader-settings-row">
-                    <span class="reader-settings-label">字号</span>
-                    <el-segmented
-                      v-model="readerPrefs.fs"
-                      :options="readerFsOptions"
-                      size="small"
-                      @change="persistReadingPrefs"
-                    />
-                  </div>
-                  <div class="reader-settings-row">
-                    <span class="reader-settings-label">行距</span>
-                    <el-segmented
-                      v-model="readerPrefs.lh"
-                      :options="readerLhOptions"
-                      size="small"
-                      @change="persistReadingPrefs"
-                    />
-                  </div>
-                  <div class="reader-settings-footer">
-                    <span class="reader-settings-hint">仅作用于文章正文</span>
-                    <el-button link type="primary" size="small" @click="resetReadingPrefs">恢复默认</el-button>
-                  </div>
-                </div>
-              </el-popover>
-            </div>
+          <div v-if="article.tags && article.tags.length" class="article-tags">
+            <router-link
+              v-for="tag in article.tags"
+              :key="tag.id"
+              :to="`/blog/tags/${tag.slug}`"
+              class="article-tag"
+            >
+              #{{ tag.name }}
+            </router-link>
           </div>
         </header>
 
         <img v-if="article.coverUrl" :src="article.coverUrl" :alt="article.title" class="article-cover" />
 
         <MarkdownViewer :content="article.contentMd" :theme="theme" @toc="onToc" />
+
+        <!-- 文末顺序：系列上/下篇 → 推荐阅读 → 相关知识页/相关文章 → footer -->
+        <!-- 系列文末导航：当前篇不在公开列表（如密码篇）时整块不渲染；首篇无上一篇、末篇无下一篇 -->
+        <nav
+          v-if="seriesNavVisible"
+          class="series-nav"
+          :class="{ single: !prevSeriesPost || !nextSeriesPost }"
+          aria-label="系列上一篇/下一篇"
+        >
+          <router-link v-if="prevSeriesPost" :to="`/blog/${prevSeriesPost.slug}`" class="series-nav-card">
+            <span class="series-nav-direction">← 上一篇</span>
+            <span class="series-nav-title">{{ prevSeriesPost.title }}</span>
+            <span class="series-nav-index">第 {{ currentIndex }} / {{ seriesOutline.length }} 篇</span>
+          </router-link>
+          <router-link v-if="nextSeriesPost" :to="`/blog/${nextSeriesPost.slug}`" class="series-nav-card is-next">
+            <span class="series-nav-direction">下一篇 →</span>
+            <span class="series-nav-title">{{ nextSeriesPost.title }}</span>
+            <span class="series-nav-index">第 {{ currentIndex + 2 }} / {{ seriesOutline.length }} 篇</span>
+          </router-link>
+        </nav>
+
+        <RecommendedReading v-if="article.slug" :exclude="article.slug" :limit="3" />
 
         <section
           v-if="hasRelated"
@@ -175,25 +207,6 @@
             </p>
           </div>
         </section>
-
-        <!-- 系列文末导航：当前篇不在公开列表（如密码篇）时整块不渲染；首篇无上一篇、末篇无下一篇 -->
-        <nav
-          v-if="seriesNavVisible"
-          class="series-nav"
-          :class="{ single: !prevSeriesPost || !nextSeriesPost }"
-          aria-label="系列上一篇/下一篇"
-        >
-          <router-link v-if="prevSeriesPost" :to="`/blog/${prevSeriesPost.slug}`" class="series-nav-card">
-            <span class="series-nav-direction">← 上一篇</span>
-            <span class="series-nav-title">{{ prevSeriesPost.title }}</span>
-            <span class="series-nav-index">第 {{ currentIndex }} / {{ seriesOutline.length }} 篇</span>
-          </router-link>
-          <router-link v-if="nextSeriesPost" :to="`/blog/${nextSeriesPost.slug}`" class="series-nav-card is-next">
-            <span class="series-nav-direction">下一篇 →</span>
-            <span class="series-nav-title">{{ nextSeriesPost.title }}</span>
-            <span class="series-nav-index">第 {{ currentIndex + 2 }} / {{ seriesOutline.length }} 篇</span>
-          </router-link>
-        </nav>
 
         <footer class="article-footer">
           <div class="footer-rule"></div>
@@ -326,6 +339,7 @@ import { JUEJIN_THEMES, buildJuejinThemeCSS, isJuejinTheme, loadCodeThemeCSS } f
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ImgLightbox from '@/components/blog/ImgLightbox.vue'
+import RecommendedReading from '@/components/blog/RecommendedReading.vue'
 import { useUserStore } from '@/stores/user'
 
 defineOptions({ name: 'BlogDetail' })
@@ -752,8 +766,12 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: calc(100vh - 64px);
   padding: 56px 24px 120px;
-  background-color: var(--el-bg-color);
-  background-image: linear-gradient(180deg, color-mix(in srgb, var(--el-fill-color-light) 35%, transparent), transparent 260px);
+  background-color: var(--bp-bg-page);
+  background-image: radial-gradient(
+    720px 300px at 50% -8%,
+    color-mix(in srgb, var(--el-color-primary) 5%, transparent),
+    transparent 72%
+  );
 }
 
 .reading-progress {
@@ -761,7 +779,7 @@ onBeforeUnmount(() => {
   top: 64px;
   left: 0;
   height: 2px;
-  background: linear-gradient(90deg, var(--el-color-primary), color-mix(in srgb, var(--el-color-primary) 35%, transparent));
+  background: linear-gradient(90deg, var(--bp-accent), color-mix(in srgb, var(--el-color-primary) 35%, transparent));
   z-index: 20;
   transition: width 0.1s linear;
 }
@@ -771,13 +789,13 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: center;
   gap: 56px;
-  max-width: 1120px;
+  max-width: var(--bp-container);
   margin: 0 auto;
 }
 
 .article-main {
   width: 100%;
-  max-width: 760px;
+  max-width: var(--bp-article);
   min-width: 0;
   /* 读者覆盖变量由内联 style 注入；「标准」档不注入，这里不给兜底值，
      让字号/行距回退 themes.scss 基线（17px/1.85），默认态与历史版本逐像素一致 */
@@ -853,8 +871,46 @@ onBeforeUnmount(() => {
   margin-top: 20px;
 }
 
+/* --- 面包屑 / 头图元信息（科技极简：等宽元信息 + 大标题） --- */
+.article-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bp-space-4);
+  margin-bottom: var(--bp-space-6);
+}
+
+.article-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--bp-text-faint);
+}
+
+.article-breadcrumb a {
+  color: var(--bp-text-muted);
+  text-decoration: none;
+  transition: color var(--bp-ease);
+}
+
+.article-breadcrumb a:hover {
+  color: var(--bp-accent-text);
+}
+
+.crumb-sep {
+  opacity: 0.55;
+}
+
+.crumb-current {
+  color: var(--bp-text-faint);
+}
+
 .article-header {
-  margin-bottom: 40px;
+  margin-bottom: var(--bp-space-8);
 }
 
 .article-meta {
@@ -862,8 +918,12 @@ onBeforeUnmount(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 13px;
-  color: var(--el-text-color-placeholder);
+  margin-top: var(--bp-space-3);
+  font-family: var(--bp-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--bp-text-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .dot {
@@ -871,26 +931,27 @@ onBeforeUnmount(() => {
 }
 
 .series-link a {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
   text-decoration: none;
 }
 
-/* 系列连载卡：主色淡背景必须用 color-mix（--el-color-primary-rgb 是坏值），暗色随 --el-bg-color 反转 */
+/* 系列连载卡：主色淡背景必须用 color-mix（--el-color-primary-rgb 是坏值），暗色随 --bp-surface 反转 */
 .series-card {
   display: block;
-  margin-bottom: 28px;
-  padding: 16px 20px 14px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color));
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 16%, transparent);
-  border-left: 3px solid var(--el-color-primary);
+  margin-bottom: var(--bp-space-6);
+  padding: 14px 18px 12px;
+  border-radius: var(--bp-radius-card);
+  background: color-mix(in srgb, var(--el-color-primary) 4%, var(--bp-surface));
+  border: 1px solid var(--bp-accent-line);
+  border-left: 3px solid var(--bp-accent);
   text-decoration: none;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--bp-ease), transform var(--bp-ease);
 }
 
 .series-card:hover {
-  border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
-  border-left-color: var(--el-color-primary);
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--el-color-primary) 54%, transparent);
+  border-left-color: var(--bp-accent);
 }
 
 .series-card-row {
@@ -904,7 +965,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -918,7 +979,7 @@ onBeforeUnmount(() => {
 }
 
 .series-card:hover .series-card-more {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
 }
 
 .series-card-meta {
@@ -944,44 +1005,40 @@ onBeforeUnmount(() => {
 }
 
 .article-title {
-  margin: 16px 0 0;
-  font-size: clamp(32px, 5vw, 48px);
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-  color: var(--el-text-color-primary);
+  margin: var(--bp-space-4) 0 0;
+  font-size: clamp(30px, 4.4vw, 40px);
+  line-height: 1.15;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  color: var(--bp-text);
+  overflow-wrap: anywhere;
 }
 
 .article-summary {
-  margin: 18px 0 0;
+  margin: var(--bp-space-4) 0 0;
   font-size: 16px;
-  line-height: 1.8;
-  color: var(--el-text-color-secondary);
-}
-
-.article-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 22px;
-  flex-wrap: wrap;
+  line-height: 1.75;
+  color: var(--bp-text-muted);
 }
 
 .article-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--bp-space-3);
+  margin-top: var(--bp-space-4);
 }
 
 .article-tag {
-  font-size: 12.5px;
-  color: var(--el-text-color-placeholder);
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--bp-text-faint);
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color var(--bp-ease);
 }
 
 .article-tag:hover {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
 }
 
 /* header 右侧工具簇：主题选择器 + 阅读设置 */
@@ -989,7 +1046,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: var(--bp-space-3);
+  flex-shrink: 0;
 }
 
 .theme-picker {
@@ -999,8 +1058,9 @@ onBeforeUnmount(() => {
 }
 
 .theme-label {
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  color: var(--bp-text-faint);
 }
 
 .theme-select {
@@ -1010,26 +1070,29 @@ onBeforeUnmount(() => {
 .article-cover {
   display: block;
   width: 100%;
-  max-height: 420px;
+  max-height: 400px;
   object-fit: cover;
-  border-radius: 16px;
-  margin-bottom: 40px;
+  border-radius: var(--bp-radius-cover);
+  border: 1px solid var(--bp-line);
+  margin-top: var(--bp-space-2);
+  margin-bottom: var(--bp-space-12);
 }
 
 .related-section {
-  margin-top: 56px;
-  padding-top: 28px;
-  border-top: 1px solid var(--el-border-color-lighter);
+  margin-top: var(--bp-space-16);
+  padding-top: var(--bp-space-6);
+  border-top: 1px solid var(--bp-line);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--bp-space-6);
 }
 
 .related-title {
-  font-size: 12px;
-  letter-spacing: 0.14em;
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--el-text-color-placeholder);
+  color: var(--bp-text-faint);
   margin-bottom: 10px;
 }
 
@@ -1041,17 +1104,18 @@ onBeforeUnmount(() => {
 
 .related-chip {
   padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  color: var(--el-color-primary);
-  background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+  border-radius: var(--bp-radius-pill);
+  font-size: 12.5px;
+  color: var(--bp-accent-text);
+  background: var(--bp-accent-soft);
+  border: 1px solid var(--bp-accent-line);
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: background var(--bp-ease), transform var(--bp-ease);
 }
 
 .related-chip:hover {
-  background: color-mix(in srgb, var(--el-color-primary) 15%, transparent);
+  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
 }
 
 .related-posts {
@@ -1066,26 +1130,26 @@ onBeforeUnmount(() => {
   gap: 8px;
   width: fit-content;
   font-size: 14px;
-  color: var(--el-text-color-regular);
+  color: var(--bp-text-secondary);
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color var(--bp-ease);
 }
 
 .related-post:hover {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
 }
 
 .related-post span {
   opacity: 0.5;
 }
 
-/* 作者专用提示：低干扰小号文字，只依赖 EP 语义变量 */
+/* 作者专用提示：低干扰小号文字 */
 .author-related-hint {
   margin: 0;
   max-width: 620px;
   font-size: 12.5px;
   line-height: 1.75;
-  color: var(--el-text-color-placeholder);
+  color: var(--bp-text-faint);
 }
 
 .author-related-actions {
@@ -1096,7 +1160,7 @@ onBeforeUnmount(() => {
 }
 
 .author-related-actions a {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
   text-decoration: none;
 }
 
@@ -1108,8 +1172,8 @@ onBeforeUnmount(() => {
 .series-nav {
   display: flex;
   align-items: stretch;
-  gap: 16px;
-  margin-top: 36px;
+  gap: var(--bp-space-4);
+  margin-top: var(--bp-space-12);
 }
 
 .series-nav.single {
@@ -1123,11 +1187,11 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 6px;
   padding: 14px 18px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color));
-  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--bp-radius-card);
+  background: color-mix(in srgb, var(--el-color-primary) 4%, var(--bp-surface));
+  border: 1px solid var(--bp-line);
   text-decoration: none;
-  transition: border-color 0.2s ease;
+  transition: border-color var(--bp-ease), transform var(--bp-ease);
 }
 
 .series-nav.single .series-nav-card {
@@ -1135,7 +1199,8 @@ onBeforeUnmount(() => {
 }
 
 .series-nav-card:hover {
-  border-color: var(--el-color-primary);
+  transform: translateY(-2px);
+  border-color: var(--bp-accent-line);
 }
 
 .series-nav-card.is-next {
@@ -1143,10 +1208,11 @@ onBeforeUnmount(() => {
 }
 
 .series-nav-direction {
-  font-size: 12px;
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
   letter-spacing: 0.08em;
-  color: var(--el-text-color-placeholder);
-  transition: color 0.2s ease;
+  color: var(--bp-text-faint);
+  transition: color var(--bp-ease);
 }
 
 .series-nav-title {
@@ -1163,7 +1229,7 @@ onBeforeUnmount(() => {
 
 .series-nav-card:hover .series-nav-direction,
 .series-nav-card:hover .series-nav-title {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
 }
 
 .series-nav-index {
@@ -1172,12 +1238,12 @@ onBeforeUnmount(() => {
 }
 
 .article-footer {
-  margin-top: 64px;
+  margin-top: var(--bp-space-16);
 }
 
 .footer-rule {
   height: 1px;
-  background: var(--el-border-color-lighter);
+  background: var(--bp-line);
 }
 
 .footer-row {
@@ -1189,18 +1255,19 @@ onBeforeUnmount(() => {
 }
 
 .back-link {
-  color: var(--el-text-color-secondary);
+  color: var(--bp-text-muted);
   text-decoration: none;
   font-size: 14px;
 }
 
 .back-link:hover {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
 }
 
 .footer-note {
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  color: var(--bp-text-faint);
 }
 
 .toc-aside {
@@ -1209,14 +1276,15 @@ onBeforeUnmount(() => {
   width: 220px;
   flex-shrink: 0;
   padding: 4px 0 4px 20px;
-  border-left: 1px solid var(--el-border-color-lighter);
+  border-left: 1px solid var(--bp-line);
 }
 
 .toc-title {
-  font-size: 12px;
-  letter-spacing: 0.14em;
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--el-text-color-placeholder);
+  color: var(--bp-text-faint);
   margin-bottom: 12px;
 }
 
@@ -1224,7 +1292,7 @@ onBeforeUnmount(() => {
 .series-toc-divider {
   padding-bottom: 16px;
   margin-bottom: 16px;
-  border-bottom: 1px solid var(--el-border-color-light);
+  border-bottom: 1px solid var(--bp-line);
 }
 
 .series-toc-list {
@@ -1242,40 +1310,40 @@ onBeforeUnmount(() => {
   padding: 6px 8px;
   border-radius: 8px;
   text-decoration: none;
-  transition: color 0.2s ease, background 0.2s ease;
+  transition: color var(--bp-ease), background var(--bp-ease);
 }
 
 .series-toc-index {
   flex-shrink: 0;
   min-width: 18px;
-  font-family: 'JetBrains Mono', Consolas, monospace;
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  color: var(--bp-text-faint);
 }
 
 .series-toc-name {
   min-width: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--el-text-color-secondary);
+  color: var(--bp-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color 0.2s ease;
+  transition: color var(--bp-ease);
 }
 
 .series-toc-item:hover .series-toc-index,
 .series-toc-item:hover .series-toc-name {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
 }
 
 .series-toc-item.is-current {
-  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  background: var(--bp-accent-soft);
 }
 
 .series-toc-item.is-current .series-toc-index,
 .series-toc-item.is-current .series-toc-name {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
 }
 
 .toc-item {
@@ -1287,13 +1355,13 @@ onBeforeUnmount(() => {
   text-align: left;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--el-text-color-secondary);
+  color: var(--bp-text-muted);
   cursor: pointer;
-  transition: color 0.2s ease;
+  transition: color var(--bp-ease);
 }
 
 .toc-item:hover {
-  color: var(--el-color-primary);
+  color: var(--bp-accent-text);
 }
 
 .toc-item.level-1 {
@@ -1307,7 +1375,7 @@ onBeforeUnmount(() => {
 .toc-item.level-3 {
   padding-left: 14px;
   font-size: 12.5px;
-  color: var(--el-text-color-placeholder);
+  color: var(--bp-text-faint);
 }
 
 /* ≤1024 目录悬浮钮：主色圆钮；与文末区块重叠时淡出（is-hidden 由滚动联动） */
@@ -1363,8 +1431,27 @@ onBeforeUnmount(() => {
     top: 56px;
   }
 
-  .article-actions {
-    align-items: flex-start;
+  /* 窄屏顶栏工具簇换行，标题占满整行 */
+  .article-topbar {
+    flex-wrap: wrap;
+    gap: var(--bp-space-3);
+  }
+
+  .article-actions-tools {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .article-title {
+    font-size: 30px;
+  }
+
+  .article-summary {
+    font-size: 15px;
+  }
+
+  .article-cover {
+    margin-bottom: var(--bp-space-8);
   }
 
   /* 窄屏系列卡与上下篇单列堆叠，避免横向溢出 */
@@ -1384,6 +1471,12 @@ onBeforeUnmount(() => {
     flex: none;
     width: 100%;
   }
+
+  .footer-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
 }
 
 </style>
@@ -1393,13 +1486,15 @@ onBeforeUnmount(() => {
 <style lang="scss">
 /* --- ≤1024 目录抽屉 --- */
 .blog-toc-drawer {
-  // 暗色下 --el-border-color-lighter 未映射（近白），局部变量兜底
-  --toc-drawer-divider: var(--el-border-color-lighter);
+  // 使用随亮暗反转的 --el-border-color-light（lighter 在项目暗色下不反转）
+  --toc-drawer-divider: var(--el-border-color-light);
+  // 抽屉 teleport 到 body，无法继承 .blog-public 的 tokens：局部给可读的文本强调色
+  --toc-drawer-accent: color-mix(in srgb, var(--el-color-primary) 70%, #0a0a0a);
 
   background: var(--el-bg-color);
 
   html.dark & {
-    --toc-drawer-divider: var(--el-border-color-light);
+    --toc-drawer-accent: var(--el-color-primary);
   }
 
   .el-drawer__body {
@@ -1468,7 +1563,7 @@ onBeforeUnmount(() => {
     &:focus-visible {
       .drawer-series-index,
       .drawer-series-name {
-        color: var(--el-color-primary);
+        color: var(--toc-drawer-accent);
       }
     }
 
@@ -1482,7 +1577,7 @@ onBeforeUnmount(() => {
 
       .drawer-series-index,
       .drawer-series-name {
-        color: var(--el-color-primary);
+        color: var(--toc-drawer-accent);
       }
     }
   }
@@ -1506,7 +1601,7 @@ onBeforeUnmount(() => {
 
     &:hover,
     &:focus-visible {
-      color: var(--el-color-primary);
+      color: var(--toc-drawer-accent);
     }
 
     &:focus-visible {

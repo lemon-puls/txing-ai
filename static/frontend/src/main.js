@@ -1,5 +1,7 @@
 import './assets/main.css'
 import './assets/styles/list-common.css'
+// 公开博客视觉 tokens（作用域 .blog-public，亮/暗两套）
+import './styles/blog/public.scss'
 import 'virtual:svg-icons-register'
 
 import { createApp } from 'vue'

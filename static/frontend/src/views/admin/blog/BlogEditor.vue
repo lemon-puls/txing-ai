@@ -158,6 +158,13 @@
                 @input="markDirty"
               />
             </el-form-item>
+            <el-form-item label="推荐">
+              <div class="switch-row">
+                <span class="switch-label">在首页精选区推荐</span>
+                <el-switch v-model="form.featured" @change="markDirty" />
+              </div>
+              <p class="hint">开启后优先出现在首页「精选」与文末「推荐阅读」。</p>
+            </el-form-item>
           </el-form>
         </el-card>
 
@@ -425,6 +432,7 @@ const form = reactive({
   themeKey: 'minimal',
   codeTheme: '',
   allowIngest: false,
+  featured: false,
   tags: [],
   status: '',
   views: 0
@@ -486,6 +494,7 @@ function snapshotOfForm() {
     themeKey: form.themeKey,
     codeTheme: form.codeTheme,
     allowIngest: form.allowIngest,
+    featured: form.featured,
     tags: [...form.tags]
   })
 }
@@ -571,6 +580,7 @@ async function loadArticle() {
       themeKey: data.themeKey || 'minimal',
       codeTheme: data.codeTheme || '',
       allowIngest: Boolean(data.allowIngest),
+      featured: Boolean(data.featured),
       tags: (data.tags || []).map((t) => t.name),
       status: data.status || '',
       views: data.views || 0
@@ -624,6 +634,7 @@ async function save(publish) {
       themeKey: form.themeKey,
       codeTheme: form.codeTheme,
       allowIngest: form.allowIngest,
+      featured: form.featured,
       tags: form.tags
     }
     const res = isEdit.value ? await blogApi.update(articleId.value, payload) : await blogApi.create(payload)

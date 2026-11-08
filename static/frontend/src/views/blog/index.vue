@@ -1,111 +1,217 @@
 <template>
-  <div class="blog-page">
+  <div class="blog-page blog-public">
     <div class="blog-shell">
-      <header class="blog-hero">
-        <div class="hero-eyebrow">TXING AI · BLOG</div>
-        <h1>博客<span class="hero-dot">.</span></h1>
-        <p>AI 原生写作 · 知识沉淀 · 与阅读伴侣对话</p>
-      </header>
-
-      <div class="blog-layout">
-        <main class="blog-main">
-          <div class="list-head">
-            <el-input
-              v-model="keyword"
-              class="search-input"
-              placeholder="搜索标题、摘要或正文…"
-              clearable
-              round
-              @keyup.enter="applySearch"
-              @clear="applySearch"
-            >
-              <template #prefix>
-                <el-icon><Search /></el-icon>
-              </template>
-            </el-input>
-            <span class="post-count">{{ total }} 篇</span>
+      <BlogPageHeader
+        eyebrow="TXING AI · BLOG"
+        title="Blog"
+        size="display"
+        glow
+        description="记录 AI 工程实践与产品思考"
+        :stats="heroStats"
+      >
+        <template #actions>
+          <div class="hero-links">
+            <router-link to="/blog/archive">归档</router-link>
+            <a href="/api/blog/rss.xml" target="_blank" rel="noopener">RSS</a>
+            <router-link to="/wiki" class="is-strong">知识库 →</router-link>
           </div>
+        </template>
+      </BlogPageHeader>
 
-          <div v-if="year" class="active-filter">
-            <span>时间：{{ year }}<template v-if="month"> 年 {{ month }} 月</template><template v-else> 年</template></span>
-            <button type="button" @click="clearYear">清除</button>
-          </div>
+      <!-- 筛选条：全部 / 系列 / 标签 + 搜索（移动端折叠为搜索按钮） -->
+      <section class="filter-bar" aria-label="文章筛选">
+        <div class="filter-tabs" role="tablist" aria-label="内容分类">
+          <button
+            v-for="tab in tabs"
+            :key="tab.key"
+            type="button"
+            class="filter-pill"
+            :class="{ 'is-active': activeTab === tab.key }"
+            role="tab"
+            :aria-selected="activeTab === tab.key ? 'true' : 'false'"
+            @click="setTab(tab.key)"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
 
-          <section class="post-list" v-loading="loading">
-            <template v-if="posts.length">
-              <router-link
-                v-for="post in posts"
-                :key="post.id"
-                :to="`/blog/${post.slug}`"
-                class="post-row"
-              >
-                <div class="post-date">
-                  <span class="day">{{ dateParts(post.publishedAt).day }}</span>
-                  <span class="ym">{{ dateParts(post.publishedAt).ym }}</span>
-                </div>
-
-                <div class="post-body">
-                  <div class="post-meta">
-                    <span v-if="post.series" class="series-badge">{{ post.series.title }}</span>
-                    <span>{{ post.readingMinutes }} 分钟阅读</span>
-                    <span class="dot">·</span>
-                    <span>{{ formatViews(post.views) }} 次浏览</span>
-                  </div>
-                  <h2 class="post-title">{{ post.title }}</h2>
-                  <p v-if="post.summary" class="post-summary">{{ post.summary }}</p>
-                  <div v-if="post.tags && post.tags.length" class="post-tags">
-                    <span v-for="tag in post.tags" :key="tag.id" class="post-tag">{{ tag.name }}</span>
-                  </div>
-                </div>
-
-                <span class="arrow">→</span>
-              </router-link>
-
-              <div class="pagination-wrap">
-                <el-pagination
-                  background
-                  layout="prev, pager, next"
-                  :total="total"
-                  :page-size="pageSize"
-                  :current-page="page"
-                  @current-change="onPageChange"
-                />
-              </div>
+        <div class="filter-search" :class="{ 'is-open': searchOpen }">
+          <el-input
+            ref="searchInputRef"
+            v-model="keyword"
+            class="search-input"
+            placeholder="搜索标题、摘要或正文…"
+            clearable
+            @keyup.enter="applySearch"
+            @clear="applySearch"
+          >
+            <template #prefix>
+              <el-icon><Search /></el-icon>
             </template>
-            <el-empty v-else-if="!loading" description="还没有文章，敬请期待" />
-          </section>
-        </main>
+          </el-input>
+        </div>
 
-        <aside class="blog-aside">
-          <div class="aside-card">
-            <div class="aside-title">关于这个博客</div>
-            <p class="aside-text">
-              记录 AI 工程实践、个人知识库构建与产品思考。文章以 Markdown 撰写，
-              每篇都配有基于本文内容的 AI 阅读伴侣。
-            </p>
+        <button
+          type="button"
+          class="search-toggle"
+          :aria-label="searchOpen ? '收起搜索' : '展开搜索'"
+          :aria-expanded="searchOpen ? 'true' : 'false'"
+          @click="toggleSearch"
+        >
+          <el-icon :size="18"><Search /></el-icon>
+        </button>
+      </section>
+
+      <transition name="bp-collapse">
+        <div v-if="activeTab === 'series'" class="filter-panel">
+          <template v-if="seriesList.length">
+            <router-link
+              v-for="item in seriesList"
+              :key="item.id || item.slug"
+              :to="`/blog/series/${item.slug}`"
+              class="filter-chip"
+            >
+              <span class="chip-name">{{ item.title }}</span>
+              <span v-if="item.articleCount" class="chip-count">{{ item.articleCount }}</span>
+            </router-link>
+          </template>
+          <p v-else class="filter-empty">还没有系列，文章会以单篇形式发布。</p>
+        </div>
+      </transition>
+
+      <transition name="bp-collapse">
+        <div v-if="activeTab === 'tags'" class="filter-panel">
+          <template v-if="tags.length">
+            <router-link
+              v-for="tag in tags"
+              :key="tag.slug"
+              :to="`/blog/tags/${tag.slug}`"
+              class="filter-chip"
+            >
+              <span class="chip-name">#{{ tag.name }}</span>
+              <span v-if="tag.articleCount" class="chip-count">{{ tag.articleCount }}</span>
+            </router-link>
+          </template>
+          <p v-else class="filter-empty">还没有标签。</p>
+        </div>
+      </transition>
+
+      <div v-if="year" class="active-filter">
+        <span>
+          时间：{{ year }}<template v-if="month"> 年 {{ month }} 月</template><template v-else> 年</template>
+        </span>
+        <button type="button" @click="clearYear">清除</button>
+      </div>
+
+      <!-- 精选区：编辑精选优先，不足用最新文章补位；无精选时最新 3 篇三等分卡 -->
+      <section v-if="featuredItems.length" class="featured-section" aria-labelledby="featured-title">
+        <div class="section-head">
+          <h2 id="featured-title" class="section-title">
+            精选
+            <span class="section-en">{{ hasEditorPicks ? 'FEATURED' : 'LATEST' }}</span>
+          </h2>
+          <button type="button" class="section-link" @click="scrollToPosts">全部文章 →</button>
+        </div>
+
+        <div
+          v-if="hasEditorPicks"
+          class="featured-grid"
+          :class="{ 'is-single': featuredItems.length === 1 }"
+        >
+          <ArticleCard
+            :article="featuredItems[0]"
+            variant="hero"
+            label="精选"
+            show-views
+            class="featured-hero"
+          />
+          <div v-if="featuredItems.length > 1" class="featured-side">
+            <ArticleCard
+              v-for="(item, index) in featuredItems.slice(1)"
+              :key="item.id || item.slug"
+              :article="item"
+              variant="card"
+              :index="index + 1"
+              label="精选"
+            />
           </div>
+        </div>
 
-          <div v-if="tags.length" class="aside-card">
-            <div class="aside-title">标签</div>
-            <div class="tag-cloud">
-              <router-link
-                v-for="tag in tags"
-                :key="tag.slug"
-                :to="`/blog/tags/${tag.slug}`"
-                class="tag-pill"
-              >
-                {{ tag.name }}<span class="tag-count">{{ tag.articleCount }}</span>
-              </router-link>
+        <div v-else class="featured-grid is-grid">
+          <ArticleCard
+            v-for="(item, index) in featuredItems"
+            :key="item.id || item.slug"
+            :article="item"
+            :variant="featuredItems.length === 1 ? 'hero' : 'card'"
+            :index="index"
+            label="最新"
+          />
+        </div>
+      </section>
+
+      <!-- 全部文章：统一列表行 + 极简分页 -->
+      <section id="all-posts" class="all-posts" aria-labelledby="all-posts-title">
+        <div class="section-head">
+          <h2 id="all-posts-title" class="section-title">
+            全部文章
+            <span class="section-en">ALL POSTS</span>
+          </h2>
+          <span class="section-count">{{ total }} 篇</span>
+        </div>
+
+        <div v-loading="loading" class="post-list">
+          <template v-if="posts.length">
+            <ArticleListRow
+              v-for="(post, index) in posts"
+              :key="post.id"
+              :post="post"
+              :index="(page - 1) * pageSize + index"
+            />
+
+            <div v-if="total > pageSize" class="pagination-wrap">
+              <el-pagination
+                class="bp-pagination"
+                layout="prev, pager, next"
+                :total="total"
+                :page-size="pageSize"
+                :current-page="page"
+                :pager-count="5"
+                @current-change="onPageChange"
+              />
+            </div>
+          </template>
+
+          <div v-else-if="!loading && loadError" class="state-card">
+            <div class="state-eyebrow">CONNECTION ERROR</div>
+            <h3>文章列表加载失败</h3>
+            <p>网络波动或服务暂时不可用，稍后再试一次。</p>
+            <div class="state-actions">
+              <el-button type="primary" round :loading="loading" @click="loadPosts">重试</el-button>
             </div>
           </div>
 
-          <div class="aside-card aside-links">
-            <router-link to="/wiki">知识库 <span>→</span></router-link>
-            <router-link to="/blog/archive">归档 <span>→</span></router-link>
-            <a href="/api/blog/rss.xml" target="_blank" rel="noopener">RSS 订阅 <span>→</span></a>
+          <div v-else-if="!loading && isFilteredEmpty" class="state-card">
+            <div class="state-eyebrow">NO MATCHES</div>
+            <h3>没有找到匹配的文章</h3>
+            <p>换个关键词，或清除时间筛选后再看看。</p>
+            <div class="state-actions">
+              <el-button round @click="resetFilters">清除筛选</el-button>
+              <router-link to="/blog/archive" class="state-link">浏览归档 →</router-link>
+            </div>
           </div>
-        </aside>
-      </div>
+
+          <div v-else-if="!loading" class="state-card">
+            <div class="state-eyebrow">EMPTY BLOG</div>
+            <h3>还没有公开文章</h3>
+            <p v-if="isAdmin">博客已经可以写作了。去后台新建第一篇文章，发布后会出现在这里。</p>
+            <p v-else>作者还在整理第一批内容，敬请期待。</p>
+            <div class="state-actions">
+              <router-link v-if="isAdmin" to="/admin/blog/editor" class="state-btn">写第一篇文章</router-link>
+              <router-link to="/wiki" class="state-link">先逛逛知识库 →</router-link>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
 
     <AiCompanion mode="global" />
@@ -113,42 +219,72 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
-import { formatViews } from '@/utils/blogFormat'
+import { useUserStore } from '@/stores/user'
+import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
+import ArticleCard from '@/components/blog/ArticleCard.vue'
+import ArticleListRow from '@/components/blog/ArticleListRow.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 
 defineOptions({ name: 'BlogList' })
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
+const isAdmin = computed(() => Boolean(userStore.isAdmin))
 
 const posts = ref([])
+const featuredRaw = ref([])
 const tags = ref([])
+const seriesList = ref([])
 const loading = ref(false)
+const loadError = ref(false)
 const total = ref(0)
 const page = ref(1)
 const pageSize = 10
 const keyword = ref('')
+const searchOpen = ref(false)
+const searchInputRef = ref(null)
+const activeTab = ref('all')
+
+const tabs = [
+  { key: 'all', label: '全部' },
+  { key: 'series', label: '系列' },
+  { key: 'tags', label: '标签' }
+]
 
 const year = computed(() => Number(route.query.year) || 0)
 const month = computed(() => Number(route.query.month) || 0)
+const isFilteredEmpty = computed(() => Boolean(keyword.value.trim()) || year.value > 0)
 
-function dateParts(value) {
-  if (!value) return { day: '—', ym: '' }
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    const text = String(value)
-    return { day: text.slice(8, 10) || '—', ym: text.slice(0, 7) }
-  }
-  return {
-    day: String(date.getDate()).padStart(2, '0'),
-    ym: `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}`
-  }
+const heroStats = computed(() => [
+  { value: total.value, label: '篇文章' },
+  { value: seriesList.value.length, label: '系列' },
+  { value: tags.value.length, label: '标签' }
+])
+
+function isFeatured(post) {
+  return post?.featured === true || post?.featured === 1 || post?.featured === 'true'
 }
+
+const editorPicks = computed(() => featuredRaw.value.filter(isFeatured))
+const hasEditorPicks = computed(() => editorPicks.value.length > 0)
+
+// 精选优先；不足 3 篇时用最新文章补位；无精选时退化为最新 3 篇
+const featuredItems = computed(() => {
+  // 搜索 / 时间筛选 / 翻页时隐藏精选区，避免与结果集错位
+  if (isFilteredEmpty.value || page.value !== 1) return []
+  const picks = editorPicks.value
+  if (picks.length) {
+    const pickIds = new Set(picks.map((item) => item.id))
+    const fillers = posts.value.filter((item) => !pickIds.has(item.id))
+    return [...picks, ...fillers].slice(0, 3)
+  }
+  return posts.value.slice(0, 3)
+})
 
 async function loadTags() {
   try {
@@ -159,8 +295,30 @@ async function loadTags() {
   }
 }
 
+// 系列统计用于 Hero；失败静默（筛选面板保持空态提示）
+async function loadSeries() {
+  try {
+    const res = await blogApi.series()
+    if (res.code === 0) seriesList.value = res.data || []
+  } catch (e) {
+    console.error('[blog] load series failed', e)
+  }
+}
+
+async function loadFeatured() {
+  try {
+    const res = await blogApi.list({ page: 1, pageSize: 3, featured: 1 }, { silent: true })
+    if (res.code === 0) featuredRaw.value = res.data?.records || []
+  } catch (e) {
+    // 接口尚未提供 featured 参数时静默退化到最新文章
+    featuredRaw.value = []
+    console.warn('[blog] featured list unavailable', e)
+  }
+}
+
 async function loadPosts() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await blogApi.list({
       page: page.value,
@@ -173,11 +331,11 @@ async function loadPosts() {
       posts.value = res.data?.records || []
       total.value = res.data?.total || 0
     } else {
-      ElMessage.error(res.msg || '加载文章失败')
+      loadError.value = true
     }
   } catch (e) {
     console.error('[blog] load posts failed', e)
-    ElMessage.error('加载文章失败')
+    loadError.value = true
   } finally {
     loading.value = false
   }
@@ -201,6 +359,37 @@ function clearYear() {
   router.push({ path: '/blog', query })
 }
 
+function resetFilters() {
+  keyword.value = ''
+  const hadDateFilter = year.value > 0
+  const query = { ...route.query }
+  delete query.year
+  delete query.month
+  delete query.keyword
+  if (hadDateFilter) {
+    router.push({ path: '/blog', query })
+  } else {
+    page.value = 1
+    loadPosts()
+  }
+}
+
+function setTab(key) {
+  activeTab.value = activeTab.value === key ? 'all' : key
+}
+
+async function toggleSearch() {
+  searchOpen.value = !searchOpen.value
+  if (searchOpen.value) {
+    await nextTick()
+    searchInputRef.value?.focus?.()
+  }
+}
+
+function scrollToPosts() {
+  document.getElementById('all-posts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 watch([year, month], () => {
   page.value = 1
   loadPosts()
@@ -209,6 +398,8 @@ watch([year, month], () => {
 onMounted(() => {
   keyword.value = String(route.query.keyword || '')
   loadTags()
+  loadSeries()
+  loadFeatured()
   loadPosts()
 })
 </script>
@@ -218,328 +409,381 @@ onMounted(() => {
   flex: 1;
   min-height: calc(100vh - 64px);
   padding: 76px 24px 120px;
-  background-color: var(--el-bg-color);
-  background-image:
-    radial-gradient(900px 380px at 8% -10%, color-mix(in srgb, var(--el-color-primary) 6%, transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--el-fill-color-light) 45%, transparent), transparent 240px);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bp-text) 2%, transparent),
+    transparent 240px
+  );
 }
 
 .blog-shell {
-  max-width: 1080px;
+  max-width: var(--bp-container);
   margin: 0 auto;
 }
 
-.blog-hero {
-  padding-bottom: 34px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  margin-bottom: 44px;
-}
-
-.hero-eyebrow {
+/* --- Hero 右链接 --- */
+.hero-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bp-space-6);
+  font-family: var(--bp-mono);
   font-size: 12px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--el-text-color-placeholder);
+  letter-spacing: 0.04em;
 }
 
-.blog-hero h1 {
-  margin: 14px 0 0;
-  font-size: clamp(44px, 7vw, 76px);
-  line-height: 1;
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  color: var(--el-text-color-primary);
+.hero-links a {
+  color: var(--bp-text-muted);
+  text-decoration: none;
+  transition: color var(--bp-ease);
 }
 
-.hero-dot {
-  color: var(--el-color-primary);
+.hero-links a:hover {
+  color: var(--bp-accent-text);
 }
 
-.blog-hero p {
-  margin: 18px 0 0;
-  max-width: 560px;
-  font-size: 16px;
-  line-height: 1.7;
-  color: var(--el-text-color-secondary);
+.hero-links a.is-strong {
+  color: var(--bp-accent-text);
 }
 
-.blog-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 272px;
-  gap: 64px;
-  align-items: start;
+/* --- 筛选条 --- */
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--bp-space-4);
+  padding-bottom: var(--bp-space-4);
+  border-bottom: 1px solid var(--bp-line);
 }
 
-.blog-main {
+.filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--bp-space-2);
+  flex-shrink: 0;
+}
+
+.filter-pill {
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--bp-radius-pill);
+  background: transparent;
+  color: var(--bp-text-muted);
+  font-family: var(--bp-sans);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--bp-ease), color var(--bp-ease), border-color var(--bp-ease);
+}
+
+.filter-pill:hover {
+  color: var(--bp-text);
+  background: color-mix(in srgb, var(--bp-text) 5%, transparent);
+}
+
+.filter-pill.is-active {
+  color: var(--bp-accent-text);
+  border-color: var(--bp-accent-line);
+  background: var(--bp-accent-soft);
+}
+
+.filter-search {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
   min-width: 0;
 }
 
-.list-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 8px;
-}
-
 .search-input {
-  max-width: 360px;
+  width: 100%;
+  max-width: 320px;
 }
 
-.post-count {
-  margin-left: auto;
+.search-input :deep(.el-input__wrapper) {
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-surface);
+  box-shadow: 0 0 0 1px var(--bp-line) inset;
+}
+
+.search-input :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--bp-accent-line) inset;
+}
+
+.search-toggle {
+  display: none;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--bp-line);
+  border-radius: 999px;
+  background: var(--bp-surface);
+  color: var(--bp-text-muted);
+  cursor: pointer;
+  transition: color var(--bp-ease), border-color var(--bp-ease);
+}
+
+.search-toggle:hover {
+  color: var(--bp-accent-text);
+  border-color: var(--bp-accent-line);
+}
+
+.filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bp-space-2);
+  padding: var(--bp-space-4) 0;
+  border-bottom: 1px solid var(--bp-line);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bp-space-2);
+  padding: 6px 12px;
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-surface);
+  color: var(--bp-text-secondary);
+  font-size: 12.5px;
+  text-decoration: none;
+  transition: transform var(--bp-ease), border-color var(--bp-ease), color var(--bp-ease);
+}
+
+.filter-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--bp-accent-line);
+  color: var(--bp-accent-text);
+}
+
+.chip-count {
+  font-family: var(--bp-mono);
+  font-size: 10.5px;
+  color: var(--bp-text-faint);
+}
+
+.filter-empty {
+  margin: 0;
   font-size: 13px;
-  color: var(--el-text-color-placeholder);
-  white-space: nowrap;
+  color: var(--bp-text-muted);
+}
+
+.bp-collapse-enter-active,
+.bp-collapse-leave-active {
+  transition: opacity var(--bp-ease), transform var(--bp-ease);
+}
+
+.bp-collapse-enter-from,
+.bp-collapse-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .active-filter {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--bp-space-3);
   padding: 6px 14px;
-  margin: 10px 0 4px;
-  border-radius: 999px;
+  margin-top: var(--bp-space-4);
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-accent-soft);
+  color: var(--bp-accent-text);
   font-size: 13px;
-  background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
-  color: var(--el-color-primary);
 }
 
 .active-filter button {
   border: none;
   background: transparent;
-  color: var(--el-text-color-secondary);
+  color: var(--bp-text-muted);
   cursor: pointer;
   font-size: 13px;
+}
+
+/* --- 区块头 --- */
+.featured-section {
+  margin-top: var(--bp-space-16);
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--bp-space-4);
+  padding-bottom: var(--bp-space-4);
+  margin-bottom: var(--bp-space-6);
+  border-bottom: 1px solid var(--bp-line);
+}
+
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bp-space-3);
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--bp-text);
+}
+
+.section-en {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--bp-text-faint);
+}
+
+.section-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--bp-text-muted);
+  font-family: var(--bp-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color var(--bp-ease);
+}
+
+.section-link:hover {
+  color: var(--bp-accent-text);
+}
+
+.section-count {
+  font-family: var(--bp-mono);
+  font-size: 12px;
+  color: var(--bp-text-faint);
+}
+
+/* --- 精选网格：1 大（7 列）+ 1–2 小（5 列）；无精选时三等分 --- */
+.featured-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--bp-space-6);
+  align-items: stretch;
+}
+
+.featured-grid.is-grid {
+  /* auto-fit：1 篇时整行、2 篇时各半、3 篇时三等分，避免少量文章留下空洞 */
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.featured-hero {
+  grid-column: span 7;
+}
+
+.featured-side {
+  grid-column: span 5;
+  display: grid;
+  /* 行高由内容决定，剩余空间留在卡片之间而非卡片内部（无封面卡不留空洞） */
+  align-content: space-between;
+  gap: var(--bp-space-6);
+  min-width: 0;
+}
+
+.featured-grid.is-single .featured-hero {
+  grid-column: span 12;
+}
+
+/* --- 全部文章 --- */
+.all-posts {
+  margin-top: var(--bp-space-16);
+  scroll-margin-top: 88px;
 }
 
 .post-list {
   min-height: 240px;
 }
 
-.post-row {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) 22px;
-  gap: 22px;
-  align-items: start;
-  padding: 26px 6px 28px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  text-decoration: none;
-  color: inherit;
-  transition: background 0.25s ease, padding 0.25s ease;
-}
-
-.post-row:hover {
-  background: color-mix(in srgb, var(--el-color-primary) 3%, transparent);
-  border-radius: 12px;
-  padding-left: 14px;
-  padding-right: 14px;
-}
-
-.post-date {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: 3px;
-}
-
-.post-date .day {
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  color: var(--el-text-color-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.post-date .ym {
-  font-size: 11.5px;
-  letter-spacing: 0.04em;
-  color: var(--el-text-color-placeholder);
-  font-variant-numeric: tabular-nums;
-}
-
-.post-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--el-text-color-placeholder);
-}
-
-.dot {
-  opacity: 0.5;
-}
-
-.series-badge {
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  color: var(--el-color-primary);
-  background: color-mix(in srgb, var(--el-color-primary) 9%, transparent);
-}
-
-.post-title {
-  margin: 8px 0 0;
-  font-size: 23px;
-  line-height: 1.4;
-  font-weight: 620;
-  letter-spacing: -0.02em;
-  color: var(--el-text-color-primary);
-  transition: color 0.2s ease;
-}
-
-.post-row:hover .post-title {
-  color: var(--el-color-primary);
-}
-
-.post-summary {
-  margin: 9px 0 0;
-  font-size: 14.5px;
-  line-height: 1.75;
-  color: var(--el-text-color-secondary);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.post-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.post-tag {
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
-}
-
-.post-tag::before {
-  content: '#';
-  margin-right: 2px;
-  opacity: 0.7;
-}
-
-.arrow {
-  padding-top: 6px;
-  font-size: 17px;
-  color: var(--el-text-color-placeholder);
-  opacity: 0;
-  transform: translateX(-4px);
-  transition: all 0.25s ease;
-}
-
-.post-row:hover .arrow {
-  opacity: 1;
-  transform: translateX(0);
-  color: var(--el-color-primary);
-}
-
 .pagination-wrap {
   display: flex;
   justify-content: center;
-  padding-top: 36px;
+  padding-top: var(--bp-space-8);
 }
 
-.blog-aside {
-  position: sticky;
-  top: 96px;
+/* --- 空态 / 错误态 --- */
+.state-card {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bp-space-2);
+  padding: var(--bp-space-8);
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius-card);
+  background: var(--bp-surface);
 }
 
-.aside-card {
-  padding: 20px 0;
-  border-bottom: 1px solid var(--el-border-color-lighter);
+.state-eyebrow {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--bp-text-faint);
 }
 
-.aside-card:first-child {
-  padding-top: 4px;
+.state-card h3 {
+  margin: var(--bp-space-2) 0 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--bp-text);
 }
 
-.aside-title {
-  margin-bottom: 12px;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--el-text-color-placeholder);
-}
-
-.aside-text {
+.state-card p {
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.85;
-  color: var(--el-text-color-secondary);
+  max-width: 520px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--bp-text-muted);
 }
 
-.tag-cloud {
+.state-actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--bp-space-4);
+  margin-top: var(--bp-space-4);
 }
 
-.tag-pill {
+.state-link {
+  font-size: 13px;
+  color: var(--bp-text-muted);
+  text-decoration: none;
+}
+
+.state-link:hover {
+  color: var(--bp-accent-text);
+}
+
+.state-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-bg-color);
-  color: var(--el-text-color-regular);
-  font-size: 12.5px;
+  padding: 8px 18px;
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-accent-text);
+  color: #fff;
+  font-size: 13px;
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: transform var(--bp-ease), opacity var(--bp-ease);
 }
 
-.tag-pill:hover {
-  color: var(--el-color-primary);
-  border-color: color-mix(in srgb, var(--el-color-primary) 45%, transparent);
-  transform: translateY(-1px);
-}
-
-.tag-count {
-  font-size: 11px;
-  color: var(--el-text-color-placeholder);
-}
-
-.aside-links {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  border-bottom: none;
-}
-
-.aside-links a {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 13.5px;
-  color: var(--el-text-color-secondary);
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
-
-.aside-links a:hover {
-  color: var(--el-color-primary);
-}
-
-.aside-links a span {
-  opacity: 0.6;
+.state-btn:hover {
+  transform: translateY(-2px);
+  opacity: 0.92;
 }
 
 @media (max-width: 960px) {
-  .blog-layout {
+  .featured-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
   }
 
-  .blog-aside {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 0 28px;
+  .featured-hero,
+  .featured-side,
+  .featured-grid.is-single .featured-hero {
+    grid-column: span 1;
+  }
+
+  .featured-grid.is-grid {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   }
 }
 
@@ -548,45 +792,56 @@ onMounted(() => {
     padding: 44px 16px 80px;
   }
 
-  .blog-hero {
-    margin-bottom: 30px;
-  }
-
-  .list-head {
+  .filter-bar {
     flex-wrap: wrap;
+    gap: var(--bp-space-2);
   }
 
-  .search-input {
-    max-width: none;
-    flex: 1 1 100%;
-  }
-
-  .post-count {
-    margin-left: 0;
-  }
-
-  .post-row {
-    grid-template-columns: 44px minmax(0, 1fr);
-    gap: 14px;
-    padding: 22px 0;
-  }
-
-  .post-row:hover {
-    padding-left: 0;
-    padding-right: 0;
-    background: transparent;
-  }
-
-  .post-date .day {
-    font-size: 19px;
-  }
-
-  .post-title {
-    font-size: 19px;
-  }
-
-  .arrow {
+  .filter-search {
     display: none;
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .filter-search.is-open {
+    display: flex;
+  }
+
+  .filter-search .search-input {
+    max-width: none;
+  }
+
+  .search-toggle {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  .featured-section,
+  .all-posts {
+    margin-top: var(--bp-space-12);
+  }
+
+  .featured-grid.is-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .featured-side {
+    gap: var(--bp-space-4);
+  }
+
+  .state-card {
+    padding: var(--bp-space-6);
+  }
+
+  .state-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .state-btn {
+    justify-content: center;
+    min-height: 40px;
   }
 }
 </style>

@@ -69,7 +69,10 @@
         <el-table-column label="文章" min-width="280">
           <template #default="{ row }">
             <div class="title-cell">
-              <span class="title-text">{{ row.title }}</span>
+              <span class="title-line">
+                <span class="title-text">{{ row.title }}</span>
+                <el-tag v-if="row.featured" size="small" effect="plain" round class="featured-tag">推荐</el-tag>
+              </span>
               <span class="slug-text">/{{ row.slug }}</span>
             </div>
           </template>
@@ -183,7 +186,10 @@
         >
           <div class="post-card-head">
             <h3 class="post-card-title">{{ row.title }}</h3>
-            <el-tag :type="statusType(row.status)" effect="light" round size="small">{{ statusText(row.status) }}</el-tag>
+            <span class="post-card-tags">
+              <el-tag v-if="row.featured" size="small" effect="plain" round class="featured-tag">推荐</el-tag>
+              <el-tag :type="statusType(row.status)" effect="light" round size="small">{{ statusText(row.status) }}</el-tag>
+            </span>
           </div>
 
           <div class="post-card-meta">
@@ -763,6 +769,35 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.title-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.featured-tag {
+  flex-shrink: 0;
+  --el-tag-border-color: color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+  /* 亮色下主色小字对比度不足，压深文本色；暗色恢复主色 */
+  --el-tag-text-color: color-mix(in srgb, var(--el-color-primary) 70%, #0a0a0a);
+  --el-tag-bg-color: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+}
+
+html.dark .featured-tag {
+  --el-tag-text-color: var(--el-color-primary);
+}
+
+.post-card-tags {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .title-text {

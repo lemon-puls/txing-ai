@@ -209,6 +209,20 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 独立 preview 的后端用普通 Node HTTP server 放在代理目标端口（`VITE_PROXY_TARGET=http://localhost:8099`），按路径返回 `{code,msg,data}` 即可；比浏览器拦截稳，且能随时用 `kill` 模拟列表/详情失败与重试。
 - 弹窗离场过渡在未激活 tab 会卡在 `dialog-fade-leave-active`；断言“弹窗已关闭”前先 `activate_tab(current_tab())`，或直接判断 `.el-overlay` 的 `display`。
 
+## 公开博客视觉系统（科技极简 + 推荐阅读）
+
+- tokens 统一在 `src/styles/blog/public.scss`，全局 import 一次，作用域 `.blog-public`；暗色写在 `html.dark .blog-public`（普通全局 CSS，别写 `:global`）。页面根节点加 `class="blog-public"`，共享组件只消费 `--bp-*`，不要回退页面级 `--bg-primary`。
+- 轻量文本强调色：`--bp-accent-text: color-mix(in srgb, var(--el-color-primary) 70%, #0a0a0a)`（亮色），暗色覆盖回主色。主色 `#409EFF` 在白底只有 ~2.9:1，小字号标签/链接必须用该变量；淡文字 `--bp-text-faint` 亮色取 `#6b7280`、暗色取 `#8b909a`，否则 11–12px 元信息不达 4.5:1。
+- 亮/暗底色建议直接断言 `getComputedStyle(document.querySelector('.blog-public')).backgroundColor`（#fafafa / #0a0a0a）。切换主题后颜色有 200ms transition，**共享/隐藏 tab 会严重节流**；截图前 `activate_tab(current_tab())` 并轮询 `html.dark` + 计算色到位，否则会截到上一主题的过渡中间色。
+- EP `el-drawer`/`el-popover` teleport 到 body，**继承不到 `.blog-public` 的 tokens**；抽屉/气泡内需要局部变量（如 `--toc-drawer-accent`、`--toc-drawer-divider`），暗色用 `html.dark &` 覆盖。分隔线用随亮暗反转的 `--el-border-color-light`，不要 `--el-border-color-lighter`。
+- 卡片网格数量不固定时用 `repeat(auto-fit, minmax(280px, 1fr))`：1 篇整行、2 篇对半、3 篇三等分，避免少量文章留下空洞。无封面卡加 `align-self:start; height:auto`，否则等高网格会在卡内留出一大块空白（要的是卡与卡之间的留白）。
+- 精选区数据：`blogApi.list({ featured: 1, pageSize: 3 })`；后端 VO 的 `featured` 是 `omitempty`，false 时字段不存在，判断用 `post.featured === true/1`。精选不足 3 篇用同页最新文章按 id 去重补位；无精选退化为最新 3 篇；搜索/时间筛选/翻页时隐藏精选区。
+- 推荐阅读 `GET /api/blog/recommendations?exclude=<slug>&limit=3`：前端仍要再过滤一次 `item.slug !== exclude`；失败 `silent:true` + 空数组直接隐藏整块，避免接口未就绪时弹 toast。
+- 后台「推荐」开关：`form.featured` 必须同时进入 `snapshotOfForm()` 与保存 payload；验证 dirty 基线用「开→关」应回到无“未保存”。后台列表表格与移动卡片都要 `el-tag 推荐`，字段来自 `row.featured`。
+- 归档页按年月分组可直接翻页拉公开列表（pageSize 50、页数上限），年份用大号等宽数字；不再依赖 `/api/blog/archive` 聚合（聚合接口只给月份计数）。
+- 自测 mock 数据可走 CDP Fetch：`Fetch.enable(patterns=[...])` → 页面导航后用 `drain_events()` 过滤 `Fetch.requestPaused`，按 URL 选择 `Fetch.fulfillRequest`（body 需 base64）或 `Fetch.continueRequest`。适合验证精选/无精选、无封面卡、分页与空态，不必起 mock 后端。
+- 已知后端行为：公开列表 `keyword` 走 MySQL ngram FULLTEXT，无意义关键词也可能命中（`zzzz-no-match` 返回全量），前端空态需用年份筛选或 mock 验证；不要据此改前端搜索逻辑。
+
 ## 自测
 
 - 1440 桌面 + 390 移动 + 暗色
