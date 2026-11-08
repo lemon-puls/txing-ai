@@ -5,6 +5,12 @@
 
 ## 进行中
 
+### P1 — 侧边阅读进度「小书虫」（替换顶部横线） · `doing`（2026-11-08）
+- spec：`.claude/team/specs/blog-reading-buddy.md`
+- 背景：老板反馈顶部横线进度影响美观，要求侧边可爱风进度动画。
+- 方向：删除顶部横线；左侧固定细轨道 + 可爱小书虫随滚动下移（摇摆/眨眼/腮红/叶子，100% 完成反馈）；复用现有 `progress`，纯展示不拦截点击，支持 reduced-motion。
+- 验收：横线移除；0–100% 平滑跟随；亮暗/390–1440 不遮挡正文与其他悬浮钮；无横滚；回归 TOC/灯箱/系列/阅读设置；build 通过。
+
 ### P1 — UI 文本箭头图标化补完（wiki 公开页 + 后台） · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-arrow-sweep-qa.md`）
 - spec：`.claude/team/specs/blog-arrow-sweep.md`
 - 背景：老板追问「← → 图标没有替换吗」；上一轮只覆盖博客公开页，wiki 公开页与后台仍有文本箭头；且旧 SVG 与字符同形被判“没换”。
