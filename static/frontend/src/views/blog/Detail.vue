@@ -1,7 +1,7 @@
 <template>
   <div class="detail-page blog-public">
-    <!-- 侧边阅读进度（小书虫）：固定定位、纯展示，替换原来的顶部横线 -->
-    <ReadingBuddy :progress="progress" />
+    <!-- 侧边阅读进度（小书虫）：固定定位、纯展示；loading/错误/密码态不渲染 -->
+    <ReadingBuddy v-if="article" :progress="progress" />
 
     <div v-if="loading" class="detail-container">
       <el-skeleton :rows="8" animated />
@@ -227,9 +227,21 @@
           </div>
         </header>
 
-        <img v-if="article.coverUrl" :src="article.coverUrl" :alt="article.title" class="article-cover" />
+        <!-- 头部封面为装饰：alt 置空；加载失败时保留占位槽位，不出现破图/alt 文本 -->
+        <div v-if="article.coverUrl" class="article-cover-wrap" :class="{ 'is-failed': coverFailed }">
+          <img
+            v-if="!coverFailed"
+            :src="article.coverUrl"
+            alt=""
+            class="article-cover"
+            @error="coverFailed = true"
+          />
+          <div v-else class="article-cover-fallback" aria-hidden="true">
+            <el-icon :size="34"><Picture /></el-icon>
+          </div>
+        </div>
 
-        <MarkdownViewer :content="article.contentMd" :theme="theme" @toc="onToc" />
+        <MarkdownViewer :content="articleContent" :theme="theme" @toc="onToc" />
 
         <!-- 文末顺序：系列上/下篇 → 推荐阅读 → 相关知识页/相关文章 → footer -->
         <!-- 系列文末导航：当前篇不在公开列表（如密码篇）时整块不渲染；首篇无上一篇、末篇无下一篇 -->
@@ -336,7 +348,8 @@
             :key="item.id"
             type="button"
             class="toc-item"
-            :class="`level-${item.level}`"
+            :class="[`level-${item.level}`, { 'is-active': item.id === activeHeadingId }]"
+            :aria-current="item.id === activeHeadingId ? 'location' : undefined"
             @click="jump(item.id)"
           >
             {{ item.text }}
@@ -393,7 +406,8 @@
               :key="item.id"
               type="button"
               class="drawer-toc-item"
-              :class="`level-${item.level}`"
+              :class="[`level-${item.level}`, { 'is-active': item.id === activeHeadingId }]"
+              :aria-current="item.id === activeHeadingId ? 'location' : undefined"
               @click="jumpFromDrawer(item.id)"
             >
               {{ item.text }}
@@ -428,9 +442,10 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Search } from '@element-plus/icons-vue'
+import { Picture, Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
+import { stripLeadingArticleTitle } from '@/utils/blogMarkdown'
 import { JUEJIN_THEMES, buildJuejinThemeCSS, getThemeDotColor, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
@@ -460,6 +475,13 @@ const submitting = ref(false)
 const currentAccessToken = ref('')
 const customThemes = ref([])
 const theme = ref('minimal')
+// 封面失败态：签名 URL 失效时显示占位；切篇/解锁重新加载时重置
+const coverFailed = ref(false)
+
+// 正文展示归一化：头部已有 H1，若正文首个 H1 与标题相同则跳过（不改原文/数据库）
+const articleContent = computed(() =>
+  article.value ? stripLeadingArticleTitle(article.value.contentMd, article.value.title) : ''
+)
 
 // --- 系列连载（纯前端组装，复用公开列表接口；本组件内用完即弃） ---
 const seriesOutline = ref([])
@@ -739,6 +761,49 @@ watch([theme, () => article.value?.codeTheme], () => nextTick(applyArticleCodeTh
 
 function onToc(items) {
   toc.value = items
+  setupTocObserver()
+}
+
+// --- 目录当前章节高亮（IntersectionObserver 触发 + 单次几何计算；无新增 scroll 监听） ---
+// 命中线 = 顶栏下沿 96px：取最后一个已越过该线的标题；顶部无命中时保持第一项，
+// 文末由 updateProgress 兜到最后一节。几何计算只在 IO 回调与既有 passive scroll 节奏里做。
+const activeHeadingId = ref('')
+let headingEls = []
+let tocObserver = null
+
+function teardownTocObserver() {
+  tocObserver?.disconnect()
+  tocObserver = null
+  headingEls = []
+}
+
+function syncActiveHeading() {
+  if (!headingEls.length) return
+  let candidate = headingEls[0].id
+  for (const el of headingEls) {
+    if (el.getBoundingClientRect().top <= 96) candidate = el.id
+    else break
+  }
+  activeHeadingId.value = candidate
+}
+
+function setupTocObserver() {
+  teardownTocObserver()
+  // level-1 条目在目录里是 display:none（作者保留的差异标题），高亮只用可见条目
+  const items = toc.value.filter((item) => item.level !== 1)
+  if (!items.length) {
+    activeHeadingId.value = ''
+    return
+  }
+  // 页面顶部默认高亮第一项；滚到底由 updateProgress 兜到最后一节
+  activeHeadingId.value = items[0].id
+  headingEls = items.map((item) => document.getElementById(item.id)).filter(Boolean)
+  if (!headingEls.length || typeof IntersectionObserver === 'undefined') return
+  tocObserver = new IntersectionObserver(syncActiveHeading, {
+    rootMargin: '-88px 0px -70% 0px',
+    threshold: 0
+  })
+  headingEls.forEach((el) => tocObserver.observe(el))
 }
 
 function jump(id) {
@@ -749,6 +814,12 @@ function updateProgress() {
   const doc = document.documentElement
   const max = doc.scrollHeight - window.innerHeight
   progress.value = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0
+  // 复用现有 passive scroll 节奏同步当前章节（纯几何读，不写样式）
+  syncActiveHeading()
+  // 滚到文末固定高亮最后一节（短文/不可滚动页面不触发）
+  if (max > 8 && window.scrollY >= max - 2 && headingEls.length) {
+    activeHeadingId.value = headingEls[headingEls.length - 1].id
+  }
   updateTocFabVisibility()
 }
 
@@ -766,6 +837,9 @@ async function load() {
   error.value = ''
   article.value = null
   toc.value = []
+  activeHeadingId.value = ''
+  teardownTocObserver()
+  coverFailed.value = false
   seriesOutline.value = []
   seriesLoadFailed.value = false
   needsPassword.value = false
@@ -1000,6 +1074,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateProgress)
   tocNarrowQuery.removeEventListener('change', syncTocNarrow)
+  teardownTocObserver()
   // 作废仍在等待的复制结果，避免卸载后再起复位计时器
   shareSeq += 1
   resetShareTimer()
@@ -1044,6 +1119,13 @@ onBeforeUnmount(() => {
 .article-main :deep(.blog-article) {
   font-size: var(--reader-fs, var(--blog-font-size, 17px));
   line-height: var(--reader-lh, var(--blog-line-height, 1.85));
+}
+
+/* 目录锚点偏移：顶栏 64 + 呼吸 = 88px（只作用于文章页，编辑器预览不受影响） */
+.article-main :deep(.blog-article h1),
+.article-main :deep(.blog-article h2),
+.article-main :deep(.blog-article h3) {
+  scroll-margin-top: 88px;
 }
 
 /* 掘金主题第三方样式把代码字号钉在 12px：乘以读者字号相对基准的比例跟随缩放（默认档=12px 不变） */
@@ -1394,6 +1476,11 @@ html.dark .reader-share-btn {
   --share-fail: var(--el-color-danger);
 }
 
+.article-cover-wrap {
+  margin-top: var(--bp-space-2);
+  margin-bottom: var(--bp-space-12);
+}
+
 .article-cover {
   display: block;
   width: 100%;
@@ -1401,8 +1488,45 @@ html.dark .reader-share-btn {
   object-fit: cover;
   border-radius: var(--bp-radius-cover);
   border: 1px solid var(--bp-line);
-  margin-top: var(--bp-space-2);
-  margin-bottom: var(--bp-space-12);
+}
+
+/* 封面失败占位：与本地 1200×630 封面同比例，容器高度稳定（无破图/alt 文本） */
+.article-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-height: 400px;
+  aspect-ratio: 1200 / 630;
+  border-radius: var(--bp-radius-cover);
+  border: 1px solid var(--bp-line);
+  background:
+    radial-gradient(
+      120% 100% at 14% 0%,
+      color-mix(in srgb, var(--el-color-primary) 18%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--el-color-primary) 7%, var(--bp-surface-soft)),
+      var(--bp-surface-soft)
+    );
+  color: color-mix(in srgb, var(--el-color-primary) 52%, transparent);
+}
+
+html.dark .article-cover-fallback {
+  background:
+    radial-gradient(
+      120% 100% at 14% 0%,
+      color-mix(in srgb, var(--el-color-primary) 24%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--el-color-primary) 10%, var(--bp-surface-soft)),
+      var(--bp-surface-soft)
+    );
+  color: color-mix(in srgb, var(--el-color-primary) 62%, transparent);
 }
 
 .related-section {
@@ -1711,6 +1835,7 @@ html.dark .reader-share-btn {
 }
 
 .toc-item {
+  position: relative;
   display: block;
   width: 100%;
   padding: 5px 0;
@@ -1722,6 +1847,29 @@ html.dark .reader-share-btn {
   color: var(--bp-text-muted);
   cursor: pointer;
   transition: color var(--bp-ease);
+}
+
+/* 当前章节：文字色 + 左侧标记（不依赖颜色单通道），并带 aria-current="location" */
+.toc-item::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 2px;
+  height: 0;
+  border-radius: 1px;
+  background: var(--el-color-primary);
+  transform: translateY(-50%);
+  transition: height var(--bp-ease);
+}
+
+.toc-item.is-active {
+  color: var(--bp-accent-text);
+  font-weight: 600;
+}
+
+.toc-item.is-active::before {
+  height: 1.05em;
 }
 
 .toc-item:hover {
@@ -1740,6 +1888,10 @@ html.dark .reader-share-btn {
   padding-left: 14px;
   font-size: 12.5px;
   color: var(--bp-text-faint);
+}
+
+.toc-item.level-3.is-active {
+  color: var(--bp-accent-text);
 }
 
 /* ≤1024 目录悬浮钮：主色圆钮；与文末区块重叠时淡出（is-hidden 由滚动联动） */
@@ -1819,7 +1971,7 @@ html.dark .reader-share-btn {
     font-size: 15px;
   }
 
-  .article-cover {
+  .article-cover-wrap {
     margin-bottom: var(--bp-space-8);
   }
 
@@ -1956,6 +2108,7 @@ html.dark .reader-share-btn {
   }
 
   .drawer-toc-item {
+    position: relative;
     display: block;
     width: 100%;
     padding: 6px 0;
@@ -1967,6 +2120,29 @@ html.dark .reader-share-btn {
     color: var(--el-text-color-secondary);
     cursor: pointer;
     transition: color 0.2s ease;
+
+    /* 当前章节：文字色 + 左侧标记 + aria-current="location" */
+    &::before {
+      content: '';
+      position: absolute;
+      left: -10px;
+      top: 50%;
+      width: 2px;
+      height: 0;
+      border-radius: 1px;
+      background: var(--toc-drawer-accent);
+      transform: translateY(-50%);
+      transition: height 0.2s ease;
+    }
+
+    &.is-active {
+      color: var(--toc-drawer-accent);
+      font-weight: 600;
+
+      &::before {
+        height: 1.05em;
+      }
+    }
 
     &:hover,
     &:focus-visible {
@@ -1989,6 +2165,10 @@ html.dark .reader-share-btn {
       padding-left: 14px;
       font-size: 12.5px;
       color: var(--el-text-color-placeholder);
+    }
+
+    &.level-3.is-active {
+      color: var(--toc-drawer-accent);
     }
   }
 }

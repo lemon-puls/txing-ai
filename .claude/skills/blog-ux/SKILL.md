@@ -214,6 +214,19 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 完成态只由 `progress>=99.5` 加 `.is-done` 触发一次性开花/星星动画（`animation: ... both`），回到 100% 以下移除 class 即复位；不要用 JS 计时器驱动渲染。
 - 证据命名 `reading-buddy-<宽>-<亮/暗>-<0/50/100>.png`，另附局部放大图便于检查眼睛/腮红/花。
 
+## 阅读端体验修复（H1 去重 / TOC 粘性高亮 / 封面兜底）
+
+- **`#app` 不要写任何 `overflow`**：`auto/hidden/clip/scroll` 都会让 `#app` 成为 sticky 的 scrollport，而真正滚动发生在 document 上 → 文章页 `.toc-aside { position: sticky; top: 96px }` 永远不粘（实测 scrollY 400/800/1200 时 y=-280/-680/-1080）。改成 `visible` 后同一组位移测得 96/96/96。回归范围：博客列表/长短文/归档/标签/系列、wiki 列表与详情、about、404、chat、assistant、workflow；断言 `scrollY` 能到 `scrollHeight-innerHeight`、`scrollWidth===clientWidth`、`#app` computed overflow 为 visible。后台不受影响（`AdminLayout .main` 自己 `overflow-y:auto`）。
+- **正文首行 H1 去重只做展示层**：`utils/blogMarkdown.js` 的 `stripLeadingArticleTitle(markdown, title)` 跳过 BOM/空行后，仅当首个非空行是单级 ATX `#` 且「去行内标记 + 空白折叠 + 小写」后与 `article.title` 相等时，删该行+其后最多一个空行；`##`、无空格 `#标题`、带 `#` 结尾但不带空格的写法都不删。归一化要先去图片/链接/HTML，再去 `* _ ~ \`` 与反斜杠转义；行尾闭合 `###` 用 `(?:[ \t]+#+)?` 吃掉。`Detail.vue` 用 computed 传给 `MarkdownViewer`，密码解锁后同一 computed 自动生效；wiki 等其它入口不动。
+- **不同标题的首行 H1 必须保留**：本仓 Docker 文 title 与正文 H1 不同（管理界面插件标题变体），去重后仍是 2 个 H1——这是规则正确的天然夹具，不是 bug；验收数字要按「12/13 + 1 个差异夹具」口径，别为凑 13 去模糊匹配。
+- **TOC 当前章节高亮**：`IntersectionObserver(rootMargin: '-88px 0px -70% 0px')` 只当触发器，回调里做一次纯几何计算（取最后一个 `getBoundingClientRect().top <= 96` 的标题）；同时复用既有 passive scroll 的 `updateProgress` 调同一函数，避免 IO 在后台/快速跳转时滞后 1 节。`scrollTo(bottom)` 时在 scroll handler 里强制最后一项（`max > 8 && scrollY >= max - 2`，短文/不可滚动页不触发）。初始赋值第一项；桌面 aside 与移动抽屉共用 `activeHeadingId`，绑定 `.is-active` + `aria-current="location"`；视觉用文字色 + 左侧 2px 标记（`::before`, `position:relative`），不靠颜色单通道。
+- **观察器生命周期**：切篇时 `toc.value=[]`、`activeHeadingId=''`、`disconnect()`；`onBeforeUnmount` 再断一次。验证方法：在 `Page.addScriptToEvaluateOnNewDocument` 包一层 IntersectionObserver 统计 `created/disconnected`，用 SPA 点击（列表→文章→面包屑返回）而不是 `goto_url`（整页刷新会重置统计）；离开详情后 `created === disconnected`。
+- **锚点偏移**：只给文章页 `.article-main :deep(.blog-article h1/h2/h3)` 加 `scroll-margin-top: 88px`；点击目录后标题 `getBoundingClientRect().top` 应为 88（验收区间 64–152）。不要加到 themes.scss（编辑器预览无需要）。
+- **封面失败兜底**：`@error` 置 `coverFailed`，失败时 `v-if` 移掉 `<img>`、容器保留原比例并渲染 `.ac-cover-fallback`（`position:absolute; inset:0`，主色渐变 `color-mix` + `<el-icon><Picture/></el-icon>`）；封面 `alt=""`（标题已在相邻文本）。卡片比例由 variant 的 `aspect-ratio` 决定，所以 404 前后容器高度逐像素不变（实测首页 hero 440、标准卡 169/200，阻断前后完全一致）。详情头图用 `article-cover-wrap` 包一层，占位 `aspect-ratio:1200/630; max-height:400px`，与本地 1200×630 封面高度 378/379px 仅差 1px。article 变化时 watch `[id, coverUrl]` 重置失败态。
+- **封面兜底验证不写库**：`Network.enable` + `Network.setBlockedURLs(urls=["*covers*","*static.ai.txing.vip*"])` 后 reload，断言卡片 `.ac-cover-fallback` 存在、`img` 数量 0、`alt` 为 null、卡片高度与阻断前相同；`urls=[]` 恢复。比 Fetch 拦截简单且不会卡住 load。
+- **小书虫状态守卫**：`<ReadingBuddy v-if="article" …>`；Detail `load()` 一开始就 `article=null`，所以 loading/error/needsPassword 自然不渲染。验证密码态用 `Fetch.enable` 把详情接口 fulfill 成 `{"code":6,...}`（循环 `drain_events()` 处理 `Fetch.requestPaused`）；错误态用 `Network.setBlockedURLs` 阻断文章接口；两者都应看到 `.reading-buddy` 数量 0，正常文章为 1。
+- 证据命名 `reading-polish-{h1-after,toc-sticky,toc-sticky-dark,cover-fallback,mobile-drawer,regression}-<宽>-<亮/暗>[-<scrollY>].png`。
+
 ## 自测（浏览器链路）
 
 - WSL 自带 headless Chromium 缺 `libnspr4.so`，不要用 `p.chromium.launch()`；用 Windows Chrome CDP：`BU_CDP_URL=http://localhost:9223 browser-use`，首次 `new_tab()`，后续 `goto_url()` + `time.sleep`。

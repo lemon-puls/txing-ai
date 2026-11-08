@@ -21,8 +21,9 @@ const authVisible = computed({
 <style>
 #app {
   width: 100%;
-  /* auto: 内容不溢出时不强制渲染滚动条（scroll 会在加载期画出诡异的空轨道）
-     auto: no forced scrollbars when content fits (scroll paints phantom tracks while loading) */
-  overflow: auto;
+  /* 不设置 overflow：任何非 visible 值都会让 #app 成为 sticky 的 scrollport，
+     导致文章页目录的 position:sticky 失效；document 滚动本身不产生幻影滚动条
+     no overflow: any non-visible value makes #app the sticky scrollport and breaks
+     the article TOC's position:sticky; document scrolling needs no helper */
 }
 </style>

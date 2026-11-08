@@ -4,8 +4,18 @@
     class="article-card"
     :class="[`is-${variant}`, { 'has-cover': Boolean(article.coverUrl) }]"
   >
-    <div v-if="article.coverUrl" class="ac-cover">
-      <img :src="article.coverUrl" :alt="article.title" loading="lazy" />
+    <!-- 封面为装饰：alt 置空；签名 URL 失效时切换同比例占位，避免破图与 alt 文本 -->
+    <div v-if="article.coverUrl" class="ac-cover" :class="{ 'is-failed': coverFailed }">
+      <img
+        v-if="!coverFailed"
+        :src="article.coverUrl"
+        alt=""
+        loading="lazy"
+        @error="coverFailed = true"
+      />
+      <span v-else class="ac-cover-fallback" aria-hidden="true">
+        <el-icon class="ac-cover-icon" :size="28"><Picture /></el-icon>
+      </span>
     </div>
 
     <div class="ac-body">
@@ -38,7 +48,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Picture } from '@element-plus/icons-vue'
 import { formatDate, formatViews } from '@/utils/blogFormat'
 
 const props = defineProps({
@@ -59,6 +70,13 @@ const labelText = computed(() => {
   if (props.index >= 0) return String(props.index + 1).padStart(2, '0')
   return '文章'
 })
+
+// 封面失败态：article 变化（含复用同一组件实例）时重置，重新尝试加载
+const coverFailed = ref(false)
+watch(
+  () => [props.article?.id, props.article?.coverUrl],
+  () => { coverFailed.value = false }
+)
 </script>
 
 <style scoped>
@@ -89,6 +107,7 @@ const labelText = computed(() => {
 }
 
 .ac-cover {
+  position: relative;
   overflow: hidden;
   background: var(--bp-surface-soft);
 }
@@ -99,6 +118,48 @@ const labelText = computed(() => {
   height: 100%;
   object-fit: cover;
   transition: transform var(--bp-ease);
+}
+
+/* 封面失败占位：柔和主色渐变 + 低透明图标；容器比例由各变体规则保持不变 */
+.ac-cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(
+      120% 100% at 14% 0%,
+      color-mix(in srgb, var(--el-color-primary) 18%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--el-color-primary) 7%, var(--bp-surface-soft)),
+      var(--bp-surface-soft)
+    );
+}
+
+.ac-cover-icon {
+  color: color-mix(in srgb, var(--el-color-primary) 52%, transparent);
+}
+
+html.dark .ac-cover-fallback {
+  background:
+    radial-gradient(
+      120% 100% at 14% 0%,
+      color-mix(in srgb, var(--el-color-primary) 24%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--el-color-primary) 10%, var(--bp-surface-soft)),
+      var(--bp-surface-soft)
+    );
+}
+
+html.dark .ac-cover-icon {
+  color: color-mix(in srgb, var(--el-color-primary) 62%, transparent);
 }
 
 .article-card:hover .ac-cover img {

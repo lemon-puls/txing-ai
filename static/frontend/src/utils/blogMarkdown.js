@@ -67,6 +67,67 @@ const renderer = {
 
 marked.use({ gfm: true, breaks: true, renderer })
 
+// 归一化标题文本：去掉行内 Markdown 标记（强调/行内代码/链接/图片/HTML），
+// 折叠空白并忽略大小写，仅用于「正文首行 H1 是否与文章标题重复」的比较
+// normalize heading text for the "leading H1 duplicates the article title" check only
+function normalizeTitleText(text) {
+  return String(text || '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]*>/g, '')
+    .replace(/[`*_~]+/g, '')
+    .replace(/\\(.)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+/**
+ * 去掉正文开头与文章标题重复的一级标题（展示归一化，不改原文/数据库）。
+ * 跳过 BOM 与空行后，仅当首个非空行是 ATX `# 标题` 且归一化文本等于 title 时，
+ * 移除该行及其后最多一个空行；其余内容逐字保留。
+ * Only strips the leading same-title H1 (plus one following blank line); body stays byte-identical.
+ *
+ * @param {string} markdown
+ * @param {string} title
+ * @returns {string}
+ */
+export function stripLeadingArticleTitle(markdown, title) {
+  const source = String(markdown ?? '')
+  const target = normalizeTitleText(title)
+  if (!source || !target) return source
+
+  // 跳过 BOM 与空行，定位首个非空行（保留原始索引，便于精确切片）
+  let i = source.charCodeAt(0) === 0xfeff ? 1 : 0
+  while (i < source.length) {
+    const lineEnd = source.indexOf('\n', i)
+    const end = lineEnd === -1 ? source.length : lineEnd
+    if (source.slice(i, end).replace(/\r$/, '').trim() !== '') break
+    i = lineEnd === -1 ? source.length : lineEnd + 1
+  }
+  if (i >= source.length) return source
+
+  const lineEnd = source.indexOf('\n', i)
+  const end = lineEnd === -1 ? source.length : lineEnd
+  const firstLine = source.slice(i, end).replace(/\r$/, '')
+  // 只认一级 ATX 标题（`##` 与无空格的 `#标题` 都不算）
+  const heading = /^ {0,3}#(?:[ \t]+(.*?)(?:[ \t]+#+)?)?[ \t]*$/.exec(firstLine)
+  if (!heading) return source
+  const headingText = heading[1] || ''
+  if (normalizeTitleText(headingText) !== target) return source
+
+  // 移除标题行 + 其后最多一个空行
+  let removeEnd = lineEnd === -1 ? source.length : lineEnd + 1
+  if (removeEnd < source.length) {
+    const nextEnd = source.indexOf('\n', removeEnd)
+    const nextLine = (nextEnd === -1 ? source.slice(removeEnd) : source.slice(removeEnd, nextEnd)).replace(/\r$/, '')
+    if (nextLine.trim() === '') {
+      removeEnd = nextEnd === -1 ? source.length : nextEnd + 1
+    }
+  }
+  return source.slice(0, i) + source.slice(removeEnd)
+}
+
 /** 将 [[...]] 双链转换为内联 HTML，供 marked 解析 */
 function expandLinks(markdown) {
   return String(markdown || '').replace(LINK_RE, (_, type, slug, label) => {
