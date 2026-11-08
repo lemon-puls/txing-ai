@@ -217,7 +217,17 @@ const labelText = computed(() => {
 /* --- hero：精选大卡 --- */
 .article-card.is-hero .ac-cover {
   aspect-ratio: 16 / 8.4;
-  max-height: 420px;
+}
+
+/* 网格会把 hero 拉到与右侧侧卡列等高；让封面弹性吸收多余高度（杂志式全高封面），
+   否则空白会堆在正文与底栏之间。未拉伸（单列/唯一精选）时保持自然宽高比。
+   when stretched to match the side column, the cover absorbs the extra height */
+.article-card.is-hero.has-cover .ac-cover {
+  flex: 1 1 auto;
+}
+
+.article-card.is-hero.has-cover .ac-body {
+  flex: 0 0 auto;
 }
 
 .article-card.is-hero .ac-body {
