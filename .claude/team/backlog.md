@@ -5,10 +5,10 @@
 
 ## 进行中
 
-### P1 — 阅读端体验修复批次（标题去重 / TOC 粘性 / 封面兜底） · `doing`（2026-11-08）
+### P1 — 阅读端体验修复批次（标题去重 / TOC 粘性 / 封面兜底） · `done`（QA PASS 6/6，2026-11-08；报告 `.claude/team/reports/blog-reading-polish-qa.md`）
 - spec：`.claude/team/specs/blog-reading-polish.md`；来源审计 `.claude/team/reports/blog-ux-audit-2026-11-08.md`
-- 方向：正文首个同名 H1 去重；移除 `#app` overflow 恢复 TOC sticky + 当前章节高亮 + 锚点偏移；封面加载失败统一占位；文章错误/密码态隐藏小书虫。
-- 验收：13 篇单 H1；1025–1440 TOC 全程可见且高亮正确；全站各主路由滚动回归；破图无图标/alt/CLS；build 通过。
+- 方向：正文首个同名/高相似 H1 去重（展示层，Dice ≥ 0.7）；移除 `#app` overflow 恢复 TOC sticky + IntersectionObserver 当前章节高亮 + 88px 锚点偏移；封面失败统一占位（alt 置空）；文章错误/密码态隐藏小书虫。
+- 验收：13 篇单 H1 + 反例夹具保留；TOC 150 位点零误差、aria-current 正确；18 路由滚动回归无幻影滚动条；破图 0/占位 CLS=0（首测 +0.05 为 build 争用假象）；`/admin` 未实机（无登录态，代码证据佐证独立滚动容器）。接受 P3：占位高差 0.75px；Dice 阈值可能吞掉部分改写标题（内容侧知悉）。
 
 ### P1 — 侧边阅读进度「小书虫」（替换顶部横线） · `done`（QA PASS，2026-11-08；报告 `.claude/team/reports/blog-reading-buddy-qa.md` + `-reverify.md`）
 - spec：`.claude/team/specs/blog-reading-buddy.md`
@@ -107,6 +107,7 @@
 
 ## 最近完成
 
+- 阅读端体验修复批次（正文重复 H1 去重含高相似改写；TOC 恢复粘性 + 当前章节高亮；封面失败占位；错误/密码态隐藏小书虫）
 - 侧边阅读进度「小书虫」（删除顶部横线；左侧轨道+随滚动小虫，摇摆/眨眼/完成开花；1025–1100 左槽遮挡修复后零重叠）
 - UI 箭头图标化补完（全站 chevron 造型；wiki 公开页 + 后台补齐，旧 SVG 同形问题修复）
 - 文章「复制链接」入口（顶栏第三枚胶囊，对勾/失败自反馈，clipboard 回退；QA 零缺陷）

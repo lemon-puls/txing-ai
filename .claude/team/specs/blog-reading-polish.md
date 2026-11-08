@@ -1,6 +1,6 @@
 # Spec：阅读端体验修复批次（标题去重 / TOC 粘性 / 封面兜底）
 
-> 状态：`in-progress`
+> 状态：`done`（2026-11-08，QA PASS 6/6，无 P0–P2；报告 `.claude/team/reports/blog-reading-polish-qa.md`）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`
 > QA：`blog-qa-verifier`
@@ -60,6 +60,7 @@
 | 2026-11-08 | 立项（审计 3 个 P1 + 1 个 P2），派工 `blog-ux-engineer`。 |
 | 2026-11-08 | 实现完成：H1 去重 / 目录粘性+高亮 / 封面兜底 / 小书虫状态守卫；`pnpm build` 通过。 |
 | 2026-11-08 | 按总监裁决扩展 H1 去重：精确匹配或字符 bigram Dice ≥ 0.7（双方长度 ≥ 6）的高相似改写也移除，Docker 篇变为 1 个 H1；13 篇浏览器复验通过。 |
+| 2026-11-08 | QA PASS 6/6（`04385e5`）：H1 13 篇 + 反例夹具、TOC 150 位点零误差高亮、18 路由滚动回归、封面占位（CLS 复盘为测量假象，空闲机失败路径 CLS=0）、小书虫四态守卫、整批回归与 build。接受 P3：占位与成功 img 高差 0.75px；Dice 阈值会吞掉部分确有差异的改写标题（0.741/0.824），内容侧知悉。未覆盖：/admin 实机滚动（无登录态，代码证据佐证独立滚动容器）。 |
 
 ## 5. Open Questions（需总监裁决）
 
