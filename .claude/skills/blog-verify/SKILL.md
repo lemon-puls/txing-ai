@@ -238,3 +238,12 @@ cd static/frontend && pnpm build
 - 1025–1100 缩小档规则与 721–820 完全一致（`left:8px; scale(.82); origin left top`），可直接断言 computed `matrix(0.82,...)` + `left:8px` 证明「观感一致」。
 - 控制台探针用 `Page.addScriptToEvaluateOnNewDocument` 带幂等 guard（`if(!window.__qaErrs){...}`），否则多次注入会重复包裹 `console.error`。
 - 复验证据命名：`evidence/reading-buddy-reverify-<width>-<light|dark>[-zoom|-orig706].png`；本页系列文章首屏 API 基线 5 个，滚动不新增。
+
+## 阅读端三项修复 QA（2026-11-08 实战补充，commit ddb958b + c1bccb9）
+
+- CDP Fetch 拦截封面/图片失败必须同时 `Network.setCacheDisabled=true`：lazy 推荐卡图片会走内存缓存不触发 `@error`，失败态断言假阴（本次暗色详情首测 recFailed=0 复现）；fulfill 404 的请求不出现在 `performance resource entries`，失败态 coverReqs=0 是预期，别当回归。
+- CLS 对比必须在机器空闲时测：后台并发 `pnpm build` 会拉长既有 skeleton→正文交换时序，把两条路径共有的加载位移（0–0.072 波动）错记到被测路径（本次 +0.05 假阳性复盘）。layout-shift observer 用 `addScriptToEvaluateOnNewDocument` 每个新文档重置（`buffered:true` 只缓冲脚本执行前条目，跨导航不累计），每组试验用新导航读数；失败占位 vs 成功 img 容器天然差 ~0.75px（378.0 vs 378.75，display:block 行盒 vs flex），CLS 断言允许 ±1px。
+- 同一 target 反复 `addScriptToEvaluateOnNewDocument` 会累积：一次 CLI 调用被 API 中断打断时可能注册**截断的探针源**，之后该 target 每次加载都抛 `SyntaxError` 被自家探针捕获，极易误判产品报错——console error 判定前先开全新 tab（无累积注入）对照；污染 tab 直接关闭。
+- TOC 高亮「逐位核对」用 100px 步长 × 全程采样（每配置 ~25 位点 × 亮/暗 × 3 宽度 ≈150 位点）比抽查 4 点强；注意判定公式（最后一个 top≤96 的标题）就是 spec 公式本身，属同义反复，必须再用独立语义锚交叉验证：点击落点 88px 附近（64–152 区间）、文末兜底最后一项、切篇后高亮重置为新篇第一项。
+- 错误/404/密码态 DOM 里存在隐藏的 `input[type="password"]`（与密码表单同分支模板），守卫类断言用「是否可见」而不是「是否存在」，否则误报。
+- H1 去重阈值 0.7 的实测敏感度：Docker 篇两标题 Dice≈0.83 去重；「用 SSE 构建对话接口」0.741、「从零设计一个 Agent 工作流」0.824 这类确有差异的改写也会被去重（spec 裁决接受的取舍），报告里给内容侧列出命中区间即可，不要按缺陷开。
