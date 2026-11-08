@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="知识库笔记">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#042f2e"/>
+      <stop offset="0.55" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#67e8f9"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.2" cy="0.8" r="0.65">
+      <stop offset="0" stop-color="#99f6e4" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#99f6e4" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#ccfbf1" fill-opacity="0.22"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#g)"/>
+  <rect width="1200" height="630" fill="url(#dots)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <g fill="none" stroke="#ccfbf1" stroke-opacity="0.55" stroke-width="2">
+    <path d="M300 420 C420 300 520 480 660 340 S880 250 1010 330"/>
+    <path d="M300 420 C400 520 560 540 700 460 S920 400 1010 330"/>
+  </g>
+  <g fill="#ecfeff">
+    <circle cx="300" cy="420" r="9"/>
+    <circle cx="660" cy="340" r="9"/>
+    <circle cx="1010" cy="330" r="9"/>
+  </g>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" fill="#ecfeff">
+    <text x="72" y="110" font-size="20" letter-spacing="6" opacity="0.7">TXING AI · NOTES</text>
+    <text x="72" y="560" font-size="30" opacity="0.85">KNOWLEDGE BASE</text>
+  </g>
+</svg>
