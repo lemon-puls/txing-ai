@@ -1,3 +1,12 @@
+"""一次性种子脚本：创建 3 个系列 + 12 篇测试文章并发布。
+
+前置：
+  1. 后端运行在 :8083，且已把管理员 JWT 写入 /tmp/blog-admin-token
+     （HS256 secret 见 runtime/config.yaml jwt_secret，claims: userId/role=1/iss=txing-ai/exp）；
+  2. 系列/文章 slug 唯一 —— 本脚本不可重复执行，重跑前先删除测试系列与文章。
+封面素材：static/frontend/public/covers/*.svg（随仓库提交）。
+发布时间、浏览量、阅读时长在脚本执行后用 SQL 调整为分散值（见 README/提交说明）。
+"""
 import json, urllib.request, time
 
 BASE = "http://localhost:8083"
