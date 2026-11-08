@@ -1,6 +1,6 @@
 # Spec：阅读交互补漏（搜索关键词 chip / 弹层键盘焦点 / 移动 FAB 避让）
 
-> 状态：`in-progress`
+> 状态：`done`（2026-11-08，浏览器验收 PASS；报告 `.claude/team/reports/blog-reading-interactions-qa.md`）
 > 负责人：`blog-director`
 > 实施：`blog-ux-engineer`
 > QA：`blog-qa-verifier`
@@ -53,3 +53,4 @@
 | 日期 | 变更 |
 |---|---|
 | 2026-11-08 | 立项（审计 P2-3/6/7），派工 `blog-ux-engineer`。 |
+| 2026-11-08 | 实现 `16e6d90`；浏览器验收 PASS（人工直接验收，非 agent 流水线）：chip 清除链路/深链/键盘、Aa 与主题面板完整焦点链路、390 27 位 FAB 避让与上滚恢复、1440 常显、TOC/搜索/鼠标路径回归、控制台 0 error、build 通过。接受 P3：页底 FAB 因距分页 4px 保持隐藏；FAB 入场瞬时。 |

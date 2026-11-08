@@ -5,10 +5,10 @@
 
 ## 进行中
 
-### P2 — 阅读交互补漏（搜索关键词 chip / 弹层键盘焦点 / 移动 FAB 避让） · `doing`（2026-11-08）
+### P2 — 阅读交互补漏（搜索关键词 chip / 弹层键盘焦点 / 移动 FAB 避让） · `done`（浏览器验收 PASS，2026-11-08；报告 `.claude/team/reports/blog-reading-interactions-qa.md`）
 - spec：`.claude/team/specs/blog-reading-interactions.md`；来源审计 P2-3/P2-6/P2-7
-- 方向：移动端搜索收起后常驻可清除关键词 chip；Aa/主题面板打开时焦点移入、Esc 归还、方向键选档；「问博客」FAB 滚动收缩或避让使重叠为 0。
-- 验收：chip 可见可清除且 URL/统计同步；键盘全链路可用；FAB 与标题重叠 0 且不抖动；回归鼠标路径不变；build 通过。
+- 方向：移动端搜索收起后常驻可清除关键词 chip；Aa/主题面板打开时焦点移入、Esc 归还、方向键选档；「问博客」FAB 滚动方向避让（下滚隐藏、停止/上滚无遮挡恢复）。
+- 验收：390 搜索→收起→chip→清除（结果/统计/URL/焦点）通过；Aa/主题键盘链路通过；390 27 位 FAB 实际 rect 0×0、理论重叠处均隐藏，上滚恢复、1440 常显、点击开抽屉；TOC/搜索/鼠标路径回归、0 error、build 通过。接受 P3：页底 FAB 因距分页 4px 保持隐藏。
 
 ### P1 — 阅读端体验修复批次（标题去重 / TOC 粘性 / 封面兜底） · `done`（QA PASS 6/6，2026-11-08；报告 `.claude/team/reports/blog-reading-polish-qa.md`）
 - spec：`.claude/team/specs/blog-reading-polish.md`；来源审计 `.claude/team/reports/blog-ux-audit-2026-11-08.md`
@@ -112,6 +112,7 @@
 
 ## 最近完成
 
+- 阅读交互补漏（移动搜索关键词 chip、Aa/主题弹层完整键盘焦点链路、390「问博客」FAB 滚动避让）
 - 阅读端体验修复批次（正文重复 H1 去重含高相似改写；TOC 恢复粘性 + 当前章节高亮；封面失败占位；错误/密码态隐藏小书虫）
 - 侧边阅读进度「小书虫」（删除顶部横线；左侧轨道+随滚动小虫，摇摆/眨眼/完成开花；1025–1100 左槽遮挡修复后零重叠）
 - UI 箭头图标化补完（全站 chevron 造型；wiki 公开页 + 后台补齐，旧 SVG 同形问题修复）
