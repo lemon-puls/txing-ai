@@ -160,6 +160,39 @@ func (s *Service) StatsOverview(ctx context.Context) (*vo.BlogStatsOverviewVO, e
 	return &overview, nil
 }
 
+// ViewsTrend 每日阅读趋势（blog_views 已按 IP+日期去重，这里只做按天聚合与补零）
+func (s *Service) ViewsTrend(ctx context.Context, days int) ([]vo.BlogViewsTrendPointVO, error) {
+	if days <= 0 || days > 180 {
+		days = 30
+	}
+	start := time.Now().AddDate(0, 0, -(days - 1))
+	from := start.Format("2006-01-02")
+
+	type row struct {
+		Date  string
+		Views int64
+	}
+	var rows []row
+	if err := s.db.WithContext(ctx).Model(&domain.BlogView{}).
+		Select("DATE_FORMAT(viewed_date, '%Y-%m-%d') AS date, COUNT(*) AS views").
+		Where("viewed_date >= ?", from).
+		Group("date").
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+
+	counts := make(map[string]int64, len(rows))
+	for _, r := range rows {
+		counts[r.Date] = r.Views
+	}
+	out := make([]vo.BlogViewsTrendPointVO, 0, days)
+	for i := 0; i < days; i++ {
+		day := start.AddDate(0, 0, i).Format("2006-01-02")
+		out = append(out, vo.BlogViewsTrendPointVO{Date: day, Views: counts[day]})
+	}
+	return out, nil
+}
+
 // TopArticles 阅读排行
 func (s *Service) TopArticles(ctx context.Context, limit int) ([]vo.BlogTopArticleVO, error) {
 	if limit <= 0 || limit > 50 {

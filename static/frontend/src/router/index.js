@@ -368,6 +368,15 @@ const router = createRouter({
           }
         },
         {
+          path: 'blog/stats',
+          name: 'AdminBlogStats',
+          component: () => import('@/views/admin/blog/BlogStats.vue'),
+          meta: {
+            title: '博客数据',
+            roles: ['admin']
+          }
+        },
+        {
           path: 'blog/series',
           name: 'AdminBlogSeries',
           component: () => import('@/views/admin/blog/BlogSeries.vue'),

@@ -60,6 +60,12 @@ type BlogStatsOverviewVO struct {
 	ViewsLast7Days int64 `json:"viewsLast7Days"`
 }
 
+// BlogViewsTrendPointVO 每日阅读量（按 IP 去重）
+type BlogViewsTrendPointVO struct {
+	Date  string `json:"date"`
+	Views int64  `json:"views"`
+}
+
 // BlogTopArticleVO 阅读排行项
 type BlogTopArticleVO struct {
 	Id    int64  `json:"id"`

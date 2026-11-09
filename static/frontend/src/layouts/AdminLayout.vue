@@ -180,7 +180,8 @@ import {
   UserFilled,
   MagicStick,
   Collection,
-  Document
+  Document,
+  TrendCharts
 } from '@element-plus/icons-vue'
 import ThemeDrawer from '@/components/common/ThemeDrawer.vue'
 const route = useRoute()
@@ -205,6 +206,7 @@ const menuItems = [
   { path: '/admin/about', title: '关于我页面', icon: UserFilled },
   { path: '/admin/wiki', title: '知识库管理', icon: Collection },
   { path: '/admin/blog', title: '博客管理', icon: Document },
+  { path: '/admin/blog/stats', title: '博客数据', icon: TrendCharts },
   { path: '/admin/ops-assistant', title: '运营助手', icon: MagicStick }
 ]
 

@@ -860,6 +860,23 @@ func AdminStatsOverview(ctx *gin.Context) {
 	utils.OkWithData(ctx, data)
 }
 
+// AdminViewsTrend 每日阅读趋势
+// @Summary 每日阅读趋势（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param days query int false "天数，默认 30，最大 180"
+// @Success 200 {object} utils.Response{data=[]vo.BlogViewsTrendPointVO}
+// @Router /api/admin/blog/stats/views-trend [get]
+func AdminViewsTrend(ctx *gin.Context) {
+	days, _ := strconv.Atoi(ctx.DefaultQuery("days", "30"))
+	data, err := newService(ctx).ViewsTrend(ctx, days)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
 // AdminTopArticles 阅读排行
 // @Summary 文章阅读排行（管理端）
 // @Tags 博客管理

@@ -142,6 +142,7 @@ export default {
   // --- 统计 ---
   statsOverview: () => call('/api/admin/blog/stats/overview', 'GET'),
   statsArticles: (limit = 10) => call('/api/admin/blog/stats/articles', 'GET', { query: { limit } }),
+  statsViewsTrend: (days = 30) => call('/api/admin/blog/stats/views-trend', 'GET', { query: { days } }),
 
   // --- 自定义主题 ---
   adminThemes: () => call('/api/admin/blog/themes', 'GET'),
