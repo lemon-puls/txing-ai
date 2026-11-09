@@ -1252,6 +1252,7 @@ func (s *Service) toDetailVO(a domain.BlogArticle, admin bool) *vo.BlogArticleVO
 		detail.Tags = tags[a.Id]
 	}
 	detail.RelatedWiki, detail.RelatedPosts = s.loadRelated(context.Background(), a.Id)
+	detail.Backlinks = s.loadBacklinks(context.Background(), a.Slug, a.Id)
 	return detail
 }
 

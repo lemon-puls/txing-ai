@@ -274,6 +274,16 @@
 
         <RecommendedReading v-if="article.slug" :exclude="article.slug" :limit="3" />
 
+        <!-- 关系网络：出链（知识页/文章）+ 入链（引用本文）的可视化 -->
+        <ArticleGraph
+          v-if="graphRelationCount >= 2"
+          class="article-graph-wrap"
+          :title="article.title"
+          :wiki="article.relatedWiki || []"
+          :posts="article.relatedPosts || []"
+          :backlinks="article.backlinks || []"
+        />
+
         <section
           v-if="hasRelated"
           class="related-section"
@@ -479,6 +489,7 @@ import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ImgLightbox from '@/components/blog/ImgLightbox.vue'
 import ReadingBuddy from '@/components/blog/ReadingBuddy.vue'
 import RecommendedReading from '@/components/blog/RecommendedReading.vue'
+import ArticleGraph from '@/components/blog/ArticleGraph.vue'
 import { useUserStore } from '@/stores/user'
 
 defineOptions({ name: 'BlogDetail' })
@@ -839,6 +850,12 @@ function selectTheme(key) {
 }
 
 // 相关知识页来自正文中的 [[wiki:slug]] 显式链接；汇入知识库不会自动建立关联
+const graphRelationCount = computed(() => {
+  const current = article.value
+  if (!current) return 0
+  return (current.relatedWiki?.length || 0) + (current.relatedPosts?.length || 0) + (current.backlinks?.length || 0)
+})
+
 const hasRelatedWiki = computed(() => Boolean(article.value?.relatedWiki?.length))
 const hasRelatedPosts = computed(() => Boolean(article.value?.relatedPosts?.length))
 const hasRelated = computed(() => hasRelatedWiki.value || hasRelatedPosts.value)

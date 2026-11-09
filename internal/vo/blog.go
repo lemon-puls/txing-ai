@@ -189,4 +189,6 @@ type BlogArticleVO struct {
 	UpdateTime   time.Time           `json:"updateTime"`
 	RelatedWiki  []BlogRelatedWikiVO `json:"relatedWiki,omitempty"`
 	RelatedPosts []BlogRelatedPostVO `json:"relatedPosts,omitempty"`
+	// Backlinks 引用了本文的其他公开文章（入链）
+	Backlinks []BlogRelatedPostVO `json:"backlinks,omitempty"`
 }

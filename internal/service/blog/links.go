@@ -67,6 +67,41 @@ func (s *Service) rebuildLinks(ctx context.Context, articleID int64, markdown st
 	})
 }
 
+// loadBacklinks 找出正文里引用了当前文章的其他公开文章（入链）。
+func (s *Service) loadBacklinks(ctx context.Context, slug string, articleID int64) []vo.BlogRelatedPostVO {
+	if slug == "" || articleID <= 0 {
+		return nil
+	}
+	var links []domain.BlogLink
+	if err := s.db.WithContext(ctx).
+		Where("target_type = ? AND target_slug = ? AND article_id <> ?", domain.BlogLinkTargetPost, slug, articleID).
+		Limit(20).
+		Find(&links).Error; err != nil || len(links) == 0 {
+		return nil
+	}
+	seen := make(map[int64]bool, len(links))
+	ids := make([]int64, 0, len(links))
+	for _, link := range links {
+		if seen[link.ArticleId] {
+			continue
+		}
+		seen[link.ArticleId] = true
+		ids = append(ids, link.ArticleId)
+	}
+	var articles []domain.BlogArticle
+	if err := s.db.WithContext(ctx).
+		Where("id IN ? AND status = ? AND visibility = ?", ids, domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		Limit(6).
+		Find(&articles).Error; err != nil {
+		return nil
+	}
+	out := make([]vo.BlogRelatedPostVO, 0, len(articles))
+	for _, a := range articles {
+		out = append(out, vo.BlogRelatedPostVO{Slug: a.Slug, Title: a.Title})
+	}
+	return out
+}
+
 // loadRelated 加载文章关联的知识页与博客文章
 func (s *Service) loadRelated(ctx context.Context, articleID int64) ([]vo.BlogRelatedWikiVO, []vo.BlogRelatedPostVO) {
 	var links []domain.BlogLink
