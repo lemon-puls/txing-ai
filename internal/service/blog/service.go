@@ -38,6 +38,7 @@ var (
 	ErrThemeCSSInvalid   = errors.New("自定义主题 CSS 不合法（禁止 @import 与 javascript:）")
 	ErrPasswordInvalid   = errors.New("访问密码错误")
 	ErrAccessRateLimited = errors.New("尝试次数过多，请稍后再试")
+	ErrEditConflict      = errors.New("文章已在别处被修改，请先重新加载")
 )
 
 // Service 博客业务逻辑
@@ -666,6 +667,10 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 	}
 	if visibility == domain.BlogVisibilityPassword && req.Password == "" && article.PasswordHash == "" {
 		return nil, ErrPasswordRequired
+	}
+	// 乐观锁：客户端基于旧的 update_time 提交时，说明别处已经改过（自动保存/多标签页）
+	if req.BaseUpdateTime != nil && article.UpdateTime.After(req.BaseUpdateTime.Add(time.Second)) {
+		return nil, ErrEditConflict
 	}
 
 	if req.Slug != "" && req.Slug != article.Slug {

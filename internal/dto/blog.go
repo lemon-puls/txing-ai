@@ -1,5 +1,7 @@
 package dto
 
+import "time"
+
 // BlogListReq 博客列表查询参数（公开列表与后台列表共用）
 type BlogListReq struct {
 	Page     int    `form:"page" json:"page"`
@@ -35,6 +37,8 @@ type BlogSaveReq struct {
 	AllowIngest bool     `json:"allowIngest"`
 	Featured    bool     `json:"featured"`
 	Tags        []string `json:"tags"`
+	// BaseUpdateTime 乐观锁基线：客户端上次读取到的 update_time；服务端发现已更新则拒绝写入
+	BaseUpdateTime *time.Time `json:"baseUpdateTime,omitempty"`
 }
 
 // BlogSeriesSaveReq 新建/更新系列

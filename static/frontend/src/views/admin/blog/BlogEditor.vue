@@ -7,6 +7,9 @@
         <el-tag v-if="form.status" size="small" :type="statusType(form.status)" round>{{ statusText(form.status) }}</el-tag>
         <span v-if="dirty" class="dirty-dot">未保存</span>
         <span class="word-count">{{ wordCount }} 字 · 约 {{ readMinutes }} 分钟</span>
+        <span v-if="autosaveLabel" class="autosave-status" :class="`is-${autosaveState}`">
+          {{ autosaveLabel }}
+        </span>
       </div>
       <div v-if="!isMobile" class="topbar-actions">
         <el-tooltip
@@ -79,6 +82,15 @@
         </el-dropdown>
       </div>
     </header>
+
+    <!-- 多标签页/多端同时编辑：暂停自动保存，交给作者选择 -->
+    <div v-if="autosaveState === 'conflict'" class="autosave-conflict" role="alert">
+      <span class="autosave-conflict-text">这篇文章在别处被修改，自动保存已暂停。</span>
+      <div class="autosave-conflict-actions">
+        <el-button size="small" round @click="reloadRemote">重新加载远端</el-button>
+        <el-button size="small" round type="primary" @click="overwriteRemote">覆盖保存我的版本</el-button>
+      </div>
+    </div>
 
     <div class="editor-body">
       <main class="editor-main">
@@ -395,6 +407,36 @@ const saving = ref(false)
 const dirty = ref(false)
 const fileInput = ref(null)
 let autosaveTimer = null
+
+// --- 服务端自动保存：3 秒防抖 + 30 秒兜底；带乐观锁，避免覆盖别处的修改 ---
+const CODE_EDIT_CONFLICT = 8 // 与后端 global.CodeBlogEditConflict 对应
+const AUTOSAVE_DEBOUNCE_MS = 3000
+const serverUpdateTime = ref('')
+const autosaveState = ref('idle') // idle | saving | saved | error | conflict
+const lastAutosaveAt = ref(null)
+let autosaveDebounceTimer = null
+let autosaveInFlight = false
+let autosavedHash = ''
+let forceOverwrite = false
+
+function formatClock(date) {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+const autosaveLabel = computed(() => {
+  switch (autosaveState.value) {
+    case 'saving':
+      return '自动保存中…'
+    case 'saved':
+      return lastAutosaveAt.value ? `已自动保存 ${formatClock(lastAutosaveAt.value)}` : '已自动保存'
+    case 'error':
+      return '自动保存失败'
+    case 'conflict':
+      return '自动保存已暂停'
+    default:
+      return ''
+  }
+})
 const seriesList = ref([])
 const tagOptions = ref([])
 const customThemes = ref([])
@@ -518,6 +560,7 @@ function syncBaseline() {
 
 function markDirty() {
   dirty.value = baselineSnapshot.value ? snapshotOfForm() !== baselineSnapshot.value : true
+  scheduleAutosave()
 }
 
 function goBack() {
@@ -714,6 +757,7 @@ async function loadOptions() {
 async function loadArticle() {
   if (!isEdit.value) {
     syncBaseline()
+    autosavedHash = autosaveHash()
     return
   }
   try {
@@ -742,6 +786,10 @@ async function loadArticle() {
       views: data.views || 0
     })
     syncBaseline()
+    serverUpdateTime.value = data.updateTime || ''
+    autosavedHash = autosaveHash()
+    autosaveState.value = 'idle'
+    forceOverwrite = false
   } catch (e) {
     console.error('[blog-editor] load article failed', e)
     ElMessage.error('加载文章失败')
@@ -757,6 +805,114 @@ function autoRejectPendingRewrite(messageFn) {
   suppressRewriteResultToast = true
   ElMessage.info(messageFn(count))
   return count
+}
+
+function buildPayload({ includePassword = true } = {}) {
+  const payload = {
+    title: form.title.trim(),
+    slug: form.slug.trim() || undefined,
+    summary: form.summary,
+    coverUrl: form.coverUrl,
+    contentMd: form.contentMd,
+    visibility: form.visibility,
+    seriesId: form.seriesId || 0,
+    seriesOrder: form.seriesOrder || 0,
+    themeKey: form.themeKey,
+    codeTheme: form.codeTheme,
+    allowIngest: form.allowIngest,
+    featured: form.featured,
+    tags: form.tags
+  }
+  if (includePassword && form.password) payload.password = form.password
+  return payload
+}
+
+function autosaveHash() {
+  return JSON.stringify([
+    form.title,
+    form.slug,
+    form.summary,
+    form.coverUrl,
+    form.contentMd,
+    form.visibility,
+    form.seriesId,
+    form.seriesOrder,
+    form.themeKey,
+    form.codeTheme,
+    form.allowIngest,
+    form.featured,
+    form.tags
+  ])
+}
+
+function scheduleAutosave() {
+  if (autosaveState.value === 'conflict') return
+  if (autosaveDebounceTimer) clearTimeout(autosaveDebounceTimer)
+  autosaveDebounceTimer = setTimeout(autosaveDraft, AUTOSAVE_DEBOUNCE_MS)
+}
+
+async function autosaveDraft() {
+  if (saving.value || rewritePending.value || autosaveInFlight) return
+  if (autosaveState.value === 'conflict') return
+  if (!dirty.value) return
+  // 新建文章必须先把标题写上才能入库；密码文章没有密码时后端会拒绝创建
+  if (!isEdit.value && !form.title.trim()) return
+  if (!isEdit.value && form.visibility === 'password' && !form.password) return
+  const hash = autosaveHash()
+  if (hash === autosavedHash) return
+
+  autosaveInFlight = true
+  autosaveState.value = 'saving'
+  try {
+    const payload = buildPayload({ includePassword: false })
+    if (isEdit.value && !forceOverwrite && serverUpdateTime.value) {
+      payload.baseUpdateTime = serverUpdateTime.value
+    }
+    const res = isEdit.value
+      ? await blogApi.update(articleId.value, payload)
+      : await blogApi.create(payload)
+    if (res.code !== 0) {
+      autosaveState.value = res.code === CODE_EDIT_CONFLICT ? 'conflict' : 'error'
+      return
+    }
+    autosavedHash = hash
+    lastAutosaveAt.value = new Date()
+    autosaveState.value = 'saved'
+    // 内容已经落到服务端草稿，不再显示「未保存」，离开也不再提示
+    dirty.value = false
+    if (res.data?.updateTime) serverUpdateTime.value = res.data.updateTime
+    if (res.data?.slug) form.slug = res.data.slug
+    if (!isEdit.value && res.data?.id) {
+      // 首次自动保存把「新建」变成「编辑」，后续走 update
+      autosaveArticleId.value = Number(res.data.id) || 0
+      await router.replace(`/admin/blog/editor/${res.data.id}`)
+    }
+  } catch (e) {
+    console.error('[blog-editor] autosave failed', e)
+    autosaveState.value = 'error'
+  } finally {
+    autosaveInFlight = false
+  }
+}
+
+async function reloadRemote() {
+  forceOverwrite = false
+  autosaveState.value = 'idle'
+  await loadArticle()
+  dirty.value = false
+  autosavedHash = autosaveHash()
+  ElMessage.success('已加载服务器上的最新版本')
+}
+
+async function overwriteRemote() {
+  // 用户明确选择用自己的版本覆盖：本次保存不带 baseUpdateTime
+  forceOverwrite = true
+  autosaveState.value = 'idle'
+  const ok = await save(false)
+  if (!ok) {
+    autosaveState.value = 'conflict'
+    forceOverwrite = false
+  }
 }
 
 // 返回 true/false：版本恢复的“先保存再恢复”需要知道保存是否成功
@@ -777,25 +933,18 @@ async function save(publish) {
   )
   saving.value = true
   try {
-    const payload = {
-      title: form.title.trim(),
-      slug: form.slug.trim() || undefined,
-      summary: form.summary,
-      coverUrl: form.coverUrl,
-      contentMd: form.contentMd,
-      visibility: form.visibility,
-      password: form.password || undefined,
-      seriesId: form.seriesId || 0,
-      seriesOrder: form.seriesOrder || 0,
-      themeKey: form.themeKey,
-      codeTheme: form.codeTheme,
-      allowIngest: form.allowIngest,
-      featured: form.featured,
-      tags: form.tags
+    const payload = buildPayload()
+    if (isEdit.value && !forceOverwrite && serverUpdateTime.value) {
+      payload.baseUpdateTime = serverUpdateTime.value
     }
     const res = isEdit.value ? await blogApi.update(articleId.value, payload) : await blogApi.create(payload)
     if (res.code !== 0) {
-      ElMessage.error(res.msg || '保存失败')
+      if (res.code === CODE_EDIT_CONFLICT) {
+        autosaveState.value = 'conflict'
+        ElMessage.error('这篇文章在别处被修改，已暂停保存')
+      } else {
+        ElMessage.error(res.msg || '保存失败')
+      }
       return false
     }
     const id = res.data?.id || articleId.value
@@ -812,6 +961,13 @@ async function save(publish) {
     form.slug = final?.slug || form.slug
     form.password = ''
     syncBaseline()
+    // 手动保存成功后重置自动保存状态与基线
+    if (final?.updateTime || res.data?.updateTime) {
+      serverUpdateTime.value = final?.updateTime || res.data.updateTime
+    }
+    autosavedHash = autosaveHash()
+    autosaveState.value = 'idle'
+    forceOverwrite = false
     try {
       localStorage.removeItem(autosaveKey.value)
     } catch {
@@ -1219,6 +1375,15 @@ async function restoreLocalDraft() {
     return
   }
   if (!parsed?.form || (!parsed.form.title && !parsed.form.contentMd)) return
+  // 服务器已有更新的版本：本地草稿是旧的，直接清掉，避免把旧内容盖回去
+  if (serverUpdateTime.value && parsed.savedAt && parsed.savedAt <= Date.parse(serverUpdateTime.value)) {
+    try {
+      localStorage.removeItem(autosaveKey.value)
+    } catch {
+      // 忽略
+    }
+    return
+  }
   try {
     await ElMessageBox.confirm('发现本地未保存的草稿，是否恢复？', '恢复草稿', {
       type: 'info',
@@ -1305,7 +1470,11 @@ onMounted(async () => {
   await loadOptions()
   await loadArticle()
   await restoreLocalDraft()
-  autosaveTimer = setInterval(saveLocalDraft, 30000)
+  autosaveTimer = setInterval(() => {
+    saveLocalDraft()
+    // 防抖可能因持续输入一直推迟，这里每 30 秒兜底一次
+    if (dirty.value) autosaveDraft()
+  }, 30000)
 })
 
 onBeforeUnmount(() => {
@@ -1321,6 +1490,7 @@ onBeforeUnmount(() => {
     sideOpen.value = false
   }
   if (autosaveTimer) clearInterval(autosaveTimer)
+  if (autosaveDebounceTimer) clearTimeout(autosaveDebounceTimer)
   // 父 beforeUnmount 早于子：先按“拒绝”收尾（正文回到原文），再存本地草稿
   // parent beforeUnmount runs before the child unmounts → reject pending first,
   // then persist the local draft so localStorage never gets the red+green merge
@@ -1373,6 +1543,35 @@ onBeforeUnmount(() => {
 .dirty-dot {
   font-size: 12px;
   color: var(--el-color-warning);
+}
+
+.autosave-status {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.autosave-status.is-error,
+.autosave-status.is-conflict {
+  color: var(--el-color-warning);
+}
+
+.autosave-conflict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  background: var(--el-color-warning-light-9);
+  border-bottom: 1px solid var(--el-color-warning-light-7);
+  color: var(--el-color-warning-dark-2);
+  font-size: 13px;
+}
+
+.autosave-conflict-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .word-count {

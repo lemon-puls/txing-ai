@@ -12,6 +12,8 @@ const (
 	// 博客密码访问：需要访问令牌 / 密码错误
 	CodeBlogPasswordRequired
 	CodeBlogPasswordInvalid
+	// 博客编辑冲突：文章在别处被修改（自动保存/多标签页）
+	CodeBlogEditConflict
 )
 
 var MsgMap = map[Code]string{
@@ -23,6 +25,7 @@ var MsgMap = map[Code]string{
 	CodeNotPermission:        "not permission",
 	CodeBlogPasswordRequired: "blog password required",
 	CodeBlogPasswordInvalid:  "blog password invalid",
+	CodeBlogEditConflict:     "blog edit conflict",
 }
 
 // code to msg

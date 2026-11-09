@@ -39,6 +39,8 @@ func fail(ctx *gin.Context, err error) {
 		utils.ErrorWithCode(ctx, global.CodeBlogPasswordRequired, nil)
 	case errors.Is(err, blogsvc.ErrPasswordInvalid):
 		utils.ErrorWithCode(ctx, global.CodeBlogPasswordInvalid, nil)
+	case errors.Is(err, blogsvc.ErrEditConflict):
+		utils.ErrorWithCode(ctx, global.CodeBlogEditConflict, nil)
 	default:
 		utils.ErrorWithMsg(ctx, err.Error(), err)
 	}
