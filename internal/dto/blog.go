@@ -15,6 +15,11 @@ type BlogListReq struct {
 	Featured bool   `form:"featured" json:"featured"` // 公开列表：featured=1 仅返回精选
 }
 
+// BlogQuestionDraftReq 由读者提问生成知识页草稿
+type BlogQuestionDraftReq struct {
+	Question string `json:"question" binding:"required,max=500"`
+}
+
 // BlogRecommendReq 推荐阅读查询参数
 type BlogRecommendReq struct {
 	Exclude string `form:"exclude" json:"exclude"` // 当前文章 slug，可空

@@ -144,6 +144,8 @@ export default {
   statsArticles: (limit = 10) => call('/api/admin/blog/stats/articles', 'GET', { query: { limit } }),
   statsViewsTrend: (days = 30) => call('/api/admin/blog/stats/views-trend', 'GET', { query: { days } }),
   media: (params = {}) => call('/api/admin/blog/media', 'GET', { query: params }),
+  questions: (params = {}) => call('/api/admin/blog/questions', 'GET', { query: params }),
+  questionDraft: (payload) => call('/api/admin/blog/questions/draft', 'POST', { body: payload }),
 
   // --- 自定义主题 ---
   adminThemes: () => call('/api/admin/blog/themes', 'GET'),

@@ -60,6 +60,21 @@ type BlogStatsOverviewVO struct {
 	ViewsLast7Days int64 `json:"viewsLast7Days"`
 }
 
+// BlogQuestionVO 读者高频提问
+type BlogQuestionVO struct {
+	Question     string    `json:"question"`
+	Count        int64     `json:"count"`
+	LastAskedAt  time.Time `json:"lastAskedAt"`
+	SampleAnswer string    `json:"sampleAnswer"`
+}
+
+// BlogQuestionDraftVO 从提问生成的知识页草稿
+type BlogQuestionDraftVO struct {
+	Id    int64  `json:"id"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+}
+
 // BlogMediaItemVO 图片库列表项
 type BlogMediaItemVO struct {
 	Key          string    `json:"key"`

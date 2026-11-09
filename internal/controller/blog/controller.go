@@ -19,6 +19,7 @@ import (
 	blogsvc "txing-ai/internal/service/blog"
 	wikisvc "txing-ai/internal/service/wiki"
 	"txing-ai/internal/utils"
+	"txing-ai/internal/vo"
 )
 
 func newService(ctx *gin.Context) *blogsvc.Service {
@@ -858,6 +859,62 @@ func AdminStatsOverview(ctx *gin.Context) {
 		return
 	}
 	utils.OkWithData(ctx, data)
+}
+
+// AdminQuestions 读者高频提问（最近 N 天）
+// @Summary 读者高频提问（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param days query int false "统计天数，默认 90"
+// @Param limit query int false "返回数量，默认 20"
+// @Success 200 {object} utils.Response{data=[]vo.BlogQuestionVO}
+// @Router /api/admin/blog/questions [get]
+func AdminQuestions(ctx *gin.Context) {
+	days, _ := strconv.Atoi(ctx.DefaultQuery("days", "90"))
+	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "20"))
+	data, err := newService(ctx).ListQuestions(ctx, days, limit)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminQuestionDraft 由读者提问生成知识页草稿
+// @Summary 提问转知识页草稿（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Success 200 {object} utils.Response{data=vo.BlogQuestionDraftVO}
+// @Router /api/admin/blog/questions/draft [post]
+func AdminQuestionDraft(ctx *gin.Context) {
+	var req dto.BlogQuestionDraftReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ErrorWithMsg(ctx, "参数错误", err)
+		return
+	}
+	title, summary, content, err := newService(ctx).QuestionDraft(ctx, req.Question)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	db := utils.GetDBFromContext[*gorm.DB](ctx)
+	wsvc, err := wikisvc.NewService(db, utils.GetCosClientFromContext[*utils.COSClient](ctx))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	kbID, err := wikisvc.ResolveKBID(ctx, db, wikisvc.BlogKBKey())
+	if err != nil || kbID <= 0 {
+		utils.ErrorWithMsg(ctx, "博客知识库不可用", err)
+		return
+	}
+	page, err := wsvc.WithKB(kbID).CreateManualDraft(ctx, title, summary, content, "concept")
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, vo.BlogQuestionDraftVO{Id: page.Id, Slug: page.Slug, Title: page.Title})
 }
 
 // AdminMediaList 图片库列表（后台复用已上传图片）

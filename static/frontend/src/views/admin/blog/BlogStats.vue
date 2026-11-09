@@ -50,17 +50,54 @@
       </div>
       <el-empty v-else description="还没有阅读数据" :image-size="90" />
     </el-card>
+
+    <el-card shadow="never" class="panel">
+      <template #header>
+        <div class="panel-head">
+          <span class="panel-title">读者高频提问</span>
+          <router-link
+            v-if="lastDraft"
+            class="draft-link"
+            to="/admin/wiki?kb=blog&tab=drafts"
+          >
+            已生成《{{ lastDraft.title }}》，去审核
+          </router-link>
+        </div>
+      </template>
+      <div v-if="questions.length" class="q-list">
+        <div v-for="item in questions" :key="item.question" class="q-item">
+          <div class="q-main">
+            <p class="q-text">{{ item.question }}</p>
+            <p v-if="item.sampleAnswer" class="q-answer">{{ item.sampleAnswer }}</p>
+          </div>
+          <div class="q-meta">
+            <span class="q-count">{{ item.count }} 次 · {{ formatDate(item.lastAskedAt) }}</span>
+            <el-button
+              size="small"
+              round
+              :loading="drafting === item.question"
+              @click="createDraft(item)"
+            >
+              生成知识页草稿
+            </el-button>
+          </div>
+        </div>
+      </div>
+      <el-empty v-else description="还没有读者提问记录（读者使用「问博客」后会聚合到这里）" :image-size="90" />
+    </el-card>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 import blogApi from '@/api/blog'
+import { formatDate } from '@/utils/blogFormat'
 import { useThemeStore } from '@/stores/theme'
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent])
@@ -73,6 +110,9 @@ const trend = ref([])
 const topArticles = ref([])
 const range = ref(30)
 const loading = ref(false)
+const questions = ref([])
+const drafting = ref('')
+const lastDraft = ref(null)
 
 const textColor = computed(() => (themeStore.isDark ? '#a3a6ad' : '#52514e'))
 const gridColor = computed(() => (themeStore.isDark ? '#2b2b2b' : '#ececec'))
@@ -145,13 +185,34 @@ async function loadTrend() {
   if (res.code === 0) trend.value = res.data || []
 }
 
+async function loadQuestions() {
+  const res = await blogApi.questions({ days: 90, limit: 20 })
+  if (res.code === 0) questions.value = res.data || []
+}
+
+async function createDraft(item) {
+  drafting.value = item.question
+  try {
+    const res = await blogApi.questionDraft({ question: item.question })
+    if (res.code === 0) {
+      lastDraft.value = res.data || {}
+      ElMessage.success(`已生成知识页草稿《${res.data?.title || ''}》`)
+    } else {
+      ElMessage.error(res.msg || '生成失败')
+    }
+  } finally {
+    drafting.value = ''
+  }
+}
+
 async function loadAll() {
   loading.value = true
   try {
     const [overviewRes, , topRes] = await Promise.all([
       blogApi.statsOverview(),
       loadTrend(),
-      blogApi.statsArticles(10)
+      blogApi.statsArticles(10),
+      loadQuestions()
     ])
     if (overviewRes.code === 0) overview.value = overviewRes.data || {}
     if (topRes.code === 0) topArticles.value = topRes.data || []
@@ -305,7 +366,76 @@ onMounted(loadAll)
   color: var(--el-text-color-secondary);
 }
 
+.draft-link {
+  font-size: 12.5px;
+  color: var(--el-color-primary);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+
+.q-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.q-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+}
+
+.q-item:last-child {
+  border-bottom: none;
+}
+
+.q-main {
+  min-width: 0;
+}
+
+.q-text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+
+.q-answer {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.q-count {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  white-space: nowrap;
+}
+
 @media (max-width: 720px) {
+  .q-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .q-meta {
+    justify-content: space-between;
+  }
+
   .rank-item {
     grid-template-columns: 28px minmax(0, 1fr) 72px;
   }
