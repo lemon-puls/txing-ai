@@ -367,6 +367,7 @@
     <template v-if="article && (toc.length || seriesOutline.length)">
       <button
         v-if="tocNarrow"
+        ref="tocFabRef"
         type="button"
         class="toc-fab"
         :class="{ 'is-hidden': tocFabHidden }"
@@ -384,6 +385,7 @@
         :with-header="false"
         append-to-body
         @close="tocDrawerVisible = false"
+        @opened="focusTocDrawer"
       >
         <div class="blog-toc-drawer-inner">
           <div v-if="seriesOutline.length" class="drawer-series-toc" :class="{ 'has-divider': toc.length }">
@@ -1132,6 +1134,18 @@ function setReaderPref(key, value) {
 
 // --- ≤1024px 目录抽屉 + 右下悬浮钮 ---
 const tocDrawerVisible = ref(false)
+const tocFabRef = ref(null)
+
+// 抽屉是无障碍模态：展开完成后把焦点送到第一个目录项，关闭后还给悬浮钮
+function focusTocDrawer() {
+  const drawer = document.querySelector('.blog-toc-drawer')
+  const first = drawer?.querySelector('a, button')
+  first?.focus?.()
+}
+
+watch(tocDrawerVisible, (open) => {
+  if (!open) tocFabRef.value?.focus?.()
+})
 const tocFabHidden = ref(false)
 const tocNarrowQuery = window.matchMedia('(max-width: 1024px)')
 const tocNarrow = ref(tocNarrowQuery.matches)

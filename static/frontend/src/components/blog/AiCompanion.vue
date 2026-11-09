@@ -20,6 +20,7 @@
       :with-header="false"
       append-to-body
       class="companion-drawer"
+      @opened="focusComposer"
     >
       <div class="panel">
         <header class="panel-header">
@@ -58,6 +59,7 @@
         <footer class="panel-footer">
           <div v-if="errorText" class="panel-error">{{ errorText }}</div>
           <el-input
+            ref="inputRef"
             v-model="input"
             type="textarea"
             :rows="2"
@@ -101,6 +103,7 @@ const messages = ref([])
 const streaming = ref(false)
 const errorText = ref('')
 const bodyRef = ref(null)
+const inputRef = ref(null)
 const sessionId = ref('')
 const drawerSize = ref('420px')
 const toolStatus = ref('')
@@ -352,10 +355,18 @@ function syncDrawerSize() {
   if (isGlobal.value) setFabHidden(fabOverlapsContent())
 }
 
+// 抽屉完成展开后再聚焦：Element Plus 会先把焦点放到自己的 sr-focus 锚点
+function focusComposer() {
+  inputRef.value?.focus?.()
+}
+
 watch(open, (value) => {
   if (value) {
     scrollToBottom()
     probePublicKb()
+  } else {
+    // 关闭后焦点归还悬浮钮，避免落回 body
+    fabTriggerRef.value?.focus?.()
   }
 })
 

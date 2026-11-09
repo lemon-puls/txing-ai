@@ -6,7 +6,7 @@
 
   <!-- 已登录状态显示头像下拉菜单 -->
   <el-dropdown v-else trigger="click" popper-class="user-menu-popper">
-    <div class="user-avatar">
+    <div class="user-avatar" role="button" tabindex="0" aria-label="账号菜单" aria-haspopup="menu">
       <el-avatar :size="32" :src="userStore.avatar || 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'" />
       <el-icon class="el-icon--right"><CaretBottom /></el-icon>
     </div>

@@ -1,5 +1,7 @@
 <template>
   <div class="header-layout">
+    <!-- 键盘用户：跳过整条导航直达正文 -->
+    <a class="skip-link" href="#main-content">跳到正文</a>
     <!-- 顶部导航栏 -->
     <div class="nav-header">
       <div class="nav-content">
@@ -103,7 +105,7 @@
     </el-drawer>
 
     <!-- 页面内容：公开站主内容区用 <main> landmark，读屏可直接跳到正文 -->
-    <main class="layout-content">
+    <main id="main-content" class="layout-content" tabindex="-1">
       <router-view />
     </main>
   </div>
@@ -179,6 +181,34 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
+/* 跳过导航链接：平时移出视口，键盘聚焦时滑入 */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -64px;
+  z-index: 3000;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--el-color-primary);
+  color: #fff;
+  font-size: 14px;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* main 只在被 skip link 聚焦时接收焦点，不显示常驻焦点框 */
+.layout-content:focus {
+  outline: none;
+}
+
 .header-layout {
   min-height: 100vh;
   display: flex;

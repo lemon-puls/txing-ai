@@ -20,7 +20,7 @@
 
       <!-- 筛选条：全部 / 系列 / 标签 + 搜索（移动端折叠为搜索按钮） -->
       <section class="filter-bar" aria-label="文章筛选">
-        <div class="filter-tabs" role="tablist" aria-label="内容分类">
+        <div class="filter-tabs" role="tablist" aria-label="内容分类" @keydown="onTabsKeydown">
           <button
             v-for="tab in tabs"
             :key="tab.key"
@@ -75,6 +75,9 @@
           <el-icon :size="18"><Search /></el-icon>
         </button>
       </section>
+
+      <!-- 屏幕阅读器播报：搜索/筛选结果数（视觉隐藏） -->
+      <p class="sr-only" role="status" aria-live="polite">{{ announceText }}</p>
 
       <transition name="bp-collapse">
         <div v-if="activeTab === 'series'" class="filter-panel">
@@ -285,6 +288,22 @@ function syncNarrow(e) {
 }
 const searchChipVisible = computed(() => Boolean(keyword.value.trim()) && isNarrow.value)
 
+// 结果数播报：首次加载不播（避免页面一进来就读），之后搜索/筛选/翻页才读
+const announceText = ref('')
+let announceReady = false
+function announceResults() {
+  if (!announceReady) {
+    announceReady = true
+    return
+  }
+  const parts = []
+  if (keyword.value.trim()) parts.push(`搜索「${keyword.value.trim()}」`)
+  if (year.value) parts.push(`${year.value} 年`)
+  if (page.value > 1) parts.push(`第 ${page.value} 页`)
+  const prefix = parts.length ? parts.join('，') + '，' : ''
+  announceText.value = `${prefix}找到 ${total.value} 篇文章`
+}
+
 // 精选展示上限：桌面 4（1 hero + 3），窄屏 3；与 featured 标记数量解耦
 const compactQuery = window.matchMedia('(max-width: 960px)')
 const isCompact = ref(compactQuery.matches)
@@ -391,6 +410,7 @@ async function loadPosts() {
     if (res.code === 0) {
       posts.value = res.data?.records || []
       total.value = res.data?.total || 0
+      announceResults()
       syncSiteTotal()
     } else {
       loadError.value = true
@@ -461,6 +481,23 @@ function resetFilters() {
 
 function setTab(key) {
   activeTab.value = activeTab.value === key ? 'all' : key
+}
+
+// 标签页按 ARIA tabs 惯例支持方向键/Home/End，避免只能 Tab 逐个穿过
+function onTabsKeydown(event) {
+  const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End']
+  if (!keys.includes(event.key)) return
+  event.preventDefault()
+  const current = Math.max(0, tabs.findIndex((tab) => tab.key === activeTab.value))
+  let next = current
+  if (event.key === 'ArrowRight') next = (current + 1) % tabs.length
+  if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length
+  if (event.key === 'Home') next = 0
+  if (event.key === 'End') next = tabs.length - 1
+  activeTab.value = tabs[next].key
+  nextTick(() => {
+    document.querySelectorAll('.filter-pill')[next]?.focus?.()
+  })
 }
 
 async function toggleSearch() {
@@ -588,6 +625,18 @@ onBeforeUnmount(() => {
   gap: var(--bp-space-4);
   padding-bottom: var(--bp-space-4);
   border-bottom: 1px solid var(--bp-line);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .filter-tabs {
