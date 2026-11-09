@@ -6,6 +6,7 @@
         <span class="topbar-title">{{ isEdit ? '编辑文章' : '新建文章' }}</span>
         <el-tag v-if="form.status" size="small" :type="statusType(form.status)" round>{{ statusText(form.status) }}</el-tag>
         <span v-if="dirty" class="dirty-dot">未保存</span>
+        <span class="word-count">{{ wordCount }} 字 · 约 {{ readMinutes }} 分钟</span>
       </div>
       <div v-if="!isMobile" class="topbar-actions">
         <el-tooltip
@@ -38,7 +39,7 @@
         <el-button round @click="triggerImport">导入 .md</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
-        <el-button type="primary" round :loading="saving" @click="save(true)">保存并发布</el-button>
+        <el-button type="primary" round :loading="saving" @click="publishWithCheck">保存并发布</el-button>
       </div>
 
       <!-- 窄屏顶栏：设置图标 + 更多下拉；保存操作固定在底部条 -->
@@ -230,7 +231,7 @@
     <!-- narrow-screen fixed action bar -->
     <div v-if="isMobile" class="mobile-save-bar">
       <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
-      <el-button type="primary" round :loading="saving" @click="save(true)">保存并发布</el-button>
+      <el-button type="primary" round :loading="saving" @click="publishWithCheck">保存并发布</el-button>
     </div>
 
     <input ref="fileInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="onFileChange" />
@@ -314,7 +315,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MoreFilled, Setting } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
@@ -326,6 +327,7 @@ import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
 import VersionHistoryDialog from './VersionHistoryDialog.vue'
 import { uploadFileToOSS } from '@/utils/ossUpload'
+import { countBlogWords, readingMinutes } from '@/utils/blogCount'
 
 defineOptions({ name: 'AdminBlogEditor' })
 
@@ -439,6 +441,10 @@ const form = reactive({
   views: 0
 })
 
+// 实时字数与预计阅读时长（与后端 countWords / readingMinutes 同规则）
+const wordCount = computed(() => countBlogWords(form.contentMd))
+const readMinutes = computed(() => readingMinutes(wordCount.value))
+
 // 版本对比里的“当前稿”取编辑器内存值，不是服务器副本
 // the version-diff "current draft" is the in-memory editor value, not the server copy
 const currentArticle = computed(() => ({
@@ -538,7 +544,74 @@ watch(isMobile, (mobile) => {
 
 // Esc 关闭抽屉（EP 抽屉自带，这里是自绘抽屉的键盘可达性）
 function onWindowKeydown(event) {
+  // Ctrl/Cmd+S 保存草稿：与浏览器「保存网页」冲突，这里显式接管
+  if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    if (saving.value) return
+    if (rewritePending.value) {
+      ElMessage.warning('请先处理完 AI 改写（Alt+Y / Alt+N）')
+      return
+    }
+    save(false)
+    return
+  }
   if (event.key === 'Escape' && sideOpen.value) closeSide()
+}
+
+// 关闭/刷新页签：有未保存改动时交给浏览器确认，并先把本地草稿落盘
+function onBeforeUnload(event) {
+  if (!dirty.value || saving.value) return
+  saveLocalDraft()
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+// 站内路由离开：明确询问一次，避免误点返回丢掉刚写的内容
+onBeforeRouteLeave(async () => {
+  if (!dirty.value || saving.value) return true
+  saveLocalDraft()
+  try {
+    await ElMessageBox.confirm(
+      '有未保存的修改。本地草稿已保留，下次打开这篇可以恢复；仍要离开吗？',
+      '离开编辑器',
+      { confirmButtonText: '离开', cancelButtonText: '继续编辑', type: 'warning' }
+    )
+    return true
+  } catch {
+    return false
+  }
+})
+
+// 发布前检查：只提示影响展示效果的缺项，不阻止「仍然发布」
+async function publishWithCheck() {
+  if (saving.value) return
+  if (!form.title.trim()) {
+    ElMessage.warning('请先填写标题')
+    return
+  }
+  const issues = []
+  if (!form.contentMd.trim()) issues.push('正文还是空的')
+  if (!form.summary.trim()) issues.push('还没有摘要（首页卡片、RSS 与搜索结果会用到）')
+  if (!form.coverUrl) issues.push('还没有封面')
+  if (!issues.length) {
+    await save(true)
+    return
+  }
+  const html =
+    '<div class="publish-check"><p>以下内容缺项，发布后会影响展示效果：</p><ul>' +
+    issues.map((item) => `<li>${item}</li>`).join('') +
+    '</ul></div>'
+  try {
+    await ElMessageBox.confirm(html, '发布前检查', {
+      dangerouslyUseHTMLString: true,
+      confirmButtonText: '仍然发布',
+      cancelButtonText: '去补充',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  await save(true)
 }
 
 async function loadOptions() {
@@ -1146,6 +1219,7 @@ onMounted(async () => {
   isMobile.value = mobileMq.matches
   mobileMq.addEventListener('change', onMobileMqChange)
   window.addEventListener('keydown', onWindowKeydown)
+  window.addEventListener('beforeunload', onBeforeUnload)
   await loadOptions()
   await loadArticle()
   await restoreLocalDraft()
@@ -1156,6 +1230,7 @@ onBeforeUnmount(() => {
   editorUnmounting = true
   mobileMq?.removeEventListener('change', onMobileMqChange)
   window.removeEventListener('keydown', onWindowKeydown)
+  window.removeEventListener('beforeunload', onBeforeUnload)
   // 路由离开时复位滚动锁（不能依赖 watch：卸载后 watcher 已失效）
   // reset the scroll lock on route leave (the watcher no longer runs after unmount)
   if (isMobile.value && sideOpen.value) {
@@ -1216,6 +1291,13 @@ onBeforeUnmount(() => {
 .dirty-dot {
   font-size: 12px;
   color: var(--el-color-warning);
+}
+
+.word-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .topbar-actions {
