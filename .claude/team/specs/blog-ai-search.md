@@ -52,6 +52,6 @@
 
 ## 5. 观察项（P3）
 
-1. 本机 `blog_fulltext.sql` 已执行、`wiki_fulltext.sql` 未执行：知识库工具每次会先尝试 FULLTEXT 并报 `Can't find FULLTEXT index`，随后落到 LIKE。功能正确但日志偏吵；生产环境执行迁移后即消失。
+1. `wiki_fulltext.sql` 已于 2026-11-09 在本地库执行（InnoDB、161 行、1.4s），索引 `ft_wiki_pages_title_content (title, content)` 生效，日志不再出现 `Can't find FULLTEXT index`；其他环境仍需各自执行一次。
 2. 集成测试依赖真实 MySQL，CI 需要提供 `BLOG_DB_DSN` 才会运行，默认 skip。
 3. 多词查询现在按「任一命中」放宽，极端情况下可能召回只命中共用词的文章，由模型的读取工具做二次核实。

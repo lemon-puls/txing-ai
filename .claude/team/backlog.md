@@ -136,7 +136,10 @@
 - 实现：HeaderLayout 内容区改 `<main>`（6 条公开路由各 1 个）；7 类小目标用伪元素把命中区补到 43–45px（视觉不变）；wiki 单卡分组在 ≥721px 跨 2 列。
 - 验收：命中测试逐项通过、390 点击回归正常、无横向溢出、0 error、build 33.94s。
 ### P3 — 封面公有读 + CDN · `wontfix`（2026-11-08 老板决定不公开，避免被盗刷；继续用「存 key + 读取现签」）
-### P3 — 知识库 FULLTEXT 迁移 · `todo`（一次性 `sql/wiki_fulltext.sql`；当前靠 LIKE 降级可用，建议在知识页变多前执行）
+### P3 — 知识库 FULLTEXT 迁移 · `done`（2026-11-09 已在本地库执行并验证）
+- 执行：`ALTER TABLE wiki_pages ADD FULLTEXT INDEX ft_wiki_pages_title_content (title, content) WITH PARSER ngram`（InnoDB，161 行，耗时 1.4s）。
+- 验证：索引存在（title,content）；`+"Docker"` 命中 27 行、`+"检索"` 命中 2 行并返回 MySQL 相关度分数；知识库检索集成测试通过且日志不再出现 `Can't find FULLTEXT index`（迁移前累计 10 条，最后一条 2026-11-08 23:17）。
+- 部署提醒：生产/其他环境仍需按 `sql/wiki_fulltext.sql` 各执行一次（重复执行报 Duplicate key name 可忽略）。
 ### P2 — SEO 收尾 · `done`（curl + 浏览器 PASS，2026-11-08；报告 `.claude/team/reports/blog-seo-qa.md`）
 - 实现：根路径 `robots.txt`；sitemap 追加 `/wiki` 与 8 个知识页（41→50 条）；新增 `utils/seo.js`，博客列表/文章/知识库列表/知识页接入 description、canonical、og:*、JSON-LD，离开页面自动清理，封面转绝对地址。
 - 验收：robots 200；文章页 BlogPosting 可解析；`/about` 残留 0；0 error、build 32.99s。

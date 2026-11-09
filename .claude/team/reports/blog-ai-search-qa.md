@@ -20,7 +20,7 @@ BLOG_DB_DSN='...' go test ./internal/tool/blog ./internal/tool/wiki -run Integra
 | `TestSearchArticlesIntegration` | `SSE` → 首条 `sse-streaming-chat-api` 且无 RabbitMQ；`RAG` → `rag-retrieval-quality`；`检索` 返回 ≤8 | PASS |
 | `TestSearchPagesIntegration` | `RAG` 不返回无关页；`Docker` 首条包含关键词 | PASS |
 
-知识库侧日志确认：本机 `wiki_pages` 未建 FULLTEXT 索引（`sql/wiki_fulltext.sql` 未执行），查询自动落到 LIKE 并通过断言；功能不受影响。
+知识库侧日志确认：当时 `wiki_pages` 未建 FULLTEXT 索引，查询自动落到 LIKE 并通过断言；该索引已于 2026-11-09 补建（见 backlog），后续复跑无 FULLTEXT 报错。
 
 ## 2. 全局问答（/api/blog/ask）
 
