@@ -441,7 +441,21 @@
       @update:index="lightboxIndex = $event"
     />
 
+    <!-- 划词提问：选中正文后在选区上方浮出按钮 -->
+    <button
+      v-if="selectionAsk.visible"
+      type="button"
+      class="ask-selection-btn"
+      :style="{ left: `${selectionAsk.x}px`, top: `${selectionAsk.y}px` }"
+      aria-label="问 AI 关于选中的内容"
+      @mousedown.prevent
+      @click="askSelectedText"
+    >
+      问 AI 这段
+    </button>
+
     <AiCompanion
+      ref="companionRef"
       v-if="article"
       :slug="article.slug"
       :title="article.title"
@@ -451,7 +465,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Picture, Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
@@ -1143,6 +1157,65 @@ function setReaderPref(key, value) {
 const tocDrawerVisible = ref(false)
 const tocFabRef = ref(null)
 
+// --- 划词提问：选中正文 8–500 字后，在选区上方浮出「问 AI 这段」 ---
+const companionRef = ref(null)
+const selectionAsk = reactive({ visible: false, x: 0, y: 0, text: '' })
+
+function hideSelectionAsk() {
+  selectionAsk.visible = false
+}
+
+function onSelectionEnd() {
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed) {
+    hideSelectionAsk()
+    return
+  }
+  const text = sel.toString().replace(/\s+/g, ' ').trim()
+  if (text.length < 8 || text.length > 500) {
+    hideSelectionAsk()
+    return
+  }
+  const root = document.querySelector('.article-main .blog-article')
+  if (!root) {
+    hideSelectionAsk()
+    return
+  }
+  const range = sel.getRangeAt(0)
+  if (!root.contains(range.commonAncestorContainer)) {
+    hideSelectionAsk()
+    return
+  }
+  const rect = range.getBoundingClientRect()
+  if (!rect || (!rect.width && !rect.height)) {
+    hideSelectionAsk()
+    return
+  }
+  selectionAsk.text = text
+  selectionAsk.x = Math.min(window.innerWidth - 96, Math.max(12, rect.left + rect.width / 2 - 48))
+  selectionAsk.y = Math.max(72, rect.top - 44)
+  selectionAsk.visible = true
+}
+
+function onSelectionAskKeydown(event) {
+  if (event.key !== 'Escape') return
+  hideSelectionAsk()
+  // Escape 后选区可能仍在，keyup 会再次触发显示；一并清掉
+  window.getSelection()?.removeAllRanges()
+}
+
+function askSelectedText() {
+  const text = selectionAsk.text
+  hideSelectionAsk()
+  window.getSelection()?.removeAllRanges()
+  companionRef.value?.openWithQuote?.(text)
+}
+
+const onSelectionTouchEnd = () => {
+  // 等系统选中完成后再读取 range
+  setTimeout(onSelectionEnd, 60)
+}
+
 // 抽屉是无障碍模态：展开完成后把焦点送到第一个目录项，关闭后还给悬浮钮
 function focusTocDrawer() {
   const drawer = document.querySelector('.blog-toc-drawer')
@@ -1257,6 +1330,11 @@ watch(() => route.params.slug, () => {
 
 onMounted(() => {
   window.addEventListener('scroll', updateProgress, { passive: true })
+  document.addEventListener('mouseup', onSelectionEnd)
+  document.addEventListener('keyup', onSelectionEnd)
+  document.addEventListener('touchend', onSelectionTouchEnd)
+  window.addEventListener('keydown', onSelectionAskKeydown, true)
+  window.addEventListener('scroll', hideSelectionAsk, { passive: true })
   tocNarrowQuery.addEventListener('change', syncTocNarrow)
   window.addEventListener('keydown', onPanelEscKeydown)
   loadThemes()
@@ -1265,6 +1343,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateProgress)
+  document.removeEventListener('mouseup', onSelectionEnd)
+  document.removeEventListener('keyup', onSelectionEnd)
+  document.removeEventListener('touchend', onSelectionTouchEnd)
+  window.removeEventListener('keydown', onSelectionAskKeydown, true)
+  window.removeEventListener('scroll', hideSelectionAsk)
   tocNarrowQuery.removeEventListener('change', syncTocNarrow)
   window.removeEventListener('keydown', onPanelEscKeydown)
   teardownTocObserver()
@@ -1315,6 +1398,31 @@ onBeforeUnmount(() => {
   outline: 2px solid var(--bp-accent);
   outline-offset: 4px;
   border-radius: 4px;
+}
+
+/* 划词提问按钮：固定定位在选区上方，不参与正文排版 */
+.ask-selection-btn {
+  position: fixed;
+  z-index: 40;
+  padding: 6px 12px;
+  border: 1px solid var(--bp-accent-line);
+  border-radius: 999px;
+  background: var(--bp-surface, #fff);
+  color: var(--bp-accent-text, var(--el-color-primary));
+  font-size: 12.5px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  transition: transform var(--bp-ease), box-shadow var(--bp-ease);
+}
+
+.ask-selection-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+}
+
+.ask-selection-btn:focus-visible {
+  outline: 2px solid var(--bp-accent);
+  outline-offset: 2px;
 }
 
 .article-main :deep(.blog-article) {

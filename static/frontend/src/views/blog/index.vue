@@ -120,6 +120,40 @@
         <button type="button" @click="clearYear">清除</button>
       </div>
 
+      <!-- 搜索即问答：问句式关键词直接给 AI 回答，下面仍保留结果列表 -->
+      <section v-if="aiQuestion" class="ask-card" aria-label="AI 回答">
+        <div class="ask-head">
+          <span class="ask-eyebrow">AI 回答</span>
+          <span class="ask-question">{{ aiQuestion }}</span>
+          <button
+            v-if="aiState === 'loading' || aiState === 'streaming'"
+            type="button"
+            class="ask-action"
+            @click="cancelAsk"
+          >
+            停止
+          </button>
+          <button v-else type="button" class="ask-action" @click="runAsk(aiQuestion)">重新回答</button>
+        </div>
+        <div v-if="aiError" class="ask-error">{{ aiError }}</div>
+        <div v-else class="ask-body">
+          <MarkdownViewer v-if="aiAnswer" :content="aiAnswerDisplay" theme="minimal" />
+          <p v-else class="ask-loading">正在检索站内文章与知识库…</p>
+        </div>
+        <div v-if="aiCitations.length" class="ask-citations">
+          <span class="ask-cite-label">引用</span>
+          <router-link
+            v-for="cite in aiCitations"
+            :key="`${cite.type}:${cite.slug}`"
+            class="ask-cite"
+            :to="cite.type === 'wiki' ? `/wiki/${cite.slug}` : `/blog/${cite.slug}`"
+          >
+            {{ cite.title }}
+          </router-link>
+        </div>
+        <p class="ask-hint">回答基于站内文章与知识库；需要继续追问可打开右下角「问博客」。</p>
+      </section>
+
       <!-- 精选区：编辑精选优先，不足用最新文章补位；无精选时最新 3 篇三等分卡 -->
       <section v-if="displayPicks.length" class="featured-section" aria-labelledby="featured-title">
         <div class="section-head">
@@ -169,7 +203,12 @@
       </section>
 
       <!-- 全部文章：统一列表行 + 极简分页 -->
-      <section id="all-posts" class="all-posts" aria-labelledby="all-posts-title">
+      <section
+        v-if="!aiQuestion || posts.length || loading"
+        id="all-posts"
+        class="all-posts"
+        aria-labelledby="all-posts-title"
+      >
         <div class="section-head">
           <h2 id="all-posts-title" class="section-title">
             全部文章
@@ -213,7 +252,7 @@
             </div>
           </div>
 
-          <div v-else-if="!loading && isFilteredEmpty" class="state-card">
+          <div v-else-if="!loading && isFilteredEmpty && !aiQuestion" class="state-card">
             <div class="state-eyebrow">NO MATCHES</div>
             <h3>{{ keyword.trim() ? `没有找到包含「${keyword.trim()}」的文章` : '没有找到匹配的文章' }}</h3>
             <p>换个关键词，或清除时间筛选后再看看。</p>
@@ -246,10 +285,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Close, Search } from '@element-plus/icons-vue'
-import blogApi from '@/api/blog'
+import blogApi, { askBlog } from '@/api/blog'
 import { useUserStore } from '@/stores/user'
 import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
 import ArticleCard from '@/components/blog/ArticleCard.vue'
+import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import ArticleListRow from '@/components/blog/ArticleListRow.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
@@ -291,6 +331,98 @@ const searchChipVisible = computed(() => Boolean(keyword.value.trim()) && isNarr
 // 结果数播报：首次加载不播（避免页面一进来就读），之后搜索/筛选/翻页才读
 const announceText = ref('')
 let announceReady = false
+
+// --- 搜索即问答：问句式关键词直接调用联合问答，关键词仍走列表 ---
+const aiQuestion = ref('')
+const aiAnswer = ref('')
+const aiError = ref('')
+const aiState = ref('idle') // idle | loading | streaming | done | error
+let askController = null
+
+// 模型偶尔把「## 结论」接在句子后面，补一个换行让 Markdown 正常渲染
+const aiAnswerDisplay = computed(() => aiAnswer.value.replace(/([^\n])(#{1,6} )/g, '$1\n\n$2'))
+
+const CITE_RE = /\[\[(post|wiki):([^\]|]+)\|([^\]]+)\]\]/g
+const aiCitations = computed(() => {
+  const seen = new Set()
+  const out = []
+  let match
+  CITE_RE.lastIndex = 0
+  while ((match = CITE_RE.exec(aiAnswer.value))) {
+    const key = `${match[1]}:${match[2]}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({ type: match[1], slug: match[2], title: match[3] })
+  }
+  return out
+})
+
+const QUESTION_HINT_RE = /(如何|怎么|怎样|为什么|什么是|有哪些|哪个|哪篇|是否|能不能|可不可以|多少|谁|吗|呢)/
+function isQuestionText(text) {
+  const value = String(text || '').trim()
+  if (!value) return false
+  if (/[?？]$/.test(value)) return true
+  return value.length >= 6 && QUESTION_HINT_RE.test(value)
+}
+
+function cancelAsk() {
+  if (askController) {
+    try {
+      askController.abort()
+    } catch {
+      // 忽略
+    }
+    askController = null
+  }
+  if (aiState.value === 'loading' || aiState.value === 'streaming') aiState.value = 'idle'
+}
+
+function resetAsk() {
+  cancelAsk()
+  aiQuestion.value = ''
+  aiAnswer.value = ''
+  aiError.value = ''
+  aiState.value = 'idle'
+}
+
+async function runAsk(question) {
+  cancelAsk()
+  aiQuestion.value = question
+  aiAnswer.value = ''
+  aiError.value = ''
+  aiState.value = 'loading'
+  const payload = {
+    sessionId: `search-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    question,
+    history: []
+  }
+  askController = await askBlog(payload, {
+    onMessage: (frame) => {
+      if (frame.type === 'content') {
+        aiAnswer.value += frame.content || ''
+        aiState.value = 'streaming'
+      } else if (frame.type === 'error') {
+        aiError.value = frame.error || '回答失败'
+        aiState.value = 'error'
+      }
+    },
+    onError: (e) => {
+      if (e?.name === 'AbortError') return
+      aiError.value = e?.message || '网络异常，请稍后重试'
+      aiState.value = 'error'
+    },
+    onComplete: () => {
+      askController = null
+      if (aiState.value === 'error') return
+      if (aiAnswer.value) {
+        aiState.value = 'done'
+      } else {
+        aiError.value = '本次没有生成回答，请重试或换个问法'
+        aiState.value = 'error'
+      }
+    }
+  })
+}
 function announceResults() {
   if (!announceReady) {
     announceReady = true
@@ -449,6 +581,12 @@ async function loadSiteTotal() {
 function applySearch() {
   page.value = 1
   loadPosts()
+  const kw = keyword.value.trim()
+  if (kw && isQuestionText(kw)) {
+    runAsk(kw)
+  } else {
+    resetAsk()
+  }
 }
 
 function onPageChange(next) {
@@ -465,6 +603,7 @@ function clearYear() {
 }
 
 function resetFilters() {
+  resetAsk()
   keyword.value = ''
   const hadDateFilter = year.value > 0
   const query = { ...route.query }
@@ -511,6 +650,7 @@ async function toggleSearch() {
 // chip 清除：回到全量结果并同步移除 URL 中的 keyword（深链场景），焦点回搜索按钮；
 // 与 clearYear/resetFilters 的 URL 语义一致：只删自己的 query 键，保留其余筛选
 async function clearSearch() {
+  resetAsk()
   keyword.value = ''
   searchOpen.value = false
   page.value = 1
@@ -535,6 +675,7 @@ function scrollToPosts() {
 }
 
 watch([year, month], () => {
+  resetAsk()
   page.value = 1
   loadPosts()
 })
@@ -552,6 +693,7 @@ onMounted(() => {
   loadTags()
   loadFeatured()
   loadPosts()
+  if (keyword.value.trim() && isQuestionText(keyword.value)) runAsk(keyword.value.trim())
   // 系列数只用于 Hero 统计：放到空闲时加载，首屏请求数只多 featured 一个
   // series count is hero-stat only → load when idle so first paint adds a single request
   const loadSeriesIdle = () => loadSeries()
@@ -563,6 +705,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelAsk()
   clearSeo()
   narrowQuery.removeEventListener('change', syncNarrow)
   compactQuery.removeEventListener('change', syncCompact)
@@ -625,6 +768,100 @@ onBeforeUnmount(() => {
   gap: var(--bp-space-4);
   padding-bottom: var(--bp-space-4);
   border-bottom: 1px solid var(--bp-line);
+}
+
+.ask-card {
+  margin-top: var(--bp-space-8);
+  padding: var(--bp-space-6);
+  border: 1px solid var(--bp-line);
+  border-radius: var(--bp-radius-card);
+  background: var(--bp-surface);
+}
+
+.ask-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--bp-space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--bp-space-3);
+}
+
+.ask-eyebrow {
+  font-family: var(--bp-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--bp-accent-text);
+}
+
+.ask-question {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bp-text);
+}
+
+.ask-action {
+  border: none;
+  background: transparent;
+  color: var(--bp-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ask-action:hover {
+  color: var(--bp-accent-text);
+}
+
+.ask-body :deep(.article-main),
+.ask-body :deep(.blog-article) {
+  font-size: 14.5px;
+}
+
+.ask-loading {
+  margin: 0;
+  font-size: 13px;
+  color: var(--bp-text-muted);
+}
+
+.ask-error {
+  font-size: 13px;
+  color: var(--el-color-danger);
+}
+
+.ask-citations {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bp-space-2);
+  margin-top: var(--bp-space-4);
+}
+
+.ask-cite-label {
+  font-family: var(--bp-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--bp-text-faint);
+}
+
+.ask-cite {
+  padding: 3px 10px;
+  border: 1px solid var(--bp-accent-line);
+  border-radius: 999px;
+  background: var(--bp-accent-soft);
+  color: var(--bp-accent-text);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.ask-cite:hover {
+  background: color-mix(in srgb, var(--bp-accent) 16%, transparent);
+}
+
+.ask-hint {
+  margin: var(--bp-space-3) 0 0;
+  font-size: 12px;
+  color: var(--bp-text-faint);
 }
 
 .sr-only {

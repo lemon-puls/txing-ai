@@ -58,6 +58,11 @@
 
         <footer class="panel-footer">
           <div v-if="errorText" class="panel-error">{{ errorText }}</div>
+          <div v-if="quote" class="quote-chip">
+            <span class="quote-mark" aria-hidden="true">引用</span>
+            <span class="quote-text" :title="quote">{{ quote }}</span>
+            <button type="button" class="quote-remove" aria-label="移除引用" @click="quote = ''">✕</button>
+          </div>
           <el-input
             ref="inputRef"
             v-model="input"
@@ -99,6 +104,8 @@ const isGlobal = computed(() => props.mode === 'global')
 
 const open = ref(false)
 const input = ref('')
+// 划词提问：读者选中的原文，作为追问上下文随问题一起发出
+const quote = ref('')
 const messages = ref([])
 const streaming = ref(false)
 const errorText = ref('')
@@ -293,14 +300,16 @@ async function send() {
 
   errorText.value = ''
   const history = buildHistory()
+  const context = quote.value ? `关于这段内容：\n> ${quote.value}\n\n` : ''
   messages.value.push({ role: 'user', content: question })
+  quote.value = ''
   const assistant = { role: 'assistant', content: '', pending: true }
   messages.value.push(assistant)
   input.value = ''
   streaming.value = true
   scrollToBottom()
 
-  const payload = { sessionId: sessionId.value, question, history }
+  const payload = { sessionId: sessionId.value, question: context + question, history }
   const handlers = {
     onMessage: (frame) => {
       if (frame.type === 'tool_call' && frame.status === 'running') {
@@ -360,7 +369,17 @@ function focusComposer() {
   inputRef.value?.focus?.()
 }
 
+// 划词提问入口：带着选中原文打开面板
+function openWithQuote(text) {
+  const cleaned = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 500)
+  if (cleaned) quote.value = cleaned
+  open.value = true
+}
+
+defineExpose({ openWithQuote })
+
 watch(open, (value) => {
+  if (!value) quote.value = ''
   if (value) {
     scrollToBottom()
     probePublicKb()
@@ -388,6 +407,42 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.quote-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bp-accent-soft, rgba(64, 158, 255, 0.1));
+  border: 1px solid var(--bp-accent-line, rgba(64, 158, 255, 0.3));
+  font-size: 12px;
+}
+
+.quote-mark {
+  flex-shrink: 0;
+  font-family: var(--bp-mono, monospace);
+  font-size: 10.5px;
+  color: var(--bp-accent-text, var(--el-color-primary));
+}
+
+.quote-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bp-text-muted, var(--el-text-color-secondary));
+}
+
+.quote-remove {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--bp-text-faint, var(--el-text-color-placeholder));
+  cursor: pointer;
+  font-size: 12px;
+}
 .companion-trigger {
   position: fixed;
   right: 28px;
