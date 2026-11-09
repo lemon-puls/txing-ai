@@ -58,6 +58,7 @@ func Register(router gin.IRouter) {
 		adminRouter.GET("/blog/stats/overview", AdminStatsOverview)
 		adminRouter.GET("/blog/stats/articles", AdminTopArticles)
 		adminRouter.GET("/blog/stats/views-trend", AdminViewsTrend)
+		adminRouter.GET("/blog/media", AdminMediaList)
 
 		// 自定义主题
 		adminRouter.GET("/blog/themes", AdminListThemes)

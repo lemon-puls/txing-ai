@@ -39,6 +39,7 @@
             </el-button>
           </span>
         </el-tooltip>
+        <el-button round @click="libraryVisible = true">图片库</el-button>
         <el-button round @click="runHealthCheck">体检</el-button>
         <el-button round @click="triggerImport">导入 .md</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
@@ -73,6 +74,7 @@
               >
                 汇入知识库
               </el-dropdown-item>
+              <el-dropdown-item command="library">图片库</el-dropdown-item>
               <el-dropdown-item command="health">内容体检</el-dropdown-item>
               <el-dropdown-item command="import">导入 .md</el-dropdown-item>
               <el-dropdown-item command="export">导出 .md</el-dropdown-item>
@@ -250,6 +252,8 @@
 
     <input ref="fileInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="onFileChange" />
 
+    <MediaLibraryDialog v-model="libraryVisible" @pick="insertLibraryImage" />
+
     <VersionHistoryDialog
       v-model="versionsVisible"
       :article-id="articleId"
@@ -340,6 +344,7 @@ import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
 import VersionHistoryDialog from './VersionHistoryDialog.vue'
+import MediaLibraryDialog from './MediaLibraryDialog.vue'
 import { uploadFileToOSS } from '@/utils/ossUpload'
 import { countBlogWords, readingMinutes } from '@/utils/blogCount'
 
@@ -387,6 +392,9 @@ function handleMoreCommand(command) {
       break
     case 'ingest':
       ingestWiki()
+      break
+    case 'library':
+      libraryVisible.value = true
       break
     case 'health':
       runHealthCheck()
@@ -442,6 +450,7 @@ const tagOptions = ref([])
 const customThemes = ref([])
 const codeThemes = CODE_THEMES
 const versionsVisible = ref(false)
+const libraryVisible = ref(false)
 const aiLoading = ref('')
 const titlesVisible = ref(false)
 const titleCandidates = ref([])
@@ -1345,6 +1354,22 @@ async function uploadImages(files) {
     }
   }
   return results
+}
+
+// 从图片库插入：优先插到光标处，拿不到编辑器实例时追加到末尾
+function insertLibraryImage(item) {
+  const alt = (item.name || 'image').replace(/\.[^.]+$/, '')
+  const snippet = `![${alt}](${item.url})\n`
+  const cm = document.querySelector('.editor-main .CodeMirror')?.CodeMirror
+  if (cm) {
+    cm.focus()
+    cm.replaceSelection(snippet)
+  } else {
+    const sep = form.contentMd.endsWith('\n') || !form.contentMd ? '' : '\n'
+    form.contentMd = `${form.contentMd}${sep}${snippet}`
+  }
+  markDirty()
+  ElMessage.success('已插入图片')
 }
 
 function saveLocalDraft() {

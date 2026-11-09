@@ -228,6 +228,47 @@ func (c *COSClient) GenerateDownloadPresignedURL(key string) (string, error) {
 	return url, nil
 }
 
+// COSObjectMin 列表项（仅保留前端需要的字段）
+type COSObjectMin struct {
+	Key          string
+	Size         int64
+	LastModified time.Time
+}
+
+// ListObjects 列出指定前缀下的对象（最多 limit 条；marker 为续页游标）
+func (c *COSClient) ListObjects(ctx context.Context, prefix, marker string, limit int) ([]COSObjectMin, string, error) {
+	if limit <= 0 || limit > 1000 {
+		limit = 100
+	}
+	opt := &cos.BucketGetOptions{
+		Prefix:  prefix,
+		Marker:  marker,
+		MaxKeys: limit,
+	}
+	res, _, err := c.client.Bucket.Get(ctx, opt)
+	if err != nil {
+		return nil, "", err
+	}
+	items := make([]COSObjectMin, 0, len(res.Contents))
+	for _, obj := range res.Contents {
+		if strings.HasSuffix(obj.Key, "/") {
+			continue
+		}
+		var mod time.Time
+		if obj.LastModified != "" {
+			if t, err := time.Parse(time.RFC3339, obj.LastModified); err == nil {
+				mod = t
+			}
+		}
+		items = append(items, COSObjectMin{Key: obj.Key, Size: obj.Size, LastModified: mod})
+	}
+	next := ""
+	if res.IsTruncated {
+		next = res.NextMarker
+	}
+	return items, next, nil
+}
+
 // 删除文件
 func (c *COSClient) DeleteObject(key string) error {
 	ctx := context.Background()

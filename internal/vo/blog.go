@@ -60,6 +60,22 @@ type BlogStatsOverviewVO struct {
 	ViewsLast7Days int64 `json:"viewsLast7Days"`
 }
 
+// BlogMediaItemVO 图片库列表项
+type BlogMediaItemVO struct {
+	Key          string    `json:"key"`
+	Name         string    `json:"name"`
+	URL          string    `json:"url"`
+	Size         int64     `json:"size"`
+	LastModified time.Time `json:"lastModified"`
+}
+
+// BlogMediaPageVO 图片库分页
+type BlogMediaPageVO struct {
+	Items      []BlogMediaItemVO `json:"items"`
+	NextMarker string            `json:"nextMarker,omitempty"`
+	HasMore    bool              `json:"hasMore"`
+}
+
 // BlogViewsTrendPointVO 每日阅读量（按 IP 去重）
 type BlogViewsTrendPointVO struct {
 	Date  string `json:"date"`

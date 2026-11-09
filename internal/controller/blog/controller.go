@@ -860,6 +860,25 @@ func AdminStatsOverview(ctx *gin.Context) {
 	utils.OkWithData(ctx, data)
 }
 
+// AdminMediaList 图片库列表（后台复用已上传图片）
+// @Summary 图片库列表（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param prefix query string false "目录前缀：blog/ media/ image/"
+// @Param marker query string false "续页游标"
+// @Param limit query int false "数量，默认 48，最大 96"
+// @Success 200 {object} utils.Response{data=vo.BlogMediaPageVO}
+// @Router /api/admin/blog/media [get]
+func AdminMediaList(ctx *gin.Context) {
+	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "48"))
+	data, err := newService(ctx).ListMedia(ctx, ctx.Query("prefix"), ctx.Query("marker"), limit)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
 // AdminViewsTrend 每日阅读趋势
 // @Summary 每日阅读趋势（管理端）
 // @Tags 博客管理
