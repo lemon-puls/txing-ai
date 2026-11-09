@@ -152,11 +152,15 @@
 - 实现：HeaderLayout 首个元素「跳到正文」skip link + `main#main-content`；账号头像补 `aria-label`；筛选标签页支持方向键/Home/End；`/blog` 结果数 `aria-live` 播报；目录与 AI 抽屉 `@opened` 聚焦、关闭归还悬浮钮。
 - 验收：首个 Tab 为 skip link、回车聚焦 main；未命名交互元素 0；方向键切换并跟随焦点；播报「搜索「SSE」，找到 1 篇文章」；两抽屉焦点进出正确；0 error、build 33.05s。
 - 观察：正文图片不可聚焦，键盘仍打不开灯箱（下一轮）。
+### P2 — 内容体检（发布前检查二期）+ 质量收口 · `done`（浏览器验收 7/7 PASS，2026-11-08；报告 `.claude/team/reports/blog-content-health-qa.md`）
+- 实现：编辑器新增「体检」（摘要/封面缺失、标题>60 字、摘要>160 字、图片缺 alt、代码围栏奇数、正文重复标题、站内死链）；发布前检查复用同一规则；正文图片补 `tabindex/role/aria-label`，Enter/Space 打开灯箱，关闭后焦点归还；知识库搜索加 `aria-live` 播报。
+- 验收：体检一次列出 6 项（含两条死链）、66 字标题提示、无 alt 图片来源提示；图片 Enter 开灯箱、Esc 回焦；wiki 播报「搜索「Docker」，找到 8 个知识页」；build 33.15s；测试文章已删。
 ### P2 — 向量语义检索（需向量库基建） · `deferred`（2026-11-08 老板确认暂无使用场景，先不做）
 ### P2 — 评论/互动（未定） · `deferred`（2026-11-08 老板确认暂不加入，以后需要再说）
 
 ## 最近完成
 
+- 内容体检（标题/摘要长度、图片 alt、代码块、重复标题、站内死链）+ 正文图片键盘可达 + 知识库搜索播报
 - 可访问性收尾（skip link、账号菜单命名、筛选标签页方向键、搜索结果播报、目录/AI 抽屉焦点进出）
 - 后台写作体验（Ctrl/Cmd+S 保存、离开保护、实时字数与阅读时长、发布前检查）
 - SEO 收尾（robots.txt、sitemap 补知识库页、博客/知识页 description+canonical+OG+JSON-LD 与离页清理）

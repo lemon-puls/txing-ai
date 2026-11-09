@@ -22,6 +22,9 @@
         <router-link to="/blog" class="toolbar-link"><ArrowIcon direction="left" :size="12" /> 返回博客</router-link>
       </div>
 
+      <!-- 屏幕阅读器播报：搜索结果数（视觉隐藏） -->
+      <p class="sr-only" role="status" aria-live="polite">{{ announceText }}</p>
+
       <div v-loading="loading" class="wiki-body">
         <template v-if="viewState === 'content'">
           <section v-for="group in groups" :key="group.type" class="wiki-group">
@@ -108,6 +111,20 @@ const loadedOnce = ref(false)
 const loadError = ref(false)
 const keyword = ref('')
 
+// 结果数播报：首次加载不读，之后搜索才读
+const announceText = ref('')
+let announceReady = false
+function announceResults() {
+  if (!announceReady) {
+    announceReady = true
+    return
+  }
+  const kw = keyword.value.trim()
+  announceText.value = kw
+    ? `搜索「${kw}」，找到 ${total.value} 个知识页`
+    : `共 ${total.value} 个知识页`
+}
+
 const TYPE_LABELS = { summary: '概览', entity: '实体', concept: '概念' }
 const TYPE_ORDER = ['summary', 'entity', 'concept']
 
@@ -150,6 +167,7 @@ async function load() {
       total.value = rawTotal != null && Number.isFinite(Number(rawTotal))
         ? Number(rawTotal)
         : (res.data?.list?.length || 0)
+      announceResults()
       loadError.value = false
     } else {
       // 接口返回失败码也按失败态渲染，不能停留在空态文案上
@@ -400,6 +418,18 @@ onBeforeUnmount(clearSeo)
 .group-count {
   font-size: 12px;
   color: var(--el-text-color-placeholder);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .wiki-grid {

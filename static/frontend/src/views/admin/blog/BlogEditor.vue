@@ -36,6 +36,7 @@
             </el-button>
           </span>
         </el-tooltip>
+        <el-button round @click="runHealthCheck">体检</el-button>
         <el-button round @click="triggerImport">导入 .md</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
@@ -69,6 +70,7 @@
               >
                 汇入知识库
               </el-dropdown-item>
+              <el-dropdown-item command="health">内容体检</el-dropdown-item>
               <el-dropdown-item command="import">导入 .md</el-dropdown-item>
               <el-dropdown-item command="export">导出 .md</el-dropdown-item>
               <el-dropdown-item divided command="save" :disabled="saving">保存草稿</el-dropdown-item>
@@ -374,6 +376,9 @@ function handleMoreCommand(command) {
     case 'ingest':
       ingestWiki()
       break
+    case 'health':
+      runHealthCheck()
+      break
     case 'import':
       triggerImport()
       break
@@ -583,26 +588,103 @@ onBeforeRouteLeave(async () => {
 })
 
 // 发布前检查：只提示影响展示效果的缺项，不阻止「仍然发布」
+// 内容体检：只做离线可判断的项，不阻断有意的发布
+function inspectArticle() {
+  const issues = []
+  const content = form.contentMd || ''
+  const title = form.title.trim()
+  const summary = form.summary.trim()
+
+  if (!content.trim()) issues.push('正文还是空的')
+  if (!summary) issues.push('还没有摘要（首页卡片、RSS 与搜索结果会用到）')
+  else if (summary.length > 160) {
+    issues.push(`摘要 ${summary.length} 字，超过 160 字在列表与分享预览里会被截断`)
+  }
+  if (!form.coverUrl) issues.push('还没有封面')
+  if (title.length > 60) {
+    issues.push(`标题 ${title.length} 字，超过 60 字在搜索结果里容易被截断`)
+  }
+
+  const images = [...content.matchAll(/!\[([^\]]*)\]\(([^)\s]+)/g)]
+  const noAlt = images.filter((m) => !m[1].trim()).length
+  if (noAlt > 0) issues.push(`${noAlt} 张图片没有 alt 文字（读屏与图片加载失败时不可读）`)
+
+  const fences = (content.match(/^\s*```/gm) || []).length
+  if (fences % 2 === 1) issues.push('代码块围栏是奇数个，可能有未闭合的代码块')
+
+  const firstLine = content.split('\n').find((line) => line.trim())
+  if (firstLine && /^#\s+/.test(firstLine)) {
+    issues.push('正文开头又写了一次文章标题（页面头部已显示标题，正文会自动去重）')
+  }
+  return issues
+}
+
+// 站内链接检查：走公开接口判断目标是否存在（SPA 路由本身对任意路径都返回 200）
+async function checkInternalLinks(content) {
+  const links = [...content.matchAll(/\]\((\/(?:blog|wiki)\/[^)\s]+)\)/g)]
+    .map((m) => m[1].split('#')[0])
+  const unique = [...new Set(links)].slice(0, 8)
+  const broken = []
+  for (const link of unique) {
+    const apiPath = link.startsWith('/blog/')
+      ? `/api/blog/articles/${link.slice('/blog/'.length)}`
+      : `/api/wiki/pages/${link.slice('/wiki/'.length)}`
+    try {
+      const res = await fetch(apiPath)
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 404 || (data && typeof data.code === 'number' && data.code !== 0)) {
+        broken.push(link)
+      }
+    } catch {
+      // 网络波动不作为内容问题
+    }
+  }
+  return broken.map((link) => `站内链接 ${link} 指向的文章/页面不存在`)
+}
+
+async function collectIssues() {
+  const issues = inspectArticle()
+  if (form.contentMd.trim()) issues.push(...(await checkInternalLinks(form.contentMd)))
+  return issues
+}
+
+function issuesHtml(issues) {
+  return (
+    '<div class="publish-check"><p>以下内容会影响展示或阅读体验：</p><ul>' +
+    issues.map((item) => `<li>${item}</li>`).join('') +
+    '</ul></div>'
+  )
+}
+
+async function runHealthCheck() {
+  if (!form.title.trim() && !form.contentMd.trim()) {
+    ElMessage.warning('先写点内容再检查')
+    return
+  }
+  const issues = await collectIssues()
+  if (!issues.length) {
+    ElMessage.success('未发现明显问题')
+    return
+  }
+  await ElMessageBox.alert(issuesHtml(issues), '内容体检', {
+    dangerouslyUseHTMLString: true,
+    confirmButtonText: '知道了'
+  })
+}
+
 async function publishWithCheck() {
   if (saving.value) return
   if (!form.title.trim()) {
     ElMessage.warning('请先填写标题')
     return
   }
-  const issues = []
-  if (!form.contentMd.trim()) issues.push('正文还是空的')
-  if (!form.summary.trim()) issues.push('还没有摘要（首页卡片、RSS 与搜索结果会用到）')
-  if (!form.coverUrl) issues.push('还没有封面')
+  const issues = await collectIssues()
   if (!issues.length) {
     await save(true)
     return
   }
-  const html =
-    '<div class="publish-check"><p>以下内容缺项，发布后会影响展示效果：</p><ul>' +
-    issues.map((item) => `<li>${item}</li>`).join('') +
-    '</ul></div>'
   try {
-    await ElMessageBox.confirm(html, '发布前检查', {
+    await ElMessageBox.confirm(issuesHtml(issues), '发布前检查', {
       dangerouslyUseHTMLString: true,
       confirmButtonText: '仍然发布',
       cancelButtonText: '去补充',

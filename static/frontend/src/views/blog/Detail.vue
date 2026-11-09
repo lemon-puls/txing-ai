@@ -35,7 +35,12 @@
 
     <div v-else-if="article" class="detail-container">
       <!-- 读者字号/行距挂在 .article-main 的 CSS 变量上，正文渲染容器消费（见 :deep 规则）；点击委托给图片灯箱 -->
-      <article class="article-main" :style="articleMainStyle" @click="onArticleMainClick">
+      <article
+        class="article-main"
+        :style="articleMainStyle"
+        @click="onArticleMainClick"
+        @keydown="onArticleMainKeydown"
+      >
         <div class="article-topbar">
           <nav class="article-breadcrumb" aria-label="面包屑">
             <router-link to="/blog">博客</router-link>
@@ -489,6 +494,8 @@ const coverFailed = ref(false)
 const articleContent = computed(() =>
   article.value ? stripLeadingArticleTitle(article.value.contentMd, article.value.title) : ''
 )
+
+watch(articleContent, decorateArticleImages, { flush: 'post' })
 
 // --- 系列连载（纯前端组装，复用公开列表接口；本组件内用完即弃） ---
 const seriesOutline = ref([])
@@ -1185,6 +1192,19 @@ const lightboxVisible = ref(false)
 const lightboxImages = ref([])
 const lightboxIndex = ref(0)
 
+// 记住触发灯箱的图片，关闭后把焦点还给它（键盘用户不会丢上下文）
+let lightboxTrigger = null
+
+function openLightboxWith(img, container) {
+  const nodes = Array.from(container.querySelectorAll('.blog-article img')).filter((el) => el.getAttribute('src'))
+  const idx = nodes.indexOf(img)
+  if (idx < 0) return
+  lightboxTrigger = img
+  lightboxImages.value = nodes.map((el) => ({ src: el.currentSrc || el.src, alt: el.alt || '' }))
+  lightboxIndex.value = idx
+  lightboxVisible.value = true
+}
+
 function onArticleMainClick(e) {
   const target = e.target
   if (!(target instanceof Element)) return
@@ -1193,13 +1213,42 @@ function onArticleMainClick(e) {
   if (!img || img.closest('a')) return
   const container = e.currentTarget
   if (!(container instanceof Element)) return
-  const nodes = Array.from(container.querySelectorAll('.blog-article img')).filter((el) => el.getAttribute('src'))
-  const idx = nodes.indexOf(img)
-  if (idx < 0) return
-  lightboxImages.value = nodes.map((el) => ({ src: el.currentSrc || el.src, alt: el.alt || '' }))
-  lightboxIndex.value = idx
-  lightboxVisible.value = true
+  openLightboxWith(img, container)
 }
+
+// 键盘：正文图片可聚焦，Enter/Space 等同点击
+function onArticleMainKeydown(e) {
+  if (e.key !== 'Enter' && e.key !== ' ') return
+  const target = e.target
+  if (!(target instanceof Element)) return
+  const img = target.closest('.blog-article img')
+  if (!img || img.closest('a')) return
+  const container = e.currentTarget
+  if (!(container instanceof Element)) return
+  e.preventDefault()
+  openLightboxWith(img, container)
+}
+
+// 渲染后给正文图片补可访问属性（灯箱入口对键盘可见）
+async function decorateArticleImages() {
+  await nextTick()
+  const root = document.querySelector('.article-main .blog-article')
+  if (!root) return
+  root.querySelectorAll('img').forEach((img) => {
+    if (img.closest('a')) return
+    if (!img.hasAttribute('tabindex')) img.setAttribute('tabindex', '0')
+    img.setAttribute('role', 'button')
+    img.setAttribute('aria-label', img.alt ? `查看图片：${img.alt}` : '查看图片')
+  })
+}
+
+watch(lightboxVisible, async (visible) => {
+  if (!visible && lightboxTrigger) {
+    await nextTick()
+    if (lightboxTrigger.isConnected) lightboxTrigger.focus()
+    lightboxTrigger = null
+  }
+})
 
 watch(() => route.params.slug, () => {
   window.scrollTo({ top: 0 })
@@ -1261,6 +1310,13 @@ onBeforeUnmount(() => {
 }
 
 /* 读者偏好仅作用于正文渲染容器；主题内标题/代码块都是 em 相对值，随根字号自然缩放 */
+/* 正文图片可聚焦（灯箱入口）：键盘用户需要看得见焦点 */
+.article-main :deep(.blog-article img[role='button']:focus-visible) {
+  outline: 2px solid var(--bp-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 .article-main :deep(.blog-article) {
   font-size: var(--reader-fs, var(--blog-font-size, 17px));
   line-height: var(--reader-lh, var(--blog-line-height, 1.85));
