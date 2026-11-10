@@ -97,7 +97,9 @@
 
     <div class="editor-body">
       <main class="editor-main">
-        <el-input v-model="form.title" class="title-input" placeholder="文章标题" @input="markDirty" />
+        <div class="editor-title-bar">
+          <el-input v-model="form.title" class="title-input" placeholder="文章标题" @input="markDirty" />
+        </div>
         <div class="editor-canvas">
           <MarkdownInput
             ref="editorRef"
@@ -1630,13 +1632,15 @@ onBeforeUnmount(() => {
   display: inline-flex;
 }
 
+/* 满幅：编辑区与侧栏直接贴住视口四边，中间只用一条分割线 */
 .editor-body {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 18px;
-  padding: 16px 20px;
+  gap: 0;
+  padding: 0;
   overflow: hidden;
+  background: var(--el-bg-color);
 }
 
 .editor-main {
@@ -1644,8 +1648,16 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0;
   overflow: hidden;
+  background: var(--el-bg-color);
+}
+
+/* 标题单独一条带，提供呼吸感；下方编辑器直接铺满 */
+.editor-title-bar {
+  flex-shrink: 0;
+  padding: 14px 20px 10px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
 }
 
 /* 编辑器占满标题以下的剩余高度：长文在容器内滚动，页面底部不再留白 */
@@ -1656,21 +1668,21 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.title-input :deep(.el-input__wrapper) {
-  padding: 0 14px;
-  border-radius: 12px;
-  background: var(--el-bg-color);
-  box-shadow: inset 0 0 0 1px var(--el-border-color-lighter);
-  transition: box-shadow 0.2s ease;
+/* 满幅模式下编辑器去掉圆角和外描边，由容器负责边界 */
+.editor-canvas :deep(.markdown-input .bytemd) {
+  border-radius: 0;
+  border-color: transparent;
 }
 
-.title-input :deep(.el-input__wrapper:hover) {
-  box-shadow: inset 0 0 0 1px var(--el-border-color);
+.title-input :deep(.el-input__wrapper) {
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
 }
 
 .title-input :deep(.el-input__wrapper.is-focus) {
-  box-shadow: inset 0 0 0 1px var(--el-color-primary),
-    0 0 0 3px color-mix(in srgb, var(--el-color-primary) 14%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--el-color-primary) 22%, transparent);
 }
 
 .title-input :deep(.el-input__inner) {
@@ -1681,10 +1693,12 @@ onBeforeUnmount(() => {
 }
 
 .editor-side {
-  width: 320px;
+  width: 330px;
   flex-shrink: 0;
   overflow-y: auto;
-  padding-right: 4px;
+  padding: 16px;
+  background: var(--el-bg-color);
+  border-left: 1px solid var(--el-border-color-lighter);
 }
 
 .side-card {
@@ -1901,6 +1915,12 @@ onBeforeUnmount(() => {
     text-overflow: ellipsis;
   }
 
+  /* 窄屏顶栏优先保标题：字数与自动保存时间隐藏，保存状态仍由「未保存」点与抽屉提示体现 */
+  .word-count,
+  .autosave-status {
+    display: none;
+  }
+
   .topbar-actions--mobile {
     flex-shrink: 0;
     gap: 6px;
@@ -1916,19 +1936,22 @@ onBeforeUnmount(() => {
   /* the sidebar leaves the flex layout and becomes a right-hand drawer */
   .editor-body {
     flex-direction: column;
-    padding: 12px 12px 80px;
+    padding: 0 0 76px;
     overflow-y: auto;
   }
 
   .editor-main {
     overflow: visible;
-    padding-right: 0;
-    min-height: calc(100vh - 56px - 96px);
+    min-height: calc(100vh - 56px - 76px);
+  }
+
+  .editor-title-bar {
+    padding: 10px 12px 8px;
   }
 
   .editor-canvas {
     flex: 1;
-    min-height: calc(100vh - 56px - 120px);
+    min-height: calc(100vh - 56px - 130px);
   }
 
   .editor-side {
