@@ -1,5 +1,9 @@
 <template>
-  <router-link :to="`/blog/${post.slug}`" class="article-row">
+  <router-link
+    :to="`/blog/${post.slug}`"
+    class="article-row"
+    :class="{ 'has-cover': showCover }"
+  >
     <span v-if="showIndex" class="ar-index">{{ String(index + 1).padStart(2, '0') }}</span>
 
     <span class="ar-date">{{ dateText }}</span>
@@ -35,12 +39,27 @@
       </div>
     </div>
 
+    <!-- 封面为装饰：alt 置空；签名 URL 失效时切同比例占位，不出现破图与 alt 文本 -->
+    <span v-if="showCover" class="ar-cover" :class="{ 'is-failed': coverFailed }" aria-hidden="true">
+      <img
+        v-if="!coverFailed"
+        :src="post.coverUrl"
+        alt=""
+        loading="lazy"
+        @error="coverFailed = true"
+      />
+      <span v-else class="ar-cover-fallback">
+        <el-icon :size="22"><Picture /></el-icon>
+      </span>
+    </span>
+
     <span class="ar-arrow" aria-hidden="true"><ArrowIcon :size="16" /></span>
   </router-link>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { Picture } from '@element-plus/icons-vue'
 import { formatDate } from '@/utils/blogFormat'
 import { parseSearchTerms, splitHighlight } from '@/utils/blogSearch'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
@@ -57,6 +76,15 @@ const dateText = computed(() => {
   const formatted = formatDate(props.post.publishedAt)
   return formatted ? formatted.replaceAll('-', '.') : '—'
 })
+
+const showCover = computed(() => Boolean(props.post.coverUrl))
+const coverFailed = ref(false)
+watch(
+  () => [props.post.id, props.post.coverUrl],
+  () => {
+    coverFailed.value = false
+  }
+)
 
 const terms = computed(() => parseSearchTerms(props.keyword))
 const titleSegs = computed(() => splitHighlight(props.post.title, terms.value))
@@ -87,6 +115,69 @@ const summarySegs = computed(() => splitHighlight(summaryText.value, terms.value
 .article-row:focus-visible {
   outline: 2px solid var(--bp-accent);
   outline-offset: -2px;
+}
+
+.article-row.has-cover {
+  grid-template-columns: 40px 96px minmax(0, 1fr) 168px 20px;
+}
+
+/* 列表封面：16:10 缩略图，悬停轻微放大 */
+.ar-cover {
+  position: relative;
+  width: 168px;
+  aspect-ratio: 16 / 10;
+  align-self: start;
+  margin-top: 2px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bp-surface-soft);
+}
+
+.ar-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--bp-ease);
+}
+
+.article-row:hover .ar-cover img {
+  transform: scale(1.04);
+}
+
+.ar-cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, var(--el-color-primary) 52%, transparent);
+  background:
+    radial-gradient(
+      120% 100% at 14% 0%,
+      color-mix(in srgb, var(--el-color-primary) 18%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--el-color-primary) 7%, var(--bp-surface-soft)),
+      var(--bp-surface-soft)
+    );
+}
+
+html.dark .ar-cover-fallback {
+  color: color-mix(in srgb, var(--el-color-primary) 62%, transparent);
+  background:
+    radial-gradient(
+      120% 100% at 14% 0%,
+      color-mix(in srgb, var(--el-color-primary) 24%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--el-color-primary) 10%, var(--bp-surface-soft)),
+      var(--bp-surface-soft)
+    );
 }
 
 .ar-index {
@@ -242,6 +333,29 @@ html.dark .ar-hit {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--bp-space-2);
     padding: var(--bp-space-4) var(--bp-space-2);
+  }
+
+  /* 窄屏：日期独占一行，正文与封面左右两列 */
+  .article-row.has-cover {
+    grid-template-columns: minmax(0, 1fr) 92px;
+    column-gap: var(--bp-space-4);
+  }
+
+  .article-row.has-cover .ar-date {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .article-row.has-cover .ar-body {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .article-row.has-cover .ar-cover {
+    grid-column: 2;
+    grid-row: 2;
+    width: 92px;
+    margin-top: 0;
   }
 
   .ar-index,
