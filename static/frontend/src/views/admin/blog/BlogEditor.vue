@@ -253,17 +253,24 @@
               </el-select>
             </el-form-item>
             <el-form-item label="正文主题">
-              <el-select v-model="form.themeKey" class="full" filterable @change="markDirty">
-                <el-option-group v-for="group in themeGroups" :key="group.label" :label="group.label">
-                  <el-option v-for="theme in group.options" :key="theme.key" :label="theme.name" :value="theme.key" />
-                </el-option-group>
-              </el-select>
+              <ThemePicker
+                v-model="form.themeKey"
+                kind="article"
+                :groups="themeGroups"
+                placeholder="选择正文主题"
+                @change="markDirty"
+              />
             </el-form-item>
             <el-form-item label="代码高亮">
-              <el-select v-model="form.codeTheme" class="full" filterable clearable placeholder="跟随正文主题" @change="markDirty">
-                <el-option label="跟随正文主题" value="" />
-                <el-option v-for="item in codeThemes" :key="item.key" :label="item.name" :value="item.key" />
-              </el-select>
+              <ThemePicker
+                v-model="form.codeTheme"
+                kind="code"
+                :groups="codeThemeGroups"
+                allow-empty
+                empty-label="跟随正文主题"
+                placeholder="跟随正文主题"
+                @change="markDirty"
+              />
             </el-form-item>
             <el-form-item label="知识库联动">
               <div class="switch-row">
@@ -378,12 +385,13 @@ import { MoreFilled, Setting } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import wikiApi from '@/api/wiki'
 import { BUILT_IN_THEMES, formatViews } from '@/utils/blogFormat'
-import { JUEJIN_THEMES, CODE_THEMES } from '@/utils/blogThemes'
+import { JUEJIN_THEMES, CODE_THEMES, getThemeDotColor } from '@/utils/blogThemes'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import MarkdownInput from '@/components/common/MarkdownInput.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
 import VersionHistoryDialog from './VersionHistoryDialog.vue'
 import MediaLibraryDialog from './MediaLibraryDialog.vue'
+import ThemePicker from '@/components/blog/ThemePicker.vue'
 import { uploadFileToOSS } from '@/utils/ossUpload'
 import Sortable from 'sortablejs'
 import { countBlogWords, readingMinutes } from '@/utils/blogCount'
@@ -489,6 +497,12 @@ const seriesList = ref([])
 const tagOptions = ref([])
 const customThemes = ref([])
 const codeThemes = CODE_THEMES
+const codeThemeGroups = computed(() => [
+  {
+    label: '',
+    options: codeThemes.map((theme) => ({ ...theme, dot: 'var(--el-text-color-placeholder)' }))
+  }
+])
 const versionsVisible = ref(false)
 const seriesOrderItems = ref([])
 const seriesOrderLoading = ref(false)
@@ -561,10 +575,23 @@ const canIngest = computed(
 )
 
 const themeGroups = computed(() => [
-  { label: '内置主题', options: BUILT_IN_THEMES },
-  { label: '掘金主题', options: JUEJIN_THEMES },
+  {
+    label: '内置主题',
+    options: BUILT_IN_THEMES.map((theme) => ({ ...theme, dot: getThemeDotColor(theme.key) }))
+  },
+  {
+    label: '掘金主题',
+    options: JUEJIN_THEMES.map((theme) => ({ ...theme, dot: getThemeDotColor(theme.key) }))
+  },
   ...(customThemes.value.length
-    ? [{ label: '自定义主题', options: customThemes.value.map((t) => ({ key: t.key, name: t.name })) }]
+    ? [{
+        label: '自定义主题',
+        options: customThemes.value.map((t) => ({
+          key: t.key,
+          name: t.name,
+          dot: getThemeDotColor(t.key, t.css)
+        }))
+      }]
     : [])
 ])
 
