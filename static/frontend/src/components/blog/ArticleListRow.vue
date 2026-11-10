@@ -4,10 +4,6 @@
     class="article-row"
     :class="{ 'has-cover': showCover }"
   >
-    <span v-if="showIndex" class="ar-index">{{ String(index + 1).padStart(2, '0') }}</span>
-
-    <span class="ar-date">{{ dateText }}</span>
-
     <div class="ar-body">
       <div class="ar-title-line">
         <span v-if="post.series" class="ar-series">{{ post.series.title }}</span>
@@ -35,7 +31,7 @@
             #{{ tag.name }}
           </span>
         </div>
-        <span class="ar-read">{{ post.readingMinutes || 0 }} 分钟</span>
+        <span class="ar-meta">{{ dateText }} · {{ post.readingMinutes || 0 }} 分钟</span>
       </div>
     </div>
 
@@ -67,7 +63,6 @@ import ArrowIcon from '@/components/common/ArrowIcon.vue'
 const props = defineProps({
   post: { type: Object, required: true },
   index: { type: Number, default: 0 },
-  showIndex: { type: Boolean, default: true },
   // 当前搜索词：用于标题/片段高亮；非搜索态为空
   keyword: { type: String, default: '' }
 })
@@ -95,7 +90,7 @@ const summarySegs = computed(() => splitHighlight(summaryText.value, terms.value
 <style scoped>
 .article-row {
   display: grid;
-  grid-template-columns: 40px 96px minmax(0, 1fr) 20px;
+  grid-template-columns: minmax(0, 1fr) 20px;
   align-items: start;
   gap: var(--bp-space-4);
   padding: var(--bp-space-6) var(--bp-space-3);
@@ -118,7 +113,7 @@ const summarySegs = computed(() => splitHighlight(summaryText.value, terms.value
 }
 
 .article-row.has-cover {
-  grid-template-columns: 40px 96px minmax(0, 1fr) 168px 20px;
+  grid-template-columns: minmax(0, 1fr) 168px 20px;
 }
 
 /* 列表封面：16:10 缩略图，悬停轻微放大 */
@@ -178,24 +173,6 @@ html.dark .ar-cover-fallback {
       color-mix(in srgb, var(--el-color-primary) 10%, var(--bp-surface-soft)),
       var(--bp-surface-soft)
     );
-}
-
-.ar-index {
-  padding-top: 2px;
-  font-family: var(--bp-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--bp-text-faint);
-}
-
-.ar-date {
-  padding-top: 2px;
-  font-family: var(--bp-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  color: var(--bp-text-faint);
-  white-space: nowrap;
 }
 
 .ar-body {
@@ -305,11 +282,12 @@ html.dark .ar-hit {
   color: var(--bp-text-faint);
 }
 
-.ar-read {
+.ar-meta {
   margin-left: auto;
   font-family: var(--bp-mono);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
   color: var(--bp-text-faint);
   white-space: nowrap;
 }
@@ -341,39 +319,25 @@ html.dark .ar-hit {
     column-gap: var(--bp-space-4);
   }
 
-  .article-row.has-cover .ar-date {
-    grid-column: 1 / -1;
-    grid-row: 1;
-  }
-
   .article-row.has-cover .ar-body {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 1;
   }
 
   .article-row.has-cover .ar-cover {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 1;
     width: 92px;
     margin-top: 0;
   }
 
-  .ar-index,
   .ar-arrow {
     display: none;
-  }
-
-  .ar-date {
-    order: -1;
-    font-size: 11px;
   }
 
   .ar-title {
     font-size: 18px;
   }
 
-  .ar-read {
-    margin-left: 0;
-  }
 }
 </style>

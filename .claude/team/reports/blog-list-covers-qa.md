@@ -29,6 +29,12 @@
 - `/blog/tags/ai`：5 条全部带封面。
 - `/blog/archive`：13 条全部带封面；无横向溢出。
 
+## 5.1 结构精简（2026-11-11 追加）
+
+- 去掉行首序号与独立日期列：`hasIndex=false`、`hasDateCol=false`，网格列 `876px 168px 20px`。
+- 日期并入底部元信息：`2026.11.07 · 5 分钟`，桌面右对齐（`foot.right == meta.right`）。
+- 390：元信息位于右下角（`metaRight=258=footRight`），标签与时间同排或换行后仍右对齐；无横向滚动。
+
 ## 6. 工程
 
 - `pnpm build` 33.71s 通过；未改动接口与数据。
