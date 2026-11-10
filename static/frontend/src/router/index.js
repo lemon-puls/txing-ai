@@ -352,7 +352,7 @@ const router = createRouter({
           name: 'AdminBlog',
           component: () => import('@/views/admin/blog/BlogList.vue'),
           meta: {
-            title: '博客管理',
+            title: '文章管理',
             icon: 'Document',
             roles: ['admin']
           }
@@ -372,7 +372,7 @@ const router = createRouter({
           name: 'AdminBlogStats',
           component: () => import('@/views/admin/blog/BlogStats.vue'),
           meta: {
-            title: '博客数据',
+            title: '数据统计',
             roles: ['admin']
           }
         },
@@ -381,7 +381,7 @@ const router = createRouter({
           name: 'AdminBlogSeries',
           component: () => import('@/views/admin/blog/BlogSeries.vue'),
           meta: {
-            title: '博客系列管理',
+            title: '系列管理',
             roles: ['admin']
           }
         },
@@ -390,7 +390,7 @@ const router = createRouter({
           name: 'AdminBlogThemes',
           component: () => import('@/views/admin/blog/BlogThemes.vue'),
           meta: {
-            title: '博客主题管理',
+            title: '主题管理',
             roles: ['admin']
           }
         }

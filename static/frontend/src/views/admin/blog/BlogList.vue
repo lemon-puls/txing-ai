@@ -4,7 +4,7 @@
       <div class="header-left">
         <el-icon class="page-icon"><Document /></el-icon>
         <div>
-          <h2>博客管理</h2>
+          <h2>文章管理</h2>
           <p>Markdown 文章、系列与主题管理</p>
         </div>
       </div>

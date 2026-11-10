@@ -20,10 +20,7 @@
           :router="true"
           :default-active="activeMenu"
         >
-          <el-menu-item v-for="item in menuItems" :key="item.path" :index="item.path">
-            <el-icon><component :is="item.icon" /></el-icon>
-            <template #title>{{ item.title }}</template>
-          </el-menu-item>
+          <AdminMenuItems :items="menuItems" />
         </el-menu>
       </el-scrollbar>
     </el-aside>
@@ -50,10 +47,7 @@
           :default-active="activeMenu"
           @select="closeDrawer"
         >
-          <el-menu-item v-for="item in menuItems" :key="item.path" :index="item.path">
-            <el-icon><component :is="item.icon" /></el-icon>
-            <template #title>{{ item.title }}</template>
-          </el-menu-item>
+          <AdminMenuItems :items="menuItems" />
         </el-menu>
       </el-scrollbar>
     </el-drawer>
@@ -181,9 +175,11 @@ import {
   MagicStick,
   Collection,
   Document,
-  TrendCharts
+  TrendCharts,
+  Brush
 } from '@element-plus/icons-vue'
 import ThemeDrawer from '@/components/common/ThemeDrawer.vue'
+import AdminMenuItems from '@/components/admin/AdminMenuItems.vue'
 import { useUserStore } from '@/stores/user'
 const route = useRoute()
 const router = useRouter()
@@ -207,8 +203,17 @@ const menuItems = [
   { path: '/admin/websites', title: '网站导航管理', icon: Cpu },
   { path: '/admin/about', title: '关于我页面', icon: UserFilled },
   { path: '/admin/wiki', title: '知识库管理', icon: Collection },
-  { path: '/admin/blog', title: '博客管理', icon: Document },
-  { path: '/admin/blog/stats', title: '博客数据', icon: TrendCharts },
+  {
+    path: 'blog',
+    title: '博客',
+    icon: Document,
+    children: [
+      { path: '/admin/blog', title: '文章管理', icon: Document },
+      { path: '/admin/blog/series', title: '系列管理', icon: Collection },
+      { path: '/admin/blog/themes', title: '主题管理', icon: Brush },
+      { path: '/admin/blog/stats', title: '数据统计', icon: TrendCharts }
+    ]
+  },
   { path: '/admin/ops-assistant', title: '运营助手', icon: MagicStick }
 ]
 
@@ -238,7 +243,12 @@ const userAvatar = computed(() => {
 })
 
 // 当前激活的菜单
-const activeMenu = computed(() => route.path)
+const activeMenu = computed(() => {
+  const path = route.path
+  // 编辑页与新建页归到「文章管理」下，保持父级菜单展开与高亮
+  if (path.startsWith('/admin/blog/editor')) return '/admin/blog'
+  return path
+})
 
 // 当前路由信息
 const currentRoute = computed(() => route)
@@ -430,6 +440,53 @@ const goToHome = () => {
       .el-icon {
         font-size: 20px;
         transition: all 0.3s;
+      }
+    }
+
+    /* 子菜单：父项与普通菜单项同高，子项更紧凑 */
+    :deep(.el-sub-menu) {
+      margin: 8px 0;
+
+      .el-sub-menu__title {
+        height: 56px;
+        line-height: 56px;
+        border-radius: 12px;
+        font-size: 15px;
+        color: var(--el-text-color-regular);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+        .el-icon {
+          font-size: 20px;
+        }
+
+        &:hover {
+          background: var(--el-color-primary-light-9);
+        }
+      }
+
+      &.is-active > .el-sub-menu__title {
+        color: var(--el-color-primary);
+      }
+
+      .el-menu-item {
+        height: 44px;
+        line-height: 44px;
+        margin: 4px 0;
+        padding-left: 46px !important;
+        font-size: 14px;
+        border-radius: 10px;
+
+        &.is-active {
+          transform: none;
+
+          &::before {
+            display: none;
+          }
+        }
+
+        .el-icon {
+          font-size: 16px;
+        }
       }
     }
   }
@@ -762,6 +819,35 @@ const goToHome = () => {
     border: none;
     padding: 12px;
     background: transparent;
+
+    .el-sub-menu {
+      .el-sub-menu__title {
+        height: 52px;
+        line-height: 52px;
+        margin: 4px 0;
+        padding: 0 14px;
+        border-radius: 12px;
+        font-size: 15px;
+        color: var(--el-text-color-regular);
+        transition: background 0.2s ease, color 0.2s ease;
+
+        .el-icon {
+          font-size: 19px;
+        }
+
+        &:hover {
+          color: var(--el-color-primary);
+          background: var(--el-fill-color-light);
+        }
+      }
+
+      .el-menu-item {
+        height: 44px;
+        line-height: 44px;
+        padding-left: 36px;
+        font-size: 14px;
+      }
+    }
 
     .el-menu-item {
       height: 52px;
