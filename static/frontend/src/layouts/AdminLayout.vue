@@ -160,7 +160,7 @@
 <script setup>
 import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useThemeStore } from '@/stores/theme'
 import {
   User,
@@ -184,8 +184,10 @@ import {
   TrendCharts
 } from '@element-plus/icons-vue'
 import ThemeDrawer from '@/components/common/ThemeDrawer.vue'
+import { useUserStore } from '@/stores/user'
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 // 沉浸式页面（meta.fullscreen=true）：隐藏侧边栏/顶栏，内容区铺满
 const isImmersive = computed(() => route.meta.fullscreen === true)
 const themeStore = useThemeStore()
@@ -299,10 +301,10 @@ const handleCommand = async (command) => {
           cancelButtonText: '取消',
           type: 'warning'
         })
-        localStorage.removeItem('token')
-        localStorage.removeItem('refreshToken')
-        localStorage.removeItem('user')
-        router.push('/login')
+        userStore.logout()
+        ElMessage.success('已退出登录')
+        // 站内没有独立的 /login 页面（登录是弹窗），退出后回首页
+        router.push('/')
       } catch {
         // 取消退出
       }

@@ -397,6 +397,14 @@ const router = createRouter({
       ]
     },
     {
+      // 兼容旧链接/书签：站内没有独立登录页（登录是弹窗），回到首页由页面自行唤起
+      path: '/login',
+      redirect: '/',
+      meta: {
+        title: '登录'
+      }
+    },
+    {
       path: '/403',
       name: 'Forbidden',
       component: () => import('@/views/error/403.vue'),
