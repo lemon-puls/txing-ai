@@ -22,6 +22,16 @@
   - 中文正文 15–18px、行高 1.7–2.0，风格克制、≤120 行。
 - 输出经 `stripCSSFence` 去围栏 + 现有 `validateThemeCSS` 校验后才返回。
 
+### 2.3 深色主题的代码块可读性兜底（2026-11-10 补充）
+
+AI 生成深色主题时经常只改正文背景/文字，代码块仍沿用默认的浅色变量；或者给 `pre/code` 直接写死背景，导致语法高亮 token 在深色底上不可读（实测用户反馈：代码块白底白字）。改进：
+
+- **提示词补全设计变量契约**：把正文渲染器使用的 17 个 CSS 变量（`--blog-text/--blog-muted/--blog-accent/--blog-border/--blog-code-bg/--blog-code-text/--blog-inline-code-*/--blog-quote-*/--blog-font-*/--blog-font-size/--blog-line-height/--blog-letter-spacing/--blog-heading-weight`）告诉模型，要求优先在 `:scope` 上设置变量；深色主题必须同时给出正文与代码/行内码/引用的配色，对比度 ≥ 4.5:1。
+- **服务端确定性兜底** `ensureCodeReadability`：解析 `:scope` 的 `background` 亮度，判定为深色时追加一段安全配色：
+  - 若模型没写 `--blog-code-bg/--blog-code-text`，补齐深色代码块变量与行内码/引用/边框变量；
+  - 无论模型怎么写，都追加一套适配深色的 highlight.js token 调色板（keyword/string/number/comment/function 等），避免浅色 token 落在深色底上。
+- 浅色主题完全不受影响（不改写、不追加）。
+
 ### 2.2 前端：主题弹窗内的 AI 助手
 
 - 新建/编辑弹窗在「主题名称」与「CSS」之间新增「AI 主题助手」：
@@ -39,12 +49,15 @@
 | 4 | 「在当前 CSS 上修改」生效 | PASS：要求「标题改深蓝 #1d4ed8」后返回含该色值的完整 CSS，预览 `h2` 颜色变为 `rgb(29,78,216)` |
 | 5 | 生成结果可保存为自定义主题并可删除 | PASS：保存后出现在自定义主题列表；删除后列表为空（清理完成） |
 | 6 | 构建与回归 | PASS：`go build ./...`、`pnpm build` 34.12s；后端新二进制运行（8083） |
+| 7 | 深色主题代码块可读（反馈修复） | PASS：同一段用户 CSS（深色正文、未设置代码变量）经 AI 修复后，代码块背景 `rgb(17,21,27)`、代码文字 `rgb(215,222,232)`、keyword token `rgb(255,123,114)`；`ensureCodeReadability` 单测覆盖深/浅判定与变量不覆盖 |
+| 8 | 浅色主题不被兜底影响 | PASS：暖色主题输出不含「系统自动追加」块 |
 
 ## 4. 变更记录
 
 | 日期 | 变更 |
 |---|---|
 | 2026-11-10 | 新增 `/api/admin/blog/themes/ai` 与 `GenerateThemeCSS`；主题弹窗加入 AI 助手（预设 + 生成 + 修改）；提示词要求 `:scope` 前缀；完成浏览器验收与清理。 |
+| 2026-11-10 | 用户反馈「深色主题代码块看不清、改多次无效」：提示词补全设计变量契约，新增 `ensureCodeReadability` 深色兜底（补代码变量 + 追加 hljs 深色调色板）并补单测。 |
 
 ## 5. 观察点（P3）
 

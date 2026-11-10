@@ -138,7 +138,9 @@ func (s *Service) GenerateThemeCSS(ctx context.Context, name, instruction, curre
 4. 每个选择器都必须以 :scope 开头（例如 :scope h2、:scope p、:scope blockquote、:scope pre code），这样才会覆盖内置主题样式；多个选择器用逗号分隔，且每个都带 :scope；
 5. 只使用字体族、字号、行高、字重、颜色、间距、边框、圆角、背景等可读性相关属性；
 6. 中文正文 15-18px、行高 1.7-2.0；代码块保持等宽字体与足够对比度；
-7. 风格克制，避免花哨动画与大面积渐变，整体不超过 120 行。`
+7. 风格克制，避免花哨动画与大面积渐变，整体不超过 120 行；
+8. 正文颜色由变量控制，优先在 :scope 上设置变量而不是逐个标签写色：--blog-text、--blog-muted、--blog-accent、--blog-border、--blog-code-bg、--blog-code-text、--blog-inline-code-bg、--blog-inline-code-text、--blog-quote-bg、--blog-quote-border、--blog-font-body、--blog-font-heading、--blog-font-code、--blog-font-size、--blog-line-height、--blog-letter-spacing、--blog-heading-weight；
+9. 深色主题必须在 :scope 同时设置 --blog-text 与 --blog-code-bg/--blog-code-text、--blog-inline-code-bg/--blog-inline-code-text、--blog-quote-bg、--blog-border，保证代码块与引用块在深色底上可读；正文与背景对比度至少 4.5:1。`
 	var input strings.Builder
 	if strings.TrimSpace(name) != "" {
 		input.WriteString("主题名称：" + strings.TrimSpace(name) + "\n")
@@ -159,7 +161,7 @@ func (s *Service) GenerateThemeCSS(ctx context.Context, name, instruction, curre
 	if err := validateThemeCSS(css); err != nil {
 		return "", err
 	}
-	return css, nil
+	return ensureCodeReadability(css), nil
 }
 
 // stripCSSFence 去掉模型偶尔附带的 Markdown 代码围栏
