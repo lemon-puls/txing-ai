@@ -43,6 +43,7 @@
         <el-button round @click="runHealthCheck">体检</el-button>
         <el-button round @click="triggerImport">导入 .md</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
+        <span class="topbar-divider" aria-hidden="true"></span>
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
         <el-button type="primary" round :loading="saving" @click="publishWithCheck">保存并发布</el-button>
       </div>
@@ -97,10 +98,12 @@
     <div class="editor-body">
       <main class="editor-main">
         <el-input v-model="form.title" class="title-input" placeholder="文章标题" @input="markDirty" />
-        <MarkdownInput
-          ref="editorRef"
-          v-model="form.contentMd"
-          :rows="26"
+        <div class="editor-canvas">
+          <MarkdownInput
+            ref="editorRef"
+            v-model="form.contentMd"
+            :rows="26"
+            fill-height
           placeholder="开始写作… 支持 Markdown、代码高亮、mermaid 与 [[wiki:slug|双链]]"
           :ai-rewrite-handler="openAiRewrite"
           :upload-images="uploadImages"
@@ -108,9 +111,10 @@
           :preview-css="previewCustomCss"
           :preview-code-theme="form.codeTheme"
           :default-mode="isMobile ? 'tab' : 'split'"
-          @update:model-value="markDirty"
-          @rewrite-pending="onRewritePending"
-        />
+            @update:model-value="markDirty"
+            @rewrite-pending="onRewritePending"
+          />
+        </div>
       </main>
 
       <!-- 窄屏抽屉遮罩：点击关闭；用透明度过渡，避免合成器残影 -->
@@ -1612,6 +1616,14 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
+/* 次要操作与「保存」组之间加一条分隔，避免一排按钮糊成一片 */
+.topbar-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--el-border-color);
+}
+
 /* tooltip 需要包一层非 disabled 元素，disabled 的 button 不触发 hover */
 .ingest-btn-wrap,
 .version-btn-wrap {
@@ -1623,7 +1635,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   gap: 18px;
-  padding: 18px 20px 24px;
+  padding: 16px 20px;
   overflow: hidden;
 }
 
@@ -1632,9 +1644,33 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  overflow-y: auto;
-  padding-right: 4px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* 编辑器占满标题以下的剩余高度：长文在容器内滚动，页面底部不再留白 */
+.editor-canvas {
+  flex: 1;
+  min-height: 320px;
+  display: flex;
+  min-width: 0;
+}
+
+.title-input :deep(.el-input__wrapper) {
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--el-bg-color);
+  box-shadow: inset 0 0 0 1px var(--el-border-color-lighter);
+  transition: box-shadow 0.2s ease;
+}
+
+.title-input :deep(.el-input__wrapper:hover) {
+  box-shadow: inset 0 0 0 1px var(--el-border-color);
+}
+
+.title-input :deep(.el-input__wrapper.is-focus) {
+  box-shadow: inset 0 0 0 1px var(--el-color-primary),
+    0 0 0 3px color-mix(in srgb, var(--el-color-primary) 14%, transparent);
 }
 
 .title-input :deep(.el-input__inner) {
@@ -1654,12 +1690,36 @@ onBeforeUnmount(() => {
 .side-card {
   border-radius: 14px;
   margin-bottom: 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.side-card :deep(.el-card__header) {
+  padding: 12px 16px;
+  border-bottom-color: var(--el-border-color-extra-light);
+}
+
+.side-card :deep(.el-card__body) {
+  padding: 14px 16px;
 }
 
 .side-title {
+  position: relative;
+  padding-left: 9px;
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
+}
+
+.side-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--el-color-primary);
 }
 
 .side-form :deep(.el-form-item) {
@@ -1863,6 +1923,12 @@ onBeforeUnmount(() => {
   .editor-main {
     overflow: visible;
     padding-right: 0;
+    min-height: calc(100vh - 56px - 96px);
+  }
+
+  .editor-canvas {
+    flex: 1;
+    min-height: calc(100vh - 56px - 120px);
   }
 
   .editor-side {

@@ -7,7 +7,7 @@
     <div
       ref="rootRef"
       class="markdown-input"
-      :class="{ 'is-fullscreen': fullscreen, 'is-rewriting': rewritePending }"
+      :class="{ 'is-fullscreen': fullscreen, 'is-rewriting': rewritePending, 'is-fill': fillHeight }"
       :style="{ '--mi-height': editorHeight }"
     >
       <Editor
@@ -96,7 +96,10 @@ const props = defineProps({
   uploadImages: { type: Function, default: null },
   // 默认布局：'split' 分栏 / 'tab' 单栏（工具栏内切编辑/预览，窄屏用）
   // default layout: 'split' side-by-side / 'tab' single pane with bytemd's own switch
-  defaultMode: { type: String, default: 'split' }
+  defaultMode: { type: String, default: 'split' },
+  // 撑满父容器高度（编辑器页用）：由 rows 换算的固定高度让位给 100%
+  // fill the parent's height (editor page); the rows-derived fixed height is replaced by 100%
+  fillHeight: { type: Boolean, default: false }
 })
 const emit = defineEmits(['update:modelValue', 'rewrite-pending'])
 
@@ -1274,13 +1277,34 @@ const zhLocale = {
 
 // rows 换算编辑器高度（工具栏 + 代码行）；全屏时由样式接管为 100%
 // map rows to editor height; fullscreen overrides it to 100%
-const editorHeight = computed(() => `${Math.max(240, props.rows * 28 + 52)}px`)
+const editorHeight = computed(() => (props.fillHeight ? '100%' : `${Math.max(240, props.rows * 28 + 52)}px`))
 </script>
 
 <style lang="scss" scoped>
 .markdown-input {
   position: relative;
   width: 100%;
+
+  /* 撑满宿主容器：root 与 bytemd 都占满高度，内部滚动交给 .bytemd-body */
+  &.is-fill {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+
+    /* bytemd 外层还有一层无类名容器，需要它先撑开，编辑器才能拿到高度 */
+    > * {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    :deep(.bytemd) {
+      flex: 1;
+      min-height: 0;
+    }
+  }
 
   // 审阅期间强制单栏源码视图：隐藏写/预览切换与预览面板，避免把合并文本渲染成两版正文
   // during review force editor-only: hide the write/preview tabs and the preview pane,
