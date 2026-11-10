@@ -54,6 +54,13 @@ type BlogSeriesSaveReq struct {
 	SortOrder   int    `json:"sortOrder"`
 }
 
+// BlogThemeAIReq AI 生成/修改自定义主题
+type BlogThemeAIReq struct {
+	Name        string `json:"name" binding:"omitempty,max=96"`
+	Instruction string `json:"instruction" binding:"required,max=1000"`
+	CurrentCSS  string `json:"currentCss" binding:"omitempty,max=20000"`
+}
+
 // BlogThemeSaveReq 新建/更新自定义主题
 type BlogThemeSaveReq struct {
 	Name string `json:"name" binding:"required,max=96"`

@@ -61,6 +61,7 @@ func Register(router gin.IRouter) {
 		adminRouter.GET("/blog/media", AdminMediaList)
 		adminRouter.GET("/blog/questions", AdminQuestions)
 		adminRouter.POST("/blog/questions/draft", AdminQuestionDraft)
+		adminRouter.POST("/blog/themes/ai", AdminThemeAI)
 
 		// 自定义主题
 		adminRouter.GET("/blog/themes", AdminListThemes)

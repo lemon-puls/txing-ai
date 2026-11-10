@@ -917,6 +917,27 @@ func AdminQuestionDraft(ctx *gin.Context) {
 	utils.OkWithData(ctx, vo.BlogQuestionDraftVO{Id: page.Id, Slug: page.Slug, Title: page.Title})
 }
 
+// AdminThemeAI 用 AI 生成/修改自定义主题 CSS
+// @Summary AI 生成自定义主题（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Success 200 {object} utils.Response{data=map[string]string}
+// @Router /api/admin/blog/themes/ai [post]
+func AdminThemeAI(ctx *gin.Context) {
+	var req dto.BlogThemeAIReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ErrorWithMsg(ctx, "参数错误", err)
+		return
+	}
+	css, err := newService(ctx).GenerateThemeCSS(ctx, req.Name, req.Instruction, req.CurrentCSS)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"css": css})
+}
+
 // AdminMediaList 图片库列表（后台复用已上传图片）
 // @Summary 图片库列表（管理端）
 // @Tags 博客管理

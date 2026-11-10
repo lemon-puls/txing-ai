@@ -55,6 +55,42 @@
             <el-form-item label="主题名称" required>
               <el-input v-model="form.name" maxlength="96" placeholder="例如：杂志排版" />
             </el-form-item>
+            <el-form-item label="AI 主题助手">
+              <div class="ai-theme">
+                <div class="ai-presets">
+                  <button
+                    v-for="preset in aiPresets"
+                    :key="preset.label"
+                    type="button"
+                    class="ai-preset"
+                    @click="aiInstruction = preset.text"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
+                <el-input
+                  v-model="aiInstruction"
+                  type="textarea"
+                  :rows="2"
+                  maxlength="1000"
+                  placeholder="描述你想要的风格，例如：杂志感、暖色纸面、标题用衬线体、代码块圆角…"
+                />
+                <div class="ai-theme-actions">
+                  <el-button round :loading="aiLoading === 'generate'" @click="runThemeAI('generate')">
+                    AI 生成
+                  </el-button>
+                  <el-button
+                    round
+                    :loading="aiLoading === 'modify'"
+                    :disabled="!form.css.trim()"
+                    @click="runThemeAI('modify')"
+                  >
+                    在当前 CSS 上修改
+                  </el-button>
+                  <span class="ai-theme-hint">只作用于文章正文；生成后可预览与手动微调</span>
+                </div>
+              </div>
+            </el-form-item>
             <el-form-item label="CSS（自动限定在文章正文作用域内）">
               <el-input
                 v-model="form.css"
@@ -102,6 +138,42 @@ const dialogVisible = ref(false)
 const editing = ref(null)
 const form = reactive({ name: '', css: '' })
 const previewKey = 'custom-preview'
+
+// AI 主题助手
+const aiInstruction = ref('')
+const aiLoading = ref('')
+const aiPresets = [
+  { label: '杂志排版', text: '杂志感排版：标题用衬线字体，首字下沉，行距舒展，段落之间留白明显，图片带细边框' },
+  { label: '极简黑白', text: '极简黑白：无彩色，标题字重克制，链接用下划线，引用块只用左侧细线' },
+  { label: '暖色纸面', text: '暖色纸面：米白背景与深棕文字，代码块圆角、浅暖底，整体温暖安静' },
+  { label: '夜读', text: '夜读风格：深灰蓝背景与柔和浅色文字，降低纯白对比，代码块用更深的底色' }
+]
+
+async function runThemeAI(mode) {
+  if (!aiInstruction.value.trim()) {
+    ElMessage.warning('先描述一下想要的风格')
+    return
+  }
+  aiLoading.value = mode
+  try {
+    const res = await blogApi.aiTheme({
+      name: form.name,
+      instruction: aiInstruction.value.trim(),
+      currentCss: mode === 'modify' ? form.css : ''
+    })
+    if (res.code === 0 && res.data?.css) {
+      form.css = res.data.css
+      ElMessage.success(mode === 'modify' ? '已用 AI 修改，可继续调整' : '已生成主题 CSS')
+    } else {
+      ElMessage.error(res.msg || 'AI 生成失败')
+    }
+  } catch (e) {
+    console.error('[blog-theme] ai failed', e)
+    ElMessage.error('AI 生成失败')
+  } finally {
+    aiLoading.value = ''
+  }
+}
 
 const sampleMarkdown = `# 示例标题
 
@@ -294,6 +366,53 @@ onMounted(loadList)
   grid-template-columns: 1fr 1fr;
   gap: 24px;
   align-items: start;
+}
+
+/* --- AI 主题助手 --- */
+.ai-theme {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ai-preset {
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.ai-preset:hover {
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+  transform: translateY(-1px);
+}
+
+.ai-theme-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-theme-hint {
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-placeholder);
 }
 
 .css-input :deep(.el-textarea__inner) {

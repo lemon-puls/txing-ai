@@ -123,6 +123,7 @@ export default {
   aiTitles: (contentMd) => call('/api/admin/blog/ai/titles', 'POST', { body: { contentMd } }),
   aiPolish: (text) => call('/api/admin/blog/ai/polish', 'POST', { body: { text } }),
   aiRewrite: (payload) => call('/api/admin/blog/ai/rewrite', 'POST', { body: payload }),
+  aiTheme: (payload) => call('/api/admin/blog/themes/ai', 'POST', { body: payload }),
   aiDraftFromWiki: (pageIds) => call('/api/admin/blog/ai/draft-from-wiki', 'POST', { body: { pageIds } }),
 
   publish: (id) => call(`/api/admin/blog/articles/${id}/publish`, 'POST'),

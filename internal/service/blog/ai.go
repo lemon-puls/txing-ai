@@ -128,6 +128,53 @@ func (s *Service) GenerateTitles(ctx context.Context, content string) ([]string,
 	return parseLineList(out, 5), nil
 }
 
+// GenerateThemeCSS 生成/修改自定义主题 CSS（仅作用于文章正文作用域）
+func (s *Service) GenerateThemeCSS(ctx context.Context, name, instruction, currentCSS string) (string, error) {
+	system := `你是精通中文排版与 CSS 的网页设计师，为技术博客的「文章正文」设计自定义主题。
+输出要求：
+1. 只输出 CSS，不要 Markdown 代码围栏，不要解释；
+2. 禁止 @import、url()、javascript:、position: fixed；
+3. 不要写 html、body、:root 选择器，也不要写 html.dark 之类的前缀；
+4. 每个选择器都必须以 :scope 开头（例如 :scope h2、:scope p、:scope blockquote、:scope pre code），这样才会覆盖内置主题样式；多个选择器用逗号分隔，且每个都带 :scope；
+5. 只使用字体族、字号、行高、字重、颜色、间距、边框、圆角、背景等可读性相关属性；
+6. 中文正文 15-18px、行高 1.7-2.0；代码块保持等宽字体与足够对比度；
+7. 风格克制，避免花哨动画与大面积渐变，整体不超过 120 行。`
+	var input strings.Builder
+	if strings.TrimSpace(name) != "" {
+		input.WriteString("主题名称：" + strings.TrimSpace(name) + "\n")
+	}
+	input.WriteString("需求：" + strings.TrimSpace(instruction) + "\n")
+	if strings.TrimSpace(currentCSS) != "" {
+		input.WriteString("\n当前 CSS（需要在此基础上修改，请输出完整结果）：\n")
+		input.WriteString(truncateRunes(currentCSS, 12000))
+	}
+	out, err := s.runLLM(ctx, system, input.String(), 3000)
+	if err != nil {
+		return "", err
+	}
+	css := stripCSSFence(out)
+	if strings.TrimSpace(css) == "" {
+		return "", ErrThemeCSSInvalid
+	}
+	if err := validateThemeCSS(css); err != nil {
+		return "", err
+	}
+	return css, nil
+}
+
+// stripCSSFence 去掉模型偶尔附带的 Markdown 代码围栏
+func stripCSSFence(raw string) string {
+	css := strings.TrimSpace(raw)
+	if strings.HasPrefix(css, "```") {
+		if idx := strings.Index(css, "\n"); idx >= 0 {
+			css = css[idx+1:]
+		}
+		css = strings.TrimSpace(css)
+		css = strings.TrimSuffix(css, "```")
+	}
+	return strings.TrimSpace(css)
+}
+
 // Polish 润色选区文本
 func (s *Service) Polish(ctx context.Context, text string) (string, error) {
 	system := `你是一位中文技术写作编辑。请润色用户给出的 Markdown 文本：
