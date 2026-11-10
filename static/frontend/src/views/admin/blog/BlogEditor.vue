@@ -1656,7 +1656,7 @@ onBeforeUnmount(() => {
 /* 标题单独一条带，提供呼吸感；下方编辑器直接铺满 */
 .editor-title-bar {
   flex-shrink: 0;
-  padding: 14px 20px 10px;
+  padding: 12px 16px 8px;
   border-bottom: 1px solid var(--el-border-color-extra-light);
 }
 
@@ -1675,13 +1675,19 @@ onBeforeUnmount(() => {
 }
 
 .title-input :deep(.el-input__wrapper) {
-  padding: 0;
-  border-radius: 8px;
+  padding: 0 12px;
+  border-radius: 10px;
   background: transparent;
   box-shadow: none;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.title-input :deep(.el-input__wrapper:hover) {
+  background: color-mix(in srgb, var(--el-text-color-primary) 3%, transparent);
 }
 
 .title-input :deep(.el-input__wrapper.is-focus) {
+  background: color-mix(in srgb, var(--el-color-primary) 4%, transparent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--el-color-primary) 22%, transparent);
 }
 
