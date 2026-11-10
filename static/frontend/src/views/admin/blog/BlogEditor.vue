@@ -195,15 +195,48 @@
           <template #header><span class="side-title">组织与样式</span></template>
           <el-form label-position="top" class="side-form">
             <el-form-item label="系列">
-              <el-select v-model="form.seriesId" clearable class="full" placeholder="不归属系列" @change="markDirty">
+              <el-select v-model="form.seriesId" clearable class="full" placeholder="不归属系列" @change="onSeriesChange">
                 <!-- 显式提供 0 选项：seriesId=0 表示不归属，否则空列表时下拉会直接显示「0」 -->
                 <!-- explicit 0 option: without it an empty series list renders the raw "0" -->
                 <el-option label="不归属系列" :value="0" />
                 <el-option v-for="s in seriesList" :key="s.id" :label="s.title" :value="s.id" />
               </el-select>
             </el-form-item>
-            <el-form-item label="系列内顺序">
-              <el-input-number v-model="form.seriesOrder" :min="0" :max="999" controls-position="right" class="full" @change="markDirty" />
+            <el-form-item v-if="form.seriesId" label="系列内顺序">
+              <div class="series-order">
+                <p v-if="seriesOrderLoading" class="series-order-hint">正在加载系列文章…</p>
+                <template v-else>
+                  <ul ref="seriesOrderListRef" class="series-order-list">
+                    <li
+                      v-for="(item, index) in seriesOrderItems"
+                      :key="item.key"
+                      class="series-order-item"
+                      :class="{ 'is-current': item.current, 'is-pending': item.pending }"
+                    >
+                      <span class="series-drag" aria-hidden="true">⋮⋮</span>
+                      <span class="series-index">{{ index + 1 }}</span>
+                      <span class="series-item-title">{{ item.title }}</span>
+                      <span class="series-actions">
+                        <button
+                          type="button"
+                          :disabled="index === 0"
+                          aria-label="上移"
+                          @click="moveSeriesItem(index, -1)"
+                        >↑</button>
+                        <button
+                          type="button"
+                          :disabled="index === seriesOrderItems.length - 1"
+                          aria-label="下移"
+                          @click="moveSeriesItem(index, 1)"
+                        >↓</button>
+                      </span>
+                    </li>
+                  </ul>
+                  <p class="hint">
+                    拖拽或用 ↑↓ 调整顺序{{ seriesOrderHasPending ? '，保存后生效' : '，调整后立即保存' }}。
+                  </p>
+                </template>
+              </div>
             </el-form-item>
             <el-form-item label="标签（最多 8 个）">
               <el-select
@@ -338,7 +371,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MoreFilled, Setting } from '@element-plus/icons-vue'
@@ -352,6 +385,7 @@ import MediaUploader from '@/components/common/MediaUploader.vue'
 import VersionHistoryDialog from './VersionHistoryDialog.vue'
 import MediaLibraryDialog from './MediaLibraryDialog.vue'
 import { uploadFileToOSS } from '@/utils/ossUpload'
+import Sortable from 'sortablejs'
 import { countBlogWords, readingMinutes } from '@/utils/blogCount'
 
 defineOptions({ name: 'AdminBlogEditor' })
@@ -456,6 +490,11 @@ const tagOptions = ref([])
 const customThemes = ref([])
 const codeThemes = CODE_THEMES
 const versionsVisible = ref(false)
+const seriesOrderItems = ref([])
+const seriesOrderLoading = ref(false)
+const seriesOrderListRef = ref(null)
+let seriesOrderSortable = null
+const seriesOrderHasPending = computed(() => seriesOrderItems.value.some((item) => item.pending))
 const libraryVisible = ref(false)
 const aiLoading = ref('')
 const titlesVisible = ref(false)
@@ -769,6 +808,126 @@ async function loadOptions() {
   }
 }
 
+// --- 系列内排序：列出系列文章，拖拽或 ↑↓ 调整；新文章先占位，保存后落库 ---
+function destroySeriesSortable() {
+  if (seriesOrderSortable) {
+    seriesOrderSortable.destroy()
+    seriesOrderSortable = null
+  }
+}
+
+async function initSeriesSortable() {
+  destroySeriesSortable()
+  await nextTick()
+  if (!seriesOrderListRef.value) return
+  seriesOrderSortable = Sortable.create(seriesOrderListRef.value, {
+    handle: '.series-drag',
+    animation: 150,
+    onEnd: ({ oldIndex, newIndex }) => {
+      if (oldIndex === newIndex || oldIndex == null || newIndex == null) return
+      const list = [...seriesOrderItems.value]
+      const [moved] = list.splice(oldIndex, 1)
+      list.splice(newIndex, 0, moved)
+      seriesOrderItems.value = list
+      afterSeriesReorder()
+    }
+  })
+}
+
+async function loadSeriesArticles() {
+  const seriesId = Number(form.seriesId) || 0
+  if (!seriesId) {
+    seriesOrderItems.value = []
+    destroySeriesSortable()
+    return
+  }
+  seriesOrderLoading.value = true
+  try {
+    const res = await blogApi.adminSeriesArticles(seriesId)
+    const rows = res.code === 0 ? res.data || [] : []
+    const items = rows.map((row) => ({
+      key: `a-${row.id}`,
+      id: row.id,
+      title: row.title,
+      current: row.id === articleId.value,
+      pending: false
+    }))
+    const hasCurrent = items.some((item) => item.current)
+    if (!hasCurrent) {
+      const desired = Math.min(
+        Math.max(0, (Number(form.seriesOrder) || items.length + 1) - 1),
+        items.length
+      )
+      items.splice(desired, 0, {
+        key: 'pending',
+        id: 0,
+        title: form.title.trim() || '本文（未保存）',
+        current: true,
+        pending: true
+      })
+    } else {
+      form.seriesOrder = items.findIndex((item) => item.current) + 1
+    }
+    seriesOrderItems.value = items
+  } finally {
+    seriesOrderLoading.value = false
+  }
+  initSeriesSortable()
+}
+
+async function persistSeriesOrder() {
+  const ids = seriesOrderItems.value.map((item) => item.id)
+  if (ids.some((id) => !id)) return
+  try {
+    const res = await blogApi.reorderSeriesArticles(form.seriesId, ids)
+    if (res.code !== 0) ElMessage.error(res.msg || '排序保存失败')
+  } catch (e) {
+    console.error('[blog-editor] reorder series failed', e)
+    ElMessage.error('排序保存失败')
+  }
+}
+
+function afterSeriesReorder() {
+  const index = seriesOrderItems.value.findIndex((item) => item.current)
+  if (index >= 0) form.seriesOrder = index + 1
+  markDirty()
+  if (!seriesOrderHasPending.value) persistSeriesOrder()
+}
+
+function moveSeriesItem(index, delta) {
+  const target = index + delta
+  if (target < 0 || target >= seriesOrderItems.value.length) return
+  const list = [...seriesOrderItems.value]
+  const [moved] = list.splice(index, 1)
+  list.splice(target, 0, moved)
+  seriesOrderItems.value = list
+  afterSeriesReorder()
+}
+
+function onSeriesChange(seriesId) {
+  if (!seriesId) {
+    form.seriesOrder = 0
+    seriesOrderItems.value = []
+    destroySeriesSortable()
+  } else {
+    loadSeriesArticles()
+  }
+  markDirty()
+}
+
+// 新文章保存成功后：把占位替换成真实 id 再统一落库
+async function persistPendingSeriesOrder(savedId) {
+  if (!form.seriesId || !savedId) return
+  if (!seriesOrderHasPending.value) return
+  const ids = seriesOrderItems.value.map((item) => (item.pending ? savedId : item.id))
+  try {
+    await blogApi.reorderSeriesArticles(form.seriesId, ids)
+  } catch (e) {
+    console.error('[blog-editor] reorder after save failed', e)
+  }
+  await loadSeriesArticles()
+}
+
 async function loadArticle() {
   if (!isEdit.value) {
     syncBaseline()
@@ -802,6 +961,7 @@ async function loadArticle() {
     })
     syncBaseline()
     serverUpdateTime.value = data.updateTime || ''
+    if (form.seriesId) loadSeriesArticles()
     autosavedHash = autosaveHash()
     autosaveState.value = 'idle'
     forceOverwrite = false
@@ -863,6 +1023,7 @@ function autosaveHash() {
 function scheduleAutosave() {
   if (autosaveState.value === 'conflict') return
   if (autosaveDebounceTimer) clearTimeout(autosaveDebounceTimer)
+  destroySeriesSortable()
   autosaveDebounceTimer = setTimeout(autosaveDraft, AUTOSAVE_DEBOUNCE_MS)
 }
 
@@ -993,6 +1154,7 @@ async function save(publish) {
       autosaveArticleId.value = Number(id) || 0
       router.replace(`/admin/blog/editor/${id}`)
     }
+    await persistPendingSeriesOrder(id)
     return true
   } catch (e) {
     console.error('[blog-editor] save failed', e)
@@ -1740,6 +1902,107 @@ onBeforeUnmount(() => {
   width: 3px;
   border-radius: 2px;
   background: var(--el-color-primary);
+}
+
+.series-order {
+  width: 100%;
+}
+
+.series-order-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.series-order-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.series-order-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--el-bg-color);
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+  font-size: 13px;
+}
+
+.series-order-item:last-child {
+  border-bottom: none;
+}
+
+.series-order-item.is-current {
+  background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color));
+}
+
+.series-order-item.is-pending {
+  border-top: 1px dashed var(--el-color-primary);
+  border-bottom: 1px dashed var(--el-color-primary);
+}
+
+.series-drag {
+  cursor: grab;
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+  line-height: 1;
+  user-select: none;
+}
+
+.series-drag:active {
+  cursor: grabbing;
+}
+
+.series-index {
+  width: 16px;
+  flex-shrink: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+}
+
+.series-item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--el-text-color-primary);
+}
+
+.series-actions {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.series-actions button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.series-actions button:hover:not(:disabled) {
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+}
+
+.series-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .side-form :deep(.el-form-item) {

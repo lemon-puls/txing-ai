@@ -54,6 +54,11 @@ type BlogSeriesSaveReq struct {
 	SortOrder   int    `json:"sortOrder"`
 }
 
+// BlogSeriesOrderReq 系列内文章排序
+type BlogSeriesOrderReq struct {
+	Ids []int64 `json:"ids" binding:"required,min=1,dive,gt=0"`
+}
+
 // BlogThemeAIReq AI 生成/修改自定义主题
 type BlogThemeAIReq struct {
 	Name        string `json:"name" binding:"omitempty,max=96"`

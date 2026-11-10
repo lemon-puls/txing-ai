@@ -60,6 +60,15 @@ type BlogStatsOverviewVO struct {
 	ViewsLast7Days int64 `json:"viewsLast7Days"`
 }
 
+// BlogSeriesArticleVO 系列内文章（后台排序用）
+type BlogSeriesArticleVO struct {
+	Id          int64  `json:"id"`
+	Title       string `json:"title"`
+	Slug        string `json:"slug"`
+	Status      string `json:"status"`
+	SeriesOrder int    `json:"seriesOrder"`
+}
+
 // BlogQuestionVO 读者高频提问
 type BlogQuestionVO struct {
 	Question     string    `json:"question"`

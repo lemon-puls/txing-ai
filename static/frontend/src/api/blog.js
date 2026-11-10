@@ -136,6 +136,8 @@ export default {
 
   // --- 系列 ---
   adminSeries: () => call('/api/admin/blog/series', 'GET'),
+  adminSeriesArticles: (id) => call(`/api/admin/blog/series/${id}/articles`, 'GET'),
+  reorderSeriesArticles: (id, ids) => call(`/api/admin/blog/series/${id}/order`, 'PUT', { body: { ids } }),
   createSeries: (data) => call('/api/admin/blog/series', 'POST', { body: data }),
   updateSeries: (id, data) => call(`/api/admin/blog/series/${id}`, 'PUT', { body: data }),
   removeSeries: (id) => call(`/api/admin/blog/series/${id}`, 'DELETE'),

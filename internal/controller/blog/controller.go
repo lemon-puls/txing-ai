@@ -917,6 +917,43 @@ func AdminQuestionDraft(ctx *gin.Context) {
 	utils.OkWithData(ctx, vo.BlogQuestionDraftVO{Id: page.Id, Slug: page.Slug, Title: page.Title})
 }
 
+// AdminSeriesArticles 系列内文章列表（排序用）
+// @Summary 系列内文章（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=[]vo.BlogSeriesArticleVO}
+// @Router /api/admin/blog/series/{id}/articles [get]
+func AdminSeriesArticles(ctx *gin.Context) {
+	id, _ := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	data, err := newService(ctx).SeriesArticles(ctx, id)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminSeriesOrder 保存系列内文章顺序
+// @Summary 系列内排序（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/series/{id}/order [put]
+func AdminSeriesOrder(ctx *gin.Context) {
+	id, _ := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	var req dto.BlogSeriesOrderReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ErrorWithMsg(ctx, "参数错误", err)
+		return
+	}
+	if err := newService(ctx).ReorderSeriesArticles(ctx, id, req.Ids); err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.Ok(ctx)
+}
+
 // AdminThemeAI 用 AI 生成/修改自定义主题 CSS
 // @Summary AI 生成自定义主题（管理端）
 // @Tags 博客管理
