@@ -269,10 +269,13 @@ onMounted(() => {
   mobileMq = window.matchMedia('(max-width: 960px)')
   isMobile.value = mobileMq.matches
   mobileMq.addEventListener('change', onMobileMqChange)
+  // 后台统一圆角按钮：给 body 打标记，连 teleport 到 body 的弹窗按钮也能命中
+  document.body.classList.add('admin-shell')
 })
 
 onBeforeUnmount(() => {
   mobileMq?.removeEventListener('change', onMobileMqChange)
+  document.body.classList.remove('admin-shell')
 })
 
 // 断点回到桌面、或路由变化时关闭抽屉，避免遮罩残留
@@ -822,5 +825,41 @@ html.dark .admin-nav-drawer {
       max-width: 100%;
     }
   }
+}
+</style>
+
+<!-- 后台统一的「圆角可爱」按钮：只作用于后台，文字链接/圆形图标按钮保持原样 -->
+<!-- unified pill buttons for the admin shell; text links and circle icon buttons are excluded -->
+<style lang="scss">
+body.admin-shell {
+  .el-button:not(.is-link):not(.is-text):not(.is-circle) {
+    border-radius: 999px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease,
+      border-color 0.18s ease;
+  }
+
+  .el-button:not(.is-link):not(.is-text):not(.is-circle):not(.is-disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+  }
+
+  .el-button:not(.is-link):not(.is-text):not(.is-circle):not(.is-disabled):active {
+    transform: translateY(0) scale(0.97);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  }
+
+  /* 主按钮的阴影略强，作为页面主操作更“弹”出来 */
+  .el-button--primary:not(.is-link):not(.is-text):not(.is-circle):not(.is-disabled) {
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--el-color-primary) 28%, transparent);
+  }
+
+  .el-button--primary:not(.is-link):not(.is-text):not(.is-circle):not(.is-disabled):hover {
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--el-color-primary) 34%, transparent);
+  }
+}
+
+/* 暗色下阴影收敛，避免发灰 */
+html.dark body.admin-shell .el-button:not(.is-link):not(.is-text):not(.is-circle):not(.is-disabled):hover {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
 }
 </style>
