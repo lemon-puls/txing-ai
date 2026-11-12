@@ -131,6 +131,22 @@ func wrapRunes(text string, max int) []string {
 	return lines
 }
 
+// detectImageMeta 按实际字节判断图片类型（方舟可能返回 JPEG，不能硬编码 png）
+func detectImageMeta(data []byte) (string, string) {
+	switch http.DetectContentType(data) {
+	case "image/jpeg":
+		return "image/jpeg", "jpg"
+	case "image/png":
+		return "image/png", "png"
+	case "image/webp":
+		return "image/webp", "webp"
+	case "image/gif":
+		return "image/gif", "gif"
+	default:
+		return "image/png", "png"
+	}
+}
+
 type openAIImageResponse struct {
 	Data []struct {
 		B64JSON string `json:"b64_json"`
@@ -174,7 +190,8 @@ func (s *Service) generateOpenAIImage(ctx context.Context, p *imageProvider, pro
 		if err != nil {
 			return nil, "", "", err
 		}
-		return data, "image/png", "png", nil
+		contentType, ext := detectImageMeta(data)
+		return data, contentType, ext, nil
 	}
 	if parsed.Data[0].URL != "" {
 		r, err := client.Get(parsed.Data[0].URL)
@@ -186,7 +203,8 @@ func (s *Service) generateOpenAIImage(ctx context.Context, p *imageProvider, pro
 		if err != nil {
 			return nil, "", "", err
 		}
-		return data, "image/png", "png", nil
+		contentType, ext := detectImageMeta(data)
+		return data, contentType, ext, nil
 	}
 	return nil, "", "", errors.New("生图接口未返回图片")
 }

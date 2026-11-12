@@ -58,7 +58,7 @@
 
 ## 7. 风险与待办
 
-1. **真实生图待模型开通**：已拿到方舟 API Key，`/api/v3/models` 可见 `doubao-seedream-5-5-261028`、`-5-0-flash-260915`、`-4-5-251128` 等生图模型，但调用返回 `ModelNotOpen`（账号 2105794776 未开通）。已在开发库预建 `doubao-seedream-5-0-flash-260915` 模型与「火山方舟 Seedream」渠道（`status=0` 停用，secret 仅存库），开通后启用即可做真实验收（尺寸、response_format、文字正确率需按实际返回微调）。
+1. **真实生图已验收**（2026-11-12）：方舟 `doubao-seedream-5-0-flash-260915` 开通后，启用「火山方舟 Seedream」渠道（`image-openai`，endpoint `/api/v3/images/generations`），Mock 渠道停用。实测：`1536x864` + `response_format=b64_json` 正常；后端生成 11.2s、编辑器内生成 12s；返回 JPEG 字节（已改为按字节探测 content-type/扩展名，不再硬编码 png）；`V1/V2/V3` 等短中文标签渲染准确。
 2. **CDN 证书已续期**：`static.ai.txing.vip` 新证书有效期至 2027-02-10，实测 COS 封面恢复加载（naturalWidth>0）。
-3. 开发库遗留 `mock-image` 模型与「Mock 生图渠道」，上线前应停用或删除。
+3. 开发库保留 `mock-image` 模型与已停用的「Mock 生图渠道」；Seedream 渠道为当前默认生图渠道，secret 仅存库。
 4. 计划 JSON 依赖文本模型稳定性；已做重试 1 次与字段校验。

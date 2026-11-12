@@ -46,6 +46,16 @@
 2. Vite 依赖缓存损坏导致 `mermaid` 动态导入 500（仅 `deps_temp_*` 目录），重启 Vite 并清理 `.vite` 后恢复；期间「Mermaid 语法错误」提示会误报为导入失败，已确认重启后正常。
 3. 开发库保留 `mock-image` 与「Mock 生图渠道」以便试玩，上线前需停用。
 
+## 6.1 真实生图验收（2026-11-12，Seedream 5.0 Flash）
+
+| 场景 | 结果 |
+|---|---|
+| 直连 API | `1536x864` + `response_format=b64_json` 返回 b64；不带 response_format 返回 TOS URL；均 200 |
+| 后端生成 | 11.2s，文件落 COS `blog/ai/920052/...`；**修复**：方舟返回 JPEG 字节，改为 `http.DetectContentType` 探测类型/扩展名（此前硬编码 .png） |
+| 编辑器生成 | 计划 3 项 → 单张生成 12s → 自动插入锚点段落之后；预览 `naturalWidth=1536`，图片正常显示 |
+| 文字质量 | 提示词含 `V1/V2/V3` 中文场景标签，渲染准确、风格与「极简线稿」一致 |
+| 清理 | 测试文章 920052 软删除、记录清零、2 个 COS 对象已删除；公开文章数回到 13 |
+
 ## 7. 证据
 
-`.claude/team/reports/evidence/`：`ai-image-panel.png`、`ai-image-plan.png`、`ai-image-generated.png`、`ai-image-mermaid.png`、`ai-image-mermaid-invalid.png`、`ai-image-panel-390.png`、`ai-image-panel-dark.png`、`ai-image-model-capability.png`。
+`.claude/team/reports/evidence/`：`ai-image-panel.png`、`ai-image-plan.png`、`ai-image-generated.png`、`ai-image-mermaid.png`、`ai-image-mermaid-invalid.png`、`ai-image-panel-390.png`、`ai-image-panel-dark.png`、`ai-image-model-capability.png`、`ai-image-real-seedream.png`（真实生成样图）、`ai-image-real-ui.png`（编辑器真实生成与插入）。
