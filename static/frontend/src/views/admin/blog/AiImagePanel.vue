@@ -299,8 +299,9 @@ async function previewMermaid(item) {
   }
 }
 
-async function generateOne(item) {
-  if (busy.value && !item.loading) return
+async function generateOne(item, options = {}) {
+  // 批量生成时 busy 已为 true，不能据此拦截；只有单张入口在忙碌时忽略
+  if (!options.fromBatch && busy.value && !item.loading) return
   item.loading = true
   item.failed = false
   item.errorText = ''
@@ -358,7 +359,7 @@ async function runSelected() {
     for (const item of items.value) {
       if (cancelFlag.value) break
       if (!item.selected || item.done) continue
-      await generateOne(item)
+      await generateOne(item, { fromBatch: true })
     }
   } finally {
     busy.value = false

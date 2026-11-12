@@ -56,6 +56,13 @@
 | 文字质量 | 提示词含 `V1/V2/V3` 中文场景标签，渲染准确、风格与「极简线稿」一致 |
 | 清理 | 测试文章 920052 软删除、记录清零、2 个 COS 对象已删除；公开文章数回到 13 |
 
+## 6.2 批量生成修复（2026-11-12）
+
+- 现象：点「生成选中 N 项」无反应，单张「生成并插入」正常。
+- 根因：`generateOne` 的守卫 `if (busy.value && !item.loading) return` 在批量循环里恒为真（`runSelected` 先把 `busy=true`），每项直接返回。
+- 修复：新增 `fromBatch` 参数，单张入口仍防重复点击，批量循环不再被拦截。
+- 复验（Mock）：计划 4 项 → 点「生成选中 4 项」→ 4 项全部 `is-done`，正文新增 2 张图片 + 2 个 Mermaid 代码块；测试结束后记录、COS 对象、临时文章均已清理，渠道恢复（Seedream 启用 / Mock 停用）。
+
 ## 7. 证据
 
-`.claude/team/reports/evidence/`：`ai-image-panel.png`、`ai-image-plan.png`、`ai-image-generated.png`、`ai-image-mermaid.png`、`ai-image-mermaid-invalid.png`、`ai-image-panel-390.png`、`ai-image-panel-dark.png`、`ai-image-model-capability.png`、`ai-image-real-seedream.png`（真实生成样图）、`ai-image-real-ui.png`（编辑器真实生成与插入）。
+`.claude/team/reports/evidence/`：`ai-image-panel.png`、`ai-image-plan.png`、`ai-image-generated.png`、`ai-image-mermaid.png`、`ai-image-mermaid-invalid.png`、`ai-image-panel-390.png`、`ai-image-panel-dark.png`、`ai-image-model-capability.png`、`ai-image-real-seedream.png`（真实生成样图）、`ai-image-real-ui.png`（编辑器真实生成与插入）、`ai-image-batch-fixed.png`（批量生成）。
