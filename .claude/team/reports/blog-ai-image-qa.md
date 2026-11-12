@@ -41,7 +41,8 @@
 
 ## 6. 环境问题（需运维/后续）
 
-1. **`static.ai.txing.vip` 证书过期（notAfter 2026-11-11 12:59:59 GMT）**：所有 COS 图片在 HTTPS 下加载失败；本次 Mock 图也无法在浏览器预览。需续期证书。
+1. **证书已续期**（notBefore 2026-11-12 14:00 GMT / notAfter 2027-02-10）：实测 `/blog` 列表 COS 封面恢复加载（`naturalWidth=280`）。
+   **方舟生图模型未开通**：API Key 可用、模型列表可见 Seedream 5.5/5.0-flash/4.5，但调用返回 `ModelNotOpen`；已在库里预建模型与停用渠道，待控制台开通后启用。
 2. Vite 依赖缓存损坏导致 `mermaid` 动态导入 500（仅 `deps_temp_*` 目录），重启 Vite 并清理 `.vite` 后恢复；期间「Mermaid 语法错误」提示会误报为导入失败，已确认重启后正常。
 3. 开发库保留 `mock-image` 与「Mock 生图渠道」以便试玩，上线前需停用。
 

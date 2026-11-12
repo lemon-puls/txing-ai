@@ -58,7 +58,7 @@
 
 ## 7. 风险与待办
 
-1. **真实生图未验收**：当前仅 Mock 适配器；Q32 选择先 Mock，待火山方舟 Key/模型开通后用 `image-openai` 渠道验收文字与风格。
-2. **CDN 证书过期**：`static.ai.txing.vip` 证书于 2026-11-11 12:59:59 GMT 过期，所有 COS 图片（含本次 AI 图）在 HTTPS 下会加载失败，需运维续期。
+1. **真实生图待模型开通**：已拿到方舟 API Key，`/api/v3/models` 可见 `doubao-seedream-5-5-261028`、`-5-0-flash-260915`、`-4-5-251128` 等生图模型，但调用返回 `ModelNotOpen`（账号 2105794776 未开通）。已在开发库预建 `doubao-seedream-5-0-flash-260915` 模型与「火山方舟 Seedream」渠道（`status=0` 停用，secret 仅存库），开通后启用即可做真实验收（尺寸、response_format、文字正确率需按实际返回微调）。
+2. **CDN 证书已续期**：`static.ai.txing.vip` 新证书有效期至 2027-02-10，实测 COS 封面恢复加载（naturalWidth>0）。
 3. 开发库遗留 `mock-image` 模型与「Mock 生图渠道」，上线前应停用或删除。
 4. 计划 JSON 依赖文本模型稳定性；已做重试 1 次与字段校验。
