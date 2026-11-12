@@ -147,42 +147,54 @@ const mermaidPreview = () => ({
     // 桥接 github-markdown-css（bytemd 预览容器不带该 class）
     // bridge github-markdown-css onto the preview container
     markdownBody.classList.add('markdown-body')
-    const nodes = [...markdownBody.querySelectorAll('pre > code.language-mermaid')]
-    if (!nodes.length) return
+    // ⚠️ 必须在本轮 viewerEffect 的同步阶段快照源码：bytemd 会依次执行同一批插件的
+    // viewerEffect，previewHighlightPlugin 的 addCodeLineNumbers 会把 code 的子节点按行
+    // 重写成 <span>，span 之间没有换行符 → 之后再读 textContent 得到的是单行拼接文本，
+    // mermaid 解析必然失败（Parse error on line 1）。异步渲染只能用这里抓到的快照。
+    // snapshot the source synchronously: the line-number plugin rewrites the code into
+    // line <span>s without newline text nodes, so any post-await read would be corrupted
+    const items = []
+    for (const code of markdownBody.querySelectorAll('pre > code.language-mermaid')) {
+      const pre = code.parentElement
+      if (pre) items.push({ pre, code, source: code.textContent || '' })
+    }
+    if (!items.length) return
     // 异步逻辑收进内部函数，Promise 不外泄（返回 undefined = 无清理函数）
     // keep the promise inside — returning undefined means "no cleanup fn"
-    renderMermaidCharts(markdownBody, nodes)
+    renderMermaidCharts(items)
   }
 })
 
-async function renderMermaidCharts(markdownBody, nodes) {
+function replaceWithChart({ pre, code, source }, svg) {
+  // 预览可能在渲染期间被下一次输入重绘：节点已脱离文档或源码已变时放弃本次替换，
+  // 新一轮 viewerEffect 会重新处理（否则会把旧图贴到新内容上）
+  // the preview may have re-rendered while awaiting: skip stale nodes
+  if (!pre.isConnected || code.textContent !== source) return
+  const holder = document.createElement('div')
+  holder.className = 'mermaid-chart'
+  holder.innerHTML = svg
+  pre.replaceWith(holder)
+}
+
+async function renderMermaidCharts(items) {
   try {
     const mermaid = await loadMermaid()
-    for (const el of nodes) {
-      const pre = el.parentElement
-      if (!pre || pre.dataset.mermaidDone === '1') continue
-      const source = el.textContent || ''
+    for (const item of items) {
+      const { source } = item
       if (mermaidCache.has(source)) {
-        pre.dataset.mermaidDone = '1'
-        const holder = document.createElement('div')
-        holder.className = 'mermaid-chart'
-        holder.innerHTML = mermaidCache.get(source)
-        pre.replaceWith(holder)
+        replaceWithChart(item, mermaidCache.get(source))
         continue
       }
       try {
         const { svg } = await mermaid.render(`admin-mmd-${Date.now()}-${mermaidSeq++}`, source)
         if (mermaidCache.size >= 50) mermaidCache.delete(mermaidCache.keys().next().value)
         mermaidCache.set(source, svg)
-        pre.dataset.mermaidDone = '1'
-        const holder = document.createElement('div')
-        holder.className = 'mermaid-chart'
-        holder.innerHTML = svg
-        pre.replaceWith(holder)
+        replaceWithChart(item, svg)
       } catch (e) {
         // 语法错误：保留源码块展示，不阻塞其他块
         // keep the source block visible on syntax errors
         console.error('[MarkdownInput] mermaid render failed:', e?.message || e, e?.str || '')
+        item.pre.dataset.mermaidFailed = '1'
       }
     }
   } catch {
@@ -1013,6 +1025,9 @@ const previewHighlightPlugin = () => ({
   viewerEffect: ({ markdownBody }) => {
     markdownBody.querySelectorAll('pre code').forEach((el) => {
       if (el.classList.contains('hljs')) return
+      // mermaid 源码块由 mermaidPreview 替换成图表，不能按行重写（会丢掉换行）
+      // leave mermaid blocks to the diagram renderer — line-wrapping loses newlines
+      if (el.classList.contains('language-mermaid')) return
       try {
         hljs.highlightElement(el)
         addCodeLineNumbers(el)
