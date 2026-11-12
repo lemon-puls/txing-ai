@@ -54,6 +54,7 @@
 
 | 日期 | 变更 |
 |---|---|
+| 2026-11-13 | 修复编辑器预览不渲染 AI 插入的 Mermaid 示意图：bytemd 同一同步 flush 内按插件顺序执行 viewerEffect，mermaid 插件在 `await` 后才读 `code.textContent`，此时代码高亮插件的按行重写已把换行吞掉 → mermaid 解析失败且被 catch 静默降级为源码。改为同步阶段快照 `{pre, code, source}`、高亮/行号插件跳过 `language-mermaid`、替换前校验节点与源码未变；浏览器验收 4/4 图表渲染、新增块实时渲染、公开文章页回归 4/4、build 35.24s。 |
 | 2026-11-12 | 修复批量生成无反应：`generateOne` 的忙碌守卫原本把「批量循环中 busy=true」误判为重复点击，导致每一项都被直接 return；改为仅单张入口拦截（`fromBatch` 参数），批量按顺序生成并插入。 |
 | 2026-11-12 | 完成 M0 基础设施（capability/图像渠道/Mock 与 OpenAI 兼容适配器/记录表/配额/后台模型能力）；M1 单张与 M2 全文计划（含 Mermaid 校验预览、锚点插入、替换、风格持久化）；Mock 全链路验收。 |
 
