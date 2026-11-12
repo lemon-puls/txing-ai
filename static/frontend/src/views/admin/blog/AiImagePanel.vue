@@ -61,7 +61,20 @@
           </el-button>
           <div class="aip-single">
             <el-select v-model="singleSection" size="small" placeholder="选择小节" class="aip-section">
-              <el-option v-for="heading in headings" :key="heading" :label="heading" :value="heading" />
+              <el-option
+                v-for="(item, idx) in headings"
+                :key="`${idx}-${item.level}-${item.text}`"
+                :label="item.text"
+                :value="item.text"
+              >
+                <span
+                  class="aip-section-opt"
+                  :style="{ paddingLeft: `${(item.level - headingMinLevel) * 14}px` }"
+                >
+                  <span class="aip-section-mark" aria-hidden="true">H{{ item.level }}</span>
+                  <span class="aip-section-name">{{ item.text }}</span>
+                </span>
+              </el-option>
             </el-select>
             <el-button round size="small" :disabled="!singleSection || busy" :loading="planLoading" @click="generatePlan(singleSection)">
               只配这一节
@@ -219,10 +232,17 @@ const headings = computed(() => {
       continue
     }
     if (inFence) continue
-    const match = /^#{1,3}\s+(.+?)\s*#*\s*$/.exec(line)
-    if (match) result.push(match[1].trim())
+    // 记录标题级别，下拉里按层级缩进展示
+    const match = /^(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line)
+    if (match) result.push({ level: match[1].length, text: match[2].trim() })
   }
   return result
+})
+
+// 以文档中最高的标题级别为缩进基准（0 缩进）
+const headingMinLevel = computed(() => {
+  if (!headings.value.length) return 1
+  return Math.min(...headings.value.map((item) => item.level))
 })
 
 function defaultStyle() {
@@ -515,6 +535,28 @@ async function regenerate(item) {
 .aip-section {
   flex: 1;
   min-width: 0;
+}
+
+/* 小节下拉：按标题级别缩进 + H 级别标记 */
+.aip-section-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aip-section-mark {
+  flex: none;
+  min-width: 18px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--el-text-color-placeholder);
+}
+
+.aip-section-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .aip-error {
