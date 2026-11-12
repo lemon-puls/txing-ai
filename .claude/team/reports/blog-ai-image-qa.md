@@ -63,6 +63,17 @@
 - 修复：新增 `fromBatch` 参数，单张入口仍防重复点击，批量循环不再被拦截。
 - 复验（Mock）：计划 4 项 → 点「生成选中 4 项」→ 4 项全部 `is-done`，正文新增 2 张图片 + 2 个 Mermaid 代码块；测试结束后记录、COS 对象、临时文章均已清理，渠道恢复（Seedream 启用 / Mock 停用）。
 
+## 6.3 选中任意内容配图（2026-11-13）
+
+| 场景 | 结果 |
+|---|---|
+| 无标题引言选区 | 选中 37 字 → 面板显示「已选中 37 字」与预览 → 计划 1 条（插画）→ 真实 Seedream 生成 10s → 插在引言段落之后、`## 发布流程` 之前 |
+| 有标题小节选区 | 选中「发布前需要…发布流程。」→ 计划 1 条「示意图 选中内容」→ 生成并插入在选中段落之后、`## 另一节` 之前；预览 `mermaid-chart svg` = 1，源码块 0 |
+| 清除选区 | 卡片消失，全文计划回到按小节（发布流程 / 另一节 2 条），无报错 |
+| 定位兜底 | 无标题内容按全文引文定位；正文与选区偏移不一致时回退引文定位；选区已变化时后端返回「选中内容已变化，请重新选择后再试」 |
+| 清理 | 测试文章 920054 软删除、`blog_ai_images` 记录 2 条删除、COS 对象 1 个删除；用户文章 920031 回归 4 张图表不变 |
+| 构建 | `go build ./...`、`pnpm build`（32.36s）通过 |
+
 ## 7. 证据
 
-`.claude/team/reports/evidence/`：`ai-image-panel.png`、`ai-image-plan.png`、`ai-image-generated.png`、`ai-image-mermaid.png`、`ai-image-mermaid-invalid.png`、`ai-image-panel-390.png`、`ai-image-panel-dark.png`、`ai-image-model-capability.png`、`ai-image-real-seedream.png`（真实生成样图）、`ai-image-real-ui.png`（编辑器真实生成与插入）、`ai-image-batch-fixed.png`（批量生成）。
+`.claude/team/reports/evidence/`：`ai-image-panel.png`、`ai-image-plan.png`、`ai-image-generated.png`、`ai-image-mermaid.png`、`ai-image-mermaid-invalid.png`、`ai-image-panel-390.png`、`ai-image-panel-dark.png`、`ai-image-model-capability.png`、`ai-image-real-seedream.png`（真实生成样图）、`ai-image-real-ui.png`（编辑器真实生成与插入）、`ai-image-batch-fixed.png`（批量生成）、`ai-image-selection-panel.png`（选中内容卡片）、`ai-image-selection-inserted.png`（选区图插入并渲染）。
