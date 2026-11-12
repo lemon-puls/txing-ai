@@ -36,6 +36,7 @@
                   <el-tag v-if="model.default" type="success" effect="dark" size="small">默认</el-tag>
                   <el-tag v-if="model.high_context" type="warning" effect="dark" size="small">高上下文</el-tag>
                   <el-tag v-if="model.multimodal" type="primary" effect="dark" size="small">多模态</el-tag>
+                  <el-tag v-if="model.capability === 'image'" type="danger" effect="dark" size="small">生图</el-tag>
                   <el-tag
                     v-for="tag in model.tag?.split(',')"
                     :key="tag"
@@ -191,6 +192,13 @@
           <el-switch v-model="modelForm.multimodal" />
           <div class="form-tip">开启后支持上传图片和文件进行对话</div>
         </el-form-item>
+        <el-form-item label="模型能力" prop="capability">
+          <el-radio-group v-model="modelForm.capability">
+            <el-radio value="text">文本（对话）</el-radio>
+            <el-radio value="image">生图</el-radio>
+          </el-radio-group>
+          <div class="form-tip">生图模型用于博客 AI 配图，需要在渠道设置里绑定图像渠道</div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
@@ -232,7 +240,8 @@ const modelForm = ref({
   avatar: '',
   tags: [],
   high_context: false,
-  multimodal: false
+  multimodal: false,
+  capability: 'text'
 })
 const modelFormRef = ref(null)
 
@@ -331,7 +340,8 @@ const handleAdd = () => {
     avatar: '',
     tags: [],
     high_context: false,
-    multimodal: false
+    multimodal: false,
+    capability: 'text'
   }
   dialogVisible.value = true
 }
@@ -341,7 +351,8 @@ const handleEdit = (model) => {
   dialogType.value = 'edit'
   modelForm.value = {
     ...model,
-    tags: model.tag ? model.tag.split(',') : []
+    tags: model.tag ? model.tag.split(',') : [],
+    capability: model.capability || 'text'
   }
   dialogVisible.value = true
 }
@@ -412,7 +423,8 @@ const handleSubmit = async () => {
           avatar: avatar,
           tag: modelForm.value.tags.join(','),
           high_context: modelForm.value.high_context,
-          multimodal: modelForm.value.multimodal
+          multimodal: modelForm.value.multimodal,
+          capability: modelForm.value.capability || 'text'
         }
 
         let response

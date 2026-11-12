@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -267,6 +268,18 @@ func (c *COSClient) ListObjects(ctx context.Context, prefix, marker string, limi
 		next = res.NextMarker
 	}
 	return items, next, nil
+}
+
+// PutObject 直接上传字节到 COS（生图结果落库用）
+func (c *COSClient) PutObject(ctx context.Context, key string, data []byte, contentType string) error {
+	opt := &cos.ObjectPutOptions{
+		ObjectPutHeaderOptions: &cos.ObjectPutHeaderOptions{ContentType: contentType},
+	}
+	_, err := c.client.Object.Put(ctx, key, bytes.NewReader(data), opt)
+	if err != nil {
+		log.Error("PutObject failed", zap.String("key", key), zap.Error(err))
+	}
+	return err
 }
 
 // 删除文件

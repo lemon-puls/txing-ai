@@ -22,6 +22,14 @@ import (
 // @Param data body dto.CreateModelReq true "模型信息"
 // @Success 200 {object} utils.Response{data=vo.ModelVO}
 // @Router /api/admin/model [post]
+// normalizeModelCapability 能力归一：只允许 text/image
+func normalizeModelCapability(capability string) string {
+	if capability == "image" {
+		return "image"
+	}
+	return "text"
+}
+
 func Create(ctx *gin.Context) {
 	var req dto.CreateModelReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -38,6 +46,7 @@ func Create(ctx *gin.Context) {
 		Default:     req.Default,
 		HighContext: req.HighContext,
 		Multimodal:  req.Multimodal,
+		Capability:  normalizeModelCapability(req.Capability),
 		Avatar:      cosClient.ConvertObjectPath(req.Avatar),
 		Tag:         req.Tag,
 	}
@@ -76,6 +85,9 @@ func Update(ctx *gin.Context) {
 		return
 	}
 
+	if req.Capability != "" {
+		model.Capability = normalizeModelCapability(req.Capability)
+	}
 	if req.Name != "" {
 		model.Name = req.Name
 	}

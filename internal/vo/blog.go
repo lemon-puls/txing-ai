@@ -69,6 +69,49 @@ type BlogSeriesArticleVO struct {
 	SeriesOrder int    `json:"seriesOrder"`
 }
 
+// BlogAIPlanItemVO AI 配图计划项
+type BlogAIPlanItemVO struct {
+	SectionHeading string `json:"sectionHeading"`
+	Kind           string `json:"kind"`
+	Intent         string `json:"intent"`
+	Prompt         string `json:"prompt"`
+	Mermaid        string `json:"mermaid,omitempty"`
+	Alt            string `json:"alt"`
+	AnchorQuote    string `json:"anchorQuote"`
+	AnchorFallback bool   `json:"anchorFallback"`
+}
+
+// BlogAIPlanVO 配图计划
+type BlogAIPlanVO struct {
+	Items   []BlogAIPlanItemVO `json:"items"`
+	Skipped []string           `json:"skipped"`
+	Style   string             `json:"style"`
+}
+
+// BlogAIImageVO 配图生成结果/记录
+type BlogAIImageVO struct {
+	Id            int64     `json:"id"`
+	ArticleId     int64     `json:"articleId"`
+	Kind          string    `json:"kind"`
+	Url           string    `json:"url,omitempty"`
+	MermaidSource string    `json:"mermaidSource,omitempty"`
+	Alt           string    `json:"alt"`
+	SectionAnchor string    `json:"sectionAnchor,omitempty"`
+	Intent        string    `json:"intent,omitempty"`
+	Prompt        string    `json:"prompt,omitempty"`
+	Model         string    `json:"model,omitempty"`
+	Size          string    `json:"size,omitempty"`
+	CreatedAt     time.Time `json:"createdAt"`
+}
+
+// BlogAIQuotaVO 生图额度
+type BlogAIQuotaVO struct {
+	Used       int64 `json:"used"`
+	Limit      int64 `json:"limit"`
+	Unlimited  bool  `json:"unlimited"`
+	Configured bool  `json:"configured"`
+}
+
 // BlogQuestionVO 读者高频提问
 type BlogQuestionVO struct {
 	Question     string    `json:"question"`
@@ -196,6 +239,7 @@ type BlogArticleVO struct {
 	Visibility   string              `json:"visibility,omitempty"`
 	CreateTime   time.Time           `json:"createTime"`
 	UpdateTime   time.Time           `json:"updateTime"`
+	AiImageStyle string              `json:"aiImageStyle,omitempty"`
 	RelatedWiki  []BlogRelatedWikiVO `json:"relatedWiki,omitempty"`
 	RelatedPosts []BlogRelatedPostVO `json:"relatedPosts,omitempty"`
 	// Backlinks 引用了本文的其他公开文章（入链）

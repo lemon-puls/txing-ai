@@ -39,6 +39,7 @@
             </el-button>
           </span>
         </el-tooltip>
+        <el-button v-if="aiImageConfigured" round @click="openAiImage">AI 配图</el-button>
         <el-button round @click="libraryVisible = true">图片库</el-button>
         <el-button round @click="runHealthCheck">体检</el-button>
         <el-button round @click="triggerImport">导入 .md</el-button>
@@ -75,6 +76,7 @@
               >
                 汇入知识库
               </el-dropdown-item>
+              <el-dropdown-item v-if="aiImageConfigured" command="ai-image">AI 配图</el-dropdown-item>
               <el-dropdown-item command="library">图片库</el-dropdown-item>
               <el-dropdown-item command="health">内容体检</el-dropdown-item>
               <el-dropdown-item command="import">导入 .md</el-dropdown-item>
@@ -300,6 +302,18 @@
 
     <MediaLibraryDialog v-model="libraryVisible" @pick="insertLibraryImage" />
 
+    <AiImagePanel
+      v-model="aiImageVisible"
+      :article-id="articleId"
+      :title="form.title"
+      :content="form.contentMd"
+      :theme-key="form.themeKey"
+      :style="form.aiImageStyle"
+      @update:style="onAiImageStyleChange"
+      @insert="insertAIImage"
+      @replace="replaceAIImageUrl"
+    />
+
     <VersionHistoryDialog
       v-model="versionsVisible"
       :article-id="articleId"
@@ -392,6 +406,7 @@ import MediaUploader from '@/components/common/MediaUploader.vue'
 import VersionHistoryDialog from './VersionHistoryDialog.vue'
 import MediaLibraryDialog from './MediaLibraryDialog.vue'
 import ThemePicker from '@/components/blog/ThemePicker.vue'
+import AiImagePanel from './AiImagePanel.vue'
 import { uploadFileToOSS } from '@/utils/ossUpload'
 import Sortable from 'sortablejs'
 import { countBlogWords, readingMinutes } from '@/utils/blogCount'
@@ -443,6 +458,9 @@ function handleMoreCommand(command) {
       break
     case 'library':
       libraryVisible.value = true
+      break
+    case 'ai-image':
+      openAiImage()
       break
     case 'health':
       runHealthCheck()
@@ -510,6 +528,8 @@ const seriesOrderListRef = ref(null)
 let seriesOrderSortable = null
 const seriesOrderHasPending = computed(() => seriesOrderItems.value.some((item) => item.pending))
 const libraryVisible = ref(false)
+const aiImageVisible = ref(false)
+const aiImageConfigured = ref(true)
 const aiLoading = ref('')
 const titlesVisible = ref(false)
 const titleCandidates = ref([])
@@ -549,6 +569,7 @@ const form = reactive({
   seriesOrder: 0,
   themeKey: 'minimal',
   codeTheme: '',
+  aiImageStyle: '',
   allowIngest: false,
   featured: false,
   tags: [],
@@ -628,6 +649,7 @@ function snapshotOfForm() {
     seriesOrder: form.seriesOrder,
     themeKey: form.themeKey,
     codeTheme: form.codeTheme,
+    aiImageStyle: form.aiImageStyle,
     allowIngest: form.allowIngest,
     featured: form.featured,
     tags: [...form.tags]
@@ -980,6 +1002,7 @@ async function loadArticle() {
       seriesOrder: data.seriesOrder || 0,
       themeKey: data.themeKey || 'minimal',
       codeTheme: data.codeTheme || '',
+      aiImageStyle: data.aiImageStyle || '',
       allowIngest: Boolean(data.allowIngest),
       featured: Boolean(data.featured),
       tags: (data.tags || []).map((t) => t.name),
@@ -1021,6 +1044,7 @@ function buildPayload({ includePassword = true } = {}) {
     seriesOrder: form.seriesOrder || 0,
     themeKey: form.themeKey,
     codeTheme: form.codeTheme,
+    aiImageStyle: form.aiImageStyle,
     allowIngest: form.allowIngest,
     featured: form.featured,
     tags: form.tags
@@ -1041,6 +1065,7 @@ function autosaveHash() {
     form.seriesOrder,
     form.themeKey,
     form.codeTheme,
+    form.aiImageStyle,
     form.allowIngest,
     form.featured,
     form.tags
@@ -1551,6 +1576,109 @@ async function uploadImages(files) {
   return results
 }
 
+// --- AI 配图 ---
+async function loadAiImageStatus() {
+  try {
+    const res = await blogApi.aiImageQuota()
+    if (res.code === 0) aiImageConfigured.value = res.data?.configured !== false
+  } catch {
+    aiImageConfigured.value = false
+  }
+}
+
+function openAiImage() {
+  if (!articleId.value) {
+    ElMessage.warning('请先保存文章（草稿）再使用 AI 配图')
+    return
+  }
+  if (!aiImageConfigured.value) {
+    ElMessage.warning('还没有可用的生图模型，请先在后台配置')
+    return
+  }
+  aiImageVisible.value = true
+}
+
+function onAiImageStyleChange(style) {
+  form.aiImageStyle = String(style || '').slice(0, 32)
+  markDirty()
+}
+
+// 按小节标题 + 引文定位插入点：引文所在段落后；定位不到则小节第一段后
+function findAIImageInsertIndex(markdown, heading, quote) {
+  const lines = String(markdown || '').split('\n')
+  let start = -1
+  for (let i = 0; i < lines.length; i++) {
+    const match = /^#{1,3}\s+(.+?)\s*#*\s*$/.exec(lines[i])
+    if (match && match[1].trim() === String(heading || '').trim()) {
+      start = i
+      break
+    }
+  }
+  if (start < 0) return markdown.length
+
+  let end = lines.length
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^#{1,3}\s+/.test(lines[i].trim())) {
+      end = i
+      break
+    }
+  }
+  const section = lines.slice(start + 1, end).join('\n')
+  const baseOffset = lines.slice(0, start + 1).join('\n').length + 1
+
+  const quoteText = String(quote || '').trim()
+  let anchorIndex = quoteText ? section.indexOf(quoteText) : -1
+  let offset
+  if (anchorIndex >= 0) {
+    const paragraphEnd = section.indexOf('\n\n', anchorIndex + quoteText.length)
+    offset = paragraphEnd >= 0 ? paragraphEnd + 1 : section.length
+  } else {
+    const firstEnd = section.indexOf('\n\n')
+    offset = firstEnd >= 0 ? firstEnd + 1 : section.length
+  }
+  return baseOffset + offset
+}
+
+function insertAIImage({ item, result }) {
+  if (!item || !result) return
+  const isDiagram = item.kind === 'diagram'
+  const source = isDiagram ? result.mermaidSource || item.mermaid : result.url
+  if (!source) return
+  const alt = String(item.alt || '').replace(/[\[\]\n]/g, ' ')
+  const snippet = isDiagram
+    ? `\n\n\`\`\`mermaid\n${source}\n\`\`\`\n\n`
+    : `\n\n![${alt}](${source})\n\n`
+  const cm = document.querySelector('.editor-main .CodeMirror')?.CodeMirror
+  const value = cm ? cm.getValue() : form.contentMd
+  const index = findAIImageInsertIndex(value, item.sectionHeading, item.anchorQuote)
+  if (cm) {
+    cm.replaceRange(snippet, cm.posFromIndex(index))
+    cm.focus()
+  } else {
+    form.contentMd = value.slice(0, index) + snippet + value.slice(index)
+  }
+  markDirty()
+  ElMessage.success(isDiagram ? '示意图已插入' : '配图已插入')
+}
+
+function replaceAIImageUrl({ oldUrl, result }) {
+  if (!oldUrl || !result?.url) return
+  const cm = document.querySelector('.editor-main .CodeMirror')?.CodeMirror
+  const value = cm ? cm.getValue() : form.contentMd
+  const index = value.indexOf(oldUrl)
+  if (index < 0) {
+    ElMessage.warning('正文里没找到旧图，可能已被修改')
+    return
+  }
+  if (cm) {
+    cm.replaceRange(result.url, cm.posFromIndex(index), cm.posFromIndex(index + oldUrl.length))
+  } else {
+    form.contentMd = value.slice(0, index) + result.url + value.slice(index + oldUrl.length)
+  }
+  markDirty()
+  ElMessage.success('已替换为新配图')
+}
+
 // 从图片库插入：优先插到光标处，拿不到编辑器实例时追加到末尾
 function insertLibraryImage(item) {
   const alt = (item.name || 'image').replace(/\.[^.]+$/, '')
@@ -1690,6 +1818,7 @@ onMounted(async () => {
   await loadOptions()
   await loadArticle()
   await restoreLocalDraft()
+  loadAiImageStatus()
   autosaveTimer = setInterval(() => {
     saveLocalDraft()
     // 防抖可能因持续输入一直推迟，这里每 30 秒兜底一次

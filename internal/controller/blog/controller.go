@@ -917,6 +917,102 @@ func AdminQuestionDraft(ctx *gin.Context) {
 	utils.OkWithData(ctx, vo.BlogQuestionDraftVO{Id: page.Id, Slug: page.Slug, Title: page.Title})
 }
 
+// AdminAIImagePlan 生成 AI 配图计划
+// @Summary AI 配图计划（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Success 200 {object} utils.Response{data=vo.BlogAIPlanVO}
+// @Router /api/admin/blog/ai/image/plan [post]
+func AdminAIImagePlan(ctx *gin.Context) {
+	var req dto.BlogImagePlanReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ErrorWithMsg(ctx, "参数错误", err)
+		return
+	}
+	data, err := newService(ctx).PlanAIImages(ctx, &req)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminAIImageGenerate 生成一张配图/示意图
+// @Summary AI 配图生成（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Success 200 {object} utils.Response{data=vo.BlogAIImageVO}
+// @Router /api/admin/blog/ai/image/generate [post]
+func AdminAIImageGenerate(ctx *gin.Context) {
+	var req dto.BlogImageGenerateReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ErrorWithMsg(ctx, "参数错误", err)
+		return
+	}
+	userID := utils.GetFromContext[int64](ctx, "userId")
+	isAdmin := utils.GetIsAdminFromContext(ctx)
+	data, err := newService(ctx).GenerateAIImage(ctx, userID, isAdmin, &req)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminAIImageQuota 生图额度与可用性
+// @Summary AI 配图额度（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=vo.BlogAIQuotaVO}
+// @Router /api/admin/blog/ai/image/quota [get]
+func AdminAIImageQuota(ctx *gin.Context) {
+	userID := utils.GetFromContext[int64](ctx, "userId")
+	isAdmin := utils.GetIsAdminFromContext(ctx)
+	data, err := newService(ctx).ImageQuota(ctx, userID, isAdmin)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminAIImageList 配图生成记录
+// @Summary AI 配图记录（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=[]vo.BlogAIImageVO}
+// @Router /api/admin/blog/ai/images [get]
+func AdminAIImageList(ctx *gin.Context) {
+	articleID, _ := strconv.ParseInt(ctx.Query("articleId"), 10, 64)
+	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "30"))
+	data, err := newService(ctx).ListAIImages(ctx, articleID, limit)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
+// AdminAIImageRegenerate 按原参数重生成
+// @Summary AI 配图重生成（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=vo.BlogAIImageVO}
+// @Router /api/admin/blog/ai/images/{id}/regenerate [post]
+func AdminAIImageRegenerate(ctx *gin.Context) {
+	id, _ := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	userID := utils.GetFromContext[int64](ctx, "userId")
+	isAdmin := utils.GetIsAdminFromContext(ctx)
+	data, err := newService(ctx).RegenerateAIImage(ctx, userID, isAdmin, id)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, data)
+}
+
 // AdminSeriesArticles 系列内文章列表（排序用）
 // @Summary 系列内文章（管理端）
 // @Tags 博客管理

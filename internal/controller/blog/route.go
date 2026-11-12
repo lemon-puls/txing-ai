@@ -62,6 +62,11 @@ func Register(router gin.IRouter) {
 		adminRouter.GET("/blog/questions", AdminQuestions)
 		adminRouter.POST("/blog/questions/draft", AdminQuestionDraft)
 		adminRouter.POST("/blog/themes/ai", AdminThemeAI)
+		adminRouter.POST("/blog/ai/image/plan", AdminAIImagePlan)
+		adminRouter.POST("/blog/ai/image/generate", AdminAIImageGenerate)
+		adminRouter.GET("/blog/ai/image/quota", AdminAIImageQuota)
+		adminRouter.GET("/blog/ai/images", AdminAIImageList)
+		adminRouter.POST("/blog/ai/images/:id/regenerate", AdminAIImageRegenerate)
 		adminRouter.GET("/blog/series/:id/articles", AdminSeriesArticles)
 		adminRouter.PUT("/blog/series/:id/order", AdminSeriesOrder)
 

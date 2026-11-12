@@ -116,6 +116,7 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.BlogView{})
 	db.AutoMigrate(&model.BlogLink{})
 	db.AutoMigrate(&model.BlogQALog{})
+	db.AutoMigrate(&model.BlogAIImage{})
 	db.AutoMigrate(&model.BlogTheme{})
 
 	// 设置 GORM 的 JSON 序列化器

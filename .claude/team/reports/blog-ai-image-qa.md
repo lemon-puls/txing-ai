@@ -1,0 +1,50 @@
+# QA：编辑器 AI 配图（Mock 阶段）
+
+- 结论：**PASS**（9/9，无 P0–P2；真实生图待 Key）
+- spec：`.claude/team/specs/blog-ai-image.md`
+- 日期：2026-11-12
+- 方式：API 实测 + 浏览器验收（CDP 9223 / 5174）
+
+---
+
+## 1. 基础设施
+
+- 新增 `model.capability` 与图像渠道类型；后台模型卡片 `mock-image` 显示「生图」标签，编辑弹窗能力单选为「生图」。
+- 数据库迁移：`blog_articles.ai_image_style`、`blog_ai_images` 均存在。
+- 生图适配器：`mock-image`（SVG 占位）、`image-openai`（OpenAI 兼容）已实现；Mock 渠道下生成 → COS `blog/ai/...` → 现签 URL。
+
+## 2. 计划
+
+- 接口 `/ai/image/plan`：约 6 秒返回 4 项（3 插画 + 1 示意图），跳过已有图片的小节（「最小方案」）。
+- 锚点均为「某段原文之后」，无 fallback。
+- 二次计划（含已插入图/示意图的文章）返回 2 项且全部跳过已处理小节。
+
+## 3. 生成与插入
+
+| 场景 | 结果 |
+|---|---|
+| 插画（Mock） | 成功写入 COS，返回签名 URL；正文第 6 行（首段后）出现 `![alt](url)` |
+| 示意图（有效 Mermaid） | `mermaid.parse` 通过、预览渲染成 SVG；插入 ` ```mermaid ` 代码块 |
+| 示意图（`not a diagram {{{`） | 条目标红「Mermaid 语法错误：No diagram type detected」，**正文无变化** |
+| 重新生成并替换 | 旧 URL 从正文消失、新 URL 出现 |
+| 风格持久化 | 面板修改风格 → 自动保存 → 库中 `ai_image_style` 生效；测试后已清空 |
+
+## 4. 入口与配额
+
+- 禁用 mock 渠道后重载编辑器：「AI 配图」按钮消失；恢复后出现。
+- 配额接口返回 `{used:0,limit:20,unlimited:true,configured:true}`。
+
+## 5. 回归与清理
+
+- 测试文章 920050/920051 已软删除；`blog_ai_images` 记录清零；COS 测试对象 2 个已删除；文章 920031 的 `ai_image_style` 已恢复空、正文与系列顺序未变。
+- `go build ./...`、`pnpm build`（33.92s）通过。
+
+## 6. 环境问题（需运维/后续）
+
+1. **`static.ai.txing.vip` 证书过期（notAfter 2026-11-11 12:59:59 GMT）**：所有 COS 图片在 HTTPS 下加载失败；本次 Mock 图也无法在浏览器预览。需续期证书。
+2. Vite 依赖缓存损坏导致 `mermaid` 动态导入 500（仅 `deps_temp_*` 目录），重启 Vite 并清理 `.vite` 后恢复；期间「Mermaid 语法错误」提示会误报为导入失败，已确认重启后正常。
+3. 开发库保留 `mock-image` 与「Mock 生图渠道」以便试玩，上线前需停用。
+
+## 7. 证据
+
+`.claude/team/reports/evidence/`：`ai-image-panel.png`、`ai-image-plan.png`、`ai-image-generated.png`、`ai-image-mermaid.png`、`ai-image-mermaid-invalid.png`、`ai-image-panel-390.png`、`ai-image-panel-dark.png`、`ai-image-model-capability.png`。

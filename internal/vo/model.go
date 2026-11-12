@@ -13,6 +13,7 @@ type ModelVO struct {
 	Default     bool      `json:"default" example:"false"`                         // 是否为默认模型
 	HighContext bool      `json:"high_context" example:"false"`                    // 是否支持高上下文
 	Multimodal  bool      `json:"multimodal" example:"false"`                      // 是否支持多模态
+	Capability  string    `json:"capability" example:"text"`                       // 模型能力 text/image
 	Avatar      string    `json:"avatar" example:"https://example.com/avatar.png"` // 模型头像
 	Tag         string    `json:"tag" example:"GPT,对话"`                            // 模型标签
 	CreatedAt   time.Time `json:"created_at"`                                      // 创建时间
@@ -28,6 +29,7 @@ func ToModelVO(model domain.Model) ModelVO {
 		Default:     model.Default,
 		HighContext: model.HighContext,
 		Multimodal:  model.Multimodal,
+		Capability:  model.Capability,
 		Avatar:      model.Avatar,
 		Tag:         model.Tag,
 		CreatedAt:   model.CreateTime,

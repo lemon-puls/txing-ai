@@ -15,6 +15,29 @@ type BlogListReq struct {
 	Featured bool   `form:"featured" json:"featured"` // 公开列表：featured=1 仅返回精选
 }
 
+// BlogImagePlanReq AI 配图计划
+type BlogImagePlanReq struct {
+	ArticleId   int64  `json:"articleId"`
+	Title       string `json:"title" binding:"omitempty,max=200"`
+	ContentMd   string `json:"contentMd" binding:"required"`
+	Style       string `json:"style" binding:"omitempty,max=120"`
+	OnlySection string `json:"onlySection" binding:"omitempty,max=255"`
+}
+
+// BlogImageGenerateReq AI 配图生成
+type BlogImageGenerateReq struct {
+	ArticleId     int64  `json:"articleId" binding:"required"`
+	Kind          string `json:"kind" binding:"required,oneof=illustration diagram"`
+	SectionAnchor string `json:"sectionAnchor" binding:"omitempty,max=255"`
+	AnchorQuote   string `json:"anchorQuote" binding:"omitempty,max=500"`
+	Intent        string `json:"intent" binding:"omitempty,max=500"`
+	Prompt        string `json:"prompt" binding:"omitempty,max=4000"`
+	MermaidSource string `json:"mermaidSource" binding:"omitempty,max=20000"`
+	Alt           string `json:"alt" binding:"omitempty,max=500"`
+	Style         string `json:"style" binding:"omitempty,max=120"`
+	Size          string `json:"size" binding:"omitempty,oneof=1536x864 1024x1024"`
+}
+
 // BlogQuestionDraftReq 由读者提问生成知识页草稿
 type BlogQuestionDraftReq struct {
 	Question string `json:"question" binding:"required,max=500"`
@@ -28,20 +51,21 @@ type BlogRecommendReq struct {
 
 // BlogSaveReq 新建/更新文章
 type BlogSaveReq struct {
-	Title       string   `json:"title" binding:"required,max=200"`
-	Slug        string   `json:"slug" binding:"omitempty,max=160"`
-	Summary     string   `json:"summary" binding:"omitempty,max=500"`
-	CoverURL    string   `json:"coverUrl" binding:"omitempty,max=1024"`
-	ContentMD   string   `json:"contentMd"`
-	Visibility  string   `json:"visibility" binding:"omitempty,oneof=public private password"`
-	Password    string   `json:"password" binding:"omitempty,max=128"`
-	SeriesID    int64    `json:"seriesId"`
-	SeriesOrder int      `json:"seriesOrder"`
-	ThemeKey    string   `json:"themeKey" binding:"omitempty,max=64"`
-	CodeTheme   string   `json:"codeTheme" binding:"omitempty,max=64"`
-	AllowIngest bool     `json:"allowIngest"`
-	Featured    bool     `json:"featured"`
-	Tags        []string `json:"tags"`
+	Title        string   `json:"title" binding:"required,max=200"`
+	Slug         string   `json:"slug" binding:"omitempty,max=160"`
+	Summary      string   `json:"summary" binding:"omitempty,max=500"`
+	CoverURL     string   `json:"coverUrl" binding:"omitempty,max=1024"`
+	ContentMD    string   `json:"contentMd"`
+	Visibility   string   `json:"visibility" binding:"omitempty,oneof=public private password"`
+	Password     string   `json:"password" binding:"omitempty,max=128"`
+	SeriesID     int64    `json:"seriesId"`
+	SeriesOrder  int      `json:"seriesOrder"`
+	ThemeKey     string   `json:"themeKey" binding:"omitempty,max=64"`
+	CodeTheme    string   `json:"codeTheme" binding:"omitempty,max=64"`
+	AllowIngest  bool     `json:"allowIngest"`
+	Featured     bool     `json:"featured"`
+	Tags         []string `json:"tags"`
+	AiImageStyle string   `json:"aiImageStyle" binding:"omitempty,max=32"`
 	// BaseUpdateTime 乐观锁基线：客户端上次读取到的 update_time；服务端发现已更新则拒绝写入
 	BaseUpdateTime *time.Time `json:"baseUpdateTime,omitempty"`
 }

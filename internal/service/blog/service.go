@@ -627,6 +627,7 @@ func (s *Service) Create(ctx context.Context, authorID int64, req *dto.BlogSaveR
 		SeriesOrder:    req.SeriesOrder,
 		ThemeKey:       req.ThemeKey,
 		CodeTheme:      req.CodeTheme,
+		AiImageStyle:   strings.TrimSpace(req.AiImageStyle),
 		AllowIngest:    req.AllowIngest,
 		Featured:       req.Featured,
 		WordCount:      wordCount,
@@ -690,6 +691,7 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 	article.SeriesOrder = req.SeriesOrder
 	article.ThemeKey = req.ThemeKey
 	article.CodeTheme = req.CodeTheme
+	article.AiImageStyle = strings.TrimSpace(req.AiImageStyle)
 	article.AllowIngest = req.AllowIngest
 	article.Featured = req.Featured
 	article.WordCount = countWords(article.ContentMD)
@@ -1230,13 +1232,14 @@ func (s *Service) toDetailVO(a domain.BlogArticle, admin bool) *vo.BlogArticleVO
 			Tags:           []vo.BlogTagVO{},
 			Featured:       a.Featured,
 		},
-		ContentMD:   s.presignContent(a.ContentMD),
-		CodeTheme:   a.CodeTheme,
-		SeriesID:    a.SeriesId,
-		SeriesOrder: a.SeriesOrder,
-		AllowIngest: a.AllowIngest,
-		CreateTime:  a.CreateTime,
-		UpdateTime:  a.UpdateTime,
+		ContentMD:    s.presignContent(a.ContentMD),
+		AiImageStyle: a.AiImageStyle,
+		CodeTheme:    a.CodeTheme,
+		SeriesID:     a.SeriesId,
+		SeriesOrder:  a.SeriesOrder,
+		AllowIngest:  a.AllowIngest,
+		CreateTime:   a.CreateTime,
+		UpdateTime:   a.UpdateTime,
 	}
 	if admin {
 		detail.Status = a.Status

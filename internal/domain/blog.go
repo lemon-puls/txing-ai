@@ -30,20 +30,22 @@ const (
 // BlogArticle 文章主体
 type BlogArticle struct {
 	BaseModel
-	AuthorId       int64      `gorm:"column:author_id;type:bigint;not null;default:0;index;comment:作者ID(预留)" json:"authorId"`
-	Slug           string     `gorm:"type:varchar(160);not null;uniqueIndex;comment:URL 标识" json:"slug"`
-	Title          string     `gorm:"type:varchar(200);not null;comment:标题" json:"title"`
-	Summary        string     `gorm:"type:varchar(500);comment:摘要" json:"summary"`
-	CoverURL       string     `gorm:"column:cover_url;type:varchar(1024);comment:封面地址" json:"coverUrl"`
-	ContentMD      string     `gorm:"column:content_md;type:longtext;comment:markdown 原文" json:"contentMd"`
-	ContentHTML    string     `gorm:"column:content_html;type:longtext;comment:发布时的 HTML 快照" json:"-"`
-	Status         string     `gorm:"type:varchar(16);not null;default:'draft';index:idx_blog_articles_public,priority:1;comment:draft/published/archived" json:"status"`
-	Visibility     string     `gorm:"type:varchar(16);not null;default:'public';index:idx_blog_articles_public,priority:2;comment:public/private/password" json:"visibility"`
-	PasswordHash   string     `gorm:"column:password_hash;type:varchar(255);comment:密码哈希" json:"-"`
-	SeriesId       int64      `gorm:"column:series_id;type:bigint;default:0;index;comment:系列ID" json:"seriesId"`
-	SeriesOrder    int        `gorm:"column:series_order;type:int;default:0;comment:系列内排序" json:"seriesOrder"`
-	ThemeKey       string     `gorm:"column:theme_key;type:varchar(64);comment:正文主题 key" json:"themeKey"`
-	CodeTheme      string     `gorm:"column:code_theme;type:varchar(64);comment:代码高亮主题(highlight.js style，空=跟随正文主题)" json:"codeTheme"`
+	AuthorId     int64  `gorm:"column:author_id;type:bigint;not null;default:0;index;comment:作者ID(预留)" json:"authorId"`
+	Slug         string `gorm:"type:varchar(160);not null;uniqueIndex;comment:URL 标识" json:"slug"`
+	Title        string `gorm:"type:varchar(200);not null;comment:标题" json:"title"`
+	Summary      string `gorm:"type:varchar(500);comment:摘要" json:"summary"`
+	CoverURL     string `gorm:"column:cover_url;type:varchar(1024);comment:封面地址" json:"coverUrl"`
+	ContentMD    string `gorm:"column:content_md;type:longtext;comment:markdown 原文" json:"contentMd"`
+	ContentHTML  string `gorm:"column:content_html;type:longtext;comment:发布时的 HTML 快照" json:"-"`
+	Status       string `gorm:"type:varchar(16);not null;default:'draft';index:idx_blog_articles_public,priority:1;comment:draft/published/archived" json:"status"`
+	Visibility   string `gorm:"type:varchar(16);not null;default:'public';index:idx_blog_articles_public,priority:2;comment:public/private/password" json:"visibility"`
+	PasswordHash string `gorm:"column:password_hash;type:varchar(255);comment:密码哈希" json:"-"`
+	SeriesId     int64  `gorm:"column:series_id;type:bigint;default:0;index;comment:系列ID" json:"seriesId"`
+	SeriesOrder  int    `gorm:"column:series_order;type:int;default:0;comment:系列内排序" json:"seriesOrder"`
+	ThemeKey     string `gorm:"column:theme_key;type:varchar(64);comment:正文主题 key" json:"themeKey"`
+	CodeTheme    string `gorm:"column:code_theme;type:varchar(64);comment:代码高亮主题(highlight.js style，空=跟随正文主题)" json:"codeTheme"`
+	// AiImageStyle AI 配图风格（空=按正文主题映射）
+	AiImageStyle   string     `gorm:"column:ai_image_style;type:varchar(32);comment:AI 配图风格" json:"aiImageStyle"`
 	AllowIngest    bool       `gorm:"column:allow_ingest;type:tinyint(1);default:0;comment:是否允许汇入知识库" json:"allowIngest"`
 	Featured       bool       `gorm:"column:featured;type:tinyint(1);default:0;comment:是否推荐" json:"featured"`
 	WordCount      int        `gorm:"column:word_count;type:int;default:0;comment:字数" json:"wordCount"`
@@ -129,6 +131,26 @@ type BlogQALog struct {
 }
 
 func (BlogQALog) TableName() string { return "blog_qa_logs" }
+
+// BlogAIImage AI 配图生成记录
+type BlogAIImage struct {
+	BaseModel
+	ArticleId     int64  `gorm:"column:article_id;type:bigint;not null;index;comment:文章ID" json:"articleId"`
+	SectionAnchor string `gorm:"column:section_anchor;type:varchar(255);comment:所在小节" json:"sectionAnchor"`
+	Kind          string `gorm:"type:varchar(16);not null;comment:illustration/diagram" json:"kind"`
+	Intent        string `gorm:"type:varchar(500);comment:画面意图" json:"intent"`
+	Prompt        string `gorm:"type:text;comment:生图提示词" json:"prompt"`
+	MermaidSource string `gorm:"column:mermaid_source;type:longtext;comment:Mermaid 源码" json:"mermaidSource"`
+	Alt           string `gorm:"type:varchar(500);comment:图片 alt" json:"alt"`
+	Model         string `gorm:"type:varchar(100);comment:生图模型" json:"model"`
+	ChannelId     int64  `gorm:"column:channel_id;type:bigint;default:0;comment:渠道ID" json:"channelId"`
+	Size          string `gorm:"type:varchar(32);comment:尺寸" json:"size"`
+	CosKey        string `gorm:"column:cos_key;type:varchar(512);comment:对象 key" json:"cosKey"`
+	Status        string `gorm:"type:varchar(16);not null;default:'completed';comment:completed/failed" json:"status"`
+	CreatedBy     int64  `gorm:"column:created_by;type:bigint;default:0;comment:操作者" json:"createdBy"`
+}
+
+func (BlogAIImage) TableName() string { return "blog_ai_images" }
 
 // BlogTheme 自定义主题（内置主题由前端静态注册，不入库）
 type BlogTheme struct {

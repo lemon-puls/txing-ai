@@ -124,6 +124,11 @@ export default {
   aiPolish: (text) => call('/api/admin/blog/ai/polish', 'POST', { body: { text } }),
   aiRewrite: (payload) => call('/api/admin/blog/ai/rewrite', 'POST', { body: payload }),
   aiTheme: (payload) => call('/api/admin/blog/themes/ai', 'POST', { body: payload }),
+  aiImagePlan: (payload) => call('/api/admin/blog/ai/image/plan', 'POST', { body: payload }),
+  aiImageGenerate: (payload) => call('/api/admin/blog/ai/image/generate', 'POST', { body: payload }),
+  aiImageQuota: () => call('/api/admin/blog/ai/image/quota', 'GET'),
+  aiImages: (articleId, limit = 30) => call('/api/admin/blog/ai/images', 'GET', { query: { articleId, limit } }),
+  aiImageRegenerate: (id) => call(`/api/admin/blog/ai/images/${id}/regenerate`, 'POST'),
   aiDraftFromWiki: (pageIds) => call('/api/admin/blog/ai/draft-from-wiki', 'POST', { body: { pageIds } }),
 
   publish: (id) => call(`/api/admin/blog/articles/${id}/publish`, 'POST'),
