@@ -109,12 +109,17 @@ func ListRecommendations(ctx *gin.Context) {
 // @Success 200 {object} utils.Response{data=vo.BlogArticleVO}
 // @Router /api/blog/articles/{slug} [get]
 func GetPublic(ctx *gin.Context) {
-	detail, err := newService(ctx).GetPublicBySlugWithAccess(
+	svc := newService(ctx)
+	detail, err := svc.GetPublicBySlugWithAccess(
 		ctx, ctx.Param("slug"), ctx.GetHeader("X-Blog-Access"), getRedis(ctx),
 	)
 	if err != nil {
 		fail(ctx, err)
 		return
+	}
+	// 登录的管理员访问自己的文章时，开放「编辑」入口（可选鉴权，匿名不受影响）
+	if uid, ok := utils.GetUIDFromContextAllowEmpty(ctx); ok && utils.GetIsAdminFromContext(ctx) {
+		detail.CanEdit = svc.CanEditArticle(ctx, detail.Id, uid)
 	}
 	utils.OkWithData(ctx, detail)
 }

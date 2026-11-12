@@ -244,6 +244,8 @@ type BlogArticleVO struct {
 	AiImageStyle string              `json:"aiImageStyle,omitempty"`
 	RelatedWiki  []BlogRelatedWikiVO `json:"relatedWiki,omitempty"`
 	RelatedPosts []BlogRelatedPostVO `json:"relatedPosts,omitempty"`
+	// CanEdit 当前访问者能否在后台编辑本文（公开接口按可选登录态计算）
+	CanEdit bool `json:"canEdit,omitempty"`
 	// Backlinks 引用了本文的其他公开文章（入链）
 	Backlinks []BlogRelatedPostVO `json:"backlinks,omitempty"`
 }

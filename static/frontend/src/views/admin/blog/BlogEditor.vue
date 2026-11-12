@@ -45,6 +45,7 @@
         <el-button round @click="triggerImport">导入 .md</el-button>
         <el-button round @click="exportMarkdown">导出 .md</el-button>
         <span class="topbar-divider" aria-hidden="true"></span>
+        <el-button v-if="publicViewable" round class="view-public-btn" @click="openPublicPage">查看文章</el-button>
         <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
         <el-button type="primary" round :loading="saving" @click="publishWithCheck">保存并发布</el-button>
       </div>
@@ -81,6 +82,7 @@
               <el-dropdown-item command="health">内容体检</el-dropdown-item>
               <el-dropdown-item command="import">导入 .md</el-dropdown-item>
               <el-dropdown-item command="export">导出 .md</el-dropdown-item>
+              <el-dropdown-item v-if="publicViewable" command="view-public">查看文章</el-dropdown-item>
               <el-dropdown-item divided command="save" :disabled="saving">保存草稿</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -393,9 +395,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import { MoreFilled, Setting } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import wikiApi from '@/api/wiki'
@@ -471,6 +473,9 @@ function handleMoreCommand(command) {
       break
     case 'export':
       exportMarkdown()
+      break
+    case 'view-public':
+      openPublicPage()
       break
     case 'save':
       save(false)
@@ -1145,6 +1150,40 @@ async function overwriteRemote() {
   }
 }
 
+// 已发布且非私密：可打开用户端公开页（密码文章需在用户端输入访问密码）
+const publicViewable = computed(
+  () => form.status === 'published' && form.visibility !== 'private' && Boolean(form.slug)
+)
+
+function openPublicPage() {
+  if (!form.slug) {
+    ElMessage.warning('文章还没有生成链接标识')
+    return
+  }
+  const href = router.resolve({ name: 'BlogDetail', params: { slug: form.slug } }).href
+  window.open(href, '_blank', 'noopener')
+}
+
+// 发布成功提示带「前往查看」动作：既告知结果，也提供一步到用户端的入口
+function notifyPublished() {
+  if (!publicViewable.value) {
+    ElMessage.success('已保存并发布')
+    return
+  }
+  ElNotification({
+    title: '发布成功',
+    duration: 8000,
+    message: h(
+      'div',
+      { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;line-height:1.5' },
+      [
+        h('span', { style: 'font-size:13px;color:var(--el-text-color-regular)' }, '文章已上线，可前往用户端查看效果。'),
+        h(ElButton, { size: 'small', type: 'primary', round: true, onClick: openPublicPage }, () => '前往查看')
+      ]
+    )
+  })
+}
+
 // 返回 true/false：版本恢复的“先保存再恢复”需要知道保存是否成功
 // return a boolean so the version-restore flow can abort when saving fails
 async function save(publish) {
@@ -1203,7 +1242,11 @@ async function save(publish) {
     } catch {
       // 忽略
     }
-    ElMessage.success(publish ? '已保存并发布' : '已保存')
+    if (publish) {
+      notifyPublished()
+    } else {
+      ElMessage.success('已保存')
+    }
     if (!isEdit.value && id) {
       autosaveArticleId.value = Number(id) || 0
       router.replace(`/admin/blog/editor/${id}`)

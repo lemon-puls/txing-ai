@@ -23,6 +23,7 @@ import (
 
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
+	"txing-ai/internal/enum"
 	"txing-ai/internal/utils"
 	"txing-ai/internal/utils/page"
 	"txing-ai/internal/utils/searchtext"
@@ -319,6 +320,31 @@ func (s *Service) GetPublicBySlug(ctx context.Context, slug string) (*vo.BlogArt
 		return nil, err
 	}
 	return s.toDetailVO(article, false), nil
+}
+
+// CanEditArticle 判断当前管理员能否在后台编辑该文章。
+// 作者本人可编辑；历史/种子数据（作者已不是有效管理员）视为当前管理员的作品，
+// 避免账号迁移后旧文章在公开页丢失编辑入口。
+// The author can always edit. Legacy rows whose author is no longer an active
+// admin are treated as the current admin's own articles.
+func (s *Service) CanEditArticle(ctx context.Context, articleID, uid int64) bool {
+	if articleID <= 0 || uid <= 0 {
+		return false
+	}
+	var article domain.BlogArticle
+	if err := s.db.WithContext(ctx).Select("id", "author_id").First(&article, articleID).Error; err != nil {
+		return false
+	}
+	if article.AuthorId == uid || article.AuthorId == 0 {
+		return true
+	}
+	var activeAdmins int64
+	if err := s.db.WithContext(ctx).Model(&domain.User{}).
+		Where("id = ? AND role = ?", article.AuthorId, enum.UserTypeSuper).
+		Count(&activeAdmins).Error; err != nil {
+		return false
+	}
+	return activeAdmins == 0
 }
 
 // 访问令牌在 Redis 中的 key 前缀

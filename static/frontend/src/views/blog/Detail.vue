@@ -52,6 +52,16 @@
           </nav>
 
           <div class="article-actions-tools">
+            <!-- 作者本人（管理员）读自己的文章：直接回后台编辑；匿名读者不渲染 -->
+            <router-link
+              v-if="article.canEdit"
+              :to="`/admin/blog/editor/${article.id}`"
+              class="reader-pill-btn edit-article-btn"
+              title="在后台编辑本文"
+            >
+              <el-icon :size="14"><EditPen /></el-icon>
+              <span class="reader-pill-label">编辑</span>
+            </router-link>
             <!-- 正文主题：胶囊触发（主题色圆点 + 当前主题名）+ 分组搜索面板；
                  持久化只挂 selectTheme 里的显式选择（onReaderThemeChange），严禁 watch -->
             <el-popover
@@ -477,7 +487,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Picture, Search } from '@element-plus/icons-vue'
+import { EditPen, Picture, Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import { stripLeadingArticleTitle } from '@/utils/blogMarkdown'
@@ -1767,6 +1777,23 @@ onBeforeUnmount(() => {
   font-weight: 600;
   letter-spacing: 0;
   padding: 0 11px;
+}
+
+/* 「编辑」：仅作者（管理员）可见，主色细描边与阅读工具区分 */
+.edit-article-btn {
+  color: var(--bp-accent-text);
+  border-color: var(--bp-accent-line);
+  background: color-mix(in srgb, var(--el-color-primary) 6%, var(--bp-surface));
+}
+
+.edit-article-btn:hover {
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 11%, var(--bp-surface));
+}
+
+.edit-article-btn .el-icon {
+  color: currentColor;
 }
 
 /* 「复制链接」图标按钮：与 Aa 同尺寸的方形胶囊，图标继承 currentColor */
