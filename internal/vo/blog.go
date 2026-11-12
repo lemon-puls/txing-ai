@@ -72,6 +72,8 @@ type BlogSeriesArticleVO struct {
 // BlogAIPlanItemVO AI 配图计划项
 type BlogAIPlanItemVO struct {
 	SectionHeading string `json:"sectionHeading"`
+	// Scope 计划范围：section=按小节 / selection=按选中内容
+	Scope          string `json:"scope,omitempty"`
 	Kind           string `json:"kind"`
 	Intent         string `json:"intent"`
 	Prompt         string `json:"prompt"`

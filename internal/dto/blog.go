@@ -22,6 +22,8 @@ type BlogImagePlanReq struct {
 	ContentMd   string `json:"contentMd" binding:"required"`
 	Style       string `json:"style" binding:"omitempty,max=120"`
 	OnlySection string `json:"onlySection" binding:"omitempty,max=255"`
+	// Selection 编辑器里选中的任意内容：非空时只为这段内容出 1 条计划
+	Selection string `json:"selection" binding:"omitempty,max=4000"`
 }
 
 // BlogImageGenerateReq AI 配图生成

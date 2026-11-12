@@ -24,7 +24,7 @@
 
 ## 3. 接口（管理端）
 
-- `POST /api/admin/blog/ai/image/plan` `{articleId,title,contentMd,style,onlySection}` → `{items[],skipped[],style}`；文本模型输出严格 JSON，失败重试 1 次；已有图片/Mermaid 的小节跳过；锚点引文校验，失败回退小节首段并标记 `anchorFallback`。
+- `POST /api/admin/blog/ai/image/plan` `{articleId,title,contentMd,style,onlySection,selection}` → `{items[],skipped[],style}`；文本模型输出严格 JSON，失败重试 1 次；已有图片/Mermaid 的小节跳过；锚点引文校验，失败回退小节首段并标记 `anchorFallback`。`selection` 非空时只为选中内容出 1 条（`scope=selection`），锚点取选区结尾所在段落的前 80 字，正文里找不到选区时返回「选中内容已变化」。
 - `POST /api/admin/blog/ai/image/generate`：`diagram` 只落库 Mermaid；`illustration` 走生图渠道 → COS → 记录；扣额仅按成功插画。
 - `GET /api/admin/blog/ai/image/quota` → `{used,limit,unlimited,configured}`（前端据此隐藏入口）。
 - `GET /api/admin/blog/ai/images?articleId=`、`POST /api/admin/blog/ai/images/:id/regenerate`。
@@ -32,6 +32,7 @@
 ## 4. 编辑器交互
 
 - 顶栏「AI 配图」→ 右侧面板：风格（默认主题映射）、额度、全文计划 / 「只配这一节」、计划列表（类型徽标、意图、可编辑 prompt/Mermaid、锚点说明、勾选）、批量顺序生成与停止。
+- 选中任意内容：编辑器里选中一段文字（可跨段落、可无标题引言、可含代码块）后打开「AI 配图」，面板顶部出现「已选中 N 字」卡片与「为选中内容配图」，自动决定示意图/插画；生成后按选区结尾所在段落之后插入（打开面板时快照选区起止偏移，正文变化时回退按引文定位）。选区卡片可「清除」恢复常规模式，全文计划与只配一节不受影响。
 - 示意图：`mermaid.parse` 校验通过才允许生成/插入；支持「预览示意图」渲染；非法源码条目标红且不插入。
 - 插画：`![alt](url)`；示意图：` ```mermaid ` 代码块；插入点按「小节标题 + 引文段落之后」，失效回退小节首段。
 - 重新生成默认替换正文旧图（记录与对象保留）；未配置生图模型时入口隐藏。
@@ -49,11 +50,13 @@
 | 7 | 风格持久化 | PASS（`ai_image_style` 经自动保存落库，测试后已清空） |
 | 8 | 额度与管理端 UI | PASS（管理员不限、configured=true；390 与暗色面板正常） |
 | 9 | 构建 | PASS：`go build`、`pnpm build` 33.92s |
+| 10 | 选中任意内容配图（2026-11-13） | PASS：无标题引言选区 → 面板显示「已选中 37 字」→ 计划出 1 条（插画）→ 真实 Seedream 生成并插在引言段后；有标题小节选区 → 计划出「示意图 选中内容」→ 插入在选中段后、下一小节前，预览渲染为图表；清除选区恢复全文计划（2 条按小节）；测试文章软删除、记录与 COS 对象已清理；build 32.36s |
 
 ## 6. 变更记录
 
 | 日期 | 变更 |
 |---|---|
+| 2026-11-13 | 新增「选中任意内容配图」：编辑器选区（含无标题引言、跨段落）经 `selection` 参数进入计划，后端按选区结尾段落计算锚点并只出 1 条；前端打开面板时快照选区偏移，插入到选区结尾段落后，正文变化时回退引文定位；面板显示选区卡片与「清除」。 |
 | 2026-11-13 | 修复编辑器预览不渲染 AI 插入的 Mermaid 示意图：bytemd 同一同步 flush 内按插件顺序执行 viewerEffect，mermaid 插件在 `await` 后才读 `code.textContent`，此时代码高亮插件的按行重写已把换行吞掉 → mermaid 解析失败且被 catch 静默降级为源码。改为同步阶段快照 `{pre, code, source}`、高亮/行号插件跳过 `language-mermaid`、替换前校验节点与源码未变；浏览器验收 4/4 图表渲染、新增块实时渲染、公开文章页回归 4/4、build 35.24s。 |
 | 2026-11-12 | 修复批量生成无反应：`generateOne` 的忙碌守卫原本把「批量循环中 busy=true」误判为重复点击，导致每一项都被直接 return；改为仅单张入口拦截（`fromBatch` 参数），批量按顺序生成并插入。 |
 | 2026-11-12 | 完成 M0 基础设施（capability/图像渠道/Mock 与 OpenAI 兼容适配器/记录表/配额/后台模型能力）；M1 单张与 M2 全文计划（含 Mermaid 校验预览、锚点插入、替换、风格持久化）；Mock 全链路验收。 |

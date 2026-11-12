@@ -37,8 +37,26 @@
           <span v-if="quota?.unlimited">（管理员不限）</span>
         </p>
 
+        <!-- 编辑器选中任意内容时：只为这段内容配图 -->
+        <div v-if="selectionText" class="aip-selection">
+          <div class="aip-selection-meta">
+            <span class="aip-label">已选中 {{ selectionCount }} 字</span>
+            <el-button link size="small" @click="selectionText = ''">清除</el-button>
+          </div>
+          <p class="aip-selection-text">{{ selectionPreview }}</p>
+          <el-button
+            type="primary"
+            round
+            :loading="planLoading"
+            :disabled="busy"
+            @click="generateSelectionPlan"
+          >
+            为选中内容配图
+          </el-button>
+        </div>
+
         <div class="aip-actions">
-          <el-button type="primary" round :loading="planLoading" :disabled="busy" @click="generatePlan()">
+          <el-button :type="selectionText ? 'default' : 'primary'" round :loading="planLoading" :disabled="busy" @click="generatePlan()">
             生成全文配图计划
           </el-button>
           <div class="aip-single">
@@ -73,7 +91,7 @@
                 <span class="aip-kind" :class="item.kind">
                   {{ item.kind === 'diagram' ? '示意图' : '插画' }}
                 </span>
-                <span class="aip-heading">{{ item.sectionHeading }}</span>
+                <span class="aip-heading">{{ item.scope === 'selection' ? '选中内容' : item.sectionHeading }}</span>
               </div>
               <p class="aip-intent">{{ item.intent }}</p>
               <p class="aip-anchor">
@@ -157,7 +175,9 @@ const props = defineProps({
   title: { type: String, default: '' },
   content: { type: String, default: '' },
   themeKey: { type: String, default: 'minimal' },
-  style: { type: String, default: '' }
+  style: { type: String, default: '' },
+  // 编辑器当前选中的任意内容：{ text }；用于「为选中内容配图」
+  selection: { type: Object, default: null }
 })
 const emit = defineEmits(['update:style', 'insert', 'replace'])
 
@@ -179,8 +199,14 @@ const skipped = ref([])
 const items = ref([])
 const singleSection = ref('')
 const styleValue = ref('')
+const selectionText = ref('')
 
 const selectedCount = computed(() => items.value.filter((item) => item.selected && !item.done).length)
+const selectionCount = computed(() => [...selectionText.value].length)
+const selectionPreview = computed(() => {
+  const chars = [...selectionText.value]
+  return chars.length > 160 ? `${chars.slice(0, 160).join('')}…` : selectionText.value
+})
 
 const headings = computed(() => {
   const result = []
@@ -213,6 +239,8 @@ function emitStyle() {
 async function onOpen() {
   error.value = ''
   styleValue.value = props.style || defaultStyle()
+  // 每次打开都重新读取编辑器选区（关闭期间选区可能已变化）
+  selectionText.value = String(props.selection?.text || '').trim()
   try {
     const res = await blogApi.aiImageQuota()
     if (res.code === 0) quota.value = res.data || null
@@ -242,11 +270,12 @@ function buildItem(raw) {
   }
 }
 
-async function generatePlan(onlySection) {
+async function generatePlan(onlySection, selection) {
   if (!props.articleId) {
     ElMessage.warning('请先保存文章（草稿）再使用 AI 配图')
     return
   }
+  const selected = String(selection || '').trim()
   planLoading.value = true
   error.value = ''
   try {
@@ -255,7 +284,8 @@ async function generatePlan(onlySection) {
       title: props.title,
       contentMd: props.content,
       style: styleValue.value.trim() || defaultStyle(),
-      onlySection: onlySection || ''
+      onlySection: onlySection || '',
+      selection: selected
     })
     if (res.code !== 0) {
       error.value = res.msg || '生成配图计划失败'
@@ -263,19 +293,25 @@ async function generatePlan(onlySection) {
     }
     const data = res.data || {}
     const planned = (data.items || []).map(buildItem)
-    if (onlySection) {
+    if (onlySection || selected) {
       items.value = [...planned, ...items.value]
     } else {
       items.value = planned
     }
     skipped.value = data.skipped || []
-    if (!planned.length) ElMessage.info('这篇文章暂时没有合适的配图位置')
+    if (!planned.length) {
+      ElMessage.info(selected ? '没有为选中内容生成配图，请重试' : '这篇文章暂时没有合适的配图位置')
+    }
   } catch (e) {
     console.error('[ai-image] plan failed', e)
     error.value = '生成配图计划失败'
   } finally {
     planLoading.value = false
   }
+}
+
+function generateSelectionPlan() {
+  return generatePlan('', selectionText.value)
 }
 
 let mermaidModule = null
@@ -441,6 +477,34 @@ async function regenerate(item) {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.aip-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+}
+
+.aip-selection-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aip-selection-text {
+  margin: 0;
+  max-height: 96px;
+  overflow-y: auto;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .aip-single {

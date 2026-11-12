@@ -309,6 +309,7 @@
       :content="form.contentMd"
       :theme-key="form.themeKey"
       :style="form.aiImageStyle"
+      :selection="aiImageSelection"
       @update:style="onAiImageStyleChange"
       @insert="insertAIImage"
       @replace="replaceAIImageUrl"
@@ -530,6 +531,7 @@ const seriesOrderHasPending = computed(() => seriesOrderItems.value.some((item) 
 const libraryVisible = ref(false)
 const aiImageVisible = ref(false)
 const aiImageConfigured = ref(true)
+const aiImageSelection = ref(null)
 const aiLoading = ref('')
 const titlesVisible = ref(false)
 const titleCandidates = ref([])
@@ -1595,7 +1597,20 @@ function openAiImage() {
     ElMessage.warning('还没有可用的生图模型，请先在后台配置')
     return
   }
+  // 打开面板前抓取编辑器选区：抽屉获得焦点后 CodeMirror 选区不可再可靠读取
+  aiImageSelection.value = readEditorSelection()
   aiImageVisible.value = true
+}
+
+// 读取编辑器选中的任意内容（含起止偏移，插入时优先按偏移定位）
+function readEditorSelection() {
+  const cm = document.querySelector('.editor-main .CodeMirror')?.CodeMirror
+  if (!cm) return null
+  const raw = cm.getSelection()
+  if (!raw || !raw.trim()) return null
+  const from = cm.indexFromPos(cm.getCursor('from'))
+  const to = cm.indexFromPos(cm.getCursor('to'))
+  return { text: raw.trim(), raw, from: Math.min(from, to), to: Math.max(from, to) }
 }
 
 function onAiImageStyleChange(style) {
@@ -1614,7 +1629,15 @@ function findAIImageInsertIndex(markdown, heading, quote) {
       break
     }
   }
-  if (start < 0) return markdown.length
+  if (start < 0) {
+    // 选中内容可能位于无标题引言，或小节标题已改名：按引文在全文定位
+    const quoteText = String(quote || '').trim()
+    if (!quoteText) return markdown.length
+    const anchorIndex = markdown.indexOf(quoteText)
+    if (anchorIndex < 0) return markdown.length
+    const paragraphEnd = markdown.indexOf('\n\n', anchorIndex + quoteText.length)
+    return paragraphEnd >= 0 ? paragraphEnd + 1 : markdown.length
+  }
 
   let end = lines.length
   for (let i = start + 1; i < lines.length; i++) {
@@ -1639,6 +1662,14 @@ function findAIImageInsertIndex(markdown, heading, quote) {
   return baseOffset + offset
 }
 
+// 选中内容模式：插到选区结尾所在段落之后（选区期间正文未变时使用）
+function selectionInsertIndex(markdown, selection) {
+  if (!selection) return -1
+  if (markdown.slice(selection.from, selection.to) !== selection.raw) return -1
+  const paragraphEnd = markdown.indexOf('\n\n', selection.to)
+  return paragraphEnd >= 0 ? paragraphEnd + 1 : markdown.length
+}
+
 function insertAIImage({ item, result }) {
   if (!item || !result) return
   const isDiagram = item.kind === 'diagram'
@@ -1650,7 +1681,13 @@ function insertAIImage({ item, result }) {
     : `\n\n![${alt}](${source})\n\n`
   const cm = document.querySelector('.editor-main .CodeMirror')?.CodeMirror
   const value = cm ? cm.getValue() : form.contentMd
-  const index = findAIImageInsertIndex(value, item.sectionHeading, item.anchorQuote)
+  let index = -1
+  if (item.scope === 'selection') {
+    index = selectionInsertIndex(value, aiImageSelection.value)
+  }
+  if (index < 0) {
+    index = findAIImageInsertIndex(value, item.sectionHeading, item.anchorQuote)
+  }
   if (cm) {
     cm.replaceRange(snippet, cm.posFromIndex(index))
     cm.focus()

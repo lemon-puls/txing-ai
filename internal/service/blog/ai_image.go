@@ -114,10 +114,14 @@ func firstParagraph(body string) string {
 	return truncateRunes(strings.Join(paragraph, " "), 300)
 }
 
-// PlanAIImages 生成配图计划。OnlySection 非空时只针对该小节出一条。
+// PlanAIImages 生成配图计划。OnlySection 非空时只针对该小节出一条；
+// Selection 非空时为选中的任意内容出一条（优先级更高）。
 func (s *Service) PlanAIImages(ctx context.Context, req *dto.BlogImagePlanReq) (*vo.BlogAIPlanVO, error) {
 	sections := parseMarkdownSections(req.ContentMd)
 	style := normalizeImageStyle(req.Style)
+	if selection := strings.TrimSpace(req.Selection); selection != "" {
+		return s.planSelectionImage(ctx, req, sections, selection, style)
+	}
 
 	candidates := make([]mdSection, 0, len(sections))
 	for _, section := range sections {
@@ -214,6 +218,116 @@ func (s *Service) PlanAIImages(ctx context.Context, req *dto.BlogImagePlanReq) (
 		})
 	}
 	return &vo.BlogAIPlanVO{Items: result, Skipped: skippedSections(sections), Style: style}, nil
+}
+
+// selectionAnchorQuote 取选区末尾段落的前 80 字作为锚点。
+// 锚点必须落在「选区结尾所在段落」内，前端据此把图插到该段落之后。
+func selectionAnchorQuote(selection string) string {
+	trimmed := strings.TrimSpace(selection)
+	if trimmed == "" {
+		return ""
+	}
+	paragraph := trimmed
+	if idx := strings.LastIndex(trimmed, "\n\n"); idx >= 0 {
+		if tail := strings.TrimSpace(trimmed[idx+2:]); tail != "" {
+			paragraph = tail
+		}
+	}
+	return truncateRunes(strings.TrimSpace(paragraph), 80)
+}
+
+// findSectionBySelection 用锚点找回选区所在小节（含无标题引言）
+func findSectionBySelection(sections []mdSection, selection, anchor string) *mdSection {
+	for i := range sections {
+		if anchor != "" && strings.Contains(sections[i].Body, anchor) {
+			return &sections[i]
+		}
+	}
+	for i := range sections {
+		if selection != "" && strings.Contains(sections[i].Body, selection) {
+			return &sections[i]
+		}
+	}
+	return nil
+}
+
+// planSelectionImage 为编辑器里选中的任意内容生成 1 条配图计划
+func (s *Service) planSelectionImage(ctx context.Context, req *dto.BlogImagePlanReq, sections []mdSection, selection, style string) (*vo.BlogAIPlanVO, error) {
+	anchor := selectionAnchorQuote(selection)
+	content := strings.ReplaceAll(req.ContentMd, "\r\n", "\n")
+	if anchor == "" || !strings.Contains(content, anchor) {
+		return nil, errors.New("选中内容已变化，请重新选择后再试")
+	}
+
+	heading := ""
+	contextBody := content
+	if section := findSectionBySelection(sections, selection, anchor); section != nil {
+		heading = section.Heading
+		contextBody = section.Body
+	}
+
+	system := `你是技术博客的配图编辑。用户选中了文章中的一段内容，请只为这段内容配 1 张图，输出严格 JSON。
+要求：
+1. 只输出 JSON，不要代码围栏或解释；结构：{"items":[{"kind":"illustration 或 diagram","intent":"一句画面意图","prompt":"给生图模型的中文提示词","mermaid":"kind=diagram 时的 Mermaid 源码，其余为空","alt":"图片替代文字"}]}，items 必须恰好 1 条；
+2. 选中内容涉及流程/架构/关系/对比/时序时用 diagram + Mermaid（flowchart TD / sequenceDiagram / classDiagram），标签用中文，节点数不超过 12；
+3. 概念/氛围/隐喻类用 illustration，prompt 具体描述主体、构图、配色，风格：` + style + `；插画尽量不依赖图内文字；
+4. 禁止真实人物肖像、品牌 logo、政治/暴力/色情内容。`
+
+	var input strings.Builder
+	input.WriteString("文章标题：" + strings.TrimSpace(req.Title) + "\n")
+	if heading != "" {
+		input.WriteString("所在小节：" + heading + "\n")
+	}
+	input.WriteString("小节上下文（截断）：" + truncateRunes(strings.TrimSpace(contextBody), 1200) + "\n")
+	input.WriteString("选中内容：\n" + truncateRunes(selection, 1500))
+
+	pickValid := func(items []planJSONItem) *planJSONItem {
+		for i := range items {
+			kind := strings.TrimSpace(items[i].Kind)
+			if kind == "illustration" && strings.TrimSpace(items[i].Prompt) != "" {
+				return &items[i]
+			}
+			if kind == "diagram" && strings.TrimSpace(items[i].Mermaid) != "" {
+				return &items[i]
+			}
+		}
+		return nil
+	}
+
+	var item *planJSONItem
+	for attempt := 0; attempt < 2; attempt++ {
+		out, err := s.runLLM(ctx, system, input.String(), 2000)
+		if err != nil {
+			return nil, err
+		}
+		items, parseErr := parsePlanJSON(out)
+		if parseErr != nil {
+			continue
+		}
+		if item = pickValid(items); item != nil {
+			break
+		}
+	}
+	if item == nil {
+		return nil, errors.New("没有为选中内容生成配图，请重试")
+	}
+
+	kind := strings.TrimSpace(item.Kind)
+	alt := strings.TrimSpace(item.Alt)
+	if alt == "" {
+		alt = truncateRunes(strings.TrimSpace(item.Intent), 120)
+	}
+	planned := vo.BlogAIPlanItemVO{
+		SectionHeading: heading,
+		Scope:          "selection",
+		Kind:           kind,
+		Intent:         truncateRunes(strings.TrimSpace(item.Intent), 300),
+		Prompt:         truncateRunes(strings.TrimSpace(item.Prompt), 4000),
+		Mermaid:        strings.TrimSpace(item.Mermaid),
+		Alt:            truncateRunes(alt, 300),
+		AnchorQuote:    anchor,
+	}
+	return &vo.BlogAIPlanVO{Items: []vo.BlogAIPlanItemVO{planned}, Skipped: []string{}, Style: style}, nil
 }
 
 type planJSONItem struct {
