@@ -12,42 +12,80 @@
         </span>
       </div>
       <div v-if="!isMobile" class="topbar-actions">
-        <el-tooltip
-          v-if="isEdit"
-          :disabled="!rewritePending"
-          content="请先处理完 AI 改写（Alt+Y / Alt+N）"
-          placement="bottom"
-        >
-          <span class="version-btn-wrap">
-            <el-button round :disabled="rewritePending" @click="openVersions">版本</el-button>
-          </span>
-        </el-tooltip>
-        <el-tooltip
-          :disabled="form.allowIngest"
-          content="请先在右侧发布设置中开启「允许汇入博客知识库」"
-          placement="bottom"
-        >
-          <span class="ingest-btn-wrap">
-            <el-button
-              v-if="isEdit && form.status === 'published' && form.visibility === 'public'"
-              round
-              :loading="aiLoading === 'ingest'"
-              :disabled="!form.allowIngest"
-              @click="ingestWiki"
-            >
-              汇入知识库
-            </el-button>
-          </span>
-        </el-tooltip>
-        <el-button v-if="aiImageConfigured" round @click="openAiImage">AI 配图</el-button>
-        <el-button round @click="libraryVisible = true">图片库</el-button>
-        <el-button round @click="runHealthCheck">体检</el-button>
-        <el-button round @click="triggerImport">导入 .md</el-button>
-        <el-button round @click="exportMarkdown">导出 .md</el-button>
+        <div class="tool-group">
+          <el-tooltip
+            v-if="isEdit"
+            :disabled="!rewritePending"
+            content="请先处理完 AI 改写（Alt+Y / Alt+N）"
+            placement="bottom"
+          >
+            <span class="version-btn-wrap">
+              <el-button text class="tool-btn" aria-label="版本历史" :title="rewritePending ? '' : '版本历史'" :disabled="rewritePending" @click="openVersions">
+                <el-icon class="tool-icon"><Clock /></el-icon>
+                <span class="tool-label">版本</span>
+              </el-button>
+            </span>
+          </el-tooltip>
+          <el-tooltip
+            :disabled="form.allowIngest"
+            content="请先在右侧发布设置中开启「允许汇入博客知识库」"
+            placement="bottom"
+          >
+            <span class="ingest-btn-wrap">
+              <el-button
+                v-if="isEdit && form.status === 'published' && form.visibility === 'public'"
+                text
+                class="tool-btn"
+                aria-label="汇入知识库"
+                :title="form.allowIngest ? '汇入知识库' : ''"
+                :loading="aiLoading === 'ingest'"
+                :disabled="!form.allowIngest"
+                @click="ingestWiki"
+              >
+                <el-icon v-if="aiLoading !== 'ingest'" class="tool-icon"><Collection /></el-icon>
+                <span class="tool-label">汇入知识库</span>
+              </el-button>
+            </span>
+          </el-tooltip>
+          <el-button v-if="aiImageConfigured" text class="tool-btn" aria-label="AI 配图" title="AI 配图" @click="openAiImage">
+            <el-icon class="tool-icon"><MagicStick /></el-icon>
+            <span class="tool-label">AI 配图</span>
+          </el-button>
+          <el-button text class="tool-btn" aria-label="图片库" title="图片库" @click="libraryVisible = true">
+            <el-icon class="tool-icon"><Picture /></el-icon>
+            <span class="tool-label">图片库</span>
+          </el-button>
+          <el-button text class="tool-btn" aria-label="内容体检" title="内容体检" @click="runHealthCheck">
+            <el-icon class="tool-icon"><FirstAidKit /></el-icon>
+            <span class="tool-label">体检</span>
+          </el-button>
+          <span class="tool-sep" aria-hidden="true"></span>
+          <el-button text class="tool-btn" aria-label="导入 Markdown" title="导入 Markdown" @click="triggerImport">
+            <el-icon class="tool-icon"><Upload /></el-icon>
+            <span class="tool-label">导入 .md</span>
+          </el-button>
+          <el-button text class="tool-btn" aria-label="导出 Markdown" title="导出 Markdown" @click="exportMarkdown">
+            <el-icon class="tool-icon"><Download /></el-icon>
+            <span class="tool-label">导出 .md</span>
+          </el-button>
+        </div>
+
         <span class="topbar-divider" aria-hidden="true"></span>
-        <el-button v-if="publicViewable" round class="view-public-btn" @click="openPublicPage">查看文章</el-button>
-        <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
-        <el-button type="primary" round :loading="saving" @click="publishWithCheck">保存并发布</el-button>
+
+        <div class="commit-group">
+          <el-button v-if="publicViewable" text class="view-public-btn" aria-label="查看文章" @click="openPublicPage">
+            <el-icon class="view-public-icon"><View /></el-icon>
+            <span>查看文章</span>
+          </el-button>
+          <el-button round class="save-draft-btn" :loading="saving" @click="save(false)">
+            <el-icon v-if="!saving" class="btn-icon"><DocumentChecked /></el-icon>
+            保存草稿
+          </el-button>
+          <el-button type="primary" round class="publish-btn" :loading="saving" @click="publishWithCheck">
+            <el-icon v-if="!saving" class="btn-icon"><Promotion /></el-icon>
+            保存并发布
+          </el-button>
+        </div>
       </div>
 
       <!-- 窄屏顶栏：设置图标 + 更多下拉；保存操作固定在底部条 -->
@@ -68,22 +106,36 @@
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item v-if="isEdit" command="versions" :disabled="rewritePending">
-                版本历史{{ rewritePending ? '（先处理改写）' : '' }}
+                <span class="menu-item"><el-icon><Clock /></el-icon>版本历史{{ rewritePending ? '（先处理改写）' : '' }}</span>
               </el-dropdown-item>
               <el-dropdown-item
                 v-if="canIngest"
                 command="ingest"
                 :disabled="!form.allowIngest || aiLoading === 'ingest'"
               >
-                汇入知识库
+                <span class="menu-item"><el-icon><Collection /></el-icon>汇入知识库</span>
               </el-dropdown-item>
-              <el-dropdown-item v-if="aiImageConfigured" command="ai-image">AI 配图</el-dropdown-item>
-              <el-dropdown-item command="library">图片库</el-dropdown-item>
-              <el-dropdown-item command="health">内容体检</el-dropdown-item>
-              <el-dropdown-item command="import">导入 .md</el-dropdown-item>
-              <el-dropdown-item command="export">导出 .md</el-dropdown-item>
-              <el-dropdown-item v-if="publicViewable" command="view-public">查看文章</el-dropdown-item>
-              <el-dropdown-item divided command="save" :disabled="saving">保存草稿</el-dropdown-item>
+              <el-dropdown-item v-if="aiImageConfigured" command="ai-image">
+                <span class="menu-item"><el-icon><MagicStick /></el-icon>AI 配图</span>
+              </el-dropdown-item>
+              <el-dropdown-item command="library">
+                <span class="menu-item"><el-icon><Picture /></el-icon>图片库</span>
+              </el-dropdown-item>
+              <el-dropdown-item command="health">
+                <span class="menu-item"><el-icon><FirstAidKit /></el-icon>内容体检</span>
+              </el-dropdown-item>
+              <el-dropdown-item command="import">
+                <span class="menu-item"><el-icon><Upload /></el-icon>导入 .md</span>
+              </el-dropdown-item>
+              <el-dropdown-item command="export">
+                <span class="menu-item"><el-icon><Download /></el-icon>导出 .md</span>
+              </el-dropdown-item>
+              <el-dropdown-item v-if="publicViewable" command="view-public">
+                <span class="menu-item"><el-icon><View /></el-icon>查看文章</span>
+              </el-dropdown-item>
+              <el-dropdown-item divided command="save" :disabled="saving">
+                <span class="menu-item"><el-icon><DocumentChecked /></el-icon>保存草稿</span>
+              </el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -296,8 +348,14 @@
     <!-- 窄屏底部固定操作条：保存草稿 + 保存并发布 -->
     <!-- narrow-screen fixed action bar -->
     <div v-if="isMobile" class="mobile-save-bar">
-      <el-button round :loading="saving" @click="save(false)">保存草稿</el-button>
-      <el-button type="primary" round :loading="saving" @click="publishWithCheck">保存并发布</el-button>
+      <el-button round :loading="saving" @click="save(false)">
+        <el-icon v-if="!saving" class="btn-icon"><DocumentChecked /></el-icon>
+        保存草稿
+      </el-button>
+      <el-button type="primary" round :loading="saving" @click="publishWithCheck">
+        <el-icon v-if="!saving" class="btn-icon"><Promotion /></el-icon>
+        保存并发布
+      </el-button>
     </div>
 
     <input ref="fileInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="onFileChange" />
@@ -1967,6 +2025,7 @@ onBeforeUnmount(() => {
   font-size: 16px;
   font-weight: 600;
   color: var(--el-text-color-primary);
+  white-space: nowrap;
 }
 
 .dirty-dot {
@@ -2016,18 +2075,154 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-/* 次要操作与「保存」组之间加一条分隔，避免一排按钮糊成一片 */
+/* 取消 EP 相邻按钮的默认 12px 外边距，间距交给 flex gap 控制 */
+.topbar-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+/* 工具区：图标 + 文字的轻量按钮，悬停才浮出底色，避免一排胶囊糊成一片 */
+/* tool area: icon + label ghost buttons; surfaces only on hover */
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tool-btn.el-button {
+  height: 32px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font-weight: 500;
+  color: var(--el-text-color-regular);
+}
+
+.tool-btn.el-button.is-text:not(.is-disabled):hover {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+}
+
+.tool-btn.el-button.is-disabled {
+  background: transparent;
+  color: var(--el-text-color-placeholder);
+}
+
+.tool-btn .tool-icon {
+  margin-right: 4px;
+  font-size: 15px;
+  color: var(--el-text-color-secondary);
+  transition: color 0.15s;
+}
+
+.tool-btn.el-button:not(.is-disabled):hover .tool-icon {
+  color: var(--el-color-primary);
+}
+
+.tool-btn.el-button.is-disabled .tool-icon {
+  color: var(--el-text-color-placeholder);
+}
+
+.tool-label {
+  white-space: nowrap;
+}
+
+.tool-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--el-border-color-lighter);
+}
+
+/* 工具区与「查看文章 / 保存」组之间加一条分隔，层级更清楚 */
 .topbar-divider {
   width: 1px;
-  height: 20px;
-  margin: 0 4px;
-  background: var(--el-border-color);
+  height: 22px;
+  margin: 0 6px;
+  background: var(--el-border-color-lighter);
+}
+
+.commit-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-public-btn.el-button {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--el-text-color-regular);
+}
+
+.view-public-btn.el-button.is-text:not(.is-disabled):hover {
+  background: color-mix(in srgb, var(--el-color-primary) 7%, transparent);
+  color: var(--el-color-primary);
+}
+
+.view-public-icon {
+  margin-right: 5px;
+  font-size: 15px;
+}
+
+.btn-icon {
+  margin-right: 5px;
+  font-size: 15px;
+}
+
+.save-draft-btn,
+.publish-btn {
+  height: 34px;
+  padding: 0 14px;
+  font-weight: 500;
+}
+
+.publish-btn {
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--el-color-primary) 24%, transparent);
+  transition: box-shadow 0.18s, transform 0.18s;
+}
+
+.publish-btn:hover {
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
+  transform: translateY(-1px);
+}
+
+/* 窄屏菜单项图标 */
+.menu-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menu-item .el-icon {
+  font-size: 15px;
+  color: var(--el-text-color-secondary);
 }
 
 /* tooltip 需要包一层非 disabled 元素，disabled 的 button 不触发 hover */
 .ingest-btn-wrap,
 .version-btn-wrap {
   display: inline-flex;
+}
+
+/* 中等宽度：工具区收成纯图标（hover 有原生 title 提示），把宽度让给标题与保存操作 */
+/* medium width: tools collapse to icons so the title and save actions keep their space */
+@media (max-width: 1360px) {
+  .tool-label {
+    display: none;
+  }
+
+  .tool-btn.el-button {
+    padding: 0 9px;
+  }
+
+  .tool-btn .tool-icon {
+    margin-right: 0;
+  }
+
+  .topbar-actions {
+    gap: 8px;
+  }
 }
 
 /* 满幅：编辑区与侧栏直接贴住视口四边，中间只用一条分割线 */
