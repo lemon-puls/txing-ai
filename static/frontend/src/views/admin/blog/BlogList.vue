@@ -817,12 +817,11 @@ html.dark .featured-tag {
   font-size: 13px;
 }
 
-/* 知识库列：状态与主操作纵向排列，移动端不换行挤压 */
+/* 知识库列：状态与主操作同一行，避免两行堆叠撑高行、看起来像折行 */
 .ingest-cell {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  gap: 10px;
   white-space: nowrap;
 }
 
