@@ -21,7 +21,7 @@
           >
             <span class="version-btn-wrap">
               <el-button text class="tool-btn" aria-label="版本历史" :title="rewritePending ? '' : '版本历史'" :disabled="rewritePending" @click="openVersions">
-                <el-icon class="tool-icon"><Clock /></el-icon>
+                <SvgIcon icon="editor-version" :size="16" class="tool-icon" />
                 <span class="tool-label">版本</span>
               </el-button>
             </span>
@@ -42,30 +42,30 @@
                 :disabled="!form.allowIngest"
                 @click="ingestWiki"
               >
-                <el-icon v-if="aiLoading !== 'ingest'" class="tool-icon"><Collection /></el-icon>
+                <SvgIcon v-if="aiLoading !== 'ingest'" icon="editor-knowledge" :size="16" class="tool-icon" />
                 <span class="tool-label">汇入知识库</span>
               </el-button>
             </span>
           </el-tooltip>
           <el-button v-if="aiImageConfigured" text class="tool-btn" aria-label="AI 配图" title="AI 配图" @click="openAiImage">
-            <el-icon class="tool-icon"><MagicStick /></el-icon>
+            <SvgIcon icon="editor-ai" :size="16" class="tool-icon" />
             <span class="tool-label">AI 配图</span>
           </el-button>
           <el-button text class="tool-btn" aria-label="图片库" title="图片库" @click="libraryVisible = true">
-            <el-icon class="tool-icon"><Picture /></el-icon>
+            <SvgIcon icon="editor-library" :size="16" class="tool-icon" />
             <span class="tool-label">图片库</span>
           </el-button>
           <el-button text class="tool-btn" aria-label="内容体检" title="内容体检" @click="runHealthCheck">
-            <el-icon class="tool-icon"><FirstAidKit /></el-icon>
+            <SvgIcon icon="editor-health" :size="16" class="tool-icon" />
             <span class="tool-label">体检</span>
           </el-button>
           <span class="tool-sep" aria-hidden="true"></span>
           <el-button text class="tool-btn" aria-label="导入 Markdown" title="导入 Markdown" @click="triggerImport">
-            <el-icon class="tool-icon"><Upload /></el-icon>
+            <SvgIcon icon="editor-import" :size="16" class="tool-icon" />
             <span class="tool-label">导入 .md</span>
           </el-button>
           <el-button text class="tool-btn" aria-label="导出 Markdown" title="导出 Markdown" @click="exportMarkdown">
-            <el-icon class="tool-icon"><Download /></el-icon>
+            <SvgIcon icon="editor-export" :size="16" class="tool-icon" />
             <span class="tool-label">导出 .md</span>
           </el-button>
         </div>
@@ -74,15 +74,15 @@
 
         <div class="commit-group">
           <el-button v-if="publicViewable" text class="view-public-btn" aria-label="查看文章" @click="openPublicPage">
-            <el-icon class="view-public-icon"><View /></el-icon>
+            <SvgIcon icon="editor-view" :size="16" class="view-public-icon" />
             <span>查看文章</span>
           </el-button>
           <el-button round class="save-draft-btn" :loading="saving" @click="save(false)">
-            <el-icon v-if="!saving" class="btn-icon"><DocumentChecked /></el-icon>
+            <SvgIcon v-if="!saving" icon="editor-save" :size="15" class="btn-icon" />
             保存草稿
           </el-button>
           <el-button type="primary" round class="publish-btn" :loading="saving" @click="publishWithCheck">
-            <el-icon v-if="!saving" class="btn-icon"><Promotion /></el-icon>
+            <SvgIcon v-if="!saving" icon="editor-publish" :size="15" class="btn-icon" />
             保存并发布
           </el-button>
         </div>
@@ -106,35 +106,35 @@
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item v-if="isEdit" command="versions" :disabled="rewritePending">
-                <span class="menu-item"><el-icon><Clock /></el-icon>版本历史{{ rewritePending ? '（先处理改写）' : '' }}</span>
+                <span class="menu-item"><SvgIcon icon="editor-version" :size="15" class="menu-icon" />版本历史{{ rewritePending ? '（先处理改写）' : '' }}</span>
               </el-dropdown-item>
               <el-dropdown-item
                 v-if="canIngest"
                 command="ingest"
                 :disabled="!form.allowIngest || aiLoading === 'ingest'"
               >
-                <span class="menu-item"><el-icon><Collection /></el-icon>汇入知识库</span>
+                <span class="menu-item"><SvgIcon icon="editor-knowledge" :size="15" class="menu-icon" />汇入知识库</span>
               </el-dropdown-item>
               <el-dropdown-item v-if="aiImageConfigured" command="ai-image">
-                <span class="menu-item"><el-icon><MagicStick /></el-icon>AI 配图</span>
+                <span class="menu-item"><SvgIcon icon="editor-ai" :size="15" class="menu-icon" />AI 配图</span>
               </el-dropdown-item>
               <el-dropdown-item command="library">
-                <span class="menu-item"><el-icon><Picture /></el-icon>图片库</span>
+                <span class="menu-item"><SvgIcon icon="editor-library" :size="15" class="menu-icon" />图片库</span>
               </el-dropdown-item>
               <el-dropdown-item command="health">
-                <span class="menu-item"><el-icon><FirstAidKit /></el-icon>内容体检</span>
+                <span class="menu-item"><SvgIcon icon="editor-health" :size="15" class="menu-icon" />内容体检</span>
               </el-dropdown-item>
               <el-dropdown-item command="import">
-                <span class="menu-item"><el-icon><Upload /></el-icon>导入 .md</span>
+                <span class="menu-item"><SvgIcon icon="editor-import" :size="15" class="menu-icon" />导入 .md</span>
               </el-dropdown-item>
               <el-dropdown-item command="export">
-                <span class="menu-item"><el-icon><Download /></el-icon>导出 .md</span>
+                <span class="menu-item"><SvgIcon icon="editor-export" :size="15" class="menu-icon" />导出 .md</span>
               </el-dropdown-item>
               <el-dropdown-item v-if="publicViewable" command="view-public">
-                <span class="menu-item"><el-icon><View /></el-icon>查看文章</span>
+                <span class="menu-item"><SvgIcon icon="editor-view" :size="15" class="menu-icon" />查看文章</span>
               </el-dropdown-item>
               <el-dropdown-item divided command="save" :disabled="saving">
-                <span class="menu-item"><el-icon><DocumentChecked /></el-icon>保存草稿</span>
+                <span class="menu-item"><SvgIcon icon="editor-save" :size="15" class="menu-icon" />保存草稿</span>
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -349,11 +349,11 @@
     <!-- narrow-screen fixed action bar -->
     <div v-if="isMobile" class="mobile-save-bar">
       <el-button round :loading="saving" @click="save(false)">
-        <el-icon v-if="!saving" class="btn-icon"><DocumentChecked /></el-icon>
+        <SvgIcon v-if="!saving" icon="editor-save" :size="15" class="btn-icon" />
         保存草稿
       </el-button>
       <el-button type="primary" round :loading="saving" @click="publishWithCheck">
-        <el-icon v-if="!saving" class="btn-icon"><Promotion /></el-icon>
+        <SvgIcon v-if="!saving" icon="editor-publish" :size="15" class="btn-icon" />
         保存并发布
       </el-button>
     </div>
@@ -2194,7 +2194,8 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-.menu-item .el-icon {
+.menu-item .el-icon,
+.menu-item .menu-icon {
   font-size: 15px;
   color: var(--el-text-color-secondary);
 }
