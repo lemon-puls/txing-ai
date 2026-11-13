@@ -8,11 +8,8 @@
         <span v-if="dirty" class="dirty-dot">未保存</span>
         <span class="word-count">{{ wordCount }} 字 · 约 {{ readMinutes }} 分钟</span>
         <span v-if="autosaveLabel" class="autosave-status" :class="`is-${autosaveState}`">
-          <template v-if="autosaveState === 'saved'">
-            <span class="autosave-full">{{ autosaveLabel }}</span>
-            <span class="autosave-short">已保存</span>
-          </template>
-          <template v-else>{{ autosaveLabel }}</template>
+          <span class="autosave-full">{{ autosaveLabel }}</span>
+          <span class="autosave-short">{{ autosaveShort }}</span>
         </span>
       </div>
       <div v-if="!isMobile" class="topbar-actions">
@@ -564,6 +561,21 @@ let forceOverwrite = false
 function formatClock(date) {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
+
+const autosaveShort = computed(() => {
+  switch (autosaveState.value) {
+    case 'saving':
+      return '保存中'
+    case 'saved':
+      return '已保存'
+    case 'error':
+      return '保存失败'
+    case 'conflict':
+      return '已暂停'
+    default:
+      return ''
+  }
+})
 
 const autosaveLabel = computed(() => {
   switch (autosaveState.value) {
@@ -2108,13 +2120,13 @@ onBeforeUnmount(() => {
 .tool-group {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
 .tool-btn.el-button {
   height: 30px;
-  padding: 0 8px;
+  padding: 0 7px;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
@@ -2269,7 +2281,7 @@ onBeforeUnmount(() => {
 
 /* 再窄：工具区收成纯图标（hover 有原生 title 提示），把宽度让给标题与保存操作 */
 /* narrower: tools collapse to icons so the title and save actions keep their space */
-@media (max-width: 1250px) {
+@media (max-width: 1240px) {
   .tool-label {
     display: none;
   }
