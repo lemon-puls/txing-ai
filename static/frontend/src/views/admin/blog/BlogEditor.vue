@@ -8,7 +8,11 @@
         <span v-if="dirty" class="dirty-dot">未保存</span>
         <span class="word-count">{{ wordCount }} 字 · 约 {{ readMinutes }} 分钟</span>
         <span v-if="autosaveLabel" class="autosave-status" :class="`is-${autosaveState}`">
-          {{ autosaveLabel }}
+          <template v-if="autosaveState === 'saved'">
+            <span class="autosave-full">{{ autosaveLabel }}</span>
+            <span class="autosave-short">已保存</span>
+          </template>
+          <template v-else>{{ autosaveLabel }}</template>
         </span>
       </div>
       <div v-if="!isMobile" class="topbar-actions">
@@ -2060,6 +2064,10 @@ onBeforeUnmount(() => {
   color: var(--el-color-warning);
 }
 
+.autosave-short {
+  display: none;
+}
+
 .autosave-conflict {
   display: flex;
   align-items: center;
@@ -2242,9 +2250,26 @@ onBeforeUnmount(() => {
   display: inline-flex;
 }
 
-/* 中等宽度：工具区收成纯图标（hover 有原生 title 提示），把宽度让给标题与保存操作 */
-/* medium width: tools collapse to icons so the title and save actions keep their space */
-@media (max-width: 1360px) {
+/* 中等宽度：底栏已有字数统计，这里先让出字数信息，保住工具文字标签 */
+/* medium width: drop the inline word count (the footer already has it) to keep tool labels */
+@media (max-width: 1439px) {
+  .word-count {
+    display: none;
+  }
+
+  /* 已保存状态收成两字，把宽度留给工具文字标签 */
+  .autosave-full {
+    display: none;
+  }
+
+  .autosave-short {
+    display: inline;
+  }
+}
+
+/* 再窄：工具区收成纯图标（hover 有原生 title 提示），把宽度让给标题与保存操作 */
+/* narrower: tools collapse to icons so the title and save actions keep their space */
+@media (max-width: 1250px) {
   .tool-label {
     display: none;
   }
