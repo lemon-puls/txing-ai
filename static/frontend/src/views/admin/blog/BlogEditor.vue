@@ -2000,7 +2000,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 60px;
+  height: 56px;
   padding: 0 20px;
   background: var(--el-bg-color);
   border-bottom: 1px solid var(--el-border-color-lighter);
@@ -2009,8 +2009,23 @@ onBeforeUnmount(() => {
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+}
+
+/* 返回：与工具区同一套幽灵按钮规格 */
+.back-btn.el-button {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.back-btn.el-button.is-text:not(.is-disabled):hover {
+  background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+  color: var(--el-color-primary);
 }
 
 .back-btn .arrow-icon {
@@ -2022,7 +2037,7 @@ onBeforeUnmount(() => {
 }
 
 .topbar-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--el-text-color-primary);
   white-space: nowrap;
@@ -2090,16 +2105,22 @@ onBeforeUnmount(() => {
 }
 
 .tool-btn.el-button {
-  height: 32px;
-  padding: 0 7px;
-  border-radius: 9px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--el-text-color-regular);
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 .tool-btn.el-button.is-text:not(.is-disabled):hover {
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+  color: var(--el-color-primary);
+}
+
+.tool-btn.el-button.is-text:not(.is-disabled):active {
+  background: color-mix(in srgb, var(--el-color-primary) 14%, transparent);
 }
 
 .tool-btn.el-button.is-disabled {
@@ -2108,10 +2129,10 @@ onBeforeUnmount(() => {
 }
 
 .tool-btn .tool-icon {
-  margin-right: 4px;
-  font-size: 15px;
-  color: var(--el-text-color-secondary);
-  transition: color 0.15s;
+  flex: none;
+  margin-right: 5px;
+  color: var(--el-text-color-regular);
+  transition: color 0.18s ease;
 }
 
 .tool-btn.el-button:not(.is-disabled):hover .tool-icon {
@@ -2137,8 +2158,8 @@ onBeforeUnmount(() => {
 /* 工具区与「查看文章 / 保存」组之间加一条分隔，层级更清楚 */
 .topbar-divider {
   width: 1px;
-  height: 22px;
-  margin: 0 6px;
+  height: 18px;
+  margin: 0 8px;
   background: var(--el-border-color-lighter);
 }
 
@@ -2149,14 +2170,16 @@ onBeforeUnmount(() => {
 }
 
 .view-public-btn.el-button {
-  height: 32px;
+  height: 30px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--el-text-color-regular);
 }
 
 .view-public-btn.el-button.is-text:not(.is-disabled):hover {
-  background: color-mix(in srgb, var(--el-color-primary) 7%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
   color: var(--el-color-primary);
 }
 
@@ -2172,18 +2195,31 @@ onBeforeUnmount(() => {
 
 .save-draft-btn,
 .publish-btn {
-  height: 34px;
+  height: 32px;
   padding: 0 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
+.save-draft-btn.el-button {
+  border-color: var(--el-border-color);
+  color: var(--el-text-color-regular);
+  transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+
+.save-draft-btn.el-button:not(.is-disabled):hover {
+  border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--el-border-color));
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 4%, transparent);
+}
+
 .publish-btn {
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--el-color-primary) 24%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--el-color-primary) 26%, transparent);
   transition: box-shadow 0.18s, transform 0.18s;
 }
 
 .publish-btn:hover {
-  box-shadow: 0 5px 14px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--el-color-primary) 34%, transparent);
   transform: translateY(-1px);
 }
 
@@ -2197,7 +2233,7 @@ onBeforeUnmount(() => {
 .menu-item .el-icon,
 .menu-item .menu-icon {
   font-size: 15px;
-  color: var(--el-text-color-secondary);
+  color: var(--el-text-color-regular);
 }
 
 /* tooltip 需要包一层非 disabled 元素，disabled 的 button 不触发 hover */
@@ -2214,7 +2250,7 @@ onBeforeUnmount(() => {
   }
 
   .tool-btn.el-button {
-    padding: 0 9px;
+    padding: 0 7px;
   }
 
   .tool-btn .tool-icon {
