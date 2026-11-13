@@ -10,57 +10,76 @@
   >
     <div class="aip">
       <header class="aip-head">
-        <div>
-          <div class="aip-title">AI 配图</div>
-          <div class="aip-sub">示意图走 Mermaid，插画走生图模型</div>
+        <div class="aip-head-main">
+          <span class="aip-logo" aria-hidden="true"><el-icon :size="18"><MagicStick /></el-icon></span>
+          <div class="aip-head-text">
+            <div class="aip-title">AI 配图</div>
+            <div class="aip-sub">示意图走 Mermaid · 插画走生图模型</div>
+          </div>
         </div>
-        <el-button text circle aria-label="关闭" @click="visible = false">✕</el-button>
+        <button type="button" class="aip-close" aria-label="关闭" @click="visible = false">
+          <el-icon :size="14"><Close /></el-icon>
+        </button>
       </header>
 
-      <p v-if="quota && !quota.configured" class="aip-empty">
+      <p v-if="quota && !quota.configured" class="aip-notice">
         还没有可用的生图模型。请到「模型管理」添加 capability=image 的模型，并在「渠道设置」里绑定生图渠道。
       </p>
 
       <template v-else>
-        <div class="aip-row">
-          <label class="aip-label">配图风格</label>
+        <section class="aip-config">
+          <div class="aip-config-head">
+            <span class="aip-config-label">配图风格</span>
+            <span class="aip-quota-chip">
+              今日 {{ quota?.used ?? 0 }} / {{ quota?.limit ?? 20 }}
+              <template v-if="quota?.unlimited"> · 不限</template>
+            </span>
+          </div>
           <el-input
             v-model="styleValue"
-            size="small"
             maxlength="120"
             placeholder="留空按正文主题映射"
             @change="emitStyle"
           />
-        </div>
-        <p class="aip-quota">
-          今日已用 {{ quota?.used ?? 0 }} / {{ quota?.limit ?? 20 }}
-          <span v-if="quota?.unlimited">（管理员不限）</span>
-        </p>
+        </section>
 
         <!-- 编辑器选中任意内容时：只为这段内容配图 -->
         <div v-if="selectionText" class="aip-selection">
           <div class="aip-selection-meta">
-            <span class="aip-label">已选中 {{ selectionCount }} 字</span>
-            <el-button link size="small" @click="selectionText = ''">清除</el-button>
+            <span class="aip-selection-tag">已选中 {{ selectionCount }} 字</span>
+            <el-button link size="small" class="aip-clear" @click="selectionText = ''">清除</el-button>
           </div>
           <p class="aip-selection-text">{{ selectionPreview }}</p>
           <el-button
             type="primary"
             round
+            size="large"
+            class="aip-primary"
             :loading="planLoading"
             :disabled="busy"
             @click="generateSelectionPlan"
           >
+            <el-icon class="aip-primary-icon"><MagicStick /></el-icon>
             为选中内容配图
           </el-button>
         </div>
 
-        <div class="aip-actions">
-          <el-button :type="selectionText ? 'default' : 'primary'" round :loading="planLoading" :disabled="busy" @click="generatePlan()">
+        <section class="aip-actions">
+          <el-button
+            :type="selectionText ? 'default' : 'primary'"
+            round
+            size="large"
+            class="aip-primary"
+            :loading="planLoading"
+            :disabled="busy"
+            @click="generatePlan()"
+          >
+            <el-icon class="aip-primary-icon"><MagicStick /></el-icon>
             生成全文配图计划
           </el-button>
+          <div class="aip-or"><span>或按小节</span></div>
           <div class="aip-single">
-            <el-select v-model="singleSection" size="small" placeholder="选择小节" class="aip-section">
+            <el-select v-model="singleSection" placeholder="选择小节" class="aip-section">
               <el-option
                 v-for="(item, idx) in headings"
                 :key="`${idx}-${item.level}-${item.text}`"
@@ -76,11 +95,11 @@
                 </span>
               </el-option>
             </el-select>
-            <el-button round size="small" :disabled="!singleSection || busy" :loading="planLoading" @click="generatePlan(singleSection)">
+            <el-button round :disabled="!singleSection || busy" :loading="planLoading" @click="generatePlan(singleSection)">
               只配这一节
             </el-button>
           </div>
-        </div>
+        </section>
 
         <p v-if="error" class="aip-error">{{ error }}</p>
         <p v-if="skipped.length" class="aip-skipped">
@@ -170,7 +189,11 @@
           </div>
         </div>
 
-        <el-empty v-else description="还没有配图计划，先生成一份试试" :image-size="70" />
+        <div v-else class="aip-blank">
+          <span class="aip-blank-icon" aria-hidden="true"><el-icon :size="22"><MagicStick /></el-icon></span>
+          <p class="aip-blank-title">还没有配图计划</p>
+          <p class="aip-blank-hint">先生成一份计划，再逐项挑选生成并插入正文</p>
+        </div>
       </template>
     </div>
   </el-drawer>
@@ -448,65 +471,192 @@ async function regenerate(item) {
 </script>
 
 <style scoped>
+/* 抽屉内容区：去掉 EP 默认 body 内边距，避免双层留白 */
+.ai-image-drawer :deep(.el-drawer__body) {
+  padding: 0;
+  display: flex;
+}
+
 .aip {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
   height: 100%;
-  padding: 16px;
+  padding: 20px 20px 24px;
   overflow-y: auto;
+  background: var(--el-bg-color);
 }
 
 .aip-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
+.aip-head-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.aip-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  color: var(--el-color-primary);
+}
+
+.aip-head-text {
+  min-width: 0;
+}
+
 .aip-title {
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
   color: var(--el-text-color-primary);
 }
 
 .aip-sub {
   margin-top: 2px;
   font-size: 12px;
-  color: var(--el-text-color-placeholder);
-}
-
-.aip-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.aip-label {
-  font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 
-.aip-quota {
+.aip-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 9px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+
+.aip-close:hover {
+  border-color: color-mix(in srgb, var(--el-color-primary) 35%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color));
+  color: var(--el-color-primary);
+}
+
+.aip-notice {
   margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--el-text-color-secondary);
+}
+
+/* 风格 + 额度：一张浅底配置卡，把零散说明收在一起 */
+.aip-config {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--el-border-color-extra-light);
+  border-radius: 14px;
+  background: var(--el-fill-color-lighter);
+}
+
+.aip-config-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aip-config-label {
   font-size: 12px;
-  color: var(--el-text-color-placeholder);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--el-text-color-regular);
+}
+
+.aip-quota-chip {
+  padding: 2px 9px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--el-bg-color);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-secondary);
+}
+
+.aip-config :deep(.el-input__wrapper) {
+  background: var(--el-bg-color);
+  box-shadow: 0 0 0 1px var(--el-border-color-lighter) inset;
+}
+
+.aip-config :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px var(--el-border-color) inset;
+}
+
+.aip-config :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
 
 .aip-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+}
+
+.aip-primary {
+  width: 100%;
+  height: 40px;
+  font-weight: 600;
+}
+
+.aip-primary + .aip-primary {
+  margin-left: 0;
+}
+
+.aip-primary-icon {
+  margin-right: 2px;
+  font-size: 16px;
+}
+
+.aip-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--el-text-color-placeholder);
+}
+
+.aip-or::before,
+.aip-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--el-border-color-lighter);
 }
 
 .aip-selection {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 30%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 24%, var(--el-border-color-lighter));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--el-color-primary) 5%, var(--el-bg-color));
 }
 
 .aip-selection-meta {
@@ -516,12 +666,27 @@ async function regenerate(item) {
   gap: 8px;
 }
 
+.aip-selection-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+}
+
+.aip-clear {
+  color: var(--el-text-color-secondary);
+}
+
 .aip-selection-text {
   margin: 0;
+  padding-left: 9px;
   max-height: 96px;
   overflow-y: auto;
+  border-left: 2px solid color-mix(in srgb, var(--el-color-primary) 30%, transparent);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--el-text-color-regular);
   white-space: pre-wrap;
   word-break: break-word;
@@ -529,6 +694,7 @@ async function regenerate(item) {
 
 .aip-single {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 
@@ -572,11 +738,40 @@ async function regenerate(item) {
   color: var(--el-text-color-placeholder);
 }
 
-.aip-empty {
-  margin: 24px 0;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--el-text-color-secondary);
+.aip-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 30px 16px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.aip-blank-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  color: var(--el-color-primary);
+}
+
+.aip-blank-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+
+.aip-blank-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-placeholder);
 }
 
 .aip-plan {
@@ -586,6 +781,9 @@ async function regenerate(item) {
 }
 
 .aip-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: var(--el-text-color-placeholder);
 }
@@ -593,10 +791,15 @@ async function regenerate(item) {
 .aip-item {
   display: flex;
   gap: 10px;
-  padding: 10px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
+  padding: 12px;
+  border: 1px solid var(--el-border-color-extra-light);
+  border-radius: 12px;
   background: var(--el-bg-color);
+  transition: border-color 0.15s;
+}
+
+.aip-item:hover {
+  border-color: var(--el-border-color-lighter);
 }
 
 .aip-item.is-done {

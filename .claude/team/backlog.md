@@ -1,9 +1,14 @@
 # 博客模块 Backlog
 
-> 更新时间：2026-11-07
+> 更新时间：2026-11-14
 > 状态：`todo` / `doing` / `review` / `done`
 
 ## 进行中
+
+### P3 — AI 配图抽屉头部重设计 · `done`（2026-11-14，浏览器验收亮/暗/390/选中态；证据 `.claude/team/reports/evidence/ai-image-panel-redesign*.png`）
+- 来源：老板反馈「这块样式有点丑了 需要重新设计」。
+- 方向：标题加主色图标徽章 + 自绘关闭按钮；风格输入与额度合并为浅底配置卡（额度胶囊）；主 CTA 改大号圆角带图标；小节选择与「只配这一节」等高并用「或按小节」分隔；默认 `el-empty` 换为紧凑自定义空态；去掉抽屉 body 与内容区双层内边距，计划卡圆角与留白同步收敛。
+- 验收：亮/暗/390 无横向溢出，选中内容卡、CTA、空态渲染正常；`pnpm build` 通过。
 
 ### P2 — 发布后前往查看看 + 公开页作者编辑入口 · `done`（浏览器验收 7/7 PASS，2026-11-13；报告 `.claude/team/reports/blog-publish-view-edit-qa.md`）
 - spec：`.claude/team/specs/blog-publish-view-edit-entry.md`
