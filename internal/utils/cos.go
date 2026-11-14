@@ -400,6 +400,22 @@ func (c *COSClient) OwnsURL(raw string) bool {
 	return false
 }
 
+// CanonicalObjectURL 把对象 key 转成稳定地址（不带签名），存储正文/封面时使用；
+// 读取时由 PresignURL 现签，避免签名过期写进正文。
+func (c *COSClient) CanonicalObjectURL(key string) string {
+	if c == nil || c.config == nil || strings.TrimSpace(key) == "" {
+		return ""
+	}
+	base := strings.TrimSpace(c.config.CDNURL)
+	if base == "" {
+		base = strings.TrimSpace(c.config.BaseURL)
+	}
+	if base == "" {
+		return ""
+	}
+	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(key, "/")
+}
+
 // PresignURL 本桶 URL 换成现签链接；其他 URL 原样返回。
 // 签名失败时保留原值，避免把不可访问的裸 key 抛给前端。
 func (c *COSClient) PresignURL(raw string) string {

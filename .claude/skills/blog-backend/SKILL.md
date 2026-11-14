@@ -67,3 +67,9 @@ go test ./...
 - 跨平台去重：同一篇文章可能同时发在 CSDN/掘金。导入时按**标题归一化（去掉所有空白）**比对站内文章；命中则只登记该平台的映射记录并跳过，不建重复文章。
 - 排查重复：`SELECT REPLACE(TRIM(title),' ','') t, COUNT(*) FROM blog_articles GROUP BY t HAVING COUNT(*)>1;`
 - 注意：不要用 slug 判断（相同标题会生成 `-2` 后缀），也不要把跨平台映射当成重复（一条文章可有多条 `blog_import_records`）。
+
+## 第三方导入：图片必须转存本站 COS
+- 平台图床（juejin byteimg / csdn csdnimg）会防盗链或失效，导入后不能直接引用。
+- 导入时：正文 Markdown/HTML 图片与封面 → 下载（限制大小）→ `COSClient.PutObject` 上传到 `blog/import/<platform>/<sha1>.<ext>` → 引用改成本站稳定地址（`CanonicalObjectURL`，不带签名，读取时由 `presignContent` 现签）。
+- 代码围栏内不改写；单张失败保留原链接并返回警告（不阻断导入），后台导入结果里展示。
+- 封面存 key（`coverKey` 会从本桶 URL 提取），正文存稳定 URL（库内不得出现 `q-sign`）。

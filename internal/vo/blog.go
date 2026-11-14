@@ -325,8 +325,10 @@ type SyncImportItemVO struct {
 	Title     string `json:"title,omitempty"`
 	// Status imported / skipped / failed
 	Status    string `json:"status"`
-	ArticleID int64  `json:"articleId,omitempty"`
-	Reason    string `json:"reason,omitempty"`
+	ArticleID int64    `json:"articleId,omitempty"`
+	Reason    string   `json:"reason,omitempty"`
+	// Warnings 图片转存等非阻断问题
+	Warnings  []string `json:"warnings,omitempty"`
 }
 
 // SyncImportResultVO 导入汇总

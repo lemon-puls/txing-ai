@@ -243,6 +243,9 @@
                   <p v-for="item in failedItemsOf(state)" :key="item.id" class="import-failed">
                     {{ item.title || item.id }}：{{ item.reason }}
                   </p>
+                  <p v-for="(warn, wi) in warningItemsOf(state)" :key="`w${wi}`" class="import-failed">
+                    ⚠ {{ warn }}
+                  </p>
                 </div>
 
                 <div v-if="!state.items.length && !state.listing" class="import-empty">
@@ -541,6 +544,9 @@ function importStateOf(platform) {
 }
 
 const failedItemsOf = (state) => (state.result?.items || []).filter((i) => i.status === 'failed')
+// 图片转存失败等非阻断警告
+const warningItemsOf = (state) =>
+  (state.result?.items || []).flatMap((i) => (i.warnings || []).map((w) => `${i.title || i.id}：${w}`))
 const allSelectedOf = (state) =>
   state.items.length > 0 &&
   state.selectedIds.length === state.items.filter((i) => !i.imported).length

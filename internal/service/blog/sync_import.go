@@ -201,11 +201,17 @@ func (s *Service) ImportPlatformArticles(
 			continue
 		}
 
+		// 平台图床可能失效/防盗链：导入时把正文图片与封面转存到本站 COS，
+		// 并把引用改成本站稳定地址（读取时现签）。失败保留原链接并给出警告。
+		markdown, imgWarnings := s.transferImportMarkdown(ctx, platform, content.Markdown)
+		coverURL, coverWarnings := s.transferImportCover(ctx, platform, content.CoverURL)
+		item.Warnings = append(imgWarnings, coverWarnings...)
+
 		created, err := s.Create(ctx, authorID, &dto.BlogSaveReq{
 			Title:      content.Title,
 			Summary:    truncateRunes(content.Summary, 500),
-			ContentMD:  content.Markdown,
-			CoverURL:   content.CoverURL,
+			ContentMD:  markdown,
+			CoverURL:   coverURL,
 			Visibility: domain.BlogVisibilityPublic,
 		})
 		if err != nil {

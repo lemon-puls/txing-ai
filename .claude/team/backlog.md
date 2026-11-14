@@ -5,6 +5,12 @@
 
 ## 进行中
 
+### P1 — 导入文章时把平台图片转存到本站 COS · `done`（2026-11-15；真实账号验收）
+- 问题（老板反馈）：从三方平台导入后，正文图片仍指向平台图床（juejin byteimg / csdn csdnimg），可能失效或防盗链。
+- 实现：新增 `sync_import_images.go`——正文 Markdown/HTML 图片与封面逐张下载（5MB 限制）→ `PutObject` 到 `blog/import/<platform>/<sha1>.<ext>`（内容哈希去重）→ 引用改为本站稳定地址（`CanonicalObjectURL`，无签名；读取时 `presignContent` 现签）；代码围栏内不改写；单张失败保留原链接并记录警告，导入结果面板展示。
+- 验收：从 CSDN 导入含图文章（21 张）全部转存本站 COS、0 张残留平台链接；库内正文无 `q-sign`、封库存 key；测试文章与 21 个 COS 对象已清理；单测与构建通过。
+
+
 ### P2 — 平台凭据自动续期（浏览器扩展 + 失效提醒） · `done`（2026-11-15；接口/UI/扩展语法验收）
 - 背景：后台部署云端，作者在本地 Win 浏览器登录 CSDN/掘金，Cookie 过期需手填。
 - 方案（老板确认 A+D）：Chrome 扩展在本地读 Cookie（`chrome.cookies`，含 HttpOnly）→ 变化即时（10s 防抖）+ 30 分钟 alarm 兜底 → HTTPS 推送云端 `/api/blog/sync/agent/credential`。
