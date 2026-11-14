@@ -30,191 +30,206 @@
     <template v-if="activeTab === 'connect'">
       <el-empty v-if="!platforms.length" description="暂无可接入的平台" />
 
-      <template v-for="platform in platforms" :key="platform.platform">
-        <div class="connect-layout" :class="{ 'is-single': !platform.credentialSaved }">
-        <!-- 账号卡：右侧竖排；未连接时直接给表单 -->
-        <section class="panel account-panel">
-          <div class="account-row">
-            <span class="platform-badge" aria-hidden="true">{{ platformLogo(platform.platform) }}</span>
-            <div class="account-info">
-              <div class="account-name-line">
-                <h2 class="account-name">{{ platformLabel(platform.platform) }}</h2>
-                <span class="status-chip" :class="platform.credentialSaved ? 'is-on' : 'is-off'">
-                  <i class="status-dot" aria-hidden="true"></i>
-                  {{ platform.credentialSaved ? '已连接' : '未连接' }}
-                </span>
+      <template v-else>
+        <!-- 顶部平台切换：一次只显示一个平台 -->
+        <div class="platform-switcher" role="tablist" aria-label="选择平台">
+          <button
+            v-for="p in platforms"
+            :key="p.platform"
+            type="button"
+            role="tab"
+            class="platform-switch-btn"
+            :class="{ 'is-active': activePlatformKey === p.platform }"
+            :aria-selected="activePlatformKey === p.platform ? 'true' : 'false'"
+            @click="switchPlatform(p.platform)"
+          >
+            <img :src="platformLogo(p.platform)" :alt="platformLabel(p.platform)" class="platform-switch-logo" />
+            <span class="platform-switch-name">{{ platformLabel(p.platform) }}</span>
+            <span class="platform-switch-dot" :class="{ 'is-on': p.credentialSaved }" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <template v-if="activePlatform">
+          <!-- 账号卡（上） -->
+          <section class="panel account-panel">
+            <div class="account-row">
+              <img :src="platformLogo(activePlatform.platform)" :alt="platformLabel(activePlatform.platform)" class="platform-badge-img" />
+              <div class="account-info">
+                <div class="account-name-line">
+                  <h2 class="account-name">{{ platformLabel(activePlatform.platform) }}</h2>
+                  <span class="status-chip" :class="activePlatform.credentialSaved ? 'is-on' : 'is-off'">
+                    <i class="status-dot" aria-hidden="true"></i>
+                    {{ activePlatform.credentialSaved ? '已连接' : '未连接' }}
+                  </span>
+                </div>
+                <p v-if="activePlatform.credentialSaved" class="account-meta">
+                  {{ activePlatform.accountName || '账号已验证' }}
+                  <template v-if="activePlatform.lastVerifiedAt"> · {{ formatDate(activePlatform.lastVerifiedAt) }} 验证</template>
+                  · 凭据已加密保存
+                </p>
+                <p v-else class="account-meta">粘贴一次登录 Cookie 即可开始推送与导入</p>
               </div>
-              <p v-if="platform.credentialSaved" class="account-meta">
-                {{ platform.accountName || '账号已验证' }}
-                <template v-if="platform.lastVerifiedAt"> · {{ formatDate(platform.lastVerifiedAt) }} 验证</template>
-                · 凭据已加密保存
-              </p>
-              <p v-else class="account-meta">粘贴一次登录 Cookie 即可开始推送与导入</p>
-            </div>
-            <div class="account-actions">
-              <template v-if="platform.credentialSaved">
-                <el-button round size="small" :loading="verifying === platform.platform" @click="verify(platform)">
+              <div v-if="activePlatform.credentialSaved" class="account-actions">
+                <el-button round size="small" :loading="verifying === activePlatform.platform" @click="verify(activePlatform)">
                   验证连接
                 </el-button>
-                <el-button round size="small" @click="toggleRebind(platform)">
-                  {{ rebindOpen[platform.platform] ? '收起' : '重新绑定' }}
+                <el-button round size="small" @click="toggleRebind(activePlatform)">
+                  {{ rebindOpen[activePlatform.platform] ? '收起' : '重新绑定' }}
                 </el-button>
-                <el-button text size="small" type="danger" @click="removeCredential(platform)">断开</el-button>
-              </template>
-            </div>
-          </div>
-
-          <!-- 未连接，或已连接但主动展开「重新绑定」时才显示表单 -->
-          <div v-if="!platform.credentialSaved || rebindOpen[platform.platform]" class="credential-box">
-            <label class="field-label" for="sync-cookie">登录 Cookie</label>
-            <el-input
-              id="sync-cookie"
-              v-model="credentialInputs[platform.platform]"
-              type="textarea"
-              :rows="3"
-              :placeholder="cookiePlaceholder(platform.platform)"
-              spellcheck="false"
-              class="credential-input"
-            />
-            <div class="credential-foot">
-              <el-button
-                type="primary"
-                round
-                :loading="saving === platform.platform"
-                :disabled="!credentialInputs[platform.platform]?.trim()"
-                @click="saveCredential(platform)"
-              >
-                验证并保存
-              </el-button>
-              <details class="cookie-guide">
-                <summary>如何获取 Cookie？</summary>
-                <ol>
-                  <li>浏览器登录 {{ platformLabel(platform.platform) }}，按 <kbd>F12</kbd> 打开开发者工具</li>
-                  <li>切到 Network，任选一个 {{ platformHost(platform.platform) }} 请求</li>
-                  <li>复制请求头里 <code>Cookie:</code> 后的整串内容，粘贴到上方</li>
-                </ol>
-                <p>Cookie 约 1~3 个月过期，失效后在此重新粘贴即可。</p>
-              </details>
-            </div>
-          </div>
-
-          <ul class="account-tips">
-            <li><b>推送</b>：文章编辑器右侧「同步推送」→ 推送到平台草稿箱</li>
-            <li><b>图片</b>：正文图与封面自动转存平台图床，不会因签名过期失效</li>
-            <li><b>重推</b>：再次推送更新同一篇草稿，不产生重复文章</li>
-            <li><b>导入</b>：右侧列表勾选或全量同步，已导入自动跳过</li>
-          </ul>
-        </section>
-
-        <!-- 导入卡：主列，表格与操作聚在一起 -->
-        <section v-if="platform.credentialSaved" class="panel import-panel">
-          <!-- 每个平台独立维护导入列表/勾选/结果，避免互相串台 -->
-          <template v-for="state in [importStateOf(platform)]" :key="platform.platform">
-          <div class="panel-head">
-            <div class="panel-head-main">
-              <h3 class="panel-title">从{{ platformLabel(platform.platform) }}导入文章</h3>
-              <p class="panel-sub">导入为本站草稿，正文图片保留平台地址；已导入过的自动跳过。</p>
-            </div>
-            <el-button round :loading="state.listing" @click="loadArticles(platform)">
-              {{ state.items.length ? '刷新列表' : '获取文章列表' }}
-            </el-button>
-          </div>
-
-          <template v-if="state.items.length">
-            <div class="import-toolbar">
-              <el-checkbox
-                :model-value="allSelectedOf(state)"
-                :indeterminate="someSelectedOf(state) && !allSelectedOf(state)"
-                @change="(v) => toggleSelectAll(state, v)"
-              >
-                全选（{{ state.items.length }}）
-              </el-checkbox>
-              <span class="import-count">已选 {{ state.selectedIds.length }} 篇</span>
-              <span class="import-spacer"></span>
-              <el-button
-                v-if="state.hasMore"
-                round
-                size="small"
-                :loading="state.loadingMore"
-                @click="loadMore(platform)"
-              >
-                加载更多
-              </el-button>
-              <el-button
-                round
-                size="small"
-                :loading="state.importingAll"
-                @click="importAll(platform)"
-              >
-                全量同步
-              </el-button>
-              <el-button
-                type="primary"
-                round
-                size="small"
-                :loading="state.importing"
-                :disabled="!state.selectedIds.length"
-                @click="importSelected(platform)"
-              >
-                同步选中 {{ state.selectedIds.length }} 篇
-              </el-button>
+                <el-button text size="small" type="danger" @click="removeCredential(activePlatform)">断开</el-button>
+              </div>
             </div>
 
-            <el-table :data="state.items" size="small" class="import-table">
-              <el-table-column width="44">
-                <template #default="{ row }">
-                  <el-checkbox
-                    :model-value="state.selectedIds.includes(row.id)"
-                    :disabled="row.imported"
-                    @change="(v) => toggleRow(state, row, v)"
-                  />
-                </template>
-              </el-table-column>
-              <el-table-column label="标题" min-width="260">
-                <template #default="{ row }">
-                  <div class="import-row-title">
-                    <span :class="{ 'is-imported': row.imported }" :title="row.title">{{ row.title }}</span>
-                    <el-tag v-if="row.imported" size="small" type="success" effect="plain" round>已导入</el-tag>
+            <div v-if="!activePlatform.credentialSaved || rebindOpen[activePlatform.platform]" class="credential-box">
+              <label class="field-label" for="sync-cookie">登录 Cookie</label>
+              <el-input
+                id="sync-cookie"
+                v-model="credentialInputs[activePlatform.platform]"
+                type="textarea"
+                :rows="3"
+                :placeholder="cookiePlaceholder(activePlatform.platform)"
+                spellcheck="false"
+                class="credential-input"
+              />
+              <div class="credential-foot">
+                <el-button
+                  type="primary"
+                  round
+                  :loading="saving === activePlatform.platform"
+                  :disabled="!credentialInputs[activePlatform.platform]?.trim()"
+                  @click="saveCredential(activePlatform)"
+                >
+                  验证并保存
+                </el-button>
+                <details class="cookie-guide">
+                  <summary>如何获取 Cookie？</summary>
+                  <ol>
+                    <li>浏览器登录 {{ platformLabel(activePlatform.platform) }}，按 <kbd>F12</kbd> 打开开发者工具</li>
+                    <li>切到 Network，任选一个 {{ platformHost(activePlatform.platform) }} 请求</li>
+                    <li>复制请求头里 <code>Cookie:</code> 后的整串内容，粘贴到上方</li>
+                  </ol>
+                  <p>Cookie 会过期，失效后在此重新粘贴即可。</p>
+                </details>
+              </div>
+            </div>
+
+            <p v-if="activePlatform.credentialSaved" class="account-tips-hint">
+              推送：文章编辑器右侧「同步推送」；图片自动转存；重复推送更新同一篇，不产生重复文章。
+            </p>
+          </section>
+
+          <!-- 导入：默认只显示按钮，点击后展开卡片（上下布局） -->
+          <section v-if="activePlatform.credentialSaved" class="panel import-panel">
+            <template v-for="state in [importStateOf(activePlatform)]" :key="activePlatform.platform">
+              <div v-if="!state.open" class="import-collapsed">
+                <div class="import-collapsed-text">
+                  <h3 class="panel-title">从{{ platformLabel(activePlatform.platform) }}导入文章</h3>
+                  <p class="panel-sub">把平台上的历史文章导入为本站草稿。</p>
+                </div>
+                <el-button type="primary" round @click="openImportPanel(activePlatform)">导入文章</el-button>
+              </div>
+
+              <template v-else>
+                <div class="panel-head">
+                  <div class="panel-head-main">
+                    <h3 class="panel-title">从{{ platformLabel(activePlatform.platform) }}导入文章</h3>
+                    <p class="panel-sub">导入为本站草稿；已导入或同标题文章自动跳过。</p>
                   </div>
-                </template>
-              </el-table-column>
-              <el-table-column label="发布" width="110">
-                <template #default="{ row }">{{ formatDate(row.publishedAt) || '—' }}</template>
-              </el-table-column>
-              <el-table-column label="阅读" width="80">
-                <template #default="{ row }">{{ row.views ?? 0 }}</template>
-              </el-table-column>
-              <el-table-column label="操作" width="86">
-                <template #default="{ row }">
-                  <el-link
-                    v-if="row.imported && row.articleId"
-                    type="primary"
-                    underline="never"
-                    @click="openArticle(row.articleId)"
+                  <div class="panel-head-actions">
+                    <el-button round size="small" :loading="state.listing" @click="loadArticles(activePlatform)">
+                      刷新列表
+                    </el-button>
+                    <el-button round size="small" @click="closeImportPanel(activePlatform)">收起</el-button>
+                  </div>
+                </div>
+
+                <div v-if="state.items.length" class="import-toolbar">
+                  <el-checkbox
+                    :model-value="allSelectedOf(state)"
+                    :indeterminate="someSelectedOf(state) && !allSelectedOf(state)"
+                    @change="(v) => toggleSelectAll(state, v)"
                   >
-                    去编辑
-                  </el-link>
-                  <el-link v-else type="primary" underline="never" @click="openPlatform(row)">原文</el-link>
-                </template>
-              </el-table-column>
-            </el-table>
+                    全选（{{ state.items.length }}）
+                  </el-checkbox>
+                  <span class="import-count">已选 {{ state.selectedIds.length }} 篇</span>
+                  <span class="import-spacer"></span>
+                  <el-button round size="small" :loading="state.importingAll" @click="importAll(activePlatform)">
+                    全量同步
+                  </el-button>
+                  <el-button
+                    type="primary"
+                    round
+                    size="small"
+                    :loading="state.importing"
+                    :disabled="!state.selectedIds.length"
+                    @click="importSelected(activePlatform)"
+                  >
+                    同步选中 {{ state.selectedIds.length }} 篇
+                  </el-button>
+                </div>
 
-            <div v-if="state.result" class="import-result">
-              <p class="import-result-summary">
-                本次导入 {{ state.result.imported }} 篇 · 跳过 {{ state.result.skipped }} 篇 · 失败 {{ state.result.failed }} 篇
-              </p>
-              <p v-for="item in failedItemsOf(state)" :key="item.id" class="import-failed">
-                {{ item.title || item.id }}：{{ item.reason }}
-              </p>
-            </div>
-          </template>
+                <el-table v-if="state.items.length" :data="state.items" size="small" class="import-table">
+                  <el-table-column width="44">
+                    <template #default="{ row }">
+                      <el-checkbox
+                        :model-value="state.selectedIds.includes(row.id)"
+                        :disabled="row.imported"
+                        @change="(v) => toggleRow(state, row, v)"
+                      />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="标题" min-width="260">
+                    <template #default="{ row }">
+                      <div class="import-row-title">
+                        <span :class="{ 'is-imported': row.imported }" :title="row.title">{{ row.title }}</span>
+                        <el-tag v-if="row.imported" size="small" type="success" effect="plain" round>已导入</el-tag>
+                      </div>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="发布" width="110">
+                    <template #default="{ row }">{{ formatDate(row.publishedAt) || '—' }}</template>
+                  </el-table-column>
+                  <el-table-column label="阅读" width="80">
+                    <template #default="{ row }">{{ row.views ?? 0 }}</template>
+                  </el-table-column>
+                  <el-table-column label="操作" width="86">
+                    <template #default="{ row }">
+                      <el-link
+                        v-if="row.imported && row.articleId"
+                        type="primary"
+                        underline="never"
+                        @click="openArticle(row.articleId)"
+                      >
+                        去编辑
+                      </el-link>
+                      <el-link v-else type="primary" underline="never" @click="openPlatform(row)">原文</el-link>
+                    </template>
+                  </el-table-column>
+                </el-table>
 
-          <div v-else class="import-empty">
-            <p>点击「获取文章列表」，勾选要导入的文章，或直接全量同步。</p>
-          </div>
-          </template>
-        </section>
-        </div>
+                <!-- 滚动到底部自动加载更多（哨兵元素） -->
+                <div v-if="state.items.length" ref="importSentinelRef" class="import-sentinel">
+                  <span v-if="state.loadingMore">加载中…</span>
+                  <span v-else-if="state.hasMore">继续下滑加载更多</span>
+                  <span v-else>已加载全部</span>
+                </div>
+
+                <div v-if="state.result" class="import-result">
+                  <p class="import-result-summary">
+                    本次导入 {{ state.result.imported }} 篇 · 跳过 {{ state.result.skipped }} 篇 · 失败 {{ state.result.failed }} 篇
+                  </p>
+                  <p v-for="item in failedItemsOf(state)" :key="item.id" class="import-failed">
+                    {{ item.title || item.id }}：{{ item.reason }}
+                  </p>
+                </div>
+
+                <div v-if="!state.items.length && !state.listing" class="import-empty">
+                  <p>还没有加载文章列表，点击「刷新列表」开始。</p>
+                </div>
+              </template>
+            </template>
+          </section>
+        </template>
       </template>
     </template>
 
@@ -223,22 +238,38 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import PlatformDashboardPanel from './PlatformDashboardPanel.vue'
+import juejinLogo from '@/assets/logos/juejin.svg'
+import csdnLogo from '@/assets/logos/csdn.png'
 import blogApi from '@/api/blog'
 
 const router = useRouter()
 
 // 平台展示信息（新平台接入时在两个 map 里补一行即可）
 const PLATFORM_LABELS = { juejin: '稀土掘金', csdn: 'CSDN' }
-const PLATFORM_LOGOS = { juejin: '稀土', csdn: 'CSDN' }
+const PLATFORM_LOGOS = { juejin: juejinLogo, csdn: csdnLogo }
+const platformLogo = (p) => PLATFORM_LOGOS[p] || ''
 const PLATFORM_HOSTS = { juejin: 'api.juejin.cn', csdn: 'blog.csdn.net' }
 
 const platformHost = (p) => PLATFORM_HOSTS[p] || '平台站点' 
 
 const activeTab = ref('connect')
+// 当前平台（顶部切换，一次只显示一个）
+const ACTIVE_PLATFORM_KEY = 'blog_sync_active_platform'
+const activePlatformKey = ref('')
+const activePlatform = computed(() => platforms.value.find((p) => p.platform === activePlatformKey.value) || null)
+
+function switchPlatform(key) {
+  activePlatformKey.value = key
+  try {
+    localStorage.setItem(ACTIVE_PLATFORM_KEY, key)
+  } catch {
+    // 忽略
+  }
+}
 // 已连接时凭据表单默认收起，按平台记录展开状态
 const rebindOpen = reactive({})
 const platforms = ref([])
@@ -251,7 +282,6 @@ const platformLabel = (p) => PLATFORM_LABELS[p] || p
 function toggleRebind(platform) {
   rebindOpen[platform.platform] = !rebindOpen[platform.platform]
 }
-const platformLogo = (p) => PLATFORM_LOGOS[p] || p.slice(0, 2).toUpperCase()
 
 function cookiePlaceholder(platform) {
   if (platform === 'juejin') return 'sessionid_us=...; uuid_tt_dd=...; ...（整串 Cookie）'
@@ -268,7 +298,21 @@ function formatDate(value) {
 async function loadPlatforms() {
   try {
     const res = await blogApi.syncPlatforms()
-    if (res.code === 0) platforms.value = res.data || []
+    if (res.code === 0) {
+      platforms.value = res.data || []
+      if (!platforms.value.some((p) => p.platform === activePlatformKey.value)) {
+        let saved = ''
+        try {
+          saved = localStorage.getItem(ACTIVE_PLATFORM_KEY) || ''
+        } catch {
+          saved = ''
+        }
+        const preferred = platforms.value.find((p) => p.platform === saved && p.credentialSaved)
+          || platforms.value.find((p) => p.credentialSaved)
+          || platforms.value[0]
+        if (preferred) activePlatformKey.value = preferred.platform
+      }
+    }
     else ElMessage.error(res.msg || '加载平台列表失败')
   } catch {
     ElMessage.error('加载平台列表失败')
@@ -348,6 +392,7 @@ function importStateOf(platform) {
       loadingMore: false,
       importing: false,
       importingAll: false,
+      open: false,
       result: null
     }
   }
@@ -388,11 +433,41 @@ async function loadArticles(platform, { append = false, keepResult = false } = {
   } finally {
     state.listing = false
     state.loadingMore = false
+    requestAnimationFrame(() => onImportScroll())
   }
 }
 
 function loadMore(platform) {
   return loadArticles(platform, { append: true })
+}
+
+// 打开导入卡片：首次打开自动加载列表
+async function openImportPanel(platform) {
+  const state = importStateOf(platform)
+  state.open = true
+  if (!state.items.length) await loadArticles(platform)
+}
+
+function closeImportPanel(platform) {
+  importStateOf(platform).open = false
+}
+
+// 滚动到底部自动加载更多（哨兵进入视口且还有下一页时触发）
+const importSentinelRef = ref(null)
+// 后台滚动发生在 .main 容器里，不是 window；挂载时解析真实滚动容器
+let importScrollTarget = null
+
+function onImportScroll() {
+  const state = activePlatform.value ? importStateOf(activePlatform.value) : null
+  // v-for 内的模板 ref 会收集成数组
+  const raw = importSentinelRef.value
+  const el = Array.isArray(raw) ? raw[0] : raw
+  if (!state || !state.open || !el || !state.hasMore || state.loadingMore || state.listing) return
+  const rect = el.getBoundingClientRect()
+  const viewportBottom = importScrollTarget && importScrollTarget !== window
+    ? importScrollTarget.getBoundingClientRect().bottom
+    : window.innerHeight
+  if (rect.top < viewportBottom + 240) loadMore(activePlatform.value)
 }
 
 function toggleRow(state, row, checked) {
@@ -425,6 +500,17 @@ async function importSelected(platform) {
 }
 
 async function importAll(platform) {
+  const state = importStateOf(platform)
+  const remaining = state.items.filter((i) => !i.imported).length
+  try {
+    await ElMessageBox.confirm(
+      `将同步${platformLabel(platform.platform)}上的全部文章（最多 400 篇）；已导入或同标题文章会自动跳过${remaining ? `；当前列表还有 ${remaining} 篇未导入` : ''}。`,
+      '全量同步',
+      { confirmButtonText: '开始同步', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
   await runImport(platform, { all: true }, 'importingAll')
 }
 
@@ -455,7 +541,15 @@ async function runImport(platform, payload, mode) {
   }
 }
 
-onMounted(loadPlatforms)
+onMounted(() => {
+  loadPlatforms()
+  importScrollTarget = document.querySelector('.main') || window
+  importScrollTarget.addEventListener('scroll', onImportScroll, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  importScrollTarget?.removeEventListener('scroll', onImportScroll)
+})
 </script>
 
 <style scoped>
@@ -626,19 +720,14 @@ onMounted(loadPlatforms)
 }
 
 .account-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  align-items: center;
   gap: 8px;
-  width: 100%;
+  margin-left: auto;
 }
 
 .account-actions .el-button {
   margin-left: 0;
-}
-
-.account-actions .el-button--text {
-  grid-column: 1 / -1;
-  justify-self: start;
 }
 
 
@@ -887,5 +976,101 @@ onMounted(loadPlatforms)
     grid-template-columns: 1fr 1fr;
     width: 100%;
   }
+}
+
+/* 平台切换：一次一个平台 */
+.platform-switcher {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.platform-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+
+.platform-switch-btn:hover {
+  border-color: color-mix(in srgb, var(--el-color-primary) 40%, var(--el-border-color-lighter));
+}
+
+.platform-switch-btn.is-active {
+  border-color: color-mix(in srgb, var(--el-color-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color));
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+
+.platform-switch-logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+.platform-switch-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--el-text-color-placeholder);
+}
+
+.platform-switch-dot.is-on {
+  background: var(--el-color-success);
+}
+
+.platform-badge-img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 14px;
+  object-fit: contain;
+  background: var(--el-bg-color);
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+/* 导入折叠态：只露出按钮 */
+.import-collapsed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.import-collapsed-text .panel-sub {
+  margin-top: 4px;
+}
+
+.panel-head-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.import-sentinel {
+  padding: 14px 0 4px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.account-tips-hint {
+  margin: 14px 0 0;
+  padding-top: 14px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
 </style>
