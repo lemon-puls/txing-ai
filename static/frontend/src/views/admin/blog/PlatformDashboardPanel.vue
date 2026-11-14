@@ -57,6 +57,7 @@
                   :key="item.articleId"
                   :to="`/admin/blog/editor/${item.articleId}`"
                   class="pd-unsynced-item"
+                  :title="item.title"
                 >
                   {{ item.title }}
                 </router-link>
@@ -96,7 +97,7 @@
           <div class="pd-top-list">
             <div v-for="(item, index) in data.topArticles" :key="item.id" class="pd-top-item">
               <span class="pd-top-index" :class="{ 'is-top3': index < 3 }">{{ index + 1 }}</span>
-              <a :href="item.url" target="_blank" rel="noopener" class="pd-top-title">{{ item.title }}</a>
+              <a :href="item.url" target="_blank" rel="noopener" class="pd-top-title" :title="item.title">{{ item.title }}</a>
               <span class="pd-top-meta">
                 <span class="pd-metric"><b>{{ item.views }}</b> 阅读</span>
                 <span class="pd-metric">👍 {{ item.diggs }}</span>

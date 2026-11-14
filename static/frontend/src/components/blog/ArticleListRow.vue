@@ -17,7 +17,7 @@
       </div>
 
       <!-- 命中正文时用片段替换摘要：读者能直接看到「为什么这篇会出现」 -->
-      <p v-if="summaryText" class="ar-summary" :class="{ 'is-snippet': Boolean(post.matchSnippet) }">
+      <p v-if="summaryText" class="ar-summary" :class="{ 'is-snippet': Boolean(post.matchSnippet) }" :title="summaryText">
         <span v-if="post.matchSnippet" class="ar-snippet-tag">正文命中</span>
         <template v-for="(seg, i) in summarySegs" :key="`s${i}`">
           <mark v-if="seg.hit" class="ar-hit">{{ seg.text }}</mark>

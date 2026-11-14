@@ -20,12 +20,12 @@
 
     <div class="ac-body">
       <div class="ac-eyebrow" aria-hidden="true">
-        <span class="ac-label">{{ labelText }}</span>
+        <span class="ac-label" :title="labelText">{{ labelText }}</span>
         <span v-if="article.featured && !label" class="ac-featured">推荐</span>
       </div>
 
       <h2 class="ac-title">{{ article.title }}</h2>
-      <p v-if="showSummary && article.summary" class="ac-summary">{{ article.summary }}</p>
+      <p v-if="showSummary && article.summary" class="ac-summary" :title="article.summary">{{ article.summary }}</p>
 
       <div class="ac-foot">
         <div class="ac-meta">

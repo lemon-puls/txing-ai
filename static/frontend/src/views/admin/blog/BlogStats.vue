@@ -43,7 +43,7 @@
           :to="`/admin/blog/editor/${item.id}`"
         >
           <span class="rank-no">{{ String(index + 1).padStart(2, '0') }}</span>
-          <span class="rank-title">{{ item.title }}</span>
+          <span class="rank-title" :title="item.title">{{ item.title }}</span>
           <span class="rank-track"><i class="rank-bar" :style="{ width: barWidth(item.views) }"></i></span>
           <span class="rank-views">{{ item.views }} 阅读</span>
         </router-link>
@@ -60,6 +60,8 @@
             class="draft-link"
             to="/admin/wiki?kb=blog&tab=drafts"
           >
+            :title="`已生成《${lastDraft.title}》，去审核`"
+          >
             已生成《{{ lastDraft.title }}》，去审核
           </router-link>
         </div>
@@ -68,7 +70,7 @@
         <div v-for="item in questions" :key="item.question" class="q-item">
           <div class="q-main">
             <p class="q-text">{{ item.question }}</p>
-            <p v-if="item.sampleAnswer" class="q-answer">{{ item.sampleAnswer }}</p>
+            <p v-if="item.sampleAnswer" class="q-answer" :title="item.sampleAnswer">{{ item.sampleAnswer }}</p>
           </div>
           <div class="q-meta">
             <span class="q-count">{{ item.count }} 次 · {{ formatDate(item.lastAskedAt) }}</span>

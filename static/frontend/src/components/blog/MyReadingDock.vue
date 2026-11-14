@@ -43,7 +43,7 @@
         <div class="mrd-continue">
           <div v-for="item in continueList" :key="item.slug" class="mrd-item">
             <router-link :to="`/blog/${item.slug}`" class="mrd-item-main" @click="drawerVisible = false">
-              <span class="mrd-item-title">{{ item.title }}</span>
+              <span class="mrd-item-title" :title="item.title">{{ item.title }}</span>
               <span class="mrd-progress" aria-hidden="true">
                 <span class="mrd-progress-fill" :style="{ width: `${item.progress}%` }"></span>
               </span>
@@ -66,7 +66,7 @@
         <div class="mrd-label">稍后再读</div>
         <div class="mrd-saved">
           <span v-for="item in savedList" :key="item.slug" class="mrd-chip">
-            <router-link :to="`/blog/${item.slug}`" class="mrd-chip-link" @click="drawerVisible = false">
+            <router-link :to="`/blog/${item.slug}`" class="mrd-chip-link" :title="item.title" @click="drawerVisible = false">
               {{ item.title }}
             </router-link>
             <button

@@ -107,7 +107,7 @@
                         @click="selectTheme(item.key)"
                       >
                         <span class="theme-dot" :style="{ '--dot-c': item.dot }" aria-hidden="true"></span>
-                        <span class="theme-option-name">{{ item.name }}</span>
+                        <span class="theme-option-name" :title="item.name">{{ item.name }}</span>
                         <el-icon v-if="theme === item.key" class="theme-option-check" :size="14"><Check /></el-icon>
                       </button>
                     </section>
@@ -234,7 +234,7 @@
           class="series-card"
         >
           <div class="series-card-row">
-            <span class="series-card-title">《{{ article.series.title }}》</span>
+            <span class="series-card-title" :title="article.series.title">《{{ article.series.title }}》</span>
             <span class="series-card-more">查看系列 <ArrowIcon :size="12" /></span>
           </div>
           <div class="series-card-meta">
@@ -297,12 +297,12 @@
         >
           <router-link v-if="prevSeriesPost" :to="`/blog/${prevSeriesPost.slug}`" class="series-nav-card">
             <span class="series-nav-direction"><ArrowIcon direction="left" :size="12" /> 上一篇</span>
-            <span class="series-nav-title">{{ prevSeriesPost.title }}</span>
+            <span class="series-nav-title" :title="prevSeriesPost.title">{{ prevSeriesPost.title }}</span>
             <span class="series-nav-index">第 {{ currentIndex }} / {{ seriesOutline.length }} 篇</span>
           </router-link>
           <router-link v-if="nextSeriesPost" :to="`/blog/${nextSeriesPost.slug}`" class="series-nav-card is-next">
             <span class="series-nav-direction">下一篇 <ArrowIcon :size="12" /></span>
-            <span class="series-nav-title">{{ nextSeriesPost.title }}</span>
+            <span class="series-nav-title" :title="nextSeriesPost.title">{{ nextSeriesPost.title }}</span>
             <span class="series-nav-index">第 {{ currentIndex + 2 }} / {{ seriesOutline.length }} 篇</span>
           </router-link>
         </nav>

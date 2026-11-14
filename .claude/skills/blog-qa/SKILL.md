@@ -15,6 +15,7 @@ curl -s localhost:<port>/api/wiki/pages     # 只应返回公开库
 ```
 
 ## 必测
+- 截断文本有 title：抽查所有 `text-overflow: ellipsis` / `line-clamp` 的动态文本元素，`title` 非空；重点：编辑器系列排序、文章卡片标题、版本历史、图片库、看板排行。
 
 - 私密文章：列表/详情/sitemap/RSS/搜索均不可见
 - 密码文章：无令牌 403，错误密码拒绝，正确密码可读

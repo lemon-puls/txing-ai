@@ -60,7 +60,7 @@
           :aria-label="`清除搜索：${keyword.trim()}`"
           @click="clearSearch"
         >
-          <span class="search-chip-text">搜索：<strong>{{ keyword.trim() }}</strong></span>
+          <span class="search-chip-text" :title="keyword.trim()">搜索：<strong>{{ keyword.trim() }}</strong></span>
           <el-icon :size="12" aria-hidden="true"><Close /></el-icon>
         </button>
 

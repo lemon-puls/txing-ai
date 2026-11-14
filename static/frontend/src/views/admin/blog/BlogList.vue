@@ -238,7 +238,7 @@
           @keydown.space.prevent="openEditor(row)"
         >
           <div class="post-card-head">
-            <h3 class="post-card-title">{{ row.title }}</h3>
+            <h3 class="post-card-title" :title="row.title">{{ row.title }}</h3>
             <span class="post-card-tags">
               <el-tag v-if="row.featured" size="small" effect="plain" round class="featured-tag">推荐</el-tag>
               <el-tag :type="statusType(row.status)" effect="light" round size="small">{{ statusText(row.status) }}</el-tag>

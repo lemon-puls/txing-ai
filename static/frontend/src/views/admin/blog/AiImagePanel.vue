@@ -91,7 +91,7 @@
                   :style="{ paddingLeft: `${(item.level - headingMinLevel) * 14}px` }"
                 >
                   <span class="aip-section-mark" aria-hidden="true">H{{ item.level }}</span>
-                  <span class="aip-section-name">{{ item.text }}</span>
+                  <span class="aip-section-name" :title="item.text">{{ item.text }}</span>
                 </span>
               </el-option>
             </el-select>

@@ -300,4 +300,11 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - **后台空态/待审核态不写库触发**：从目标元素 `__vueParentComponent` 向上找带 `setupState.list` / `versions` / `data` 的组件，临时 `list=[]; loading=false` 或 `row.ingest.state='pending_review'` 即可渲染真实模板；版本弹窗可向 `detailCache` 注入旧 title/summary 再 `loadDiff()` 造出 meta diff。导航即恢复，无需还原数据库。
 - `capture_screenshot` 同一脚本内连续调用偶发 60s IPC 超时；拆成单次调用重试即可，页面状态不受影响。
 
+## 全局 UI 规则（每轮开发自查）
 
+### 截断文本必须可查看全文
+- 凡动态文本使用 `text-overflow: ellipsis`、`white-space: nowrap` 或 `-webkit-line-clamp` 截断（标题、文件名、系列名、章节名、标签、列表项），**必须**补 `:title="完整文本"`（组件内可用原生 `title`）或 `el-tooltip`。
+- 典型位置：编辑器系列排序项、文章列表卡片标题、版本历史标题、图片库文件名、AI 配图小节名、数据看板排行/未同步清单、阅读器系列目录/主题名。
+- 反例：只有视觉省略号、悬停无任何提示（老板已反馈「系列内顺序标题看不全」）。
+- 验收方式：DevTools 里对截断元素逐项 `getAttribute('title')` 非空；纯图形/装饰性文本可豁免。
+- 该规则适用于全站（不止博客模块），新页面/新组件评审时按此检查。

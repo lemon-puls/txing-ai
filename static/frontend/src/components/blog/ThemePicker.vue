@@ -22,7 +22,7 @@
           <span v-else class="tp-swatch is-code" aria-hidden="true">
             <i /><i /><i />
           </span>
-          <span class="tp-label" :class="{ 'is-placeholder': !selected }">{{ selected?.name || placeholder }}</span>
+          <span class="tp-label" :class="{ 'is-placeholder': !selected }" :title="selected?.name || ''">{{ selected?.name || placeholder }}</span>
             <el-icon class="tp-caret" :size="12"><ArrowDown /></el-icon>
           </button>
         </span>

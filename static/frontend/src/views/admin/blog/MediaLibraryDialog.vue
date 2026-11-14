@@ -26,7 +26,7 @@
           @click="pick(item)"
         >
           <img :src="item.url" :alt="item.name" loading="lazy" />
-          <span class="ml-name">{{ item.name }}</span>
+          <span class="ml-name" :title="item.name">{{ item.name }}</span>
         </button>
       </div>
       <p v-else-if="items.length" class="ml-empty">没有匹配的图片</p>

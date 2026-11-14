@@ -48,7 +48,7 @@
               <span class="vhd-version-no">v{{ item.version }}</span>
               <span class="vhd-version-time">{{ formatDate(item.createTime, true) }}</span>
             </span>
-            <span class="vhd-version-title">{{ item.title || '（无标题）' }}</span>
+            <span class="vhd-version-title" :title="item.title">{{ item.title || '（无标题）' }}</span>
             <span v-if="index === 0" class="vhd-version-latest">最新快照</span>
           </button>
         </div>

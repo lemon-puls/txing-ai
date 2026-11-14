@@ -357,7 +357,7 @@
                     >
                       <span class="series-drag" aria-hidden="true">⋮⋮</span>
                       <span class="series-index">{{ index + 1 }}</span>
-                      <span class="series-item-title">{{ item.title }}</span>
+                      <span class="series-item-title" :title="item.title">{{ item.title }}</span>
                       <span class="series-actions">
                         <button
                           type="button"
