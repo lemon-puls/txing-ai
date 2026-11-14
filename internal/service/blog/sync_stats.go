@@ -463,6 +463,10 @@ func (s *Service) ArticlePlatformMetrics(ctx context.Context, platform string, a
 			item.Diggs = stat.Diggs
 			item.Comments = stat.Comments
 			item.Collects = stat.Collects
+			if item.PostID == "" {
+				// 导入或标题映射到的平台文章：回传 post id，发布时走覆盖而非新建
+				item.PostID = stat.PlatformPostId
+			}
 			if item.Status == "" {
 				item.Status = domain.SyncStatusPublished
 			}

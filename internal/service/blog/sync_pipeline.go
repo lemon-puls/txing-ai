@@ -289,6 +289,17 @@ func (s *Service) PushArticleToPlatform(
 	if err != nil && !isNew {
 		return nil, err
 	}
+	// 导入/映射到的平台文章：记录里没有 post id 时从平台缓存补齐，
+	// 发布时走「更新原草稿再发布」，避免在平台产生重复文章
+	if record.PlatformPostId == "" {
+		var mapped domain.BlogPlatformArticle
+		if err := s.db.WithContext(ctx).
+			Where("platform = ? AND article_id = ?", platform, articleID).
+			First(&mapped).Error; err == nil && mapped.PlatformPostId != "" {
+			record.PlatformPostId = mapped.PlatformPostId
+		}
+	}
+
 	now := time.Now()
 	markFailure := func(msg string) (*vo.SyncPushVO, error) {
 		record.ArticleId = articleID

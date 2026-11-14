@@ -285,7 +285,7 @@
                 :disabled="syncLoading || rewritePending"
                 @click="pushToJuejin"
               >
-                {{ juejinRecord?.draftId ? '更新掘金草稿' : '推送到草稿箱' }}
+                {{ juejinRecord?.draftId || juejinRecord?.postId ? '更新掘金草稿' : '推送到草稿箱' }}
               </el-button>
               <el-button
                 v-if="!juejinRecord?.postId"
@@ -293,22 +293,21 @@
                 round
                 class="full"
                 :loading="publishing"
-                :disabled="syncLoading || publishing || rewritePending || !juejinRecord?.draftId"
+                :disabled="syncLoading || publishing || rewritePending"
                 @click="openPublish"
               >
                 直接发布
               </el-button>
               <el-button
-                v-if="!juejinRecord?.postId"
+                v-if="!juejinRecord?.postId && juejinRecord?.draftId"
                 text
                 class="full sync-link-btn"
-                :disabled="!juejinRecord?.draftId"
                 @click="openJuejinDraft"
               >
                 或去掘金编辑器发布
               </el-button>
               <el-button
-                v-else
+                v-if="juejinRecord?.postId"
                 type="primary"
                 round
                 class="full"
@@ -320,7 +319,7 @@
               </el-button>
             </div>
             <p v-if="juejinConnected && !juejinRecord?.postId" class="hint">
-              「直接发布」会提交掘金审核（一般几分钟到数小时）；正文或摘要过短时平台可能拒绝，可改用「去掘金编辑器发布」。
+              「直接发布」无需先推草稿：提交时会自动创建/更新草稿并发布，随后进入掘金审核（几分钟到数小时）。正文或摘要过短时平台可能拒绝。
             </p>
             <p v-if="juejinRecord?.postId" class="hint sync-overwrite-hint">
               重新发布会更新平台上同一篇文章（阅读与互动数据保留），你在掘金后台的修改会被本站内容覆盖。
@@ -1615,7 +1614,19 @@ async function loadSyncStatus() {
       articleIds: [articleId.value]
     })
     if (metricRes.code === 0) {
-      juejinMetrics.value = (metricRes.data || [])[0] || null
+      const metric = (metricRes.data || [])[0] || null
+      juejinMetrics.value = metric
+      // 导入或标题映射到的平台文章没有本地推送记录：用平台数据补齐 postId，
+      // 这样会显示「重新发布（覆盖）」而不是「直接发布」，避免在平台产生重复文章。
+      if (metric?.postId && !juejinRecord.value?.postId) {
+        juejinRecord.value = {
+          ...(juejinRecord.value || {}),
+          platform: 'juejin',
+          status: metric.status || 'published',
+          postId: metric.postId,
+          url: metric.url || juejinRecord.value?.url || ''
+        }
+      }
     }
   } catch {
     // 同步是可选能力，状态加载失败不打扰写作
