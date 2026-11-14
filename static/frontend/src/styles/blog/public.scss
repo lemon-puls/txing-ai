@@ -154,3 +154,146 @@ html.dark .blog-public .bp-pagination.el-pagination .el-pager li.is-active {
   position: absolute;
   inset: -12px 0;
 }
+
+/* ==================== 打印 / 导出 PDF（C2） ==================== */
+/* 只在打印介质生效：隐藏站点 chrome 与交互件，正文输出为黑白干净版式。
+   规则放全局而非 Detail scoped：需要覆盖 HeaderLayout、主题变量与子组件
+   （推荐阅读/关系图谱/阅读伴侣）的样式。 */
+@media print {
+  /* 站点 chrome 与悬浮交互件全部退场 */
+  .nav-header,
+  .skip-link,
+  .article-topbar,
+  .series-card,
+  .series-nav,
+  .toc-aside,
+  .toc-fab,
+  .reading-buddy,
+  .companion,
+  .ask-selection-btn,
+  .recommend-section,
+  .article-graph-wrap,
+  .related-section,
+  .article-footer {
+    display: none !important;
+  }
+
+  /* 页面底色：白纸黑白，去掉装饰渐变与暗色底 */
+  html,
+  body {
+    background: #fff !important;
+  }
+  .detail-page {
+    background-image: none !important;
+    padding: 0 !important;
+    min-height: auto !important;
+  }
+  .detail-container {
+    gap: 0 !important;
+    max-width: 100% !important;
+  }
+  .article-main {
+    max-width: 100% !important;
+  }
+
+  /* 正文与元信息颜色：暗色主题的浅色标题/文字在白纸上不可读，全部强制回深色。
+     注意只覆盖结构性文字，不碰代码高亮 token（保持语法色） */
+  .blog-article,
+  .blog-article p,
+  .blog-article li {
+    color: #1f2328 !important;
+  }
+  .blog-article h1,
+  .blog-article h2,
+  .blog-article h3,
+  .blog-article h4,
+  .blog-article h5,
+  .blog-article h6,
+  .blog-article strong,
+  .blog-article b {
+    color: #111 !important;
+  }
+  .blog-article blockquote,
+  .blog-article blockquote p {
+    color: #444 !important;
+  }
+  .blog-article table,
+  .blog-article th,
+  .blog-article td {
+    color: #1f2328 !important;
+    border-color: #d8dbe0 !important;
+  }
+  .blog-article a {
+    color: #1a5fb4 !important;
+  }
+  .blog-article hr {
+    background: #d8dbe0 !important;
+  }
+  .article-title {
+    color: #111 !important;
+  }
+  .article-summary,
+  .article-meta,
+  .article-meta a {
+    color: #555 !important;
+  }
+  .article-tags {
+    color: #555 !important;
+  }
+
+  /* 主题容器兜底：掘金/自定义主题可能带暗色背景与彩色正文变量，
+     打印时统一回到浅色变量，保证任何主题下输出都可读 */
+  .blog-article {
+    background: #fff !important;
+    --blog-text: #1f2328;
+    --blog-muted: #555666;
+    --blog-accent: #1a5fb4;
+    --blog-accent-text: #1a5fb4;
+    --blog-code-bg: #f5f7fa;
+    --blog-code-text: #24292f;
+    --blog-inline-code-bg: #f0f2f5;
+    --blog-inline-code-text: #24292f;
+    --blog-quote-bg: #fafbfc;
+    --blog-border: #d8dbe0;
+  }
+
+  /* 代码块：浅色底 + 细边框，不跨页截断 */
+  .blog-article pre,
+  .blog-code-block {
+    background: #f5f7fa !important;
+    border: 1px solid #d8dbe0 !important;
+    break-inside: avoid;
+  }
+  .blog-article pre code {
+    color: #24292f !important;
+  }
+  /* 代码块标题栏/行号装饰在纸面上降噪 */
+  .blog-code-header .blog-copy-btn {
+    display: none !important;
+  }
+
+  /* 断页控制：标题不孤行，块级容器不内断 */
+  .article-title,
+  .blog-article h2,
+  .blog-article h3,
+  .blog-article h4 {
+    break-after: avoid;
+  }
+  .blog-article blockquote,
+  .blog-article table,
+  .blog-article img,
+  .blog-mermaid-chart {
+    break-inside: avoid;
+  }
+  .blog-article img {
+    max-width: 100% !important;
+  }
+
+  /* 外链打印时附上地址；站内路由链接保持简洁 */
+  .blog-article a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.82em;
+    color: #666;
+    word-break: break-all;
+  }
+}

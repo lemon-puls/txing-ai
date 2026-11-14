@@ -5,6 +5,10 @@
 
 ## 进行中
 
+### C2 — 打印 / 导出 PDF 版式 · `done`（2026-11-14；CDP 打印媒体仿真截图验收；证据 `.claude/team/reports/evidence/print-media-*.png`）
+- 做法：文章顶栏新增打印机图标胶囊（第 5 枚，`window.print()`）；`public.scss` 追加全局 `@media print`：隐藏站点头部/顶栏工具/系列卡与上下篇/目录侧栏/小书虫/AI 伴侣/推荐阅读/关系图谱/页脚，正文白底黑字（覆盖暗色与掘金/自定义主题变量兜底），代码块浅色底+细边框，标题 `break-after: avoid`、引用/表格/图片/mermaid `break-inside: avoid`，外链打印附 URL，正文列占满纸面。
+- 验收：打印媒体仿真下 chrome 全部退场、标题/正文黑字白底；代码块浅色可读（go 语法色保留）；**暗色主题打印修复**（发现标题浅色不可读 → 强制结构性文字回深色，不碰代码 token）；mermaid 图干净输出；1250px 顶栏 5 胶囊无溢出；`pnpm build` 通过。
+
 ### B3 — AI 封面图（配图面板「设为封面」） · `done`（2026-11-14；真实生图端到端验收；DB 落库验证）
 - 做法：配图计划项操作行新增「设为封面」（`item.done && item.url` 才显示——mermaid 示意图无图 URL 自然不出现）；emit `set-cover` → BlogEditor 写入 `form.coverUrl` 并标脏，保存走既有 `coverKey()` 归一化（实测 DB 落 `blog/ai/920058/xxx.jpg` key，读取现签展示）。
 - 验收：真实生图链路（Seedream）出插画 → 设为封面 → 封面预览亮 → 保存草稿 → DB 存 key；测试文章已删除。备注：QA 中发现抽屉关闭过渡在后台标签页会挂起（动画冻结），激活标签页即恢复——自动化测试已知现象，非产品 bug。
@@ -26,8 +30,7 @@
 - 验证：`go build ./...` + `go test ./static/... ./internal/service/blog/...` 通过；8086 独立实例 curl：带封面文章 og:image 为现签绝对地址、docker 存量 URL 篇重签成功、wiki 页 title/description/canonical 注入、系列/标签页命名 meta、`/dash/wiki` 默认 meta、不存在 slug 回退原始 index、非博客路由零改动。
 
 ### P0 — 接下来开发队列（老板 2026-11-14 拍板） · `todo`
-- 顺序：**C2 → D**（A2/A3/B2/B3 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
-- **C2 打印/导出 PDF**：`@media print` 干净版式（隐藏顶栏/侧栏/小书虫，正文单列）。
+- 顺序：**D**（A2/A3/B2/B3/C2 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
 - **D 阅读端细节**：阅读历史/稍后再读（localStorage）；RSS 订阅入口露出（`/dash/blog/rss.xml` 已有）。
 
 ### P3 — 系列目录标题放宽到两行（修「看不全」） · `done`（2026-11-14，浏览器验收 1474/1025/390、亮暗、长系列滚动；证据 `.claude/team/reports/evidence/series-toc-2line-*.png`）

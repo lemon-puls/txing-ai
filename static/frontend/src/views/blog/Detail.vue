@@ -199,6 +199,16 @@
                 <Link v-else />
               </el-icon>
             </button>
+            <!-- 打印 / 导出 PDF：交给浏览器打印对话框，版式由 @media print 提供 -->
+            <button
+              type="button"
+              class="reader-pill-btn reader-print-btn"
+              title="打印 / 导出 PDF"
+              aria-label="打印或导出 PDF"
+              @click="printArticle"
+            >
+              <el-icon :size="14"><Printer /></el-icon>
+            </button>
           </div>
         </div>
 
@@ -804,6 +814,11 @@ async function copyArticleLink() {
   if (seq !== shareSeq) return
   if (!ok) console.warn('[blog] copy link failed')
   setShareState(ok ? 'copied' : 'failed')
+}
+
+// 打印 / 导出 PDF：版式由 public.scss 的 @media print 提供（隐藏 chrome、黑白正文、断页控制）
+function printArticle() {
+  window.print()
 }
 
 // 窄屏弹层与视口左右边保持 16px：EP 默认 preventOverflow padding 为 0，
