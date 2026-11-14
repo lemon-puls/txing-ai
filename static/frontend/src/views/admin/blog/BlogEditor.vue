@@ -517,9 +517,22 @@
       <p class="publish-tip">发布后进入掘金审核（一般几分钟到数小时），通过后公开可见。正文或摘要过短可能被平台拒绝。</p>
       <el-form label-position="top">
         <el-form-item label="分类" required>
-          <el-select v-model="publishCategory" class="full" filterable :loading="taxonomyLoading" placeholder="选择掘金分类">
-            <el-option v-for="c in taxonomy.categories" :key="c.id" :label="c.name" :value="c.id" />
-          </el-select>
+          <div class="category-chips" role="radiogroup" aria-label="掘金分类">
+            <button
+              v-for="c in taxonomy.categories"
+              :key="c.id"
+              type="button"
+              class="category-chip"
+              :class="{ 'is-active': publishCategory === c.id }"
+              role="radio"
+              :aria-checked="publishCategory === c.id ? 'true' : 'false'"
+              :disabled="taxonomyLoading"
+              @click="publishCategory = c.id"
+            >
+              {{ c.name }}
+            </button>
+            <span v-if="taxonomyLoading" class="category-loading">加载分类…</span>
+          </div>
         </el-form-item>
         <el-form-item label="标签（1~2 个，掘金限制最多 2 个）" required>
           <el-select
@@ -536,6 +549,7 @@
           >
             <el-option v-for="tag in taxonomy.tags" :key="tag.id" :label="tag.name" :value="tag.id" />
           </el-select>
+          <p class="tag-hint">还能添加 {{ Math.max(0, 2 - publishTags.length) }} 个标签</p>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -3027,6 +3041,45 @@ onBeforeUnmount(() => {
 .sync-link-btn {
   margin-top: 2px;
   font-size: 12px;
+}
+
+.category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.category-chip {
+  padding: 6px 18px;
+  border: none;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.category-chip:hover {
+  color: var(--el-color-primary);
+}
+
+.category-chip.is-active {
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+
+.category-loading {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.tag-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
 }
 
 .publish-tip {

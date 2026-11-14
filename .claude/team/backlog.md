@@ -12,6 +12,7 @@
 - 后端：发布 payload 完整（origin/encrypted 双字段按公式）、CSRF token 自动获取（`HEAD /user_api/v1/sys/token` + `x-secsdk-csrf-token`）、重发自动复用平台分类/标签（tag_ids 数字容错）、失败给出可操作原因；`article/delete` 可用于清理。
 - 前端：未发布 → 「更新掘金草稿 + 直接发布（分类/标签弹窗）+ 或去掘金编辑器发布」；已发布 → 「更新掘金草稿 + 重新发布（覆盖）」；发布前自动保存、并发防抖、覆盖警示。
 - 验收：UI 首次发布返回 postId 并可在掘金打开；重发返回同一 article_id；单测 12 项全过；测试文章、掘金测试草稿与测试发布文（article/delete）均已清理。
+- 二轮（老板反馈「标签列表与掘金不一致、分类样式统一」）：标签默认列表差异根因是 `query_tag_list` 未传 `sort_type`——掘金面板用 `{cursor,key_word,limit,sort_type:1}` 取热门/推荐列表（0=字母序冷门、2=AI 专题）；已按 1 修正，默认列表变为「前端/后端/JavaScript/面试/GitHub/Vue.js/Java/架构…」与掘金一致。分类从下拉改为掘金同款胶囊按钮（选中主色浅底），标签下方加「还能添加 N 个标签」提示。证据 `.claude/team/reports/evidence/publish-dialog-juejin-style.png`、`publish-tags-juejin.png`。
 
 ### P1 — 重构「同步平台」页视觉 · `done`（2026-11-14；老板反馈「太丑了」；浏览器验收 1582/1250、亮暗、列表/重绑定/看板；证据 `.claude/team/reports/evidence/sync-redesign-*.png`）
 - 旧问题：内容区锁 860px、右侧大片空白；默认下划线 Tab 生硬；连接卡把大空 Cookie 文本框当主角（重新绑定是低频操作）；导入区按钮零散；看板 5 张同款白盒、图表区空洞。

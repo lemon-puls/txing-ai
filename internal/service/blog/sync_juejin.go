@@ -691,8 +691,12 @@ func (j *juejinAdapter) SearchTags(ctx context.Context, cred, keyword string) ([
 }
 
 func (j *juejinAdapter) searchTags(ctx context.Context, client *juejinClient, keyword string) []PlatformTag {
+	// sort_type=1 才有掘金面板同款「热门/推荐」列表（0 是字母序冷门列表，2 是 AI 专题）
 	data, err := client.do(ctx, http.MethodPost, "/tag_api/v1/query_tag_list", "aid=2608", map[string]any{
-		"key_word": keyword,
+		"cursor":    "0",
+		"key_word":  keyword,
+		"limit":     10,
+		"sort_type": 1,
 	})
 	if err != nil {
 		return []PlatformTag{}
