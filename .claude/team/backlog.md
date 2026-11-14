@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### P3 — 文章详情页不再展示封面图 · `done`（2026-11-14；老板要求）
+- 详情页移除 `.article-cover-wrap` 封面块及 `coverFailed` 状态、相关样式；正文内插图不受影响，列表卡片/分享卡片/OG 仍使用封面。
+- 验收：文章页无 `.article-cover` 元素，标题摘要后直接进入正文；`pnpm build` 通过。
+
+
 ### P3 — 截断文本补悬停全文 + 全局规则落 skill · `done`（2026-11-14；老板反馈「系列内顺序标题看不全」并定全局规则）
 - 修复：编辑器「系列内顺序」标题加 `:title`；同时全量排查博客模块的截断文本（`text-overflow: ellipsis` / `line-clamp`），补齐：文章列表卡片标题、版本历史标题、AI 配图小节名、图片库文件名、数据看板 Top10/未同步清单/动态、阅读伴侣 chips、文章卡片标题与摘要、列表行摘要、主题选择器、系列卡/上下篇标题、阅读器主题名、搜索关键词 chip、高频提问与排行标题等。
 - 全局规则（已写入 `.claude/skills/blog-ux/SKILL.md`「全局 UI 规则」+ `.claude/skills/blog-qa/SKILL.md`「必测」）：**凡动态文本被截断（ellipsis/nowrap/line-clamp），必须有 `title` 或 tooltip 可查看全文**；新页面/组件评审与验收逐项检查，纯装饰文本豁免。适用于全站，不止博客模块。

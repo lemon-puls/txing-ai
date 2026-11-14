@@ -272,19 +272,6 @@
         </header>
 
         <!-- 头部封面为装饰：alt 置空；加载失败时保留占位槽位，不出现破图/alt 文本 -->
-        <div v-if="article.coverUrl" class="article-cover-wrap" :class="{ 'is-failed': coverFailed }">
-          <img
-            v-if="!coverFailed"
-            :src="article.coverUrl"
-            alt=""
-            class="article-cover"
-            @error="coverFailed = true"
-          />
-          <div v-else class="article-cover-fallback" aria-hidden="true">
-            <el-icon :size="34"><Picture /></el-icon>
-          </div>
-        </div>
-
         <MarkdownViewer :content="articleContent" :theme="theme" @toc="onToc" />
 
         <!-- 文末顺序：系列上/下篇 → 推荐阅读 → 相关知识页/相关文章 → footer -->
@@ -517,7 +504,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { EditPen, Picture, Search, Printer, Collection } from '@element-plus/icons-vue'
+import { EditPen, Search, Printer, Collection } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import { stripLeadingArticleTitle } from '@/utils/blogMarkdown'
@@ -556,7 +543,6 @@ const currentAccessToken = ref('')
 const customThemes = ref([])
 const theme = ref('minimal')
 // 封面失败态：签名 URL 失效时显示占位；切篇/解锁重新加载时重置
-const coverFailed = ref(false)
 
 // 正文展示归一化：头部已有 H1，若正文首个 H1 与标题相同则跳过（不改原文/数据库）
 const articleContent = computed(() =>
@@ -1072,7 +1058,6 @@ async function load() {
   toc.value = []
   activeHeadingId.value = ''
   teardownTocObserver()
-  coverFailed.value = false
   seriesOutline.value = []
   seriesLoadFailed.value = false
   needsPassword.value = false
@@ -1917,58 +1902,10 @@ html.dark .reader-share-btn {
   color: var(--el-color-primary);
 }
 
-.article-cover-wrap {
-  margin-top: var(--bp-space-2);
-  margin-bottom: var(--bp-space-12);
-}
 
-.article-cover {
-  display: block;
-  width: 100%;
-  max-height: 400px;
-  object-fit: cover;
-  border-radius: var(--bp-radius-cover);
-  border: 1px solid var(--bp-line);
-}
 
 /* 封面失败占位：与本地 1200×630 封面同比例，容器高度稳定（无破图/alt 文本） */
-.article-cover-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-height: 400px;
-  aspect-ratio: 1200 / 630;
-  border-radius: var(--bp-radius-cover);
-  border: 1px solid var(--bp-line);
-  background:
-    radial-gradient(
-      120% 100% at 14% 0%,
-      color-mix(in srgb, var(--el-color-primary) 18%, transparent),
-      transparent 62%
-    ),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--el-color-primary) 7%, var(--bp-surface-soft)),
-      var(--bp-surface-soft)
-    );
-  color: color-mix(in srgb, var(--el-color-primary) 52%, transparent);
-}
 
-html.dark .article-cover-fallback {
-  background:
-    radial-gradient(
-      120% 100% at 14% 0%,
-      color-mix(in srgb, var(--el-color-primary) 24%, transparent),
-      transparent 62%
-    ),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--el-color-primary) 10%, var(--bp-surface-soft)),
-      var(--bp-surface-soft)
-    );
-  color: color-mix(in srgb, var(--el-color-primary) 62%, transparent);
-}
 
 .related-section {
   margin-top: var(--bp-space-16);
@@ -2414,10 +2351,6 @@ html.dark .article-cover-fallback {
 
   .article-summary {
     font-size: 15px;
-  }
-
-  .article-cover-wrap {
-    margin-bottom: var(--bp-space-8);
   }
 
   /* 窄屏系列卡与上下篇单列堆叠，避免横向溢出 */
