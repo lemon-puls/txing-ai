@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### P3 — 系列目录标题放宽到两行（修「看不全」） · `done`（2026-11-14，浏览器验收 1474/1025/390、亮暗、长系列滚动；证据 `.claude/team/reports/evidence/series-toc-2line-*.png`）
+- 来源：老板反馈「系列目录需要优化下，看不全」（文章详情页右侧栏系列目录）。
+- 做法：`.series-toc-name` / `.drawer-series-name` 由单行省略号改为 `-webkit-line-clamp: 2` 两行截断，序号改 `align-items: baseline` 贴首行；router-link 加 `:title` 悬停可看全称；`.toc-aside` 220→260px（720 文章 + 56 间距 + 260 = 1036 ≤ 1120 容器，正文仍满 720 不被挤窄）。
+- 验收：该系列 5 篇标题全部完整显示（`scrollHeight ≤ clientHeight` 逐条断言）；≥1084px 视口正文恒 720px；1025px 无横向溢出（正文 655px，属窄桌面既有压缩行为）；长系列（模拟 13 篇）内部滚动正常且当前篇自动滚入可见；暗色一致；390px 抽屉五条全显不截断；`pnpm build` 通过。
+
 ### P3 — 知识库列改为单行（状态 + 操作同一行） · `done`（2026-11-14，浏览器验收 1250/1582、六种标签组合；证据 `.claude/team/reports/evidence/blog-list-ingest-inline*.png`）
 - 来源：老板反馈「知识库列换行了 不好看」。
 - 做法：`.ingest-cell` 由 `flex-direction: column` 改为横向单行（`align-items: center`、gap 10），状态标签与「汇入 / 重试 / 重新汇入 / 去审核」同排，行高由两行回到一行。

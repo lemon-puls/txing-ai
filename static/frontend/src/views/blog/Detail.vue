@@ -364,6 +364,7 @@
               :to="`/blog/${item.slug}`"
               class="series-toc-item"
               :class="{ 'is-current': index === currentIndex }"
+              :title="item.title"
             >
               <span class="series-toc-index">{{ index + 1 }}</span>
               <span class="series-toc-name">{{ item.title }}</span>
@@ -422,6 +423,7 @@
                 :to="`/blog/${item.slug}`"
                 class="drawer-series-item"
                 :class="{ 'is-current': index === currentIndex }"
+                :title="item.title"
                 @click="tocDrawerVisible = false"
               >
                 <span class="drawer-series-index">{{ index + 1 }}</span>
@@ -2114,7 +2116,8 @@ html.dark .article-cover-fallback {
 .toc-aside {
   position: sticky;
   top: 96px;
-  width: 220px;
+  /* 260px 仍满足 720 文章 + 56 间距 + 260 ≤ 1120 容器，正文不会被挤窄 */
+  width: 260px;
   flex-shrink: 0;
   padding: 4px 0 4px 20px;
   border-left: 1px solid var(--bp-line);
@@ -2146,7 +2149,8 @@ html.dark .article-cover-fallback {
 
 .series-toc-item {
   display: flex;
-  align-items: center;
+  /* 序号与标题首行基线对齐：两行标题时序号仍贴着第一行 */
+  align-items: baseline;
   gap: 8px;
   padding: 6px 8px;
   border-radius: 8px;
@@ -2167,9 +2171,11 @@ html.dark .article-cover-fallback {
   font-size: 13px;
   line-height: 1.5;
   color: var(--bp-text-muted);
+  /* 放宽到两行截断：单行省略号吞掉大半个标题（老板反馈「看不全」），两行基本能放全 */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   transition: color var(--bp-ease);
 }
 
@@ -2407,7 +2413,7 @@ html.dark .article-cover-fallback {
 
   .drawer-series-item {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: 8px;
     padding: 7px 8px;
     border-radius: 8px;
@@ -2427,9 +2433,11 @@ html.dark .article-cover-fallback {
       font-size: 13px;
       line-height: 1.5;
       color: var(--el-text-color-secondary);
+      /* 与桌面 aside 一致：两行截断，避免单行省略号遮住标题 */
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       transition: color 0.2s ease;
     }
 
