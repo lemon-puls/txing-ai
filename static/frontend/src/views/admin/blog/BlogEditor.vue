@@ -374,6 +374,7 @@
       @update:style="onAiImageStyleChange"
       @insert="insertAIImage"
       @replace="replaceAIImageUrl"
+      @set-cover="onAiImageSetCover"
     />
 
     <VersionHistoryDialog
@@ -1937,6 +1938,14 @@ function replaceAIImageUrl({ oldUrl, result }) {
   }
   markDirty()
   ElMessage.success('已替换为新配图')
+}
+
+// AI 配图设为封面：写入 coverUrl（保存时后端 coverKey 归一化为 COS key，读取时现签）
+function onAiImageSetCover({ url } = {}) {
+  if (!url) return
+  form.coverUrl = url
+  markDirty()
+  ElMessage.success('已设为封面，保存草稿后生效')
 }
 
 // 从图片库插入：优先插到光标处，拿不到编辑器实例时追加到末尾

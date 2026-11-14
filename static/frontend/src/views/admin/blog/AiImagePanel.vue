@@ -175,6 +175,15 @@
                 >
                   重新生成并替换
                 </el-button>
+                <el-button
+                  v-if="item.done && item.url"
+                  size="small"
+                  round
+                  :disabled="busy"
+                  @click="emit('set-cover', { url: item.url, alt: item.alt })"
+                >
+                  设为封面
+                </el-button>
                 <span v-if="item.done" class="aip-ok">已插入</span>
                 <span v-if="item.failed" class="aip-item-error">{{ item.errorText || '生成失败' }}</span>
               </div>
@@ -215,7 +224,7 @@ const props = defineProps({
   // 编辑器当前选中的任意内容：{ text }；用于「为选中内容配图」
   selection: { type: Object, default: null }
 })
-const emit = defineEmits(['update:style', 'insert', 'replace'])
+const emit = defineEmits(['update:style', 'insert', 'replace', 'set-cover'])
 
 const visible = defineModel({ type: Boolean, default: false })
 

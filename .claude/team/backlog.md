@@ -5,6 +5,10 @@
 
 ## 进行中
 
+### B3 — AI 封面图（配图面板「设为封面」） · `done`（2026-11-14；真实生图端到端验收；DB 落库验证）
+- 做法：配图计划项操作行新增「设为封面」（`item.done && item.url` 才显示——mermaid 示意图无图 URL 自然不出现）；emit `set-cover` → BlogEditor 写入 `form.coverUrl` 并标脏，保存走既有 `coverKey()` 归一化（实测 DB 落 `blog/ai/920058/xxx.jpg` key，读取现签展示）。
+- 验收：真实生图链路（Seedream）出插画 → 设为封面 → 封面预览亮 → 保存草稿 → DB 存 key；测试文章已删除。备注：QA 中发现抽屉关闭过渡在后台标签页会挂起（动画冻结），激活标签页即恢复——自动化测试已知现象，非产品 bug。
+
 ### B2 — AI 校对（错别字/语病/标点/用词 → 行内 diff 逐处采纳） · `done`（2026-11-14；真实 LLM 端到端验收；证据 `.claude/team/reports/evidence/proofread-*.png`）
 - 后端：`POST /api/admin/blog/ai/proofread`（复用 ExecuteLLM 链路）；长文按段落边界分块（≤8000 字/块、最多 8 块）逐块送检；建议以「原文逐字片段」为锚点（original/suggestion/reason/type），容错解析 JSON（剥围栏、过滤空/无改动/超长锚点），单篇上限 40 条；`proofread_test.go` 覆盖解析与切块。
 - 前端：体检弹窗由 MessageBox 改为 el-dialog（规则问题列表 + 「AI 校对」按钮）；建议按锚点在正文中定位替换后，经 `MarkdownInput.startFullReview(text, label)` 复用选区改写的整条行内 diff 管线（Alt+Y/N、逐处/全部接受拒绝、一级撤销），审阅条文案随来源切换（AI 校对预览/撤销本次校对）；锚点定位失败的建议跳过并在结果 Toast 中说明。
@@ -22,8 +26,7 @@
 - 验证：`go build ./...` + `go test ./static/... ./internal/service/blog/...` 通过；8086 独立实例 curl：带封面文章 og:image 为现签绝对地址、docker 存量 URL 篇重签成功、wiki 页 title/description/canonical 注入、系列/标签页命名 meta、`/dash/wiki` 默认 meta、不存在 slug 回退原始 index、非博客路由零改动。
 
 ### P0 — 接下来开发队列（老板 2026-11-14 拍板） · `todo`
-- 顺序：**B3 → C2 → D**（A2/A3/B2 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
-- **B3 AI 封面图**：AI 配图面板扩展「设为封面」，写入 `coverKey` 归一化链路。
+- 顺序：**C2 → D**（A2/A3/B2/B3 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
 - **C2 打印/导出 PDF**：`@media print` 干净版式（隐藏顶栏/侧栏/小书虫，正文单列）。
 - **D 阅读端细节**：阅读历史/稍后再读（localStorage）；RSS 订阅入口露出（`/dash/blog/rss.xml` 已有）。
 
