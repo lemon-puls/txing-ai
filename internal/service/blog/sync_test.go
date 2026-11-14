@@ -539,3 +539,53 @@ func TestCSDNCookieValue(t *testing.T) {
 		t.Fatalf("缺失 key 应为空，实际 %q", got)
 	}
 }
+
+// CSDN 列表页 HTML 解析（真实页面结构回归）
+func TestCSDNParseListPage(t *testing.T) {
+	html := `<div class="article-list">
+	<div class="article-item-box csdn-tracking-statistics" data-articleid="146464014">
+	  <h4><a href="https://blog.csdn.net/u/article/details/146464014" target="_blank">
+	      <span class="article-type type-1 float-none">原创</span>
+	    刷算法题常用工具类集锦（Java）</a></h4>
+	  <p class="content">摘要略</p>
+	  <div class="info-box"><p><span class="date">2025-03-23 22:56:55</span>
+	    <span class="read-num">422</span></p></div>
+	</div>
+	<div class="article-item-box" data-articleid="146456523">
+	  <h4><a href="https://blog.csdn.net/u/article/details/146456523" target="_blank">算法题分享</a></h4>
+	  <p class="content">略</p>
+	  <div class="info-box"><p><span class="date">2025-03-23 15:12:07</span>
+	    <span class="read-num">377</span></p></div>
+	</div></div>`
+	page, err := csdnParseListPage(html, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 2 {
+		t.Fatalf("应解析出 2 篇，实际 %d", len(page.Items))
+	}
+	if page.Items[0].ID != "146464014" || page.Items[0].Title != "刷算法题常用工具类集锦（Java）" || page.Items[0].Views != 422 {
+		t.Fatalf("首篇解析不符：%+v", page.Items[0])
+	}
+	if page.Items[0].PublishedAt == nil || page.Items[0].PublishedAt.Format("2006-01-02") != "2025-03-23" {
+		t.Fatalf("发布时间解析失败：%+v", page.Items[0].PublishedAt)
+	}
+}
+
+// CSDN HTML → Markdown：常见块级转换
+func TestCSDNHTMLToMarkdown(t *testing.T) {
+	in := `<h2>标题A</h2><p>正文带 <strong>加粗</strong> 与 <a href="https://x.com/a">链接</a> 与 <code>inline_code</code>。</p>
+	<pre><code class="language-sql">SELECT 1;</code></pre>
+	<ul><li>项目一</li><li>项目二</li></ul>
+	<blockquote><p>引用内容</p></blockquote>
+	<p><img src="https://img/x.jpg" alt="图"></p><hr>`
+	out := csdnHTMLToMarkdown(in)
+	for _, want := range []string{"## 标题A", "**加粗**", "[链接](https://x.com/a)", "`inline_code`", "```sql\nSELECT 1;\n```", "- 项目一", "> 引用内容", "![", "---"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("输出缺少 %q\n实际：%s", want, out)
+		}
+	}
+	if strings.Contains(out, "<h2>") || strings.Contains(out, "<p>") {
+		t.Fatalf("不应残留 HTML 标签：%s", out)
+	}
+}

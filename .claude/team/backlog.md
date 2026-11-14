@@ -9,7 +9,7 @@
 - 后端：`sync_csdn.go` 适配器——`bizapi.csdn.net` + 阿里云 API 网关签名（X-Ca-Key/X-Ca-Signature，AppKey 为 CSDN Web 端公开常量；stdlib 移植签名算法）；凭据验证（`/community-personal/v1/get-personal-info` 取昵称）；发布/存草稿同一端点 `mdeditor/saveArticle`（status=0 发布 / 2 草稿，带 id 即更新覆盖，payload 含 markdown+html、Description≤256、tags/categories 逗号分隔、cover）；图床转存（imgservice，**未验证**，失败降级保留原链接）；反向导入列表/详情（**未验证**，形态差异会透传错误）；分类/标签为自由文本，Taxonomy 返回不支持。
 - 前端：平台徽标/名称/Cookie 占位/获取指引（blog.csdn.net）平台化；未连接平台账号卡占满单列（原双栏左空）。
 - 修复：外链封面曾被误签成坏链（coverKeyValue 仅本桶提 key，CSDN 导入的封面直接受益）。
-- 验收：平台列表含 csdn；未配置凭据推送提示友好；账号卡单列布局与指引正确；单测（签名确定性/payload/cookie 解析）全过；`go build ./...` + `pnpm build` 通过。**真实链路待老板粘贴 CSDN Cookie 后验证（发布/导入/列表/图床）。**
+- 验收（真实 Cookie 端到端）：凭据验证返回「Lemon 程序馆」；**文章列表**改为抓公开列表页 `blog.csdn.net/{username}/article/list/{n}`（管理 API 列表端点实测 404，且无头浏览器被 WAF 403，后端直连可用），解析出 17 篇（id/标题/日期/阅读数）；**向导入**单篇成功（5696 字、26 个代码块、0 残留 HTML），借助新增的 HTML→Markdown 转换（标题/段落/代码块/图片/链接/列表/引用/表格简式）；重复导入仍走既有去重。**图床转存与发布（saveArticle）仍未验证**——CSDN 的图床/发布接口需要 Cookie 里的 UserName 与更多登录态，等老板实测后再修。
 - 标记：CSDN Cookie 通常含 UserName 与登录态，过期时间较长但同样需要定期更新。
 
 

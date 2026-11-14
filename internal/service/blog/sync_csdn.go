@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -334,8 +335,11 @@ func (j *csdnAdapter) Taxonomy(ctx context.Context, cred string) (*PlatformTaxon
 // 列表端点未经 Articli 验证（其只覆盖保存）；响应形态有差异时错误会透传。
 
 func (j *csdnAdapter) ListArticles(ctx context.Context, cred, cursor string, limit int) (*PlatformArticlePage, error) {
-	if limit <= 0 || limit > 50 {
-		limit = 20
+	// CSDN 管理 API 列表端点不存在（实测 404），改抓公开博客列表页：
+	// https://blog.csdn.net/{username}/article/list/{page}（后端直连可用，浏览器端会被 WAF 拦）
+	username, err := j.username(ctx, cred)
+	if err != nil {
+		return nil, err
 	}
 	page := 1
 	if cursor != "" {
@@ -343,70 +347,16 @@ func (j *csdnAdapter) ListArticles(ctx context.Context, cred, cursor string, lim
 			page = p
 		}
 	}
-	client := newCSDNClient(cred)
-	path := "/blog-console-api/v3/article/list"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		csdnBizAPI+path+fmt.Sprintf("?page=%d&size=%d", page, limit), nil)
+	rawURL := fmt.Sprintf("https://blog.csdn.net/%s/article/list/%d", username, page)
+	data, name, err := httpGetBytes(ctx, rawURL)
+	if err != nil {
+		return nil, fmt.Errorf("CSDN 列表页抓取失败：%w", err)
+	}
+	_ = name
+	page2, err := csdnParseListPage(string(data), limit)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Cookie", cred)
-	req.Header.Set("User-Agent", csdnUserAgent)
-	req.Header.Set("Accept", "*/*")
-	csdnSignGateway(req, csdnResourceAppKey, csdnResourceAppSecret)
-	resp, err := client.http.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
-	if err != nil {
-		return nil, err
-	}
-	var envelope struct {
-		Code int `json:"code"`
-		Data struct {
-			List []struct {
-				ID          json.Number `json:"id"`
-				Title       string      `json:"title"`
-				Description string      `json:"description"`
-				URL         string      `json:"url"`
-				PostTime    string      `json:"post_time"`
-				ViewCount   int         `json:"view_count"`
-				CommentCount int        `json:"comment_count"`
-				DiggCount   int         `json:"digg_count"`
-				CollectCount int        `json:"collect_count"`
-			} `json:"list"`
-			Total json.Number `json:"total"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(raw, &envelope); err != nil {
-		return nil, fmt.Errorf("CSDN 文章列表解析失败：%s", truncateRunes(string(raw), 200))
-	}
-	page2 := &PlatformArticlePage{Items: make([]PlatformArticle, 0, len(envelope.Data.List))}
-	for _, r := range envelope.Data.List {
-		id := r.ID.String()
-		if id == "" {
-			continue
-		}
-		item := PlatformArticle{
-			ID:       id,
-			Title:    strings.TrimSpace(r.Title),
-			Summary:  strings.TrimSpace(r.Description),
-			URL:      r.URL,
-			Views:    r.ViewCount,
-			Comments: r.CommentCount,
-			Diggs:    r.DiggCount,
-			Collects: r.CollectCount,
-		}
-		if ts, err := strconv.ParseInt(r.PostTime, 10, 64); err == nil && ts > 0 {
-			t := time.Unix(ts, 0)
-			item.PublishedAt = &t
-		}
-		page2.Items = append(page2.Items, item)
-	}
-	// CSDN 列表是页码分页：还有下一页 = 本页满页
-	page2.HasMore = len(envelope.Data.List) == limit
 	page2.Cursor = strconv.Itoa(page + 1)
 	if !page2.HasMore {
 		page2.Cursor = ""
@@ -414,11 +364,92 @@ func (j *csdnAdapter) ListArticles(ctx context.Context, cred, cursor string, lim
 	return page2, nil
 }
 
+func (j *csdnAdapter) username(ctx context.Context, cred string) (string, error) {
+	client := newCSDNClient(cred)
+	data, err := client.do(ctx, csdnUserAppKey, csdnUserAppSecret, http.MethodGet, "/community-personal/v1/get-personal-info", nil)
+	if err != nil {
+		return "", err
+	}
+	var info struct {
+		Basic struct {
+			ID       string `json:"id"`
+			Username string `json:"username"`
+		} `json:"basic"`
+	}
+	if err := json.Unmarshal(data, &info); err != nil {
+		return "", err
+	}
+	if id := strings.TrimSpace(info.Basic.ID); id != "" {
+		return id, nil
+	}
+	return "", errors.New("未取到 CSDN 用户名，请检查 Cookie")
+}
+
+// csdnParseListPage 解析博客列表页 HTML（data-articleid 块：标题/日期/阅读数）
+func csdnParseListPage(html string, limit int) (*PlatformArticlePage, error) {
+	type block struct {
+		re    *regexp.Regexp
+		index int
+	}
+	itemRe := regexp.MustCompile(`(?s)<div class="article-item-box[^"]*"\s*data-articleid="(\d+)"(.*?)</div>\s*</div>`)
+	blocks := itemRe.FindAllStringSubmatch(html, -1)
+	page := &PlatformArticlePage{Items: make([]PlatformArticle, 0, len(blocks))}
+	for i, m := range blocks {
+		if i >= limit {
+			page.HasMore = true
+			break
+		}
+		body := m[2]
+		title := strings.TrimSpace(regexp.MustCompile(`target="_blank">\s*(?:<span[^>]*>[^<]*</span>\s*)?([^<]+)</a>`).FindStringSubmatch(body)[1])
+		date := ""
+		if dm := regexp.MustCompile(`class="date">([^<]+)<`).FindStringSubmatch(body); dm != nil {
+			date = dm[1]
+		}
+		views := 0
+		if vm := regexp.MustCompile(`class="read-num"[^>]*>(?:<img[^>]*>)?\s*(\d+)`).FindStringSubmatch(body); vm != nil {
+			views, _ = strconv.Atoi(vm[1])
+		}
+		item := PlatformArticle{
+			ID:    m[1],
+			Title: title,
+			URL:   "https://blog.csdn.net/article/details/" + m[1],
+			Views: views,
+		}
+		if t, err := time.ParseInLocation("2006-01-02 15:04:05", date, time.Local); err == nil {
+			item.PublishedAt = &t
+		}
+		page.Items = append(page.Items, item)
+	}
+	return page, nil
+}
+
+func httpGetBytes(ctx context.Context, rawURL string) ([]byte, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("User-Agent", csdnUserAgent)
+	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	resp, err := syncHTTPClient.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, "", err
+	}
+	return data, "", nil
+}
+
 func (j *csdnAdapter) FetchArticle(ctx context.Context, cred, articleID string) (*PlatformArticleContent, error) {
 	client := newCSDNClient(cred)
 	// 编辑器读取接口（Clown95/CSDN-Blog-Export 验证的路径，经 bizapi 网关）
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		csdnBizAPI+"/blog-console-api/v3/mdeditor/getArticle?id="+url.QueryEscape(articleID), nil)
+		csdnBizAPI+"/blog-console-api/v1/editor/getArticle?id="+url.QueryEscape(articleID), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -438,21 +469,25 @@ func (j *csdnAdapter) FetchArticle(ctx context.Context, cred, articleID string) 
 	var envelope struct {
 		Code int `json:"code"`
 		Data struct {
-			Title          string `json:"title"`
+			Title           string `json:"title"`
 			Markdowncontent string `json:"markdowncontent"`
-			Content        string `json:"content"`
-			Description    string `json:"description"`
-			CoverList      []struct {
-				URL string `json:"url"`
-			} `json:"cover_list"`
+			Content         string `json:"content"`
+			Description     string `json:"description"`
+			Tags            string   `json:"tags"`
+			Categories      string   `json:"categories"`
+			CoverImages     []string `json:"cover_images"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return nil, fmt.Errorf("CSDN 文章详情解析失败：%s", truncateRunes(string(raw), 200))
 	}
+	// 老文章用富文本编辑器：markdowncontent 为空、只有 content HTML
 	md := strings.TrimSpace(envelope.Data.Markdowncontent)
 	if md == "" {
-		return nil, errors.New("该 CSDN 文章没有 Markdown 正文")
+		md = csdnHTMLToMarkdown(envelope.Data.Content)
+	}
+	if strings.TrimSpace(md) == "" {
+		return nil, errors.New("该 CSDN 文章没有正文内容")
 	}
 	out := &PlatformArticleContent{
 		Title:    strings.TrimSpace(envelope.Data.Title),
@@ -460,8 +495,16 @@ func (j *csdnAdapter) FetchArticle(ctx context.Context, cred, articleID string) 
 		Summary:  strings.TrimSpace(envelope.Data.Description),
 		URL:      "https://blog.csdn.net/article/details/" + articleID,
 	}
-	if len(envelope.Data.CoverList) > 0 {
-		out.CoverURL = envelope.Data.CoverList[0].URL
-	}
+	out.CoverURL = csdnFirstString(envelope.Data.CoverImages)
 	return out, nil
+}
+
+// csdnFirstString 取切片的第一个非空字符串
+func csdnFirstString(list []string) string {
+	for _, s := range list {
+		if strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+	return ""
 }
