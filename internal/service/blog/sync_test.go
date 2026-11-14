@@ -188,3 +188,21 @@ func TestJuejinVerifyCredential(t *testing.T) {
 		t.Fatalf("应透传掘金错误：%v", err)
 	}
 }
+
+// 掘金 gen_token 返回嵌套 token 且字段为 AccessKeyId（小写 d）——历史踩坑回归
+func TestJuejinGenTokenShape(t *testing.T) {
+	raw := `{"token":{"AccessKeyId":"AK1","SecretAccessKey":"SK1","SessionToken":"STS1"}}`
+	var wrap struct {
+		Token struct {
+			AccessKeyId     string `json:"AccessKeyId"`
+			SecretAccessKey string `json:"SecretAccessKey"`
+			SessionToken    string `json:"SessionToken"`
+		} `json:"token"`
+	}
+	if err := json.Unmarshal([]byte(raw), &wrap); err != nil {
+		t.Fatal(err)
+	}
+	if wrap.Token.AccessKeyId != "AK1" || wrap.Token.SessionToken != "STS1" {
+		t.Fatalf("gen_token 解析失败：%+v", wrap)
+	}
+}

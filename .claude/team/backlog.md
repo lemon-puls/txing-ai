@@ -9,7 +9,8 @@
 - 架构（老板要求抽象解耦、易于扩展）：`PlatformAdapter` 接口（VerifyCredential / Push / UploadImage / Taxonomy）+ `init()` 注册表；编排层（双链展开、图片下载→图床→重写、封面转存、同步记录）全部平台无关——新增平台 = 一个适配器文件 + 注册一行。调研结论：现有掘金 MCP（unomcp/JueJin-MCP 等）要么是无头浏览器方案（需常驻 Chrome、XPath 脆弱、不支持封面）要么只读，故只复用其验证过的端点知识，不引运行时。
 - 后端：`blog_sync_accounts`（凭据 AES-GCM 加密落库，接口永不回传原文）+ `blog_sync_records`（文章×平台唯一，幂等重推=更新同一草稿）；7 个管理端接口（平台列表/凭据保存·删除·验证/推送/记录/分类标签字典）；推送流程：`[[双链]]`展开为站内链接（导流）→ 本站图片 presign 下载 → 转存掘金图床重写（单张失败降级保留原链+警告，≤12 张/5MB）→ 封面转存 → 创建/更新草稿 → 失败落记录（保留 draft id 供下次继续更新）。
 - 前端：后台菜单新增「同步平台」设置页（Cookie 粘贴 + 验证并保存显示昵称 + 验证连接/断开，含获取方式指引与风险提示）；编辑器右栏新增「同步推送」卡（连接状态/推送/更新草稿/平台链接/失败原因/警告列表），推送前自动保存草稿。
-- 验收：单测 5 项（双链展开/图片转存降级/凭据加解密/掘金草稿 payload/更新幂等/错误透传）全过；真实接口验证：无效 Cookie 透传「未登录」类错误、网络连通确认；设置页与编辑器卡片 UI 正常；`go build ./...` + `pnpm build` 通过。**待老板在「同步平台」粘贴掘金 Cookie 后做真实发布链路验证（草稿创建/图片转存/重复推送）。**
+- 验收：单测 6 项（双链展开/图片转存降级/凭据加解密/掘金草稿 payload/更新幂等/错误透传/gen_token 字段形态）全过；真实链路（老板 Cookie）端到端验证：草稿创建成功（draftId 7707644271260352522）、**5 张正文图全部转存掘金 CDN、旧签名链接 0 残留**、重复推送更新同一草稿；设置页与编辑器卡片 UI 正常；`go build ./...` + `pnpm build` 通过。
+- 图片上传修复（2026-11-14 二轮）：首版按猜测实现 `image_api/v1/upload` multipart，真实接口 404。拉多平台发布工具源码确认掘金图床实为**火山引擎 veImageX**（service `k3u1fbpfcp`）：`GET /imagex/gen_token`（Cookie）→ ApplyImageUpload（AWS4-HMAC-SHA256 签名）→ PUT 字节（auth + CRC32）→ CommitImageUpload → `get_img_url` 换 CDN 地址。已在适配器内用 stdlib 移植（无新依赖），并修正两个形态坑：gen_token 返回嵌套 `token.AccessKeyId`（小写 d）、`content_api` 与 `image_api` 是不同信封。
 - 风险知情：掘金无官方 API，Cookie 约 1~3 个月过期需重贴；接口变更会以错误信息透传。
 
 

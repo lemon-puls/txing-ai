@@ -195,7 +195,11 @@ func (s *Service) transferMarkdownImages(ctx context.Context, adapter PlatformAd
 		}
 		remote, err := adapter.UploadImage(ctx, cred, data, name)
 		if err != nil || remote == "" {
-			warnings = append(warnings, fmt.Sprintf("图片转存平台图床失败，保留原链接：%s", imagePathFromURL(rawURL)))
+			reason := ""
+			if err != nil {
+				reason = "（" + err.Error() + "）"
+			}
+			warnings = append(warnings, fmt.Sprintf("图片转存平台图床失败，保留原链接：%s%s", imagePathFromURL(rawURL), reason))
 			return m
 		}
 		urls[rawURL] = remote

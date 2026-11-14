@@ -3,13 +3,18 @@ package blog
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
-	"mime/multipart"
 	"net/http"
+	"net/url"
+	"sort"
 	"strings"
+	"time"
 
 	"txing-ai/internal/domain"
 )
@@ -147,75 +152,251 @@ func (j *juejinAdapter) VerifyCredential(ctx context.Context, cred string) (*Pla
 	return &PlatformAccount{Name: user.UserName}, nil
 }
 
-// ---- 图片转存（掘金图床） ----
+// ---- 图片转存（掘金图床 = 火山引擎 veImageX，service k3u1fbpfcp） ----
+// 流程（逆向自掘金编辑器，社区开源实现已验证）：
+//   1. GET /imagex/gen_token（Cookie）拿 STS 临时凭证
+//   2. ApplyImageUpload（AWS4-HMAC-SHA256 签名）拿 StoreUri/UploadHost/SessionKey
+//   3. PUT 图片字节到 UploadHost/StoreUri（带 Auth 与 CRC32）
+//   4. CommitImageUpload 提交
+//   5. GET /imagex/get_img_url 换最终 CDN 地址
 
 func (j *juejinAdapter) UploadImage(ctx context.Context, cred string, data []byte, filename string) (string, error) {
 	client := newJuejinClient(j.base(), cred)
-	buf := &bytes.Buffer{}
-	writer := multipart.NewWriter(buf)
-	part, err := writer.CreateFormFile("file", filename)
+	tokenData, err := client.do(ctx, http.MethodGet, "/imagex/gen_token", "client=web", nil)
+	if err != nil {
+		return "", fmt.Errorf("获取掘金图床凭证失败：%w", err)
+	}
+	var wrap struct {
+		Token struct {
+			AccessKeyId     string `json:"AccessKeyId"`
+			SecretAccessKey string `json:"SecretAccessKey"`
+			SessionToken    string `json:"SessionToken"`
+		} `json:"token"`
+	}
+	if err := json.Unmarshal(tokenData, &wrap); err != nil || wrap.Token.AccessKeyId == "" {
+		return "", errors.New("掘金图床凭证解析失败")
+	}
+
+	ix := &juejinImageX{accessKey: wrap.Token.AccessKeyId, secretKey: wrap.Token.SecretAccessKey, sessionToken: wrap.Token.SessionToken}
+	applyRaw, err := ix.applyImageUpload(ctx)
+	if err != nil {
+		return "", fmt.Errorf("掘金图床申请上传失败：%w", err)
+	}
+	var apply struct {
+		Result struct {
+			UploadAddress struct {
+				StoreInfos []struct {
+					StoreUri string `json:"StoreUri"`
+					Auth     string `json:"Auth"`
+				} `json:"StoreInfos"`
+				UploadHosts []string `json:"UploadHosts"`
+				SessionKey  string   `json:"SessionKey"`
+			} `json:"UploadAddress"`
+		} `json:"Result"`
+	}
+	if err := json.Unmarshal([]byte(applyRaw), &apply); err != nil || len(apply.Result.UploadAddress.StoreInfos) == 0 || len(apply.Result.UploadAddress.UploadHosts) == 0 {
+		return "", fmt.Errorf("掘金图床上传地址解析失败：%s", truncateRunes(applyRaw, 200))
+	}
+	store := apply.Result.UploadAddress.StoreInfos[0]
+	uploadURL := fmt.Sprintf("https://%s/%s", apply.Result.UploadAddress.UploadHosts[0], store.StoreUri)
+	if err := ix.uploadBytes(ctx, uploadURL, store.Auth, data); err != nil {
+		return "", fmt.Errorf("掘金图床上传失败：%w", err)
+	}
+	if _, err := ix.commitImageUpload(ctx, apply.Result.UploadAddress.SessionKey); err != nil {
+		return "", fmt.Errorf("掘金图床提交失败：%w", err)
+	}
+
+	urlData, err := client.do(ctx, http.MethodGet, "/imagex/get_img_url", "uri="+store.StoreUri, nil)
+	if err != nil {
+		return "", fmt.Errorf("获取图片 CDN 地址失败：%w", err)
+	}
+	var urlWrap struct {
+		MainURL string `json:"main_url"`
+	}
+	if err := json.Unmarshal(urlData, &urlWrap); err != nil || urlWrap.MainURL == "" {
+		return "", fmt.Errorf("图片 CDN 地址解析失败：%s", truncateRunes(string(urlData), 200))
+	}
+	return strings.TrimRight(urlWrap.MainURL, "?"), nil
+}
+
+// ---- veImageX AWS SigV4 签名与上传（stdlib 实现，形态与社区验证版本一致） ----
+
+type juejinImageX struct {
+	accessKey    string
+	secretKey    string
+	sessionToken string
+}
+
+const (
+	juejinImagexService = "imagex"
+	juejinImagexSvcID   = "k3u1fbpfcp"
+	juejinImagexRegion  = "cn-north-1"
+	juejinImagexVersion = "2018-08-01"
+	juejinImagexHost    = "imagex.bytedanceapi.com"
+)
+
+func (x *juejinImageX) signKeys(t time.Time) []byte {
+	h := hmacSHA256([]byte("AWS4"+x.secretKey), []byte(t.Format("20060102")))
+	h = hmacSHA256(h, []byte(juejinImagexRegion))
+	h = hmacSHA256(h, []byte(juejinImagexService))
+	return hmacSHA256(h, []byte("aws4_request"))
+}
+
+// sign 按参考实现对全部头做 AWS4-HMAC-SHA256 签名（host/x-amz-date/x-amz-security-token）
+func (x *juejinImageX) sign(req *http.Request, t time.Time) error {
+	req.Header.Set("x-amz-date", t.Format("20060102T150405Z"))
+	req.Header.Set("x-amz-security-token", x.sessionToken)
+	req.Header.Set("host", req.Host)
+
+	// canonical query（key/value 排序）
+	var queryPairs []string
+	for k, vs := range req.URL.Query() {
+		k = url.QueryEscape(k)
+		for _, v := range vs {
+			if v == "" {
+				queryPairs = append(queryPairs, k)
+			} else {
+				queryPairs = append(queryPairs, k+"="+url.QueryEscape(v))
+			}
+		}
+	}
+	sort.Strings(queryPairs)
+
+	// canonical headers（排序后逐行 key:value）
+	headers := make([]string, 0, len(req.Header))
+	signedList := make([]string, 0, len(req.Header))
+	for k, vs := range req.Header {
+		sort.Strings(vs)
+		headers = append(headers, strings.ToLower(k)+":"+strings.Join(vs, ","))
+		signedList = append(signedList, strings.ToLower(k))
+	}
+	sort.Strings(headers)
+	sort.Strings(signedList)
+
+	// canonical URI：去掉 query 后 Clean（与参考实现一致）
+	uri := req.URL.EscapedPath()
+
+	bodyHash := sha256.Sum256(reqBodyBytes(req))
+	canonical := strings.Join([]string{
+		req.Method,
+		uri,
+		strings.Join(queryPairs, "&"),
+		strings.Join(headers, "\n") + "\n",
+		strings.Join(signedList, ";"),
+		fmt.Sprintf("%x", bodyHash),
+	}, "\n")
+
+	scope := t.Format("20060102") + "/" + juejinImagexRegion + "/" + juejinImagexService + "/aws4_request"
+	hash := sha256.Sum256([]byte(canonical))
+	stringToSign := strings.Join([]string{
+		"AWS4-HMAC-SHA256",
+		t.Format("20060102T150405Z"),
+		scope,
+		fmt.Sprintf("%x", hash),
+	}, "\n")
+
+	k := hmacSHA256([]byte("AWS4"+x.secretKey), []byte(t.Format("20060102")))
+	k = hmacSHA256(k, []byte(juejinImagexRegion))
+	k = hmacSHA256(k, []byte(juejinImagexService))
+	k = hmacSHA256(k, []byte("aws4_request"))
+	sig := fmt.Sprintf("%x", hmacSHA256(k, []byte(stringToSign)))
+
+	req.Header.Set("authorization", fmt.Sprintf(
+		"AWS4-HMAC-SHA256 Credential=%s/%s, SignedHeaders=%s, Signature=%s",
+		x.accessKey, scope, strings.Join(signedList, ";"), sig,
+	))
+	return nil
+}
+
+func reqBodyBytes(req *http.Request) []byte {
+	if req.Body == nil {
+		return nil
+	}
+	raw, err := io.ReadAll(req.Body)
+	if err != nil {
+		return nil
+	}
+	req.Body = io.NopCloser(bytes.NewReader(raw))
+	return raw
+}
+
+func hmacSHA256(key, data []byte) []byte {
+	h := hmac.New(sha256.New, key)
+	h.Write(data)
+	return h.Sum(nil)
+}
+
+func (x *juejinImageX) imagexCall(ctx context.Context, action, sessionKey string) (string, error) {
+	rawurl := fmt.Sprintf("https://%s/?Action=%s&Version=%s&ServiceId=%s", juejinImagexHost, action, juejinImagexVersion, juejinImagexSvcID)
+	if sessionKey != "" {
+		rawurl += "&SessionKey=" + sessionKey
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawurl, nil)
 	if err != nil {
 		return "", err
 	}
-	if _, err := part.Write(data); err != nil {
+	if err := x.sign(req, time.Now().UTC()); err != nil {
 		return "", err
 	}
-	if err := writer.Close(); err != nil {
-		return "", err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, j.base()+"/image_api/v1/upload?scene=aeImagePC", buf)
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("User-Agent", juejinUserAgent)
-	req.Header.Set("Referer", juejinWebBase+"/")
-	req.Header.Set("Origin", juejinWebBase)
-	req.Header.Set("Accept", "application/json, text/plain, */*")
-	req.Header.Set("Content-Type", writer.FormDataContentType())
-	if client.cookie != "" {
-		req.Header.Set("Cookie", client.cookie)
-	}
-	resp, err := client.http.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if err != nil {
 		return "", err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("掘金图床 HTTP %d", resp.StatusCode)
+		return "", fmt.Errorf("HTTP %d：%s", resp.StatusCode, truncateRunes(string(raw), 200))
 	}
-	var envelope struct {
-		ErrCode int `json:"err_code"`
-		ErrMsg  string `json:"err_msg"`
-		Data    struct {
-			URL  string `json:"url"`
-			UUID string `json:"uuid"`
-		} `json:"data"`
+	var meta struct {
+		Error struct {
+			Message string `json:"Message"`
+		} `json:"ResponseMetadata"`
 	}
-	if err := json.Unmarshal(raw, &envelope); err != nil {
-		return "", fmt.Errorf("掘金图床响应解析失败：%s", truncateRunes(string(raw), 200))
+	if err := json.Unmarshal(raw, &meta); err == nil && meta.Error.Message != "" {
+		return "", errors.New(meta.Error.Message)
 	}
-	if envelope.ErrCode != 0 {
-		msg := envelope.ErrMsg
-		if msg == "" {
-			msg = fmt.Sprintf("错误码 %d", envelope.ErrCode)
-		}
-		return "", errors.New("掘金图床：" + msg)
-	}
-	// 不同时期响应里有 url 或仅 uuid；url 优先，uuid 退化为站内图片链接
-	if envelope.Data.URL != "" {
-		return envelope.Data.URL, nil
-	}
-	if envelope.Data.UUID != "" {
-		return juejinWebBase + "/image/user/" + envelope.Data.UUID, nil
-	}
-	return "", errors.New("掘金图床未返回图片地址")
+	return string(raw), nil
 }
 
-// ---- 草稿 / 发布 ----
+func (x *juejinImageX) applyImageUpload(ctx context.Context) (string, error) {
+	return x.imagexCall(ctx, "ApplyImageUpload", "")
+}
+
+func (x *juejinImageX) commitImageUpload(ctx context.Context, sessionKey string) (string, error) {
+	return x.imagexCall(ctx, "CommitImageUpload", sessionKey)
+}
+
+// uploadBytes PUT 图片字节（Auth 直授权 + CRC32 校验头）
+func (x *juejinImageX) uploadBytes(ctx context.Context, url, auth string, data []byte) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("authorization", auth)
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.Header.Set("content-crc32", fmt.Sprintf("%x", crc32.ChecksumIEEE(data)))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
+	if err != nil {
+		return err
+	}
+	var result struct {
+		Success *int `json:"success"`
+	}
+	if err := json.Unmarshal(raw, &result); err == nil && result.Success != nil && *result.Success != 0 {
+		return fmt.Errorf("响应 success=%d：%s", *result.Success, truncateRunes(string(raw), 120))
+	}
+	return nil
+}
+
+// ---- 草稿 / 发布 ----// ---- 草稿 / 发布 ----
 
 func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, opts PushOptions) (*PushOutcome, error) {
 	client := newJuejinClient(j.base(), cred)
