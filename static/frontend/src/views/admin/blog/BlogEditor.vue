@@ -84,7 +84,7 @@
           </el-button>
           <el-button type="primary" round class="publish-btn" :loading="saving" @click="publishWithCheck">
             <SvgIcon v-if="!saving" icon="editor-publish" :size="15" class="btn-icon" />
-            保存并发布
+            发布
           </el-button>
         </div>
       </div>
@@ -431,7 +431,7 @@
       </aside>
     </div>
 
-    <!-- 窄屏底部固定操作条：保存草稿 + 保存并发布 -->
+    <!-- 窄屏底部固定操作条：保存草稿 + 发布 -->
     <!-- narrow-screen fixed action bar -->
     <div v-if="isMobile" class="mobile-save-bar">
       <el-button round :loading="saving" @click="save(false)">
@@ -440,7 +440,7 @@
       </el-button>
       <el-button type="primary" round :loading="saving" @click="publishWithCheck">
         <SvgIcon v-if="!saving" icon="editor-publish" :size="15" class="btn-icon" />
-        保存并发布
+        发布
       </el-button>
     </div>
 
@@ -557,6 +557,64 @@
       </template>
     </el-dialog>
 
+    <!-- 发布：可选同时发布到第三方平台 -->
+    <el-dialog v-model="publishOptionsVisible" title="发布" width="min(520px, 92vw)" align-center :close-on-click-modal="false">
+      <p class="publish-tip">发布后文章会在本站公开可见。</p>
+      <el-checkbox v-if="juejinConnected" v-model="syncToJuejin" class="sync-option" @change="onSyncOptionChange">
+        同时发布到稀土掘金
+      </el-checkbox>
+
+      <template v-if="syncToJuejin">
+        <template v-if="!juejinRecord?.postId">
+          <div class="publish-extra">
+            <div class="publish-extra-label">分类</div>
+            <div class="category-chips" role="radiogroup" aria-label="掘金分类">
+              <button
+                v-for="c in taxonomy.categories"
+                :key="c.id"
+                type="button"
+                class="category-chip"
+                :class="{ 'is-active': publishCategory === c.id }"
+                role="radio"
+                :aria-checked="publishCategory === c.id ? 'true' : 'false'"
+                :disabled="taxonomyLoading"
+                @click="publishCategory = c.id"
+              >
+                {{ c.name }}
+              </button>
+              <span v-if="taxonomyLoading" class="category-loading">加载分类…</span>
+            </div>
+            <div class="publish-extra-label">标签（1~2 个）</div>
+            <el-select
+              v-model="publishTags"
+              class="full"
+              multiple
+              filterable
+              remote
+              reserve-keyword
+              :multiple-limit="2"
+              :remote-method="searchTags"
+              :loading="tagLoading"
+              placeholder="输入关键词搜索标签"
+            >
+              <el-option v-for="tag in taxonomy.tags" :key="tag.id" :label="tag.name" :value="tag.id" />
+            </el-select>
+            <p class="tag-hint">还能添加 {{ Math.max(0, 2 - publishTags.length) }} 个标签</p>
+          </div>
+        </template>
+        <p v-else class="hint sync-overwrite-hint">
+          掘金上已发布过同一篇文章：本次会覆盖其正文（阅读与互动数据保留），平台侧手动修改会被覆盖。
+        </p>
+      </template>
+
+      <template #footer>
+        <el-button round @click="publishOptionsVisible = false">取消</el-button>
+        <el-button type="primary" round :loading="publishingAll" :disabled="publishingAll" @click="confirmPublishAll">
+          确认发布
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 内容体检 + AI 校对：离线规则问题列表 + 一键 AI 校对（错别字/语病/标点/用词） -->
     <el-dialog v-model="healthVisible" title="内容体检" width="min(560px, 92vw)" align-center>
       <div v-if="healthIssues.length" class="publish-check">
@@ -629,6 +687,8 @@ const route = useRoute()
 const router = useRouter()
 
 const articleId = computed(() => Number(route.params.id) || 0)
+// 新建文章保存后路由变更异步，推送/发布需要拿到刚落库的 ID
+const lastSavedArticleId = ref(0)
 const isEdit = computed(() => articleId.value > 0)
 // 本地草稿 key 用独立 id：离开路由时 route.params 会先失效，
 // 若直接读 computed articleId，卸载保存会误写到 blog_autosave:new
@@ -1137,28 +1197,104 @@ async function runProofread() {
   }
 }
 
-async function publishWithCheck() {
+// 发布：先让作者选择是否同时发到第三方平台（当前只有掘金）
+const publishOptionsVisible = ref(false)
+const publishingAll = ref(false)
+const syncToJuejin = ref(false)
+const SYNC_PREF_KEY = 'blog_publish_sync_to_juejin'
+
+function publishWithCheck() {
   if (saving.value) return
   if (!form.title.trim()) {
     ElMessage.warning('请先填写标题')
     return
   }
-  const issues = await collectIssues()
-  if (!issues.length) {
-    await save(true)
+  if (!juejinConnected.value) {
+    // 未连接平台：直接走原有「检查并发布」流程
+    runSitePublish()
     return
   }
   try {
-    await ElMessageBox.confirm(issuesHtml(issues), '发布前检查', {
-      dangerouslyUseHTMLString: true,
-      confirmButtonText: '仍然发布',
-      cancelButtonText: '去补充',
-      type: 'warning'
-    })
+    syncToJuejin.value = localStorage.getItem(SYNC_PREF_KEY) === '1'
   } catch {
-    return
+    syncToJuejin.value = false
   }
-  await save(true)
+  if (syncToJuejin.value) ensureTaxonomy()
+  publishOptionsVisible.value = true
+}
+
+async function onSyncOptionChange(checked) {
+  if (checked) await ensureTaxonomy()
+}
+
+// 站点发布（含发布前检查）；返回是否成功
+async function runSitePublish() {
+  const issues = await collectIssues()
+  if (issues.length) {
+    try {
+      await ElMessageBox.confirm(issuesHtml(issues), '发布前检查', {
+        dangerouslyUseHTMLString: true,
+        confirmButtonText: '仍然发布',
+        cancelButtonText: '去补充',
+        type: 'warning'
+      })
+    } catch {
+      return false
+    }
+  }
+  return await save(true)
+}
+
+async function confirmPublishAll() {
+  if (publishingAll.value) return
+  const withJuejin = syncToJuejin.value && juejinConnected.value
+  const hasPost = Boolean(juejinRecord.value?.postId)
+  if (withJuejin && !hasPost) {
+    if (!publishCategory.value) {
+      ElMessage.warning('请选择掘金分类')
+      return
+    }
+    if (!publishTags.value.length) {
+      ElMessage.warning('请至少选择一个掘金标签')
+      return
+    }
+  }
+
+  publishingAll.value = true
+  try {
+    const ok = await runSitePublish()
+    if (!ok) return
+    try {
+      localStorage.setItem(SYNC_PREF_KEY, withJuejin ? '1' : '0')
+    } catch {
+      // 忽略
+    }
+    if (!withJuejin) {
+      publishOptionsVisible.value = false
+      return
+    }
+    // 站点已发布，再同步到平台；平台失败不回滚站点发布，只给出原因
+    try {
+      const payload = { mode: 'publish' }
+      if (!hasPost) {
+        payload.categoryId = publishCategory.value
+        payload.tagIds = publishTags.value
+      }
+      const targetId = articleId.value || lastSavedArticleId.value
+      const res = await blogApi.pushArticleSync(targetId, 'juejin', payload)
+      if (res.code === 0) {
+        await loadSyncStatus()
+        ElMessage.success(hasPost ? '已发布，并已重新发布到掘金（覆盖原文章）' : '已发布，并已提交掘金审核')
+      } else {
+        ElMessage.warning(`本站已发布，掘金同步失败：${res.msg || '未知原因'}`)
+      }
+    } catch {
+      ElMessage.warning('本站已发布，掘金同步失败：网络异常')
+    }
+    publishOptionsVisible.value = false
+  } finally {
+    publishingAll.value = false
+  }
 }
 
 async function loadOptions() {
@@ -1559,6 +1695,9 @@ async function save(publish) {
     } else {
       ElMessage.success('已保存')
     }
+    if (id) {
+      lastSavedArticleId.value = Number(id) || 0
+    }
     if (!isEdit.value && id) {
       autosaveArticleId.value = Number(id) || 0
       router.replace(`/admin/blog/editor/${id}`)
@@ -1594,12 +1733,12 @@ function formatSyncTime(value) {
 }
 
 async function loadSyncStatus() {
-  if (!isEdit.value) return
   try {
-    const [platRes, recRes] = await Promise.all([
-      blogApi.syncPlatforms(),
-      blogApi.syncArticleStatus(articleId.value)
-    ])
+    // 新文章也要知道平台是否连接（发布时可选同步）；记录/指标仅编辑态有
+    const platRes = await blogApi.syncPlatforms()
+    const recRes = isEdit.value
+      ? await blogApi.syncArticleStatus(articleId.value)
+      : { code: 0, data: [] }
     if (platRes.code === 0) {
       const j = (platRes.data || []).find((p) => p.platform === 'juejin')
       juejinConnected.value = Boolean(j?.credentialSaved && j?.enabled)
@@ -1608,6 +1747,7 @@ async function loadSyncStatus() {
     if (recRes.code === 0) {
       juejinRecord.value = (recRes.data || []).find((r) => r.platform === 'juejin') || null
     }
+    if (!isEdit.value) return
     // 平台侧互动数据（阅读/点赞/评论/收藏）；没有记录时接口不返回该文章
     const metricRes = await blogApi.syncArticleMetrics({
       platform: 'juejin',
@@ -1664,7 +1804,7 @@ async function republishToJuejin() {
   if (!saved) return
   republishing.value = true
   try {
-    const res = await blogApi.pushArticleSync(articleId.value, 'juejin', { mode: 'publish' })
+    const res = await blogApi.pushArticleSync(articleId.value || lastSavedArticleId.value, 'juejin', { mode: 'publish' })
     if (res.code === 0) {
       await loadSyncStatus()
       ElMessage.success('已重新发布，平台文章已更新')
@@ -1689,20 +1829,9 @@ const publishCategory = ref('')
 const publishTags = ref([])
 const PUBLISH_PREF_KEY = 'blog_sync_juejin_publish_pref'
 
-async function openPublish() {
-  if (rewritePending.value) {
-    ElMessage.warning('请先接受或拒绝当前改写')
-    return
-  }
-  try {
-    const pref = JSON.parse(localStorage.getItem(PUBLISH_PREF_KEY) || '{}')
-    if (!publishCategory.value && pref.categoryId) publishCategory.value = pref.categoryId
-    if (!publishTags.value.length && Array.isArray(pref.tagIds)) publishTags.value = pref.tagIds
-  } catch {
-    // 本地偏好损坏忽略
-  }
-  publishVisible.value = true
-  if (taxonomy.value.categories.length) return
+// 分类/标签字典：只加载一次，发布入口与同步卡片复用
+async function ensureTaxonomy() {
+  if (taxonomy.value.categories.length || taxonomyLoading.value) return
   taxonomyLoading.value = true
   try {
     const res = await blogApi.syncTaxonomy('juejin')
@@ -1716,6 +1845,22 @@ async function openPublish() {
   } finally {
     taxonomyLoading.value = false
   }
+}
+
+async function openPublish() {
+  if (rewritePending.value) {
+    ElMessage.warning('请先接受或拒绝当前改写')
+    return
+  }
+  try {
+    const pref = JSON.parse(localStorage.getItem(PUBLISH_PREF_KEY) || '{}')
+    if (!publishCategory.value && pref.categoryId) publishCategory.value = pref.categoryId
+    if (!publishTags.value.length && Array.isArray(pref.tagIds)) publishTags.value = pref.tagIds
+  } catch {
+    // 本地偏好损坏忽略
+  }
+  publishVisible.value = true
+  await ensureTaxonomy()
 }
 
 async function searchTags(keyword) {
@@ -1777,7 +1922,7 @@ async function pushToJuejin() {
   syncLoading.value = true
   syncWarnings.value = []
   try {
-    const res = await blogApi.pushArticleSync(articleId.value, 'juejin', { mode: 'draft' })
+    const res = await blogApi.pushArticleSync(articleId.value || lastSavedArticleId.value, 'juejin', { mode: 'draft' })
     if (res.code === 0) {
       syncWarnings.value = res.data?.warnings || []
       await loadSyncStatus()
@@ -3085,6 +3230,27 @@ onBeforeUnmount(() => {
 .category-loading {
   font-size: 12px;
   color: var(--el-text-color-placeholder);
+}
+
+.sync-option {
+  margin: 4px 0 6px;
+}
+
+.publish-extra {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+}
+
+.publish-extra-label {
+  margin: 10px 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+
+.publish-extra-label:first-child {
+  margin-top: 0;
 }
 
 .tag-hint {
