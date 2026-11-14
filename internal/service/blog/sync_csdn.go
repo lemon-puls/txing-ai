@@ -48,6 +48,9 @@ type csdnAdapter struct{}
 
 func (j *csdnAdapter) Platform() string { return domain.SyncPlatformCSDN }
 
+// RequiresTaxonomy CSDN 分类/标签是自由文本，由文章标签推导，不强制选择
+func (j *csdnAdapter) RequiresTaxonomy() bool { return false }
+
 // ---- HTTP 基础设施 ----
 
 type csdnClient struct {
@@ -156,7 +159,7 @@ func (c *csdnClient) do(ctx context.Context, gatewayKey, gatewaySecret, method, 
 		return nil, errors.New("CSDN 拒绝了请求（登录态失效或签名校验失败），请到「同步平台」更新 Cookie")
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("CSDN 接口 HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("CSDN 接口 HTTP %d：%s", resp.StatusCode, truncateRunes(string(raw), 300))
 	}
 	var envelope struct {
 		Code    int             `json:"code"`
@@ -240,23 +243,33 @@ func (j *csdnAdapter) Push(ctx context.Context, cred string, post *SyncPost, opt
 		coverImages = []string{post.CoverURL}
 	}
 
+	// CSDN 保存接口要求 content（HTML）非空：用与 RSS 相同的 Markdown 渲染器
+	contentHTML, _ := renderMarkdownHTML(post.Markdown)
+	if strings.TrimSpace(contentHTML) == "" {
+		contentHTML = "<p>" + post.Markdown + "</p>"
+	}
 	payload := map[string]any{
 		"source":            "pc_mdeditor",
 		"is_new":            1,
 		"title":             post.Title,
 		"markdowncontent":   post.Markdown,
-		// CSDN 存储端需要 HTML 正文；空串时平台按 Markdown 渲染，但带上可避免部分校验
-		"content":           "",
+		"content":           contentHTML,
 		"Description":       summary,
-		"tags":              strings.Join(post.TagIDs, ","),
-		"categories":        post.CategoryID,
+		"tags":              strings.Join(post.TagNames, ","),
+		"categories":        strings.Join(post.TagNames[:min(len(post.TagNames), 2)], ","),
 		"cover_images":      coverImages,
 		"cover_type":        map[bool]int{true: 1, false: 0}[post.CoverURL != ""],
 		"pubStatus":         pubStatus,
 		"status":            status,
 		"read_type":         "public",
-		"authorized_status": false,
-		"resource_url":      "https://blog.csdn.net",
+		"authorized_status":  false,
+		"resource_url":       "https://blog.csdn.net",
+		"type":               "original",
+		"creation_statement": "",
+		"level":              1,
+	}
+	if post.PlatformPostID == "" {
+		payload["id"] = ""
 	}
 	if post.PlatformPostID != "" {
 		payload["id"] = post.PlatformPostID

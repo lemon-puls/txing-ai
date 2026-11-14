@@ -252,8 +252,12 @@ func (s *Service) PushArticleToPlatform(
 	if err != nil {
 		return nil, err
 	}
-	// 发布前置校验：分类/标签缺失时，若是已发布文章则从平台侧复用，否则报错
-	if mode == SyncModePublish && (strings.TrimSpace(categoryID) == "" || len(tagIDs) == 0) {
+	// 发布前置校验：只有平台要求分类/标签时才校验（掘金要求；CSDN 用自由文本标签）
+	requireTaxonomy := true
+	if requirer, ok := adapter.(PlatformTaxonomyRequirer); ok {
+		requireTaxonomy = requirer.RequiresTaxonomy()
+	}
+	if mode == SyncModePublish && requireTaxonomy && (strings.TrimSpace(categoryID) == "" || len(tagIDs) == 0) {
 		if rec, rerr := s.findSyncRecord(ctx, articleID, platform); rerr == nil && rec.PlatformPostId != "" {
 			if resolver, ok := adapter.(PlatformDraftResolver); ok {
 				if meta, merr := resolver.ResolveArticleMeta(ctx, cred, rec.PlatformPostId); merr == nil {
@@ -333,6 +337,7 @@ func (s *Service) PushArticleToPlatform(
 	}
 
 	post := &SyncPost{
+		TagNames:        s.articleTagNames(ctx, articleID),
 		Title:           truncateRunes(strings.TrimSpace(article.Title), 100),
 		Markdown:        markdown,
 		CoverURL:        coverURL,
@@ -395,4 +400,17 @@ func (s *Service) findSyncRecord(ctx context.Context, articleID int64, platform 
 		return nil, err
 	}
 	return &record, nil
+}
+
+// articleTagNames 取文章标签名（供用自由文本标签的平台，如 CSDN）
+func (s *Service) articleTagNames(ctx context.Context, articleID int64) []string {
+	var names []string
+	s.db.WithContext(ctx).
+		Table("blog_article_tags at").
+		Select("t.name").
+		Joins("JOIN blog_tags t ON t.id = at.tag_id").
+		Where("at.article_id = ?", articleID).
+		Limit(5).
+		Scan(&names)
+	return names
 }

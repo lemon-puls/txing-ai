@@ -252,84 +252,102 @@
           <template #header><span class="side-title">同步推送</span></template>
           <div v-if="!isEdit" class="hint">先保存为草稿后即可推送到第三方平台。</div>
           <template v-else>
-            <div class="sync-platform-row">
-              <span class="sync-platform-name">稀土掘金</span>
-              <span class="sync-platform-state" :class="juejinConnected ? 'is-ok' : 'is-empty'">
-                {{ juejinConnected ? `已连接${juejinAccountName ? `：${juejinAccountName}` : ''}` : '未连接' }}
-              </span>
-            </div>
-            <div v-if="juejinMetrics" class="sync-metrics">
-              <span>阅读 <b>{{ juejinMetrics.views || 0 }}</b></span>
-              <span>点赞 <b>{{ juejinMetrics.diggs || 0 }}</b></span>
-              <span>评论 <b>{{ juejinMetrics.comments || 0 }}</b></span>
-              <span>收藏 <b>{{ juejinMetrics.collects || 0 }}</b></span>
-            </div>
-            <div v-if="juejinRecord" class="sync-record">
-              <template v-if="juejinRecord.status === 'failed'">
-                <span class="sync-error">{{ juejinRecord.errorMsg || '上次推送失败' }}</span>
-              </template>
-              <template v-else>
-                <a v-if="juejinRecord.url" :href="juejinRecord.url" target="_blank" rel="noopener" class="sync-link">
-                  {{ juejinRecord.status === 'published' ? '查看已发布文章' : '查看平台草稿' }}
-                </a>
-                <span v-if="juejinRecord.lastSyncedAt" class="sync-time">
-                  {{ formatSyncTime(juejinRecord.lastSyncedAt) }} 同步
+            <el-empty v-if="!connectedSyncPlatforms.length" description="未连接任何平台" :image-size="48">
+              <el-button round size="small" @click="router.push('/admin/blog/sync')">去连接平台</el-button>
+            </el-empty>
+            <template v-else>
+              <!-- 多平台切换：掘金 / CSDN -->
+              <div v-if="connectedSyncPlatforms.length > 1" class="sync-platform-tabs" role="tablist" aria-label="同步平台">
+                <button
+                  v-for="p in connectedSyncPlatforms"
+                  :key="p.platform"
+                  type="button"
+                  role="tab"
+                  class="sync-platform-tab"
+                  :class="{ 'is-active': activePlatform === p.platform }"
+                  :aria-selected="activePlatform === p.platform ? 'true' : 'false'"
+                  @click="selectSyncPlatform(p.platform)"
+                >
+                  {{ platformName(p.platform) }}
+                </button>
+              </div>
+
+              <div class="sync-platform-row">
+                <span class="sync-platform-name">{{ platformName(activePlatform) }}</span>
+                <span class="sync-platform-state is-ok">
+                  已连接{{ activeSyncPlatform?.accountName ? `：${activeSyncPlatform.accountName}` : '' }}
                 </span>
-              </template>
-            </div>
-            <div v-if="juejinConnected" class="sync-actions">
-              <el-button
-                round
-                class="full"
-                :loading="syncLoading"
-                :disabled="syncLoading || rewritePending"
-                @click="pushToJuejin"
-              >
-                {{ juejinRecord?.draftId || juejinRecord?.postId ? '更新掘金草稿' : '推送到草稿箱' }}
-              </el-button>
-              <el-button
-                v-if="!juejinRecord?.postId"
-                type="primary"
-                round
-                class="full"
-                :loading="publishing"
-                :disabled="syncLoading || publishing || rewritePending"
-                @click="openPublish"
-              >
-                直接发布
-              </el-button>
-              <el-button
-                v-if="!juejinRecord?.postId && juejinRecord?.draftId"
-                text
-                class="full sync-link-btn"
-                @click="openJuejinDraft"
-              >
-                或去掘金编辑器发布
-              </el-button>
-              <el-button
-                v-if="juejinRecord?.postId"
-                type="primary"
-                round
-                class="full"
-                :loading="republishing"
-                :disabled="syncLoading || republishing || rewritePending"
-                @click="republishToJuejin"
-              >
-                重新发布（覆盖）
-              </el-button>
-            </div>
-            <p v-if="juejinConnected && !juejinRecord?.postId" class="hint">
-              「直接发布」无需先推草稿：提交时会自动创建/更新草稿并发布，随后进入掘金审核（几分钟到数小时）。正文或摘要过短时平台可能拒绝。
-            </p>
-            <p v-if="juejinRecord?.postId" class="hint sync-overwrite-hint">
-              重新发布会更新平台上同一篇文章（阅读与互动数据保留），你在掘金后台的修改会被本站内容覆盖。
-            </p>
-            <div v-if="!juejinConnected" class="sync-connect">
-              <el-button round class="full" @click="router.push('/admin/blog/sync')">去连接掘金账号</el-button>
-            </div>
-            <div v-if="syncWarnings.length" class="sync-warnings">
-              <p v-for="w in syncWarnings" :key="w">⚠ {{ w }}</p>
-            </div>
+              </div>
+              <div v-if="activeMetrics" class="sync-metrics">
+                <span>阅读 <b>{{ activeMetrics.views || 0 }}</b></span>
+                <span>点赞 <b>{{ activeMetrics.diggs || 0 }}</b></span>
+                <span>评论 <b>{{ activeMetrics.comments || 0 }}</b></span>
+                <span>收藏 <b>{{ activeMetrics.collects || 0 }}</b></span>
+              </div>
+              <div v-if="activeRecord" class="sync-record">
+                <template v-if="activeRecord.status === 'failed'">
+                  <span class="sync-error">{{ activeRecord.errorMsg || '上次推送失败' }}</span>
+                </template>
+                <template v-else>
+                  <a v-if="activeRecord.url" :href="activeRecord.url" target="_blank" rel="noopener" class="sync-link">
+                    {{ activeRecord.status === 'published' ? '查看已发布文章' : '查看平台草稿' }}
+                  </a>
+                  <span v-if="activeRecord.lastSyncedAt" class="sync-time">
+                    {{ formatSyncTime(activeRecord.lastSyncedAt) }} 同步
+                  </span>
+                </template>
+              </div>
+              <div class="sync-actions">
+                <el-button
+                  round
+                  class="full"
+                  :loading="syncLoading"
+                  :disabled="syncLoading || rewritePending"
+                  @click="pushToActivePlatform"
+                >
+                  {{ activeRecord?.draftId || activeRecord?.postId ? '更新平台草稿' : '推送到草稿箱' }}
+                </el-button>
+                <el-button
+                  v-if="!activeRecord?.postId"
+                  type="primary"
+                  round
+                  class="full"
+                  :loading="publishing"
+                  :disabled="syncLoading || publishing || rewritePending"
+                  @click="openPublish"
+                >
+                  直接发布
+                </el-button>
+                <el-button
+                  v-if="!activeRecord?.postId && activeRecord?.draftId && activePlatform === 'juejin'"
+                  text
+                  class="full sync-link-btn"
+                  @click="openJuejinDraft"
+                >
+                  或去掘金编辑器发布
+                </el-button>
+                <el-button
+                  v-if="activeRecord?.postId"
+                  type="primary"
+                  round
+                  class="full"
+                  :loading="republishing"
+                  :disabled="syncLoading || republishing || rewritePending"
+                  @click="republishToActive"
+                >
+                  重新发布（覆盖）
+                </el-button>
+              </div>
+              <p v-if="!activeRecord?.postId" class="hint">
+                「直接发布」无需先推草稿：提交时会自动创建/更新草稿并发布。{{ activePlatform === 'juejin' ? '正文或摘要过短时掘金可能拒绝。' : '' }}
+              </p>
+              <p v-if="activeRecord?.postId" class="hint sync-overwrite-hint">
+                重新发布会更新平台上同一篇文章（阅读与互动数据保留），你在{{ platformName(activePlatform) }}后台的修改会被本站内容覆盖。
+              </p>
+              <div v-if="syncWarnings.length" class="sync-warnings">
+                <p v-for="w in syncWarnings" :key="w">⚠ {{ w }}</p>
+              </div>
+            </template>
           </template>
         </el-card>
 
@@ -560,12 +578,19 @@
     <!-- 发布：可选同时发布到第三方平台 -->
     <el-dialog v-model="publishOptionsVisible" title="发布" width="min(520px, 92vw)" align-center :close-on-click-modal="false">
       <p class="publish-tip">发布后文章会在本站公开可见。</p>
-      <el-checkbox v-if="juejinConnected" v-model="syncToJuejin" class="sync-option" @change="onSyncOptionChange">
-        同时发布到稀土掘金
-      </el-checkbox>
+      <div v-if="connectedSyncPlatforms.length" class="sync-options">
+        <el-checkbox
+          v-for="p in connectedSyncPlatforms"
+          :key="p.platform"
+          :model-value="publishTargets.includes(p.platform)"
+          class="sync-option"
+          @change="(v) => togglePublishTarget(p.platform, v)"
+        >
+          同时发布到{{ platformName(p.platform) }}
+        </el-checkbox>
+      </div>
 
-      <template v-if="syncToJuejin">
-        <template v-if="!juejinRecord?.postId">
+      <template v-if="needJuejinTaxonomy">
           <div class="publish-extra">
             <div class="publish-extra-label">分类</div>
             <div class="category-chips" role="radiogroup" aria-label="掘金分类">
@@ -602,10 +627,12 @@
             <p class="tag-hint">还能添加 {{ Math.max(0, 2 - publishTags.length) }} 个标签</p>
           </div>
         </template>
-        <p v-else class="hint sync-overwrite-hint">
-          掘金上已发布过同一篇文章：本次会覆盖其正文（阅读与互动数据保留），平台侧手动修改会被覆盖。
-        </p>
-      </template>
+      <p v-if="publishTargets.includes('juejin') && juejinRecord?.postId" class="hint sync-overwrite-hint">
+        掘金上已发布过同一篇文章：本次会覆盖其正文（阅读与互动数据保留），平台侧手动修改会被覆盖。
+      </p>
+      <p v-if="publishTargets.includes('csdn')" class="hint">
+        CSDN 使用文章标签自动填充分类/标签，发布后若审核未通过可在 CSDN 后台调整。
+      </p>
 
       <template #footer>
         <el-button round @click="publishOptionsVisible = false">取消</el-button>
@@ -1200,8 +1227,8 @@ async function runProofread() {
 // 发布：先让作者选择是否同时发到第三方平台（当前只有掘金）
 const publishOptionsVisible = ref(false)
 const publishingAll = ref(false)
-const syncToJuejin = ref(false)
-const SYNC_PREF_KEY = 'blog_publish_sync_to_juejin'
+const publishTargets = ref([])
+const SYNC_PREF_KEY = 'blog_publish_sync_targets'
 
 function publishWithCheck() {
   if (saving.value) return
@@ -1215,17 +1242,30 @@ function publishWithCheck() {
     return
   }
   try {
-    syncToJuejin.value = localStorage.getItem(SYNC_PREF_KEY) === '1'
+    const saved = JSON.parse(localStorage.getItem(SYNC_PREF_KEY) || '[]')
+    publishTargets.value = Array.isArray(saved)
+      ? saved.filter((p) => connectedSyncPlatforms.value.some((c) => c.platform === p))
+      : []
   } catch {
-    syncToJuejin.value = false
+    publishTargets.value = []
   }
-  if (syncToJuejin.value) ensureTaxonomy()
+  if (publishTargets.value.includes('juejin') && !juejinRecord.value?.postId) ensureTaxonomy()
   publishOptionsVisible.value = true
 }
 
-async function onSyncOptionChange(checked) {
-  if (checked) await ensureTaxonomy()
+// 勾选/取消发布目标平台；首次发布掘金时才需要加载分类/标签
+async function togglePublishTarget(platform, checked) {
+  const set = new Set(publishTargets.value)
+  if (checked) set.add(platform)
+  else set.delete(platform)
+  publishTargets.value = [...set]
+  if (platform === 'juejin' && checked && !juejinRecord.value?.postId) await ensureTaxonomy()
 }
+
+// 首次发布到掘金才需要选择分类与标签
+const needJuejinTaxonomy = computed(
+  () => publishTargets.value.includes('juejin') && !juejinRecord.value?.postId
+)
 
 // 站点发布（含发布前检查）；返回是否成功
 async function runSitePublish() {
@@ -1247,9 +1287,9 @@ async function runSitePublish() {
 
 async function confirmPublishAll() {
   if (publishingAll.value) return
-  const withJuejin = syncToJuejin.value && juejinConnected.value
-  const hasPost = Boolean(juejinRecord.value?.postId)
-  if (withJuejin && !hasPost) {
+  const targets = [...publishTargets.value]
+  const needTax = needJuejinTaxonomy.value
+  if (needTax) {
     if (!publishCategory.value) {
       ElMessage.warning('请选择掘金分类')
       return
@@ -1265,31 +1305,36 @@ async function confirmPublishAll() {
     const ok = await runSitePublish()
     if (!ok) return
     try {
-      localStorage.setItem(SYNC_PREF_KEY, withJuejin ? '1' : '0')
+      localStorage.setItem(SYNC_PREF_KEY, JSON.stringify(targets))
     } catch {
       // 忽略
     }
-    if (!withJuejin) {
+    if (!targets.length) {
       publishOptionsVisible.value = false
       return
     }
-    // 站点已发布，再同步到平台；平台失败不回滚站点发布，只给出原因
-    try {
+    // 站点已发布，再逐个平台同步；单平台失败不回滚站点发布
+    const results = []
+    for (const platform of targets) {
       const payload = { mode: 'publish' }
-      if (!hasPost) {
+      if (platform === 'juejin' && !juejinRecord.value?.postId) {
         payload.categoryId = publishCategory.value
         payload.tagIds = publishTags.value
       }
-      const targetId = articleId.value || lastSavedArticleId.value
-      const res = await blogApi.pushArticleSync(targetId, 'juejin', payload)
-      if (res.code === 0) {
-        await loadSyncStatus()
-        ElMessage.success(hasPost ? '已发布，并已重新发布到掘金（覆盖原文章）' : '已发布，并已提交掘金审核')
-      } else {
-        ElMessage.warning(`本站已发布，掘金同步失败：${res.msg || '未知原因'}`)
+      try {
+        const res = await blogApi.pushArticleSync(articleId.value || lastSavedArticleId.value, platform, payload)
+        if (res.code === 0) results.push(`${platformName(platform)}：已发布`)
+        else results.push(`${platformName(platform)}：失败（${res.msg || '未知原因'}）`)
+      } catch {
+        results.push(`${platformName(platform)}：失败（网络异常）`)
       }
-    } catch {
-      ElMessage.warning('本站已发布，掘金同步失败：网络异常')
+    }
+    await loadSyncStatus()
+    const failed = results.filter((r) => r.includes('失败'))
+    if (failed.length) {
+      ElMessage.warning(`本站已发布；${failed.join('；')}`)
+    } else {
+      ElMessage.success(`已发布，并同步到：${targets.map(platformName).join('、')}`)
     }
     publishOptionsVisible.value = false
   } finally {
@@ -1717,13 +1762,24 @@ async function save(publish) {
 // the restore flow reuses the normal draft save; true means persisted
 const saveCurrentDraft = () => save(false)
 
-// --- 同步推送（掘金先行）：默认推草稿箱，重复推送更新同一篇草稿 ---
-const juejinConnected = ref(false)
-const juejinAccountName = ref('')
-const juejinRecord = ref(null)
-const juejinMetrics = ref(null)
+// --- 同步推送（多平台：掘金 / CSDN） ---
+const syncPlatformList = ref([]) // 平台连接状态
+const activePlatform = ref('juejin')
+const syncRecords = ref({}) // platform -> record
+const syncMetricsMap = ref({}) // platform -> metrics
 const syncLoading = ref(false)
 const syncWarnings = ref([])
+
+const PLATFORM_NAMES = { juejin: '稀土掘金', csdn: 'CSDN' }
+const platformName = (p) => PLATFORM_NAMES[p] || p
+
+const connectedSyncPlatforms = computed(() => syncPlatformList.value.filter((p) => p.credentialSaved && p.enabled))
+const activeSyncPlatform = computed(() => connectedSyncPlatforms.value.find((p) => p.platform === activePlatform.value) || null)
+const activeRecord = computed(() => syncRecords.value[activePlatform.value] || null)
+const activeMetrics = computed(() => syncMetricsMap.value[activePlatform.value] || null)
+// 兼容旧模板里掘金相关命名（发布弹窗使用）
+const juejinRecord = computed(() => syncRecords.value.juejin || null)
+const juejinConnected = computed(() => Boolean(connectedSyncPlatforms.value.find((p) => p.platform === 'juejin')))
 
 function formatSyncTime(value) {
   if (!value) return ''
@@ -1732,48 +1788,95 @@ function formatSyncTime(value) {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+function selectSyncPlatform(platform) {
+  activePlatform.value = platform
+  syncWarnings.value = []
+}
+
 async function loadSyncStatus() {
   try {
-    // 新文章也要知道平台是否连接（发布时可选同步）；记录/指标仅编辑态有
     const platRes = await blogApi.syncPlatforms()
-    const recRes = isEdit.value
-      ? await blogApi.syncArticleStatus(articleId.value)
-      : { code: 0, data: [] }
     if (platRes.code === 0) {
-      const j = (platRes.data || []).find((p) => p.platform === 'juejin')
-      juejinConnected.value = Boolean(j?.credentialSaved && j?.enabled)
-      juejinAccountName.value = j?.accountName || ''
-    }
-    if (recRes.code === 0) {
-      juejinRecord.value = (recRes.data || []).find((r) => r.platform === 'juejin') || null
-    }
-    if (!isEdit.value) return
-    // 平台侧互动数据（阅读/点赞/评论/收藏）；没有记录时接口不返回该文章
-    const metricRes = await blogApi.syncArticleMetrics({
-      platform: 'juejin',
-      articleIds: [articleId.value]
-    })
-    if (metricRes.code === 0) {
-      const metric = (metricRes.data || [])[0] || null
-      juejinMetrics.value = metric
-      // 导入或标题映射到的平台文章没有本地推送记录：用平台数据补齐 postId，
-      // 这样会显示「重新发布（覆盖）」而不是「直接发布」，避免在平台产生重复文章。
-      if (metric?.postId && !juejinRecord.value?.postId) {
-        juejinRecord.value = {
-          ...(juejinRecord.value || {}),
-          platform: 'juejin',
-          status: metric.status || 'published',
-          postId: metric.postId,
-          url: metric.url || juejinRecord.value?.url || ''
-        }
+      syncPlatformList.value = platRes.data || []
+      const connected = connectedSyncPlatforms.value
+      if (connected.length && !connected.some((p) => p.platform === activePlatform.value)) {
+        activePlatform.value = connected[0].platform
       }
     }
+    if (!isEdit.value) return
+    const [recRes, metricRes] = await Promise.all([
+      blogApi.syncArticleStatus(articleId.value),
+      blogApi.syncArticleMetrics({ platform: 'juejin', articleIds: [articleId.value] })
+    ])
+    const records = {}
+    if (recRes.code === 0) {
+      for (const r of recRes.data || []) records[r.platform] = r
+    }
+    const metrics = {}
+    if (metricRes.code === 0) {
+      const m = (metricRes.data || [])[0]
+      if (m) metrics.juejin = m
+      // 导入/映射到平台文章时补 postId，显示「重新发布（覆盖）」
+      if (m?.postId && !records.juejin?.postId) {
+        records.juejin = { ...(records.juejin || {}), platform: 'juejin', status: m.status || 'published', postId: m.postId, url: m.url || '' }
+      }
+    }
+    // CSDN 单独取指标（接口按平台查询）
+    if (connectedSyncPlatforms.value.some((p) => p.platform === 'csdn')) {
+      try {
+        const m2 = await blogApi.syncArticleMetrics({ platform: 'csdn', articleIds: [articleId.value] })
+        const item = (m2.data || [])[0]
+        if (item) {
+          metrics.csdn = item
+          if (item.postId && !records.csdn?.postId) {
+            records.csdn = { ...(records.csdn || {}), platform: 'csdn', status: item.status || 'published', postId: item.postId, url: item.url || '' }
+          }
+        }
+      } catch {
+        // CSDN 指标可选
+      }
+    }
+    syncRecords.value = records
+    syncMetricsMap.value = metrics
   } catch {
     // 同步是可选能力，状态加载失败不打扰写作
   }
 }
 
-// 打开掘金草稿编辑器（首次发布在掘金侧确认分类/标签）
+async function pushToPlatform(platform) {
+  if (syncLoading.value || !isEdit.value) return
+  if (rewritePending.value) {
+    ElMessage.warning('请先接受或拒绝当前改写')
+    return
+  }
+  const saved = await saveCurrentDraft()
+  if (!saved) return
+  syncLoading.value = true
+  syncWarnings.value = []
+  try {
+    const res = await blogApi.pushArticleSync(articleId.value || lastSavedArticleId.value, platform, { mode: 'draft' })
+    if (res.code === 0) {
+      syncWarnings.value = res.data?.warnings || []
+      await loadSyncStatus()
+      ElMessage.success(
+        syncWarnings.value.length ? '已推送（部分图片未能转存，见右侧提示）' : `已推送到${platformName(platform)}草稿箱`
+      )
+    } else {
+      await loadSyncStatus()
+      ElMessage.error(res.msg || '推送失败')
+    }
+  } catch {
+    ElMessage.error('网络异常，请重试')
+  } finally {
+    syncLoading.value = false
+  }
+}
+
+function pushToActivePlatform() {
+  return pushToPlatform(activePlatform.value)
+}
+
+// 打开平台编辑器（目前仅掘金支持草稿编辑链接）
 function openJuejinDraft() {
   const url = juejinRecord.value?.url
   if (!url) {
@@ -1783,9 +1886,9 @@ function openJuejinDraft() {
   window.open(url, '_blank', 'noopener')
 }
 
-// 已发布文章：一键重新发布（覆盖同一篇）。分类/标签由后端复用平台侧配置。
+// 已发布文章：一键重新发布（覆盖同一篇）；分类/标签由后端复用平台侧配置
 const republishing = ref(false)
-async function republishToJuejin() {
+async function republishToActive() {
   if (republishing.value || !isEdit.value) return
   if (rewritePending.value) {
     ElMessage.warning('请先接受或拒绝当前改写')
@@ -1793,8 +1896,8 @@ async function republishToJuejin() {
   }
   try {
     await ElMessageBox.confirm(
-      '会更新掘金上的同一篇文章（文章链接与阅读/互动数据保留）。你在掘金后台的修改将被本站内容覆盖。',
-      '重新发布到掘金',
+      `会更新${platformName(activePlatform.value)}上的同一篇文章（链接与阅读/互动数据保留）。你在平台后台的修改将被本站内容覆盖。`,
+      `重新发布到${platformName(activePlatform.value)}`,
       { confirmButtonText: '确认重新发布', cancelButtonText: '取消', type: 'warning' }
     )
   } catch {
@@ -1804,7 +1907,7 @@ async function republishToJuejin() {
   if (!saved) return
   republishing.value = true
   try {
-    const res = await blogApi.pushArticleSync(articleId.value || lastSavedArticleId.value, 'juejin', { mode: 'publish' })
+    const res = await blogApi.pushArticleSync(articleId.value || lastSavedArticleId.value, activePlatform.value, { mode: 'publish' })
     if (res.code === 0) {
       await loadSyncStatus()
       ElMessage.success('已重新发布，平台文章已更新')
@@ -1907,39 +2010,6 @@ async function confirmPublish() {
     ElMessage.error('网络异常，请重试')
   } finally {
     publishing.value = false
-  }
-}
-
-async function pushToJuejin() {
-  if (syncLoading.value || !isEdit.value) return
-  if (rewritePending.value) {
-    ElMessage.warning('请先接受或拒绝当前改写')
-    return
-  }
-  // 推送读取的是库里内容：先把未保存修改落一次草稿
-  const saved = await saveCurrentDraft()
-  if (!saved) return
-  syncLoading.value = true
-  syncWarnings.value = []
-  try {
-    const res = await blogApi.pushArticleSync(articleId.value || lastSavedArticleId.value, 'juejin', { mode: 'draft' })
-    if (res.code === 0) {
-      syncWarnings.value = res.data?.warnings || []
-      await loadSyncStatus()
-      ElMessage.success(
-        res.data?.warnings?.length
-          ? '已推送到掘金草稿箱（部分图片未能转存，见右侧提示）'
-          : '已推送到掘金草稿箱，可在掘金里确认后发布'
-      )
-    } else {
-      // 失败也刷新记录（后端已落失败原因）
-      await loadSyncStatus()
-      ElMessage.error(res.msg || '推送失败')
-    }
-  } catch {
-    ElMessage.error('网络异常，请重试')
-  } finally {
-    syncLoading.value = false
   }
 }
 
@@ -3232,8 +3302,16 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-placeholder);
 }
 
-.sync-option {
+.sync-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 4px 0 6px;
+}
+
+.sync-option {
+  margin-right: 0;
+  height: 28px;
 }
 
 .publish-extra {

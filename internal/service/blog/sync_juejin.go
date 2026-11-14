@@ -46,6 +46,9 @@ type juejinAdapter struct {
 
 func (j *juejinAdapter) Platform() string { return domain.SyncPlatformJuejin }
 
+// RequiresTaxonomy 掘金发布必须带分类与标签
+func (j *juejinAdapter) RequiresTaxonomy() bool { return true }
+
 func (j *juejinAdapter) base() string {
 	if j.apiBase != "" {
 		return j.apiBase

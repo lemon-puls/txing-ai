@@ -108,32 +108,34 @@
 
         <!-- 导入卡：主列，表格与操作聚在一起 -->
         <section v-if="platform.credentialSaved" class="panel import-panel">
+          <!-- 每个平台独立维护导入列表/勾选/结果，避免互相串台 -->
+          <template v-for="state in [importStateOf(platform)]" :key="platform.platform">
           <div class="panel-head">
             <div class="panel-head-main">
               <h3 class="panel-title">从{{ platformLabel(platform.platform) }}导入文章</h3>
               <p class="panel-sub">导入为本站草稿，正文图片保留平台地址；已导入过的自动跳过。</p>
             </div>
-            <el-button round :loading="listing === platform.platform" @click="loadArticles(platform)">
-              {{ articleItems.length ? '刷新列表' : '获取文章列表' }}
+            <el-button round :loading="state.listing" @click="loadArticles(platform)">
+              {{ state.items.length ? '刷新列表' : '获取文章列表' }}
             </el-button>
           </div>
 
-          <template v-if="articleItems.length">
+          <template v-if="state.items.length">
             <div class="import-toolbar">
               <el-checkbox
-                :model-value="allSelected"
-                :indeterminate="someSelected && !allSelected"
-                @change="toggleSelectAll"
+                :model-value="allSelectedOf(state)"
+                :indeterminate="someSelectedOf(state) && !allSelectedOf(state)"
+                @change="(v) => toggleSelectAll(state, v)"
               >
-                全选（{{ articleItems.length }}）
+                全选（{{ state.items.length }}）
               </el-checkbox>
-              <span class="import-count">已选 {{ selectedIds.length }} 篇</span>
+              <span class="import-count">已选 {{ state.selectedIds.length }} 篇</span>
               <span class="import-spacer"></span>
               <el-button
-                v-if="hasMore"
+                v-if="state.hasMore"
                 round
                 size="small"
-                :loading="loadingMore === platform.platform"
+                :loading="state.loadingMore"
                 @click="loadMore(platform)"
               >
                 加载更多
@@ -141,7 +143,7 @@
               <el-button
                 round
                 size="small"
-                :loading="importingAll === platform.platform"
+                :loading="state.importingAll"
                 @click="importAll(platform)"
               >
                 全量同步
@@ -150,28 +152,28 @@
                 type="primary"
                 round
                 size="small"
-                :loading="importing === platform.platform"
-                :disabled="!selectedIds.length"
+                :loading="state.importing"
+                :disabled="!state.selectedIds.length"
                 @click="importSelected(platform)"
               >
-                同步选中 {{ selectedIds.length }} 篇
+                同步选中 {{ state.selectedIds.length }} 篇
               </el-button>
             </div>
 
-            <el-table :data="articleItems" size="small" class="import-table">
+            <el-table :data="state.items" size="small" class="import-table">
               <el-table-column width="44">
                 <template #default="{ row }">
                   <el-checkbox
-                    :model-value="selectedIds.includes(row.id)"
+                    :model-value="state.selectedIds.includes(row.id)"
                     :disabled="row.imported"
-                    @change="(v) => toggleRow(row, v)"
+                    @change="(v) => toggleRow(state, row, v)"
                   />
                 </template>
               </el-table-column>
               <el-table-column label="标题" min-width="260">
                 <template #default="{ row }">
                   <div class="import-row-title">
-                    <span :class="{ 'is-imported': row.imported }">{{ row.title }}</span>
+                    <span :class="{ 'is-imported': row.imported }" :title="row.title">{{ row.title }}</span>
                     <el-tag v-if="row.imported" size="small" type="success" effect="plain" round>已导入</el-tag>
                   </div>
                 </template>
@@ -197,11 +199,11 @@
               </el-table-column>
             </el-table>
 
-            <div v-if="importResult" class="import-result">
+            <div v-if="state.result" class="import-result">
               <p class="import-result-summary">
-                本次导入 {{ importResult.imported }} 篇 · 跳过 {{ importResult.skipped }} 篇 · 失败 {{ importResult.failed }} 篇
+                本次导入 {{ state.result.imported }} 篇 · 跳过 {{ state.result.skipped }} 篇 · 失败 {{ state.result.failed }} 篇
               </p>
-              <p v-for="item in failedItems" :key="item.id" class="import-failed">
+              <p v-for="item in failedItemsOf(state)" :key="item.id" class="import-failed">
                 {{ item.title || item.id }}：{{ item.reason }}
               </p>
             </div>
@@ -210,6 +212,7 @@
           <div v-else class="import-empty">
             <p>点击「获取文章列表」，勾选要导入的文章，或直接全量同步。</p>
           </div>
+          </template>
         </section>
         </div>
       </template>
@@ -330,46 +333,61 @@ async function removeCredential(platform) {
   }
 }
 
-// ---- 反向导入：列出平台文章 / 勾选 / 全量 ----
-const articleItems = ref([])
-const articleCursor = ref('')
-const hasMore = ref(false)
-const selectedIds = ref([])
-const listing = ref('')
-const loadingMore = ref('')
-const importing = ref('')
-const importingAll = ref('')
-const importResult = ref(null)
-const failedItems = computed(() => (importResult.value?.items || []).filter((i) => i.status === 'failed'))
-const allSelected = computed(() => articleItems.value.length > 0 && selectedIds.value.length === articleItems.value.filter((i) => !i.imported).length)
-const someSelected = computed(() => selectedIds.value.length > 0)
+// ---- 反向导入：每个平台独立状态（列表/勾选/结果），避免串台 ----
+const importStates = reactive({})
+
+function importStateOf(platform) {
+  const key = platform.platform
+  if (!importStates[key]) {
+    importStates[key] = {
+      items: [],
+      cursor: '',
+      hasMore: false,
+      selectedIds: [],
+      listing: false,
+      loadingMore: false,
+      importing: false,
+      importingAll: false,
+      result: null
+    }
+  }
+  return importStates[key]
+}
+
+const failedItemsOf = (state) => (state.result?.items || []).filter((i) => i.status === 'failed')
+const allSelectedOf = (state) =>
+  state.items.length > 0 &&
+  state.selectedIds.length === state.items.filter((i) => !i.imported).length
+const someSelectedOf = (state) => state.selectedIds.length > 0
 
 async function loadArticles(platform, { append = false, keepResult = false } = {}) {
-  if (append) loadingMore.value = platform.platform
-  else {
-    listing.value = platform.platform
-    articleCursor.value = ''
-    selectedIds.value = []
-    if (!keepResult) importResult.value = null
+  const state = importStateOf(platform)
+  if (append) {
+    state.loadingMore = true
+  } else {
+    state.listing = true
+    state.cursor = ''
+    state.selectedIds = []
+    if (!keepResult) state.result = null
   }
   try {
     const res = await blogApi.syncPlatformArticles(platform.platform, {
-      cursor: append ? articleCursor.value : '',
+      cursor: append ? state.cursor : '',
       limit: 20
     })
     if (res.code === 0) {
       const items = res.data?.items || []
-      articleItems.value = append ? [...articleItems.value, ...items] : items
-      articleCursor.value = res.data?.cursor || ''
-      hasMore.value = Boolean(res.data?.hasMore)
+      state.items = append ? [...state.items, ...items] : items
+      state.cursor = res.data?.cursor || ''
+      state.hasMore = Boolean(res.data?.hasMore)
     } else {
       ElMessage.error(res.msg || '获取文章列表失败')
     }
   } catch {
     ElMessage.error('获取文章列表失败')
   } finally {
-    listing.value = ''
-    loadingMore.value = ''
+    state.listing = false
+    state.loadingMore = false
   }
 }
 
@@ -377,23 +395,20 @@ function loadMore(platform) {
   return loadArticles(platform, { append: true })
 }
 
-function toggleRow(row, checked) {
+function toggleRow(state, row, checked) {
   if (row.imported) return
   if (checked) {
-    if (!selectedIds.value.includes(row.id)) selectedIds.value.push(row.id)
+    if (!state.selectedIds.includes(row.id)) state.selectedIds.push(row.id)
   } else {
-    selectedIds.value = selectedIds.value.filter((id) => id !== row.id)
+    state.selectedIds = state.selectedIds.filter((id) => id !== row.id)
   }
 }
 
-function toggleSelectAll(checked) {
-  selectedIds.value = checked
-    ? articleItems.value.filter((i) => !i.imported).map((i) => i.id)
+function toggleSelectAll(state, checked) {
+  state.selectedIds = checked
+    ? state.items.filter((i) => !i.imported).map((i) => i.id)
     : []
 }
-
-// el-table 的 selection-change 用不到（勾选由行内 checkbox 控制）
-function onSelectionChange() {}
 
 function openArticle(id) {
   router.push(`/admin/blog/editor/${id}`)
@@ -404,36 +419,39 @@ function openPlatform(row) {
 }
 
 async function importSelected(platform) {
-  if (!selectedIds.value.length) return
-  await runImport(platform, { articleIds: [...selectedIds.value], all: false }, 'importing')
+  const state = importStateOf(platform)
+  if (!state.selectedIds.length) return
+  await runImport(platform, { articleIds: [...state.selectedIds], all: false }, 'importing')
 }
 
 async function importAll(platform) {
   await runImport(platform, { all: true }, 'importingAll')
 }
 
-async function runImport(platform, payload, loadingKey) {
-  if (importing.value || importingAll.value) return
-  if (loadingKey === 'importingAll') importingAll.value = platform.platform
-  else importing.value = platform.platform
-  importResult.value = null
+async function runImport(platform, payload, mode) {
+  const state = importStateOf(platform)
+  if (state.importing || state.importingAll) return
+  if (mode === 'importingAll') state.importingAll = true
+  else state.importing = true
+  state.result = null
   try {
     const res = await blogApi.syncImportArticles(platform.platform, payload)
     if (res.code === 0) {
       const result = res.data || { imported: 0, skipped: 0, failed: 0, items: [] }
-      selectedIds.value = []
-      // 重新拉列表刷新「已导入」标记；loadArticles 会清空结果，重新赋回
+      state.selectedIds = []
       await loadArticles(platform, { keepResult: true })
-      importResult.value = result
-      ElMessage.success(`导入完成：新增 ${result.imported} 篇，跳过 ${result.skipped} 篇${result.failed ? `，失败 ${result.failed} 篇` : ''}`)
+      state.result = result
+      ElMessage.success(
+        `导入完成：新增 ${result.imported} 篇，跳过 ${result.skipped} 篇${result.failed ? `，失败 ${result.failed} 篇` : ''}`
+      )
     } else {
       ElMessage.error(res.msg || '导入失败')
     }
   } catch {
     ElMessage.error('导入失败，请重试')
   } finally {
-    importing.value = ''
-    importingAll.value = ''
+    state.importing = false
+    state.importingAll = false
   }
 }
 

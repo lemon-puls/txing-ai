@@ -33,9 +33,11 @@ type SyncPost struct {
 	Markdown string
 	CoverURL string
 	Summary  string
-	// 直接发布模式需要（掘金：分类 + 标签）
+	// 直接发布模式需要（掘金：分类 ID + 标签 ID；CSDN：分类/标签为自由文本）
 	CategoryID string
 	TagIDs     []string
+	// TagNames 本站文章标签名（CSDN 等用名称而非 ID 的平台使用）
+	TagNames []string
 	// 平台侧已有标识：非空则走「更新」而非「新建」，保证重复推送不产生重复文章
 	PlatformDraftID string
 	PlatformPostID  string
@@ -121,6 +123,12 @@ type PlatformArticleMeta struct {
 type PlatformDraftResolver interface {
 	ResolveArticleDraftID(ctx context.Context, cred, articleID string) (string, error)
 	ResolveArticleMeta(ctx context.Context, cred, articleID string) (*PlatformArticleMeta, error)
+}
+
+// PlatformTaxonomyRequirer 可选能力：发布是否必须先选分类/标签
+// （掘金接口强校验；CSDN 的分类/标签是自由文本，由文章标签自动推导）
+type PlatformTaxonomyRequirer interface {
+	RequiresTaxonomy() bool
 }
 
 // PlatformTagSearcher 可选能力：标签搜索（发布时选标签用）

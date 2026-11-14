@@ -5,6 +5,15 @@
 
 ## 进行中
 
+### P1 — CSDN 全链路打通 + 导入状态按平台隔离 · `done`（2026-11-14；真实 Cookie 端到端）
+- 修复（老板反馈「点 CSDN 刷新列表，掘金也显示」）：导入列表/勾选/结果原是全局状态，改为 `importStates[platform]` 按平台隔离；两个平台互不串台（实测：CSDN 17 行、掘金 0 行）。
+- 编辑器同步卡升级为多平台：连接平台 Tab 切换（掘金/CSDN）、各自状态/指标/记录与操作；发布弹窗改为「同时发布到 CSDN / 稀土掘金」多选，掘金首次发布才要求分类标签，CSDN 用文章标签自动填分类。
+- 后端补齐：`saveArticle` 需要 `content` HTML（复用 renderMarkdownHTML）+ `type/creation_statement/level/id` 等字段；标签/分类用文章标签名（新增 SyncPost.TagNames 与 articleTagNames 查询）；新增 `PlatformTaxonomyRequirer` 能力接口——掘金发布强制分类标签，CSDN 自由文本不强制。
+- 实测（真实账号）：CSDN 草稿推送成功（draftId 170781057）；直接发布成功（同 id，status published），文章已出现在 CSDN 列表页（标题可检索）；重复推送更新同一篇（覆盖语义与掘金一致）。
+- 注意：验证时把《把提示词当代码》发布到了老板 CSDN 账号（id 170781057），如需移除请在 CSDN 内容管理删除；其余测试数据已清理。
+- 验收：单测（签名/列表解析/HTML→Markdown/保存 payload/cookie）全过；`go build ./...` + `pnpm build` 通过；UI 截图证据 `sync-per-platform-import.png`、`editor-csdn-sync-card.png`。
+
+
 ### P1 — 接入 CSDN 平台（第二个平台，验证适配器抽象） · `done`（2026-11-14；接口形态取自 Articli 验证实现；单测 + UI + 未配置错误路径验收；证据 `.claude/team/reports/evidence/sync-csdn-platform.png`）
 - 后端：`sync_csdn.go` 适配器——`bizapi.csdn.net` + 阿里云 API 网关签名（X-Ca-Key/X-Ca-Signature，AppKey 为 CSDN Web 端公开常量；stdlib 移植签名算法）；凭据验证（`/community-personal/v1/get-personal-info` 取昵称）；发布/存草稿同一端点 `mdeditor/saveArticle`（status=0 发布 / 2 草稿，带 id 即更新覆盖，payload 含 markdown+html、Description≤256、tags/categories 逗号分隔、cover）；图床转存（imgservice，**未验证**，失败降级保留原链接）；反向导入列表/详情（**未验证**，形态差异会透传错误）；分类/标签为自由文本，Taxonomy 返回不支持。
 - 前端：平台徽标/名称/Cookie 占位/获取指引（blog.csdn.net）平台化；未连接平台账号卡占满单列（原双栏左空）。
