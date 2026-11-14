@@ -209,6 +209,21 @@
             >
               <el-icon :size="14"><Printer /></el-icon>
             </button>
+            <!-- 稍后再读：本地收藏（不登录、不上报），首页「我的阅读」可继续 -->
+            <button
+              type="button"
+              class="reader-pill-btn reader-save-btn"
+              :class="{ 'is-saved': readLaterOn }"
+              :title="readLaterOn ? '已加入稍后再读' : '稍后再读'"
+              :aria-label="readLaterOn ? '已加入稍后再读，点击移除' : '稍后再读'"
+              :aria-pressed="readLaterOn ? 'true' : 'false'"
+              @click="toggleReadLater"
+            >
+              <el-icon :size="14">
+                <Check v-if="readLaterOn" />
+                <Collection v-else />
+              </el-icon>
+            </button>
           </div>
         </div>
 
@@ -499,12 +514,14 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { EditPen, Picture, Search } from '@element-plus/icons-vue'
+import { EditPen, Picture, Search, Printer, Collection } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import { BUILT_IN_THEMES, formatDate, formatViews } from '@/utils/blogFormat'
 import { stripLeadingArticleTitle } from '@/utils/blogMarkdown'
 import { JUEJIN_THEMES, buildJuejinThemeCSS, getThemeDotColor, isJuejinTheme, loadCodeThemeCSS } from '@/utils/blogThemes'
 import { applySeo, articleJsonLd, absoluteUrl, clearSeo } from '@/utils/seo'
+import { isSaved, recordHistory, toggleSaved } from '@/utils/readingList'
+import { ElMessage } from 'element-plus'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
@@ -821,6 +838,36 @@ function printArticle() {
   window.print()
 }
 
+// --- 阅读历史 / 稍后再读（本机 localStorage） ---
+const readLaterOn = ref(false)
+// 写盘节流：滚动事件每帧都在跑，历史最多每 4 秒落一次
+const HISTORY_SAVE_INTERVAL = 4000
+let lastHistorySavedAt = 0
+let lastSavedProgress = -1
+
+function syncReadLaterState() {
+  if (!article.value?.slug) return
+  readLaterOn.value = isSaved(article.value.slug)
+}
+
+function toggleReadLater() {
+  if (!article.value?.slug) return
+  readLaterOn.value = toggleSaved({ slug: article.value.slug, title: article.value.title })
+  ElMessage.success(readLaterOn.value ? '已加入稍后再读' : '已从稍后再读移除')
+}
+
+function saveReadingHistory(force = false) {
+  if (!article.value?.slug || needsPassword.value) return
+  const now = Date.now()
+  const pct = Math.round(progress.value)
+  if (!force && now - lastHistorySavedAt < HISTORY_SAVE_INTERVAL && Math.abs(pct - lastSavedProgress) < 5) {
+    return
+  }
+  lastHistorySavedAt = now
+  lastSavedProgress = pct
+  recordHistory({ slug: article.value.slug, title: article.value.title, progress: pct })
+}
+
 // 窄屏弹层与视口左右边保持 16px：EP 默认 preventOverflow padding 为 0，
 // 390 下设置面板 bottom-start 对齐 Aa 后右边缘正好压到 390（贴屏、圆角被裁）
 const panelPopperOptions = {
@@ -994,6 +1041,8 @@ function updateProgress() {
   const doc = document.documentElement
   const max = doc.scrollHeight - window.innerHeight
   progress.value = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0
+  // 阅读历史：与滚动同节奏，内部按 4s / 5% 节流
+  saveReadingHistory()
   // 复用现有 passive scroll 节奏同步当前章节（纯几何读，不写样式）
   syncActiveHeading()
   // 滚到文末固定高亮最后一节（短文/不可滚动页面不触发）
@@ -1042,6 +1091,9 @@ async function load() {
     }
     article.value = res.data
     if (article.value.series) loadSeriesOutline(article.value.series.slug)
+    syncReadLaterState()
+    // 打开即计入历史（progress=0），滚动再持续更新
+    saveReadingHistory(true)
     const saved = localStorage.getItem(READER_THEME_KEY) || localStorage.getItem(storageKey.value)
     theme.value = saved || article.value.themeKey || 'minimal'
     const articleUrl = absoluteUrl(`/blog/${article.value.slug}`)
@@ -1387,6 +1439,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', updateProgress)
+  // 离开前落一次最终进度（节流窗口内最后一次可能未写）
+  saveReadingHistory(true)
   document.removeEventListener('mouseup', onSelectionEnd)
   document.removeEventListener('keyup', onSelectionEnd)
   document.removeEventListener('touchend', onSelectionTouchEnd)
@@ -1844,6 +1898,19 @@ onBeforeUnmount(() => {
 html.dark .reader-share-btn {
   --share-ok: var(--el-color-success);
   --share-fail: var(--el-color-danger);
+}
+
+/* 稍后再读：图标宽度与分享/打印一致；已收藏用主色底，状态一眼可辨 */
+.reader-save-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+.reader-save-btn.is-saved {
+  border-color: color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, var(--bp-surface));
+  color: var(--el-color-primary);
 }
 
 .article-cover-wrap {
