@@ -7,15 +7,19 @@ import 'virtual:svg-icons-register'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
-import ElementPlus from 'element-plus'
+// EP 组件改为构建期按需（vite.config Components + ElementPlusResolver），这里不再全量
+// app.use(ElementPlus)；全局副作用拆解：
+//   - v-loading 指令 → 本文件手动注册（ElLoadingDirective）
+//   - locale（中文文案）→ App.vue 的 <el-config-provider :locale>
+// 全量样式仍在此引入，兜底脚本侧 ElMessage / ElMessageBox / ElNotification 的样式
 import 'element-plus/dist/index.css'
-// 中文 locale：否则 ElMessageBox 等内置文案回退英文（Cancel / OK）
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
 // 官方暗色变量：补齐项目手写暗色变量遗漏的 overlay/border-lighter/mask 等，
 // 修复暗色下 popover/dropdown/dialog 白底、浅色分割线问题
 // (theme.js 会在 html 上内联覆盖主色与背景色，官方值只兜底缺失项)
 import 'element-plus/theme-chalk/dark/css-vars.css'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+import { ElLoadingDirective } from 'element-plus'
+// 按需注册图标（全站引用清单，替代原 import * 全量注册，为首屏 entry 瘦身）
+import { elementIcons } from './plugins/element-icons'
 import SvgIcon from '@/components/common/SvgIcon.vue'
 import { permission } from './directives/permission'
 import { loadAnalyticsScript } from '@/utils/analytics'
@@ -30,8 +34,8 @@ const app = createApp(App)
 const pinia = createPinia()
 pinia.use(piniaPluginPersistedstate)
 
-// 注册所有 Element Plus 图标
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+// 按需注册 Element Plus 图标（清单见 plugins/element-icons.js）
+for (const [key, component] of Object.entries(elementIcons)) {
   app.component(key, component)
 }
 
@@ -40,10 +44,11 @@ app.component('SvgIcon', SvgIcon)
 
 // 注册全局指令
 app.directive('permission', permission)
+// v-loading（原由 app.use(ElementPlus) 附带注册）
+app.directive('loading', ElLoadingDirective)
 
 app.use(pinia)
 app.use(router)
-app.use(ElementPlus, { locale: zhCn })
 
 app.mount('#app')
 

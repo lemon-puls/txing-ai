@@ -284,7 +284,7 @@ const router = createRouter({
           component: () => import('@/views/admin/preset/PresetList.vue'),
           meta: {
             title: 'AI 助手管理',
-            icon: 'Robot',
+            icon: 'MagicStick', // Robot 并非 Element Plus 图标，原值渲染为空
             roles: ['admin']
           }
         },

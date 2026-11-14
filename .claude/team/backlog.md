@@ -5,14 +5,19 @@
 
 ## 进行中
 
+### A3 — 构建分包与首屏瘦身 · `done`（2026-11-14；vite preview + Network 缓存禁用实测，全站 icon/警告扫描通过）
+- 基线：单 entry 1.4MB（EP 全量 JS + 全量 280 图标 + app 代码），**每页**强制 453KB gzip 基座；文章/列表页懒块里另藏 highlight.js 全语言包（190+ 语言，296KB gzip）。
+- 做法：① `manualChunks` 拆 vue-vendor/echarts（刻意不合并 EP——交给 Rollup 按引用图切共享子集，公开页只载用到的组件）；② 图标全量注册 → 按需清单 144 枚（`plugins/element-icons.js`，脚本核对模板/字符串 props/菜单配置三来源）；③ `unplugin-vue-components` + ElementPlusResolver 组件按需（locale 移 `App.vue` 的 el-config-provider；v-loading 在 main.js 手动注册；保留全量 CSS 兜底脚本侧 ElMessage 样式）；④ highlight.js 全量 → `lib/common`（4 个文件：blogMarkdown/MarkdownInput/chat/test）；⑤ 顺手修两个存量 bug：菜单 `Robot` 非 EP 图标渲染为空 → `MagicStick`；`Github` 自定义图标 template 字符串在 runtime-only 构建不编译 → render function（iconResolver + about 页）。
+- 实测（gzip、缓存禁用）：欢迎页 453→355KB（-22%）；无图文章页 ≈810→466KB（-42%）；博客列表 ≈780→402KB（-48%）；mermaid 栈（elk 441KB gzip 等 ~660KB）只在含图文章加载——预存问题，此前文章页无条件加载。
+- 验证：admin 侧栏 16 图标/编辑器/助手/工作流/about 双端/wiki 全站 `.el-icon` 空渲染 = 0；console 无 "Failed to resolve component"；v-loading mask+spinner 捕获 + 指令注册表确认；ElMessageBox 中文「取消/删除」（locale 生效）；go 代码块高亮 span + 行号正常；mermaid 4 图渲染、无图文章零 mermaid 加载；`pnpm build` 通过。
+
 ### A2 — 分享卡片服务端化补完（og:image 现签 / twitter:card / wiki·系列·标签页） · `done`（2026-11-14；单测 + 8086 实例 curl 七路验证）
 - 背景：M3 已有 SPA fallback 注入（`static/static.go`），但有四个缺口：① og:image 直接用库值——新封面存的是 COS key，卡片图全是坏链；② 无 `twitter:card`，X 不渲染大图；③ `/wiki`、系列/标签聚合页、`/dash/wiki` 列表页无 meta；④ X/微信抓取不到客户端 og 的已知限制由本机制兜底（外部前置把 `/blog/*`、`/wiki/*` 映射到 Go `/dash/*`）。
 - 实现：`blog.Service.CoverDisplayURL` 导出「存 key + 读取现签」复用入口；文章 og:image 经现签（历史存量签名 URL 提取 key 后重签）、静态路径与裸 key 补全为绝对地址；`buildMetaTags` 补 `og:site_name` + `twitter:card`（有图 `summary_large_image` / 无图 `summary`）+ `twitter:image`；新增 `wikiPageMeta`（blog 库 + published，范围与公开浏览一致）、`seriesPageMeta`（系列名+描述）、`tagPageMeta`（标签名）；新增 `static/static_test.go`（meta 完整性/转义、注入区间、截断）。
 - 验证：`go build ./...` + `go test ./static/... ./internal/service/blog/...` 通过；8086 独立实例 curl：带封面文章 og:image 为现签绝对地址、docker 存量 URL 篇重签成功、wiki 页 title/description/canonical 注入、系列/标签页命名 meta、`/dash/wiki` 默认 meta、不存在 slug 回退原始 index、非博客路由零改动。
 
 ### P0 — 接下来开发队列（老板 2026-11-14 拍板） · `todo`
-- 顺序：**A3 → B2 → B3 → C2 → D**（A2 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
-- **A3 构建分包与首屏瘦身**：vite `manualChunks` 把 echarts/bytemd/codemirror/elk（图谱）等拆异步 chunk；现状 index 与 elk 两个 1.4MB chunk；验收看首屏体积与路由懒加载。
+- 顺序：**B2 → B3 → C2 → D**（A2/A3 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
 - **B2 AI 校对**：AI 语病/错别字/标点检查接编辑器「体检」，产出建议并复用词级 diff 审阅 UI（Alt+Y/N 逐条采纳）。
 - **B3 AI 封面图**：AI 配图面板扩展「设为封面」，写入 `coverKey` 归一化链路。
 - **C2 打印/导出 PDF**：`@media print` 干净版式（隐藏顶栏/侧栏/小书虫，正文单列）。

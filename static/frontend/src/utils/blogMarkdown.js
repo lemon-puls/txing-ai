@@ -1,6 +1,8 @@
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import hljs from 'highlight.js'
+// lib/common：35 个常用语言（go/js/ts/sql/bash/yaml…），较全量包省 ~250KB gzip；
+// 未收录语言走 getLanguage 守卫降级纯文本，highlightAuto 同样受支持
+import hljs from 'highlight.js/lib/common'
 
 // 博客 Markdown 渲染：
 // - GFM + 中文友好的换行

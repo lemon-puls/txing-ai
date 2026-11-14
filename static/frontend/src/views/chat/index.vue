@@ -613,7 +613,9 @@ import {
   ZoomIn,
 } from '@element-plus/icons-vue'
 import {marked} from 'marked';
-import hljs from 'highlight.js';
+// lib/common：35 个常用语言（go/js/ts/sql/bash/yaml…），较全量包省 ~250KB gzip；
+// 未收录语言走 getLanguage 守卫降级纯文本，highlightAuto 同样受支持
+import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/atom-one-dark.css';
 import javascript from 'highlight.js/lib/languages/javascript'
 import typescript from 'highlight.js/lib/languages/typescript'
