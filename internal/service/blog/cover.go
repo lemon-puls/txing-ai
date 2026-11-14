@@ -50,3 +50,9 @@ func (s *Service) resolveCoverURL(raw string) string {
 	}
 	return raw
 }
+
+// CoverDisplayURL 服务端场景（og 分享卡片等）复用的封面解析入口。
+// Cover display URL for server-side consumers such as OG cards.
+func (s *Service) CoverDisplayURL(raw string) string {
+	return s.resolveCoverURL(raw)
+}

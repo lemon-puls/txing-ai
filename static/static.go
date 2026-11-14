@@ -14,6 +14,8 @@ import (
 
 	"txing-ai/internal/domain"
 	"txing-ai/internal/global"
+	blogsvc "txing-ai/internal/service/blog"
+	wikisvc "txing-ai/internal/service/wiki"
 	"txing-ai/internal/utils"
 )
 
@@ -81,7 +83,7 @@ var blogReservedSlugs = map[string]bool{
 	"rss.xml": true,
 }
 
-// buildPageMeta 为博客页面生成 OG/Twitter 卡片与 canonical
+// buildPageMeta 为博客/知识库页面生成 OG/Twitter 卡片与 canonical
 func buildPageMeta(ctx *gin.Context, requestPath string) string {
 	parts := strings.Split(strings.Trim(requestPath, "/"), "/")
 	switch {
@@ -91,9 +93,26 @@ func buildPageMeta(ctx *gin.Context, requestPath string) string {
 		return defaultPageMeta(ctx, "博客归档 - Txing AI", "按时间回看全部公开文章", "/blog/archive")
 	case len(parts) == 2 && parts[0] == "blog" && !blogReservedSlugs[parts[1]] && path.Ext(parts[1]) == "":
 		return articlePageMeta(ctx, parts[1])
+	case len(parts) == 3 && parts[0] == "blog" && parts[1] == "series" && path.Ext(parts[2]) == "":
+		return seriesPageMeta(ctx, parts[2])
+	case len(parts) == 3 && parts[0] == "blog" && parts[1] == "tags" && path.Ext(parts[2]) == "":
+		return tagPageMeta(ctx, parts[2])
+	case len(parts) == 1 && parts[0] == "wiki":
+		return defaultPageMeta(ctx, "知识库 - Txing AI", "AI 整理的结构化知识页，与博客文章互链", "/wiki")
+	case len(parts) == 2 && parts[0] == "wiki" && path.Ext(parts[1]) == "":
+		return wikiPageMeta(ctx, parts[1])
 	default:
 		return ""
 	}
+}
+
+// pageDB 从上下文取数据库连接；SPA 页面请求与 API 共用同一注入链
+func pageDB(ctx *gin.Context) *gorm.DB {
+	db, ok := utils.GetFromContextWithOK[*gorm.DB](ctx, "db")
+	if !ok || db == nil {
+		return nil
+	}
+	return db
 }
 
 func defaultPageMeta(ctx *gin.Context, title, description, pathName string) string {
@@ -101,8 +120,8 @@ func defaultPageMeta(ctx *gin.Context, title, description, pathName string) stri
 }
 
 func articlePageMeta(ctx *gin.Context, slug string) string {
-	db, ok := utils.GetFromContextWithOK[*gorm.DB](ctx, "db")
-	if !ok || db == nil {
+	db := pageDB(ctx)
+	if db == nil {
 		return ""
 	}
 	var article domain.BlogArticle
@@ -117,20 +136,117 @@ func articlePageMeta(ctx *gin.Context, slug string) string {
 	if strings.TrimSpace(description) == "" {
 		description = truncatePlain(article.ContentMD, 140)
 	}
-	image := article.CoverURL
+	image := coverDisplayURL(ctx, db, article.CoverURL)
 	if image == "" {
 		image = defaultCoverURL()
-	} else if strings.HasPrefix(image, "/") {
-		image = siteBase(ctx) + image
 	}
 	return buildMetaTags(
 		article.Title+" - Txing AI",
 		description,
 		siteBase(ctx)+"/blog/"+article.Slug,
 		"article",
-		image,
+		absoluteImageURL(ctx, image),
 		article.PublishedAt,
 	)
+}
+
+// seriesPageMeta 系列聚合页 meta：标题带系列名，分享出去可辨识
+func seriesPageMeta(ctx *gin.Context, slug string) string {
+	db := pageDB(ctx)
+	if db == nil {
+		return ""
+	}
+	var series domain.BlogSeries
+	if err := db.Where("slug = ?", slug).First(&series).Error; err != nil {
+		return ""
+	}
+	description := strings.TrimSpace(series.Description)
+	if description == "" {
+		description = "系列《" + series.Title + "》的全部文章，按连载顺序阅读"
+	}
+	return buildMetaTags(
+		"《"+series.Title+"》系列 - Txing AI",
+		description,
+		siteBase(ctx)+"/blog/series/"+series.Slug,
+		"website",
+		absoluteImageURL(ctx, defaultCoverURL()),
+		nil,
+	)
+}
+
+// tagPageMeta 标签聚合页 meta
+func tagPageMeta(ctx *gin.Context, slug string) string {
+	db := pageDB(ctx)
+	if db == nil {
+		return ""
+	}
+	var tag domain.BlogTag
+	if err := db.Where("slug = ?", slug).First(&tag).Error; err != nil {
+		return ""
+	}
+	return buildMetaTags(
+		tag.Name+" 标签下的文章 - Txing AI",
+		"与「"+tag.Name+"」相关的全部文章",
+		siteBase(ctx)+"/blog/tags/"+tag.Slug,
+		"website",
+		absoluteImageURL(ctx, defaultCoverURL()),
+		nil,
+	)
+}
+
+// wikiPageMeta 公开知识页 meta：范围与公开浏览一致（blog 库 + 已发布）
+func wikiPageMeta(ctx *gin.Context, slug string) string {
+	db := pageDB(ctx)
+	if db == nil {
+		return ""
+	}
+	var page domain.WikiPage
+	err := db.Model(&domain.WikiPage{}).
+		Joins("JOIN wiki_kbs k ON wiki_pages.kb_id = k.id").
+		Where(
+			"wiki_pages.slug = ? AND wiki_pages.status = ? AND k.kb_key = ? AND k.visibility = ?",
+			slug, domain.WikiPageStatusPublished, wikisvc.BlogKBKey(), domain.WikiKBVisibilityPublic,
+		).First(&page).Error
+	if err != nil {
+		return ""
+	}
+	description := page.Summary
+	if strings.TrimSpace(description) == "" {
+		description = truncatePlain(page.Content, 140)
+	}
+	return buildMetaTags(
+		page.Title+" - Txing AI",
+		description,
+		siteBase(ctx)+"/wiki/"+page.Slug,
+		"article",
+		absoluteImageURL(ctx, defaultCoverURL()),
+		nil,
+	)
+}
+
+// coverDisplayURL 把库内封面值换成可访问 URL：复用博客服务的「存 key + 读取现签」逻辑
+func coverDisplayURL(ctx *gin.Context, db *gorm.DB, raw string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	cos := utils.GetFromContext[*utils.COSClient](ctx, "cos")
+	return blogsvc.NewService(db, cos).CoverDisplayURL(raw)
+}
+
+// absoluteImageURL 相对路径补全为绝对地址：og:image 必须是绝对 URL
+func absoluteImageURL(ctx *gin.Context, image string) string {
+	image = strings.TrimSpace(image)
+	if image == "" {
+		return ""
+	}
+	if strings.HasPrefix(image, "http://") || strings.HasPrefix(image, "https://") {
+		return image
+	}
+	if !strings.HasPrefix(image, "/") {
+		// 未配置 COS 时 resolveCoverURL 退回存库值（裸 key），尽力补成站内绝对地址
+		image = "/" + image
+	}
+	return siteBase(ctx) + image
 }
 
 func buildMetaTags(title, description, url, ogType, image string, publishedAt *time.Time) string {
@@ -144,6 +260,7 @@ func buildMetaTags(title, description, url, ogType, image string, publishedAt *t
 	b.WriteString(`<meta property="og:type" content="`)
 	b.WriteString(ogType)
 	b.WriteString("\">\n")
+	b.WriteString(`<meta property="og:site_name" content="Txing AI">` + "\n")
 	b.WriteString(`<meta property="og:title" content="`)
 	b.WriteString(html.EscapeString(title))
 	b.WriteString("\">\n")
@@ -157,6 +274,13 @@ func buildMetaTags(title, description, url, ogType, image string, publishedAt *t
 		b.WriteString(`<meta property="og:image" content="`)
 		b.WriteString(html.EscapeString(image))
 		b.WriteString("\">\n")
+		// X/Twitter 需要显式 twitter:card 才渲染大图卡片；标题/描述自动回退 og:*
+		b.WriteString(`<meta name="twitter:card" content="summary_large_image">` + "\n")
+		b.WriteString(`<meta name="twitter:image" content="`)
+		b.WriteString(html.EscapeString(image))
+		b.WriteString("\">\n")
+	} else {
+		b.WriteString(`<meta name="twitter:card" content="summary">` + "\n")
 	}
 	if publishedAt != nil {
 		b.WriteString(`<meta property="article:published_time" content="`)

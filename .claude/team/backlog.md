@@ -5,6 +5,19 @@
 
 ## 进行中
 
+### A2 — 分享卡片服务端化补完（og:image 现签 / twitter:card / wiki·系列·标签页） · `done`（2026-11-14；单测 + 8086 实例 curl 七路验证）
+- 背景：M3 已有 SPA fallback 注入（`static/static.go`），但有四个缺口：① og:image 直接用库值——新封面存的是 COS key，卡片图全是坏链；② 无 `twitter:card`，X 不渲染大图；③ `/wiki`、系列/标签聚合页、`/dash/wiki` 列表页无 meta；④ X/微信抓取不到客户端 og 的已知限制由本机制兜底（外部前置把 `/blog/*`、`/wiki/*` 映射到 Go `/dash/*`）。
+- 实现：`blog.Service.CoverDisplayURL` 导出「存 key + 读取现签」复用入口；文章 og:image 经现签（历史存量签名 URL 提取 key 后重签）、静态路径与裸 key 补全为绝对地址；`buildMetaTags` 补 `og:site_name` + `twitter:card`（有图 `summary_large_image` / 无图 `summary`）+ `twitter:image`；新增 `wikiPageMeta`（blog 库 + published，范围与公开浏览一致）、`seriesPageMeta`（系列名+描述）、`tagPageMeta`（标签名）；新增 `static/static_test.go`（meta 完整性/转义、注入区间、截断）。
+- 验证：`go build ./...` + `go test ./static/... ./internal/service/blog/...` 通过；8086 独立实例 curl：带封面文章 og:image 为现签绝对地址、docker 存量 URL 篇重签成功、wiki 页 title/description/canonical 注入、系列/标签页命名 meta、`/dash/wiki` 默认 meta、不存在 slug 回退原始 index、非博客路由零改动。
+
+### P0 — 接下来开发队列（老板 2026-11-14 拍板） · `todo`
+- 顺序：**A3 → B2 → B3 → C2 → D**（A2 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
+- **A3 构建分包与首屏瘦身**：vite `manualChunks` 把 echarts/bytemd/codemirror/elk（图谱）等拆异步 chunk；现状 index 与 elk 两个 1.4MB chunk；验收看首屏体积与路由懒加载。
+- **B2 AI 校对**：AI 语病/错别字/标点检查接编辑器「体检」，产出建议并复用词级 diff 审阅 UI（Alt+Y/N 逐条采纳）。
+- **B3 AI 封面图**：AI 配图面板扩展「设为封面」，写入 `coverKey` 归一化链路。
+- **C2 打印/导出 PDF**：`@media print` 干净版式（隐藏顶栏/侧栏/小书虫，正文单列）。
+- **D 阅读端细节**：阅读历史/稍后再读（localStorage）；RSS 订阅入口露出（`/dash/blog/rss.xml` 已有）。
+
 ### P3 — 系列目录标题放宽到两行（修「看不全」） · `done`（2026-11-14，浏览器验收 1474/1025/390、亮暗、长系列滚动；证据 `.claude/team/reports/evidence/series-toc-2line-*.png`）
 - 来源：老板反馈「系列目录需要优化下，看不全」（文章详情页右侧栏系列目录）。
 - 做法：`.series-toc-name` / `.drawer-series-name` 由单行省略号改为 `-webkit-line-clamp: 2` 两行截断，序号改 `align-items: baseline` 贴首行；router-link 加 `:title` 悬停可看全称；`.toc-aside` 220→260px（720 文章 + 56 间距 + 260 = 1036 ≤ 1120 容器，正文仍满 720 不被挤窄）。
