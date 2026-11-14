@@ -1,180 +1,212 @@
 <template>
-  <div class="sync-settings">
-    <div class="sync-head">
-      <h2 class="sync-title">同步平台</h2>
-      <p class="sync-desc">推送、导入与平台数据看板。凭据加密保存在本服务器，不会回传明文。</p>
-    </div>
+  <div class="sync-page">
+    <header class="page-head">
+      <div>
+        <h1 class="page-title">同步平台</h1>
+        <p class="page-desc">把文章推送到第三方平台，或从平台导入历史文章。凭据加密保存在服务器，不会回传明文。</p>
+      </div>
+      <div class="view-switch" role="tablist" aria-label="同步平台视图">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'connect'"
+          :class="{ 'is-active': activeTab === 'connect' }"
+          @click="activeTab = 'connect'"
+        >
+          账号与导入
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'data'"
+          :class="{ 'is-active': activeTab === 'data' }"
+          @click="activeTab = 'data'"
+        >
+          平台数据
+        </button>
+      </div>
+    </header>
 
-    <el-tabs v-model="activeTab" class="sync-tabs">
-      <el-tab-pane label="连接与导入" name="connect">
+    <template v-if="activeTab === 'connect'">
+      <el-empty v-if="!platforms.length" description="暂无可接入的平台" />
 
-    <!-- 平台卡片：v-for 适配器注册表，新增平台无需改页面 -->
-    <el-card v-for="platform in platforms" :key="platform.platform" class="platform-card" shadow="never">
-      <div class="platform-head">
-        <div class="platform-name">
-          <span class="platform-logo">{{ platformLogo(platform.platform) }}</span>
-          <div>
-            <div class="platform-title">{{ platformLabel(platform.platform) }}</div>
-            <div class="platform-status" :class="platform.credentialSaved ? 'is-ok' : 'is-empty'">
-              <template v-if="platform.credentialSaved">
-                已连接{{ platform.accountName ? `：${platform.accountName}` : '' }}
-                <span v-if="platform.lastVerifiedAt" class="verified-at">
-                  （{{ formatDate(platform.lastVerifiedAt) }} 验证）
+      <template v-for="platform in platforms" :key="platform.platform">
+        <!-- 账号卡：连接态收敛为大字信息 + 次级操作；未连接时直接给表单 -->
+        <section class="panel account-panel">
+          <div class="account-row">
+            <span class="platform-badge" aria-hidden="true">{{ platformLogo(platform.platform) }}</span>
+            <div class="account-info">
+              <div class="account-name-line">
+                <h2 class="account-name">{{ platformLabel(platform.platform) }}</h2>
+                <span class="status-chip" :class="platform.credentialSaved ? 'is-on' : 'is-off'">
+                  <i class="status-dot" aria-hidden="true"></i>
+                  {{ platform.credentialSaved ? '已连接' : '未连接' }}
                 </span>
+              </div>
+              <p v-if="platform.credentialSaved" class="account-meta">
+                {{ platform.accountName || '账号已验证' }}
+                <template v-if="platform.lastVerifiedAt"> · {{ formatDate(platform.lastVerifiedAt) }} 验证</template>
+                · 凭据已加密保存
+              </p>
+              <p v-else class="account-meta">粘贴一次登录 Cookie 即可开始推送与导入</p>
+            </div>
+            <div class="account-actions">
+              <template v-if="platform.credentialSaved">
+                <el-button round size="small" :loading="verifying === platform.platform" @click="verify(platform)">
+                  验证连接
+                </el-button>
+                <el-button round size="small" @click="toggleRebind(platform)">
+                  {{ rebindOpen[platform.platform] ? '收起' : '重新绑定' }}
+                </el-button>
+                <el-button text size="small" type="danger" @click="removeCredential(platform)">断开</el-button>
               </template>
-              <template v-else>未连接</template>
             </div>
           </div>
-        </div>
-        <div class="platform-actions">
-          <el-button v-if="platform.credentialSaved" round :loading="verifying === platform.platform" @click="verify(platform)">
-            验证连接
-          </el-button>
-          <el-button v-if="platform.credentialSaved" round type="danger" plain @click="removeCredential(platform)">
-            断开
-          </el-button>
-        </div>
-      </div>
 
-      <el-form label-position="top" class="credential-form">
-        <el-form-item :label="platform.credentialSaved ? '更换凭据（重新粘贴 Cookie）' : '粘贴登录 Cookie'">
-          <el-input
-            v-model="credentialInputs[platform.platform]"
-            type="textarea"
-            :rows="4"
-            :placeholder="cookiePlaceholder(platform.platform)"
-            spellcheck="false"
-          />
-          <div class="credential-hint">
-            获取方式：浏览器登录 {{ platformLabel(platform.platform) }} → F12 打开开发者工具 → Network → 任选一个
-            api.juejin.cn 请求 → 复制请求头里 <code>Cookie:</code> 后的整串内容粘贴到上面。
-            Cookie 过期（约 1~3 个月）时在此重新粘贴即可。
+          <!-- 未连接，或已连接但主动展开「重新绑定」时才显示表单 -->
+          <div v-if="!platform.credentialSaved || rebindOpen[platform.platform]" class="credential-box">
+            <label class="field-label" for="sync-cookie">登录 Cookie</label>
+            <el-input
+              id="sync-cookie"
+              v-model="credentialInputs[platform.platform]"
+              type="textarea"
+              :rows="3"
+              :placeholder="cookiePlaceholder(platform.platform)"
+              spellcheck="false"
+              class="credential-input"
+            />
+            <div class="credential-foot">
+              <el-button
+                type="primary"
+                round
+                :loading="saving === platform.platform"
+                :disabled="!credentialInputs[platform.platform]?.trim()"
+                @click="saveCredential(platform)"
+              >
+                验证并保存
+              </el-button>
+              <details class="cookie-guide">
+                <summary>如何获取 Cookie？</summary>
+                <ol>
+                  <li>浏览器登录 {{ platformLabel(platform.platform) }}，按 <kbd>F12</kbd> 打开开发者工具</li>
+                  <li>切到 Network，任选一个 <code>api.juejin.cn</code> 请求</li>
+                  <li>复制请求头里 <code>Cookie:</code> 后的整串内容，粘贴到上方</li>
+                </ol>
+                <p>Cookie 约 1~3 个月过期，失效后在此重新粘贴即可。</p>
+              </details>
+            </div>
           </div>
-        </el-form-item>
-        <el-button
-          type="primary"
-          round
-          :loading="saving === platform.platform"
-          :disabled="!credentialInputs[platform.platform]?.trim()"
-          @click="saveCredential(platform)"
-        >
-          验证并保存
-        </el-button>
-      </el-form>
+        </section>
 
-      <div class="platform-notes">
-        <p>推送方式：文章编辑页 → 右侧「同步推送」→ 一键推送到平台草稿箱，重复推送更新同一篇草稿。</p>
-        <p>图片处理：正文图片与封面会自动转存到平台图床，避免本站签名链接过期后图挂。</p>
-      </div>
-
-      <!-- 反向导入：列出平台账号文章，勾选或全量导入；已导入的自动跳过 -->
-      <div v-if="platform.credentialSaved" class="import-section">
-        <div class="import-head">
-          <div>
-            <div class="import-title">从{{ platformLabel(platform.platform) }}导入文章</div>
-            <div class="import-desc">导入为本站草稿，正文与封面保留平台图片地址；已导入过的文章自动跳过。</div>
-          </div>
-          <el-button
-            round
-            :loading="listing === platform.platform"
-            @click="loadArticles(platform)"
-          >
-            {{ articleItems.length ? '刷新列表' : '获取我的文章列表' }}
-          </el-button>
-        </div>
-
-        <template v-if="articleItems.length">
-          <div class="import-toolbar">
-            <el-checkbox
-              :model-value="allSelected"
-              :indeterminate="someSelected && !allSelected"
-              @change="toggleSelectAll"
-            >
-              全选（{{ articleItems.length }}）
-            </el-checkbox>
-            <span class="import-count">已选 {{ selectedIds.length }} 篇</span>
-          </div>
-          <el-table :data="articleItems" size="small" class="import-table" @selection-change="onSelectionChange">
-            <el-table-column width="44">
-              <template #default="{ row }">
-                <el-checkbox
-                  :model-value="selectedIds.includes(row.id)"
-                  :disabled="row.imported"
-                  @change="(v) => toggleRow(row, v)"
-                />
-              </template>
-            </el-table-column>
-            <el-table-column label="标题" min-width="240">
-              <template #default="{ row }">
-                <div class="import-row-title">
-                  <span :class="{ 'is-imported': row.imported }">{{ row.title }}</span>
-                  <el-tag v-if="row.imported" size="small" type="success" effect="plain" round>已导入</el-tag>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column label="发布" width="110">
-              <template #default="{ row }">{{ formatDate(row.publishedAt) || '—' }}</template>
-            </el-table-column>
-            <el-table-column label="阅读" width="80">
-              <template #default="{ row }">{{ row.views ?? 0 }}</template>
-            </el-table-column>
-            <el-table-column label="操作" width="96">
-              <template #default="{ row }">
-                <el-link
-                  v-if="row.imported && row.articleId"
-                  type="primary"
-                  underline="never"
-                  @click="openArticle(row.articleId)"
-                >
-                  去编辑
-                </el-link>
-                <el-link v-else type="primary" underline="never" @click="openPlatform(row)">原文</el-link>
-              </template>
-            </el-table-column>
-          </el-table>
-          <div class="import-actions">
-            <el-button
-              v-if="hasMore"
-              round
-              :loading="loadingMore === platform.platform"
-              @click="loadMore(platform)"
-            >
-              加载更多
-            </el-button>
-            <el-button
-              type="primary"
-              round
-              :loading="importing === platform.platform"
-              :disabled="!selectedIds.length"
-              @click="importSelected(platform)"
-            >
-              同步选中 {{ selectedIds.length }} 篇
-            </el-button>
-            <el-button
-              round
-              :loading="importingAll === platform.platform"
-              @click="importAll(platform)"
-            >
-              全量同步（跳过已存在）
+        <!-- 导入卡：整宽独立面板，表格与操作聚在一起 -->
+        <section v-if="platform.credentialSaved" class="panel import-panel">
+          <div class="panel-head">
+            <div class="panel-head-main">
+              <h3 class="panel-title">从{{ platformLabel(platform.platform) }}导入文章</h3>
+              <p class="panel-sub">导入为本站草稿，正文图片保留平台地址；已导入过的自动跳过。</p>
+            </div>
+            <el-button round :loading="listing === platform.platform" @click="loadArticles(platform)">
+              {{ articleItems.length ? '刷新列表' : '获取文章列表' }}
             </el-button>
           </div>
-          <div v-if="importResult" class="import-result">
-            <p class="import-result-summary">
-              本次导入 {{ importResult.imported }} 篇 · 跳过 {{ importResult.skipped }} 篇 · 失败 {{ importResult.failed }} 篇
-            </p>
-            <p v-for="item in failedItems" :key="item.id" class="import-failed">
-              {{ item.title || item.id }}：{{ item.reason }}
-            </p>
-          </div>
-        </template>
-      </div>
-    </el-card>
-      </el-tab-pane>
 
-      <el-tab-pane label="平台数据" name="data">
-        <PlatformDashboardPanel :platforms="platforms" />
-      </el-tab-pane>
-    </el-tabs>
+          <template v-if="articleItems.length">
+            <div class="import-toolbar">
+              <el-checkbox
+                :model-value="allSelected"
+                :indeterminate="someSelected && !allSelected"
+                @change="toggleSelectAll"
+              >
+                全选（{{ articleItems.length }}）
+              </el-checkbox>
+              <span class="import-count">已选 {{ selectedIds.length }} 篇</span>
+              <span class="import-spacer"></span>
+              <el-button
+                v-if="hasMore"
+                round
+                size="small"
+                :loading="loadingMore === platform.platform"
+                @click="loadMore(platform)"
+              >
+                加载更多
+              </el-button>
+              <el-button
+                round
+                size="small"
+                :loading="importingAll === platform.platform"
+                @click="importAll(platform)"
+              >
+                全量同步
+              </el-button>
+              <el-button
+                type="primary"
+                round
+                size="small"
+                :loading="importing === platform.platform"
+                :disabled="!selectedIds.length"
+                @click="importSelected(platform)"
+              >
+                同步选中 {{ selectedIds.length }} 篇
+              </el-button>
+            </div>
+
+            <el-table :data="articleItems" size="small" class="import-table">
+              <el-table-column width="44">
+                <template #default="{ row }">
+                  <el-checkbox
+                    :model-value="selectedIds.includes(row.id)"
+                    :disabled="row.imported"
+                    @change="(v) => toggleRow(row, v)"
+                  />
+                </template>
+              </el-table-column>
+              <el-table-column label="标题" min-width="260">
+                <template #default="{ row }">
+                  <div class="import-row-title">
+                    <span :class="{ 'is-imported': row.imported }">{{ row.title }}</span>
+                    <el-tag v-if="row.imported" size="small" type="success" effect="plain" round>已导入</el-tag>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column label="发布" width="110">
+                <template #default="{ row }">{{ formatDate(row.publishedAt) || '—' }}</template>
+              </el-table-column>
+              <el-table-column label="阅读" width="80">
+                <template #default="{ row }">{{ row.views ?? 0 }}</template>
+              </el-table-column>
+              <el-table-column label="操作" width="86">
+                <template #default="{ row }">
+                  <el-link
+                    v-if="row.imported && row.articleId"
+                    type="primary"
+                    underline="never"
+                    @click="openArticle(row.articleId)"
+                  >
+                    去编辑
+                  </el-link>
+                  <el-link v-else type="primary" underline="never" @click="openPlatform(row)">原文</el-link>
+                </template>
+              </el-table-column>
+            </el-table>
+
+            <div v-if="importResult" class="import-result">
+              <p class="import-result-summary">
+                本次导入 {{ importResult.imported }} 篇 · 跳过 {{ importResult.skipped }} 篇 · 失败 {{ importResult.failed }} 篇
+              </p>
+              <p v-for="item in failedItems" :key="item.id" class="import-failed">
+                {{ item.title || item.id }}：{{ item.reason }}
+              </p>
+            </div>
+          </template>
+
+          <div v-else class="import-empty">
+            <p>点击「获取文章列表」，勾选要导入的文章，或直接全量同步。</p>
+          </div>
+        </section>
+      </template>
+    </template>
+
+    <PlatformDashboardPanel v-else :platforms="platforms" />
   </div>
 </template>
 
@@ -192,12 +224,18 @@ const PLATFORM_LABELS = { juejin: '稀土掘金' }
 const PLATFORM_LOGOS = { juejin: '稀土' }
 
 const activeTab = ref('connect')
+// 已连接时凭据表单默认收起，按平台记录展开状态
+const rebindOpen = reactive({})
 const platforms = ref([])
 const credentialInputs = reactive({})
 const saving = ref('')
 const verifying = ref('')
 
 const platformLabel = (p) => PLATFORM_LABELS[p] || p
+
+function toggleRebind(platform) {
+  rebindOpen[platform.platform] = !rebindOpen[platform.platform]
+}
 const platformLogo = (p) => PLATFORM_LOGOS[p] || p.slice(0, 2).toUpperCase()
 
 function cookiePlaceholder(platform) {
@@ -390,143 +428,259 @@ onMounted(loadPlatforms)
 </script>
 
 <style scoped>
-.sync-settings {
-  max-width: 860px;
+.sync-page {
+  max-width: 1180px;
+  padding-bottom: 24px;
 }
 
-.sync-head {
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
   margin-bottom: 20px;
 }
 
-.sync-title {
+.page-title {
   margin: 0 0 6px;
-  font-size: 20px;
-  font-weight: 650;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--el-text-color-primary);
 }
 
-.sync-desc {
+.page-desc {
   margin: 0;
   font-size: 13px;
   line-height: 1.6;
   color: var(--el-text-color-secondary);
 }
 
-.platform-card {
+/* 视图切换：分段胶囊，替代默认下划线 Tab */
+.view-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--el-fill-color-light);
+}
+
+.view-switch button {
+  border: none;
+  background: transparent;
+  padding: 7px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.view-switch button:hover {
+  color: var(--el-color-primary);
+}
+
+.view-switch button.is-active {
+  background: var(--el-bg-color);
+  color: var(--el-color-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* 面板：统一圆角与阴影，替代 EP 默认卡片边框感 */
+.panel {
+  border: 1px solid var(--el-border-color-lighter);
   border-radius: 16px;
+  background: var(--el-bg-color);
+  padding: 20px 22px;
   margin-bottom: 16px;
 }
 
-.platform-head {
+/* ---- 账号卡 ---- */
+.account-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
 }
 
-.platform-name {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.platform-logo {
+.platform-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--el-color-primary);
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #4f8cff, #2f6bff);
   color: #fff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
-.platform-title {
-  font-size: 15px;
+.account-info {
+  flex: 1;
+  min-width: 220px;
+}
+
+.account-name-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account-name {
+  margin: 0;
+  font-size: 16px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 
-.platform-status {
-  margin-top: 2px;
-  font-size: 12.5px;
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 18px;
 }
 
-.platform-status.is-ok {
+.status-chip.is-on {
   color: var(--el-color-success);
+  background: color-mix(in srgb, var(--el-color-success) 12%, transparent);
 }
 
-.platform-status.is-empty {
-  color: var(--el-text-color-placeholder);
+.status-chip.is-off {
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
 }
 
-.verified-at {
-  color: var(--el-text-color-placeholder);
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-.platform-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.credential-form {
-  margin-top: 14px;
-}
-
-.credential-hint {
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.6;
+.account-meta {
+  margin: 5px 0 0;
+  font-size: 12.5px;
   color: var(--el-text-color-secondary);
 }
 
-.credential-hint code {
-  padding: 1px 6px;
-  border-radius: 6px;
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- 凭据表单 ---- */
+.credential-box {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+
+.credential-input :deep(.el-textarea__inner) {
+  border-radius: 10px;
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 12px;
+}
+
+.credential-foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.cookie-guide {
+  flex: 1;
+  min-width: 260px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.cookie-guide summary {
+  cursor: pointer;
+  color: var(--el-color-primary);
+  font-size: 12.5px;
+  list-style: none;
+}
+
+.cookie-guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.cookie-guide summary::before {
+  content: '？';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  font-size: 11px;
+}
+
+.cookie-guide ol {
+  margin: 10px 0 6px;
+  padding-left: 18px;
+  line-height: 1.9;
+}
+
+.cookie-guide code {
+  padding: 1px 5px;
+  border-radius: 5px;
   background: var(--el-fill-color-light);
   font-family: 'JetBrains Mono', Consolas, monospace;
 }
 
-.platform-notes {
-  margin-top: 12px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: var(--el-fill-color-lighter);
+.cookie-guide kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 5px;
+  font-size: 11px;
 }
 
-.platform-notes p {
-  margin: 2px 0;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--el-text-color-secondary);
+.cookie-guide p {
+  margin: 4px 0 0;
+  color: var(--el-text-color-placeholder);
 }
 
-/* ---- 反向导入面板 ---- */
-.import-section {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-
-.import-head {
+/* ---- 导入卡 ---- */
+.panel-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  margin-bottom: 14px;
 }
 
-.import-title {
-  font-size: 14px;
+.panel-title {
+  margin: 0;
+  font-size: 15px;
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 
-.import-desc {
-  margin-top: 4px;
-  font-size: 12px;
+.panel-sub {
+  margin: 5px 0 0;
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--el-text-color-secondary);
 }
@@ -534,8 +688,12 @@ onMounted(loadPlatforms)
 .import-toolbar {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin: 12px 0 4px;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
 }
 
 .import-count {
@@ -543,8 +701,12 @@ onMounted(loadPlatforms)
   color: var(--el-text-color-secondary);
 }
 
+.import-spacer {
+  flex: 1;
+}
+
 .import-table {
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .import-row-title {
@@ -564,16 +726,21 @@ onMounted(loadPlatforms)
   color: var(--el-text-color-secondary);
 }
 
-.import-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 12px;
+.import-empty {
+  padding: 26px 16px;
+  border: 1px dashed var(--el-border-color-lighter);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.import-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
 }
 
 .import-result {
-  margin-top: 10px;
+  margin-top: 12px;
   padding: 10px 14px;
   border-radius: 10px;
   background: var(--el-fill-color-lighter);
@@ -590,5 +757,12 @@ onMounted(loadPlatforms)
   font-size: 12px;
   line-height: 1.5;
   color: var(--el-color-danger);
+}
+
+@media (max-width: 900px) {
+  .account-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 </style>
