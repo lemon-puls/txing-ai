@@ -110,6 +110,19 @@ type PlatformArticleContent struct {
 	PublishedAt *time.Time `json:"publishedAt,omitempty"`
 }
 
+// PlatformArticleMeta 已发布文章的发布元信息（重发时复用平台侧分类/标签）
+type PlatformArticleMeta struct {
+	DraftID    string
+	CategoryID string
+	TagIDs     []string
+}
+
+// PlatformDraftResolver 可选能力：查询平台文章关联的草稿与分类标签（已发布文章覆盖更新用）
+type PlatformDraftResolver interface {
+	ResolveArticleDraftID(ctx context.Context, cred, articleID string) (string, error)
+	ResolveArticleMeta(ctx context.Context, cred, articleID string) (*PlatformArticleMeta, error)
+}
+
 // PlatformTagSearcher 可选能力：标签搜索（发布时选标签用）
 type PlatformTagSearcher interface {
 	SearchTags(ctx context.Context, cred, keyword string) ([]PlatformTag, error)

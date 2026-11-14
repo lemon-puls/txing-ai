@@ -288,6 +288,7 @@
                 {{ juejinRecord?.draftId ? '更新掘金草稿' : '推送到草稿箱' }}
               </el-button>
               <el-button
+                v-if="!juejinRecord?.postId"
                 type="primary"
                 round
                 class="full"
@@ -296,9 +297,23 @@
               >
                 去掘金发布
               </el-button>
+              <el-button
+                v-else
+                type="primary"
+                round
+                class="full"
+                :loading="republishing"
+                :disabled="syncLoading || republishing || rewritePending"
+                @click="republishToJuejin"
+              >
+                重新发布（覆盖）
+              </el-button>
             </div>
-            <p v-if="juejinConnected" class="hint">
-              推送只更新草稿内容；在掘金确认分类、标签并发布后会进入平台审核。重复推送更新同一篇草稿，不会产生重复文章。
+            <p v-if="juejinConnected && !juejinRecord?.postId" class="hint">
+              首次发布请点「去掘金发布」：在掘金确认分类、标签后发布；发布后即可用「重新发布（覆盖）」一键更新。
+            </p>
+            <p v-if="juejinRecord?.postId" class="hint sync-overwrite-hint">
+              重新发布会更新平台上同一篇文章（阅读与互动数据保留），你在掘金后台的修改会被本站内容覆盖。
             </p>
             <div v-if="!juejinConnected" class="sync-connect">
               <el-button round class="full" @click="router.push('/admin/blog/sync')">去连接掘金账号</el-button>
@@ -1559,6 +1574,42 @@ function openJuejinDraft() {
     return
   }
   window.open(url, '_blank', 'noopener')
+}
+
+// 已发布文章：一键重新发布（覆盖同一篇）。分类/标签由后端复用平台侧配置。
+const republishing = ref(false)
+async function republishToJuejin() {
+  if (republishing.value || !isEdit.value) return
+  if (rewritePending.value) {
+    ElMessage.warning('请先接受或拒绝当前改写')
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      '会更新掘金上的同一篇文章（文章链接与阅读/互动数据保留）。你在掘金后台的修改将被本站内容覆盖。',
+      '重新发布到掘金',
+      { confirmButtonText: '确认重新发布', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  const saved = await saveCurrentDraft()
+  if (!saved) return
+  republishing.value = true
+  try {
+    const res = await blogApi.pushArticleSync(articleId.value, 'juejin', { mode: 'publish' })
+    if (res.code === 0) {
+      await loadSyncStatus()
+      ElMessage.success('已重新发布，平台文章已更新')
+    } else {
+      await loadSyncStatus()
+      ElMessage.error(res.msg || '发布失败')
+    }
+  } catch {
+    ElMessage.error('网络异常，请重试')
+  } finally {
+    republishing.value = false
+  }
 }
 
 async function pushToJuejin() {
@@ -2844,6 +2895,11 @@ onBeforeUnmount(() => {
 
 /* 体检弹窗里的 AI 校对说明 */
 
+
+.sync-overwrite-hint {
+  margin-top: 8px;
+  color: var(--el-color-warning);
+}
 
 .sync-actions {
   display: flex;

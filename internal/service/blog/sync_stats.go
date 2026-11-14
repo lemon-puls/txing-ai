@@ -54,8 +54,9 @@ func (s *Service) refreshPlatformArticles(ctx context.Context, platform string) 
 
 	now := time.Now()
 	// 对应关系：先按同步/导入记录精确匹配，再按唯一标题兜底（推送后未回填文章 ID 的情况）
-	syncMap, importMap := s.platformArticleMappings(ctx, platform)
+	syncMap, importMap, draftMap := s.platformArticleMappings(ctx, platform)
 	titleMap := s.siteArticleTitles(ctx)
+	detailBudget := 10 // 同名/未匹配时按 draft_id 精确反查，限制单次刷新次数
 
 	rows := make([]domain.BlogPlatformArticle, 0, len(items))
 	for _, it := range items {
@@ -68,6 +69,20 @@ func (s *Service) refreshPlatformArticles(ctx context.Context, platform string) 
 				articleID = id
 				// 标题唯一匹配成功：把平台文章 ID 回填到推送记录，后续精确匹配
 				s.backfillSyncPostID(ctx, platform, it.ID, articleID)
+			}
+		}
+		if articleID == 0 && detailBudget > 0 && len(draftMap) > 0 {
+			// 同名文章导致标题匹配被放弃时，用平台文章关联的 draft_id 精确匹配
+			detailBudget--
+			if adapter, aerr := s.getPlatformAdapter(platform); aerr == nil {
+				if resolver, ok := adapter.(PlatformDraftResolver); ok {
+					if draftID, derr := resolver.ResolveArticleDraftID(ctx, cred, it.ID); derr == nil && draftID != "" {
+						if id, ok := draftMap[draftID]; ok {
+							articleID = id
+							s.backfillSyncPostID(ctx, platform, it.ID, articleID)
+						}
+					}
+				}
 			}
 		}
 		rows = append(rows, domain.BlogPlatformArticle{
@@ -126,12 +141,18 @@ func (s *Service) refreshPlatformArticles(ctx context.Context, platform string) 
 }
 
 // platformArticleMappings 平台文章 ID → 本站文章 ID（同步记录 + 导入记录）
-func (s *Service) platformArticleMappings(ctx context.Context, platform string) (map[string]int64, map[string]int64) {
+func (s *Service) platformArticleMappings(ctx context.Context, platform string) (map[string]int64, map[string]int64, map[string]int64) {
 	syncMap := map[string]int64{}
-	var records []domain.BlogSyncRecord
-	if err := s.db.WithContext(ctx).Where("platform = ? AND platform_post_id <> ''", platform).Find(&records).Error; err == nil {
-		for _, r := range records {
-			syncMap[r.PlatformPostId] = r.ArticleId
+	draftMap := map[string]int64{}
+	var allRecords []domain.BlogSyncRecord
+	if err := s.db.WithContext(ctx).Where("platform = ?", platform).Find(&allRecords).Error; err == nil {
+		for _, r := range allRecords {
+			if r.PlatformPostId != "" {
+				syncMap[r.PlatformPostId] = r.ArticleId
+			}
+			if r.PlatformDraftId != "" {
+				draftMap[r.PlatformDraftId] = r.ArticleId
+			}
 		}
 	}
 	importMap := map[string]int64{}
@@ -141,7 +162,7 @@ func (s *Service) platformArticleMappings(ctx context.Context, platform string) 
 			importMap[r.PlatformPostId] = r.ArticleId
 		}
 	}
-	return syncMap, importMap
+	return syncMap, importMap, draftMap
 }
 
 // siteArticleTitles 标题 → 文章 ID（只收唯一标题，避免同名误配）

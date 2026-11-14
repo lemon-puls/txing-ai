@@ -428,3 +428,49 @@ func TestJuejinSearchTags(t *testing.T) {
 		t.Fatalf("标签搜索失败：%v %+v", err, tags)
 	}
 }
+
+// 平台 article_info.tag_ids 返回数字，解析必须容错（曾导致重发复用分类/标签失败）
+func TestJuejinResolveArticleMetaNumericTags(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
+		w.Write([]byte(`{"err_code":0,"data":{"article_info":{"draft_id":"d1","category_id":"c1","tag_ids":[123,456]}}}`))
+	}))
+	defer srv.Close()
+	ad := &juejinAdapter{apiBase: srv.URL}
+	meta, err := ad.ResolveArticleMeta(context.Background(), "c", "a1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if meta.CategoryID != "c1" || len(meta.TagIDs) != 2 || meta.TagIDs[0] != "123" {
+		t.Fatalf("meta 解析失败：%+v", meta)
+	}
+}
+
+// 首次发布：掘金对 API 新建草稿不真正发布，应返回可操作提示
+func TestJuejinFirstPublishGuidance(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
+		switch r.URL.Path {
+		case "/content_api/v1/article_draft/create":
+			w.Write([]byte(`{"err_code":0,"data":{"id":"d1"}}`))
+		case "/content_api/v1/article/publish":
+			w.Write([]byte(`{"err_code":0,"data":null}`))
+		case "/content_api/v1/article_draft/detail":
+			w.Write([]byte(`{"err_code":0,"data":{"article_draft":{"article_id":"0"}}}`))
+		}
+	}))
+	defer srv.Close()
+	ad := &juejinAdapter{apiBase: srv.URL}
+	_, err := ad.Push(context.Background(), "c", &SyncPost{
+		Title: "t", Markdown: "m", CategoryID: "c1", TagIDs: []string{"t1"},
+	}, PushOptions{Mode: SyncModePublish})
+	if err == nil || !strings.Contains(err.Error(), "去掘金发布") {
+		t.Fatalf("应提示首次发布去掘金：%v", err)
+	}
+}

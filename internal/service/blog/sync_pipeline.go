@@ -248,18 +248,30 @@ func (s *Service) PushArticleToPlatform(
 	if mode != SyncModeDraft && mode != SyncModePublish {
 		return nil, errors.New("不支持的推送模式：" + mode)
 	}
-	// 发布前置校验：掘金强校验分类与标签，提前拦下，避免先建草稿再失败
-	if mode == SyncModePublish {
-		if strings.TrimSpace(categoryID) == "" {
-			return nil, errors.New("直接发布需要选择平台分类")
-		}
-		if len(tagIDs) == 0 {
-			return nil, errors.New("直接发布至少需要选择一个平台标签")
-		}
-	}
 	cred, err := s.loadSyncCredential(ctx, platform)
 	if err != nil {
 		return nil, err
+	}
+	// 发布前置校验：分类/标签缺失时，若是已发布文章则从平台侧复用，否则报错
+	if mode == SyncModePublish && (strings.TrimSpace(categoryID) == "" || len(tagIDs) == 0) {
+		if rec, rerr := s.findSyncRecord(ctx, articleID, platform); rerr == nil && rec.PlatformPostId != "" {
+			if resolver, ok := adapter.(PlatformDraftResolver); ok {
+				if meta, merr := resolver.ResolveArticleMeta(ctx, cred, rec.PlatformPostId); merr == nil {
+					if categoryID == "" {
+						categoryID = meta.CategoryID
+					}
+					if len(tagIDs) == 0 {
+						tagIDs = meta.TagIDs
+					}
+				}
+			}
+		}
+		if strings.TrimSpace(categoryID) == "" {
+			return nil, errors.New("首次发布需要选择平台分类")
+		}
+		if len(tagIDs) == 0 {
+			return nil, errors.New("首次发布至少需要选择一个平台标签")
+		}
 	}
 
 	var article domain.BlogArticle
@@ -362,4 +374,14 @@ func plainSummary(markdown string, limit int) string {
 		return text
 	}
 	return string(runes[:limit]) + "…"
+}
+
+// findSyncRecord 取文章在某平台的同步记录（可能不存在）
+func (s *Service) findSyncRecord(ctx context.Context, articleID int64, platform string) (*domain.BlogSyncRecord, error) {
+	var record domain.BlogSyncRecord
+	err := s.db.WithContext(ctx).Where("article_id = ? AND platform = ?", articleID, platform).First(&record).Error
+	if err != nil {
+		return nil, err
+	}
+	return &record, nil
 }

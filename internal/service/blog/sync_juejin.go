@@ -575,9 +575,68 @@ func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, o
 		postID = post.PlatformPostID
 	}
 	if postID == "" {
-		return outcome, fmt.Errorf("发布成功但未取到文章 ID（平台返回：%s），请到掘金创作中心确认", truncateRunes(string(data), 120))
+		// 首次发布：掘金对 API 直接创建的草稿不会真正发布（草稿 article_id 仍为 0）。
+		// 此时提示作者去掘金编辑器完成首次发布；已发布文章的重发不受影响。
+		if linkedID, derr := j.draftArticleID(ctx, client, draftID); derr == nil && (linkedID == "" || linkedID == "0") {
+			return outcome, errors.New("掘金未接受该草稿的首次发布，请点「去掘金发布」在平台完成首次发布；之后可用「重新发布（覆盖）」一键更新")
+		}
+		return outcome, errors.New("掘金未返回文章 ID，请到掘金创作中心确认")
 	}
 	return &PushOutcome{DraftID: draftID, PostID: postID, URL: juejinPostURL + postID}, nil
+}
+
+// ResolveArticleDraftID 可选能力接口实现（用于覆盖更新已发布文章）
+func (j *juejinAdapter) ResolveArticleDraftID(ctx context.Context, cred, articleID string) (string, error) {
+	return j.articleDraftID(ctx, newJuejinClient(j.base(), cred), articleID)
+}
+
+// draftArticleID 查询草稿关联的已发布文章 ID（0 表示尚未发布）
+func (j *juejinAdapter) draftArticleID(ctx context.Context, client *juejinClient, draftID string) (string, error) {
+	data, err := client.do(ctx, http.MethodPost, "/content_api/v1/article_draft/detail", "", map[string]any{"draft_id": draftID})
+	if err != nil {
+		return "", err
+	}
+	var wrap struct {
+		ArticleDraft struct {
+			ArticleID string `json:"article_id"`
+		} `json:"article_draft"`
+	}
+	if err := json.Unmarshal(data, &wrap); err != nil {
+		return "", err
+	}
+	return wrap.ArticleDraft.ArticleID, nil
+}
+
+// ResolveArticleMeta 返回已发布文章的草稿 ID 与分类/标签（重发时复用）
+func (j *juejinAdapter) ResolveArticleMeta(ctx context.Context, cred, articleID string) (*PlatformArticleMeta, error) {
+	data, err := newJuejinClient(j.base(), cred).do(ctx, http.MethodPost, "/content_api/v1/article/detail", "", map[string]any{
+		"article_id":  articleID,
+		"client_type": 2608,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var detail struct {
+		ArticleInfo struct {
+			DraftID    string        `json:"draft_id"`
+			CategoryID string        `json:"category_id"`
+			TagIDs     []json.Number `json:"tag_ids"` // 平台返回数字 ID，转成字符串
+		} `json:"article_info"`
+	}
+	if err := json.Unmarshal(data, &detail); err != nil {
+		return nil, err
+	}
+	tags := make([]string, 0, len(detail.ArticleInfo.TagIDs))
+	for _, n := range detail.ArticleInfo.TagIDs {
+		if s := n.String(); s != "" && s != "0" {
+			tags = append(tags, s)
+		}
+	}
+	return &PlatformArticleMeta{
+		DraftID:    detail.ArticleInfo.DraftID,
+		CategoryID: detail.ArticleInfo.CategoryID,
+		TagIDs:     tags,
+	}, nil
 }
 
 // articleDraftID 查询已发布文章关联的草稿 ID（用于覆盖更新）
