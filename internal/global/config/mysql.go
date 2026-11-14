@@ -122,6 +122,7 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.BlogSyncAccount{})
 	db.AutoMigrate(&model.BlogSyncRecord{})
 	db.AutoMigrate(&model.BlogImportRecord{})
+	db.AutoMigrate(&model.BlogSyncAgentToken{})
 	db.AutoMigrate(&model.BlogPlatformArticle{})
 	db.AutoMigrate(&model.BlogPlatformStatDaily{})
 

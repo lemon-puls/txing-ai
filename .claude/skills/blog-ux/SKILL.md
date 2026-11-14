@@ -323,3 +323,11 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 
 ### 导入类页面：默认收起
 - 导入/批量面板默认只显示一个「导入文章」按钮，点击后才展开列表卡片；展开后提供「收起」。
+
+### 云端部署 + 本地登录：凭据用浏览器扩展推送
+- 后台在云端、作者在本地浏览器登录平台时，不能用「服务器无头登录」（WAF/验证码；CSDN 实测无头 403），也不要存账号密码。
+- 正解：Chrome 扩展在本地读 Cookie（`chrome.cookies`，含 HttpOnly）→ HTTPS POST 到云端 → 用**独立接入令牌**鉴权（只允许写凭据、可吊销、库中仅存 SHA-256）。
+- 扩展权限最小化：`cookies` + 平台域名 host 权限；服务器域名用 `optional_host_permissions` 在保存设置时由用户手势授权。
+- 同步触发：Cookie 变化即时（防抖）+ 30 分钟 alarm 兜底；只推送摘要变化的平台。
+- 服务端配套：每日校验凭据，失败写 `last_verify_error` 并在后台显示「凭据失效」提示。
+- 参考实现：`tools/sync-extension/` + `/api/blog/sync/agent/credential`。

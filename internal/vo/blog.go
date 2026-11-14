@@ -272,6 +272,8 @@ type SyncPlatformVO struct {
 	AccountName    string     `json:"accountName,omitempty"`
 	CredentialSaved bool      `json:"credentialSaved"`
 	LastVerifiedAt *time.Time `json:"lastVerifiedAt,omitempty"`
+	LastVerifyError string   `json:"lastVerifyError,omitempty"`
+	LastAgentSyncAt *time.Time `json:"lastAgentSyncAt,omitempty"`
 }
 
 // SyncRecordVO 单篇文章在某平台的同步记录
@@ -424,4 +426,13 @@ type BulkPushResultVO struct {
 	Pushed int              `json:"pushed"`
 	Failed int              `json:"failed"`
 	Items  []BulkPushItemVO `json:"items"`
+}
+
+// SyncAgentTokenVO 浏览器扩展接入令牌（明文只在生成时返回）
+type SyncAgentTokenVO struct {
+	ID         int64      `json:"id"`
+	Label      string     `json:"label,omitempty"`
+	Token      string     `json:"token,omitempty"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	CreateTime time.Time  `json:"createTime"`
 }

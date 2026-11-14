@@ -134,6 +134,9 @@ export default {
 
   // --- 多平台同步 ---
   syncPlatforms: () => call('/api/admin/blog/sync/platforms', 'GET'),
+  issueSyncAgentToken: (label) => call('/api/admin/blog/sync/agent-tokens', 'POST', { body: { label } }),
+  listSyncAgentTokens: () => call('/api/admin/blog/sync/agent-tokens', 'GET'),
+  revokeSyncAgentToken: (id) => call(`/api/admin/blog/sync/agent-tokens/${id}`, 'DELETE'),
   saveSyncCredential: (platform, cookie) =>
     call(`/api/admin/blog/sync/platforms/${platform}/credential`, 'PUT', { body: { cookie } }),
   deleteSyncCredential: (platform) =>

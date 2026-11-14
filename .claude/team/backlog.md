@@ -5,6 +5,16 @@
 
 ## 进行中
 
+### P2 — 平台凭据自动续期（浏览器扩展 + 失效提醒） · `done`（2026-11-15；接口/UI/扩展语法验收）
+- 背景：后台部署云端，作者在本地 Win 浏览器登录 CSDN/掘金，Cookie 过期需手填。
+- 方案（老板确认 A+D）：Chrome 扩展在本地读 Cookie（`chrome.cookies`，含 HttpOnly）→ 变化即时（10s 防抖）+ 30 分钟 alarm 兜底 → HTTPS 推送云端 `/api/blog/sync/agent/credential`。
+- 安全：独立接入令牌（`bgsync_` 前缀，库存 SHA-256，明文仅显示一次），只允许写凭据、可吊销；服务端复用手动粘贴的 AES-GCM 加密链路；扩展权限仅 cookies + 平台域名，服务器域名用 optional_host_permissions 由用户手势授权。
+- 后台 UI：账号卡新增「自动续期（浏览器扩展）」区块 → 生成/复制/吊销令牌、最近自动同步时间；每日自动校验凭据，失败在账号卡显示「凭据校验失败：原因」。
+- 扩展：`tools/sync-extension/`（MV3：background/options/popup + README 安装步骤）。
+- 验收：令牌生成/列表/吊销、无效令牌拒绝、无效 Cookie 校验失败不覆盖；扩展 JS 语法检查通过；`pnpm build` 与后端测试通过。真实端到端需老板在本地 Chrome 加载扩展并填地址+令牌（部署后）。
+- 规则已沉淀到 `.claude/skills/blog-ux/SKILL.md`。
+
+
 ### P1 — 同步平台「账号与导入」页重构 · `done`（2026-11-15；浏览器验收 1582/亮暗；证据 `.claude/team/reports/evidence/sync-refactor-*.png`）
 - 按老板反馈重构：① 顶部平台切换器（一次只显示一个平台），账号卡与导入卡改为**上下布局**；② 平台头像改用官方 logo（掘金 SVG、CSDN PNG，落盘 `src/assets/logos/`）；③ 导入默认只显示「导入文章」按钮，点击后展开列表卡片，支持收起；④ 「全量同步」加二次确认（写明上限与跳过规则）；⑤ 去掉「加载更多」按钮，改为滚动到底自动加载（监听 `.main` 容器，加载后若哨兵仍在视口内继续加载）。
 - 平台状态保持按平台隔离（切换不串台），CSDN/掘金导入折叠态各自独立。

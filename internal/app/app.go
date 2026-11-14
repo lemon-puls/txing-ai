@@ -170,6 +170,8 @@ func startPlatformStatSampler(db *gorm.DB) {
 					}
 				}()
 				svc.EnsureDailyStats(context.Background())
+				// 每日校验平台凭据，失效时后台显示提醒
+				svc.VerifyAllSyncAccounts(context.Background())
 			}()
 			time.Sleep(time.Hour)
 		}

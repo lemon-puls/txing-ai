@@ -189,6 +189,8 @@ func (s *Service) SyncPlatforms(ctx context.Context) []vo.SyncPlatformVO {
 			voItem.AccountName = acc.AccountName
 			voItem.CredentialSaved = true
 			voItem.LastVerifiedAt = acc.LastVerifiedAt
+			voItem.LastVerifyError = acc.LastVerifyError
+			voItem.LastAgentSyncAt = acc.LastAgentSyncAt
 		}
 		out = append(out, voItem)
 	}

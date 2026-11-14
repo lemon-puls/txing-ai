@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Txing 凭据同步 · 设置</title>
+  <style>
+    body { font: 14px/1.6 -apple-system, "Segoe UI", Arial, sans-serif; margin: 24px; color: #1f2328; max-width: 560px; }
+    h1 { font-size: 16px; margin: 0 0 6px; }
+    p.hint { color: #6b7280; font-size: 12.5px; margin: 0 0 18px; }
+    label { display: block; font-size: 12.5px; font-weight: 600; margin: 14px 0 6px; }
+    input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #d8dbe0; border-radius: 8px; font-size: 13px; }
+    button { margin-top: 16px; padding: 8px 18px; border: none; border-radius: 999px; background: #2f6bff; color: #fff; font-size: 13px; cursor: pointer; }
+    #status { margin-top: 14px; font-size: 12.5px; color: #6b7280; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Txing 博客 · 平台凭据同步</h1>
+  <p class="hint">在下方填写博客服务器地址与后台生成的接入令牌。扩展只读取 CSDN / 掘金 Cookie 并推送到该地址，不访问页面内容。</p>
+
+  <label for="backendUrl">服务器地址</label>
+  <input id="backendUrl" placeholder="https://your-domain.com" />
+
+  <label for="token">接入令牌</label>
+  <input id="token" placeholder="bgsync_..." />
+
+  <button id="save">保存</button>
+  <button id="sync" style="background:#eef3ff;color:#2f6bff;">立即同步</button>
+  <div id="status"></div>
+
+  <script src="options.js"></script>
+</body>
+</html>

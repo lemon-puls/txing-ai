@@ -18,6 +18,10 @@ type BlogSyncAccount struct {
 	// AccountName 验证时缓存的账号昵称，展示用
 	AccountName    string    `gorm:"column:account_name;type:varchar(128);comment:账号昵称" json:"accountName"`
 	LastVerifiedAt *time.Time `gorm:"column:last_verified_at;comment:最近验证时间" json:"lastVerifiedAt"`
+	// LastVerifyError 最近一次自动校验失败原因（空=正常）；用于后台失效提醒
+	LastVerifyError string `gorm:"column:last_verify_error;type:varchar(512);comment:最近校验失败原因" json:"lastVerifyError,omitempty"`
+	// LastAgentSyncAt 浏览器扩展最近一次自动推送凭据的时间
+	LastAgentSyncAt *time.Time `gorm:"column:last_agent_sync_at;comment:扩展最近自动同步时间" json:"lastAgentSyncAt,omitempty"`
 	CreateTime     time.Time `gorm:"column:create_time;autoCreateTime" json:"createTime"`
 	UpdateTime     time.Time `gorm:"column:update_time;autoUpdateTime" json:"updateTime"`
 }
@@ -113,3 +117,16 @@ func (BlogPlatformStatDaily) TableName() string { return "blog_platform_stat_dai
 
 // SyncPlatformCSDN CSDN 平台标识
 const SyncPlatformCSDN = "csdn"
+
+// BlogSyncAgentToken 浏览器扩展接入令牌：只允许写入平台凭据，可随时吊销。
+// 库中只存 SHA-256 摘要，明文仅在生成时返回一次。
+type BlogSyncAgentToken struct {
+	Id         int64      `gorm:"primaryKey;column:id" json:"id"`
+	TokenHash  string     `gorm:"column:token_hash;type:varchar(64);not null;uniqueIndex;comment:令牌 SHA-256" json:"-"`
+	Label      string     `gorm:"column:label;type:varchar(64);comment:备注（浏览器/机器名）" json:"label"`
+	LastUsedAt *time.Time `gorm:"column:last_used_at;comment:最近使用时间" json:"lastUsedAt"`
+	Revoked    bool       `gorm:"column:revoked;type:tinyint(1);not null;default:0;comment:是否已吊销" json:"revoked"`
+	CreateTime time.Time  `gorm:"column:create_time;autoCreateTime" json:"createTime"`
+}
+
+func (BlogSyncAgentToken) TableName() string { return "blog_sync_agent_tokens" }

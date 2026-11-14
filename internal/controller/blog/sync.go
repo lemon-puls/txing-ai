@@ -307,3 +307,88 @@ func AdminSearchPlatformTags(ctx *gin.Context) {
 	}
 	utils.OkWithData(ctx, gin.H{"tags": out})
 }
+
+// --- 浏览器扩展接入（自动续期凭据） ---
+
+// AdminIssueSyncAgentToken 生成扩展接入令牌
+// @Summary 生成浏览器扩展接入令牌（管理端）
+// @Description 令牌只允许写入平台凭据，可随时吊销；明文仅返回一次
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.SyncAgentTokenReq false "备注"
+// @Success 200 {object} utils.Response{data=vo.SyncAgentTokenVO}
+// @Router /api/admin/blog/sync/agent-tokens [post]
+func AdminIssueSyncAgentToken(ctx *gin.Context) {
+	var req dto.SyncAgentTokenReq
+	_ = ctx.ShouldBindJSON(&req)
+	svc := newService(ctx)
+	out, err := svc.IssueAgentToken(ctx, req.Label)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminListSyncAgentTokens 接入令牌列表（不含明文）
+// @Summary 扩展接入令牌列表（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=[]vo.SyncAgentTokenVO}
+// @Router /api/admin/blog/sync/agent-tokens [get]
+func AdminListSyncAgentTokens(ctx *gin.Context) {
+	svc := newService(ctx)
+	out, err := svc.ListAgentTokens(ctx)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminRevokeSyncAgentToken 吊销接入令牌
+// @Summary 吊销扩展接入令牌（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param id path int true "令牌ID"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/sync/agent-tokens/{id} [delete]
+func AdminRevokeSyncAgentToken(ctx *gin.Context) {
+	id, err := strconv.ParseInt(ctx.Param("id"), 10, 64)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "令牌 ID 无效", nil)
+		return
+	}
+	svc := newService(ctx)
+	if err := svc.RevokeAgentToken(ctx, id); err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.Ok(ctx)
+}
+
+// AgentSyncCredential 扩展推送平台凭据（令牌鉴权，无需管理员登录态）
+// @Summary 浏览器扩展同步平台凭据（公开接口 + 接入令牌）
+// @Description 请求头 X-Sync-Token 携带接入令牌；只允许写入凭据
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.SyncAgentCredentialReq true "平台与 Cookie"
+// @Success 200 {object} utils.Response{data=vo.SyncPlatformVO}
+// @Router /api/blog/sync/agent/credential [post]
+func AgentSyncCredential(ctx *gin.Context) {
+	var req dto.SyncAgentCredentialReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	token := ctx.GetHeader("X-Sync-Token")
+	svc := newService(ctx)
+	out, err := svc.AgentSyncCredential(ctx, token, req.Platform, req.Cookie)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}

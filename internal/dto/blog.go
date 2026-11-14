@@ -172,3 +172,14 @@ type SyncImportReq struct {
 	// All 全量导入（已存在自动跳过）
 	All bool `json:"all"`
 }
+
+// SyncAgentTokenReq 生成扩展接入令牌
+type SyncAgentTokenReq struct {
+	Label string `json:"label" binding:"omitempty,max=60"`
+}
+
+// SyncAgentCredentialReq 扩展推送凭据（令牌走请求头）
+type SyncAgentCredentialReq struct {
+	Platform string `json:"platform" binding:"required,max=32"`
+	Cookie   string `json:"cookie" binding:"required,max=20000"`
+}

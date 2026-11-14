@@ -55,6 +55,12 @@ func Register(router gin.IRouter) {
 		adminRouter.POST("/blog/sync/platforms/:platform/verify", AdminVerifySyncCredential)
 		adminRouter.GET("/blog/sync/platforms/:platform/taxonomy", AdminSyncTaxonomy)
 		adminRouter.GET("/blog/sync/platforms/:platform/tags", AdminSearchPlatformTags)
+		// 浏览器扩展接入（自动续期凭据）
+		adminRouter.POST("/blog/sync/agent-tokens", AdminIssueSyncAgentToken)
+		adminRouter.GET("/blog/sync/agent-tokens", AdminListSyncAgentTokens)
+		adminRouter.DELETE("/blog/sync/agent-tokens/:id", AdminRevokeSyncAgentToken)
+		// 扩展侧接口：接入令牌鉴权，放在公开路由组
+		router.POST("/blog/sync/agent/credential", AgentSyncCredential)
 		adminRouter.GET("/blog/sync/platforms/:platform/articles", AdminListPlatformArticles)
 		adminRouter.POST("/blog/sync/platforms/:platform/import", AdminImportPlatformArticles)
 		adminRouter.GET("/blog/sync/platforms/:platform/dashboard", AdminPlatformDashboard)

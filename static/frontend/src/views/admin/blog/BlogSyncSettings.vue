@@ -113,6 +113,25 @@
               </div>
             </div>
 
+            <p v-if="activePlatform.credentialSaved && activePlatform.lastVerifyError" class="account-error">
+              ⚠ 凭据校验失败：{{ activePlatform.lastVerifyError }}
+            </p>
+
+            <div v-if="activePlatform.credentialSaved" class="agent-block">
+              <div class="agent-block-head">
+                <div>
+                  <div class="agent-title">自动续期（浏览器扩展）</div>
+                  <p class="agent-desc">
+                    在本地浏览器安装扩展后，登录 CSDN/掘金的 Cookie 变化时会自动加密同步到这台服务器，无需手动粘贴。
+                    <template v-if="activePlatform.lastAgentSyncAt">
+                      最近自动同步：{{ formatDate(activePlatform.lastAgentSyncAt) }}。
+                    </template>
+                  </p>
+                </div>
+                <el-button round size="small" @click="openAgentTokens">扩展接入</el-button>
+              </div>
+            </div>
+
             <p v-if="activePlatform.credentialSaved" class="account-tips-hint">
               推送：文章编辑器右侧「同步推送」；图片自动转存；重复推送更新同一篇，不产生重复文章。
             </p>
@@ -233,7 +252,56 @@
       </template>
     </template>
 
+
     <PlatformDashboardPanel v-else :platforms="platforms" />
+
+    <!-- 浏览器扩展接入令牌 -->
+    <el-dialog v-model="agentVisible" title="浏览器扩展接入" width="min(560px, 92vw)" align-center>
+      <p class="agent-dialog-desc">
+        后台部署在云端、你在本地浏览器登录平台时，用扩展把 Cookie 自动推到云端。令牌只允许写入平台凭据，可随时吊销。
+      </p>
+
+      <el-alert v-if="newAgentToken" type="success" :closable="false" class="agent-token-alert">
+        <p class="agent-token-label">新令牌（只显示一次，请立即复制到扩展）</p>
+        <div class="agent-token-row">
+          <code class="agent-token-value">{{ newAgentToken }}</code>
+          <el-button size="small" round @click="copyAgentToken">复制</el-button>
+        </div>
+      </el-alert>
+
+      <div class="agent-actions">
+        <el-input v-model="agentLabel" size="small" placeholder="备注（如：家里 Windows Chrome）" class="agent-label-input" />
+        <el-button type="primary" round size="small" :loading="issuingAgent" @click="issueAgentToken">生成接入令牌</el-button>
+      </div>
+
+      <div v-if="agentTokens.length" class="agent-token-list">
+        <div v-for="tk in agentTokens" :key="tk.id" class="agent-token-item">
+          <div class="agent-token-meta">
+            <span class="agent-token-name">{{ tk.label || `令牌 #${tk.id}` }}</span>
+            <span class="agent-token-time">
+              创建 {{ formatDate(tk.createTime) }}
+              <template v-if="tk.lastUsedAt"> · 最近使用 {{ formatDate(tk.lastUsedAt) }}</template>
+            </span>
+          </div>
+          <el-button text size="small" type="danger" @click="revokeAgentToken(tk)">吊销</el-button>
+        </div>
+      </div>
+      <p v-else class="agent-empty">还没有接入令牌。</p>
+
+      <details class="agent-guide">
+        <summary>扩展安装与配置步骤</summary>
+        <ol>
+          <li>把仓库中 <code>tools/sync-extension/</code> 目录拷到本地</li>
+          <li>Chrome 打开 <code>chrome://extensions</code>，开启「开发者模式」，点「加载已解压的扩展程序」选择该目录</li>
+          <li>点扩展图标 → 选项：填写服务器地址（如 <code>{{ siteBaseHint }}</code>）和上面生成的令牌</li>
+          <li>在浏览器登录 CSDN/掘金即可，扩展会在 Cookie 变化时自动同步（每 30 分钟兜底一次）</li>
+        </ol>
+      </details>
+
+      <template #footer>
+        <el-button round @click="agentVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -257,6 +325,13 @@ const PLATFORM_HOSTS = { juejin: 'api.juejin.cn', csdn: 'blog.csdn.net' }
 const platformHost = (p) => PLATFORM_HOSTS[p] || '平台站点' 
 
 const activeTab = ref('connect')
+// 浏览器扩展接入令牌
+const agentVisible = ref(false)
+const agentTokens = ref([])
+const agentLabel = ref('')
+const issuingAgent = ref(false)
+const newAgentToken = ref('')
+const siteBaseHint = computed(() => `${window.location.origin}/api/blog/sync/agent/credential`)
 // 当前平台（顶部切换，一次只显示一个）
 const ACTIVE_PLATFORM_KEY = 'blog_sync_active_platform'
 const activePlatformKey = ref('')
@@ -377,7 +452,70 @@ async function removeCredential(platform) {
   }
 }
 
-// ---- 反向导入：每个平台独立状态（列表/勾选/结果），避免串台 ----
+// ---- 浏览器扩展接入 ----
+async function openAgentTokens() {
+  agentVisible.value = true
+  newAgentToken.value = ''
+  await loadAgentTokens()
+}
+
+async function loadAgentTokens() {
+  try {
+    const res = await blogApi.listSyncAgentTokens()
+    if (res.code === 0) agentTokens.value = res.data || []
+  } catch {
+    // 静默
+  }
+}
+
+async function issueAgentToken() {
+  if (issuingAgent.value) return
+  issuingAgent.value = true
+  try {
+    const res = await blogApi.issueSyncAgentToken(agentLabel.value.trim())
+    if (res.code === 0) {
+      newAgentToken.value = res.data?.token || ''
+      agentLabel.value = ''
+      await loadAgentTokens()
+    } else {
+      ElMessage.error(res.msg || '生成令牌失败')
+    }
+  } catch {
+    ElMessage.error('生成令牌失败')
+  } finally {
+    issuingAgent.value = false
+  }
+}
+
+async function copyAgentToken() {
+  try {
+    await navigator.clipboard.writeText(newAgentToken.value)
+    ElMessage.success('已复制，请粘贴到扩展选项')
+  } catch {
+    ElMessage.warning('复制失败，请手动选中复制')
+  }
+}
+
+async function revokeAgentToken(token) {
+  try {
+    await ElMessageBox.confirm('吊销后该扩展将无法再同步凭据，确定？', '吊销接入令牌', {
+      confirmButtonText: '吊销',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  const res = await blogApi.revokeSyncAgentToken(token.id)
+  if (res.code === 0) {
+    await loadAgentTokens()
+    ElMessage.success('已吊销')
+  } else {
+    ElMessage.error(res.msg || '吊销失败')
+  }
+}
+
+// 反向导入：每个平台独立状态（列表/勾选/结果），避免串台 ----
 const importStates = reactive({})
 
 function importStateOf(platform) {
@@ -1072,5 +1210,150 @@ onBeforeUnmount(() => {
   font-size: 12px;
   line-height: 1.6;
   color: var(--el-text-color-secondary);
+}
+
+.account-error {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--el-color-danger) 8%, transparent);
+  color: var(--el-color-danger);
+  font-size: 12px;
+}
+
+.agent-block {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--el-border-color-lighter);
+}
+
+.agent-block-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.agent-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.agent-desc {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+  max-width: 620px;
+}
+
+.agent-dialog-desc {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+.agent-token-alert {
+  margin-bottom: 12px;
+}
+
+.agent-token-label {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+
+.agent-token-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agent-token-value {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--el-fill-color-light);
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 12px;
+}
+
+.agent-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.agent-label-input {
+  flex: 1;
+}
+
+.agent-token-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agent-token-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+}
+
+.agent-token-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.agent-token-name {
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+}
+
+.agent-token-time {
+  font-size: 11.5px;
+  color: var(--el-text-color-placeholder);
+}
+
+.agent-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--el-text-color-placeholder);
+}
+
+.agent-guide {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.agent-guide summary {
+  cursor: pointer;
+  color: var(--el-color-primary);
+  font-size: 12.5px;
+}
+
+.agent-guide ol {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  line-height: 1.9;
+}
+
+.agent-guide code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--el-fill-color-light);
+  font-family: 'JetBrains Mono', Consolas, monospace;
 }
 </style>
