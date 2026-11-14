@@ -76,8 +76,17 @@
             <span class="pd-panel-hint">平台累计值经每日快照换算（首次启用当天为基线）</span>
           </div>
         </template>
-        <v-chart v-if="trendOption" class="pd-chart" :option="trendOption" autoresize />
-        <el-empty v-else description="还没有快照数据，明天起会生成趋势" :image-size="72" />
+        <v-chart v-if="hasTrend" class="pd-chart" :option="trendOption" autoresize />
+        <div v-else class="pd-baseline">
+          <span class="pd-baseline-icon" aria-hidden="true">📈</span>
+          <div>
+            <p class="pd-baseline-title">今日已记录基线</p>
+            <p class="pd-baseline-text">
+              平台只提供累计值，趋势按每日快照换算。今天累计
+              <b>{{ data.totalViews }}</b> 阅读，明天起这里会显示每日新增。
+            </p>
+          </div>
+        </div>
       </el-card>
 
       <div class="pd-columns">
@@ -199,6 +208,9 @@ function formatTime(value) {
 
 const STATUS_TEXT = { draft: '已推草稿', published: '已发布', failed: '失败' }
 const statusText = (s) => STATUS_TEXT[s] || s || '—'
+
+// 只有一个点（今天基线）时画不出趋势，改为基线说明，避免整块空图
+const hasTrend = computed(() => (data.value?.trend || []).length >= 2)
 
 const donutOption = computed(() => {
   const done = Math.max(0, Number(data.value?.syncedCount || 0))
@@ -322,7 +334,7 @@ onMounted(() => {
 /* 概览统计带：单面板内分栏 */
 .pd-summary {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   margin-bottom: 16px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 16px;
@@ -488,13 +500,46 @@ onMounted(() => {
   color: var(--el-text-color-secondary);
 }
 
+
+.pd-baseline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 18px;
+  border: 1px dashed var(--el-border-color-lighter);
+  border-radius: 12px;
+}
+
+.pd-baseline-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.pd-baseline-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.pd-baseline-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+
+.pd-baseline-text b {
+  color: var(--el-text-color-primary);
+}
+
 .pd-chart {
   height: 240px;
 }
 
 .pd-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 16px;
 }
 

@@ -31,7 +31,8 @@
       <el-empty v-if="!platforms.length" description="暂无可接入的平台" />
 
       <template v-for="platform in platforms" :key="platform.platform">
-        <!-- 账号卡：连接态收敛为大字信息 + 次级操作；未连接时直接给表单 -->
+        <div class="connect-layout">
+        <!-- 账号卡：右侧竖排；未连接时直接给表单 -->
         <section class="panel account-panel">
           <div class="account-row">
             <span class="platform-badge" aria-hidden="true">{{ platformLogo(platform.platform) }}</span>
@@ -96,9 +97,16 @@
               </details>
             </div>
           </div>
+
+          <ul class="account-tips">
+            <li><b>推送</b>：文章编辑器右侧「同步推送」→ 推送到平台草稿箱</li>
+            <li><b>图片</b>：正文图与封面自动转存平台图床，不会因签名过期失效</li>
+            <li><b>重推</b>：再次推送更新同一篇草稿，不产生重复文章</li>
+            <li><b>导入</b>：右侧列表勾选或全量同步，已导入自动跳过</li>
+          </ul>
         </section>
 
-        <!-- 导入卡：整宽独立面板，表格与操作聚在一起 -->
+        <!-- 导入卡：主列，表格与操作聚在一起 -->
         <section v-if="platform.credentialSaved" class="panel import-panel">
           <div class="panel-head">
             <div class="panel-head-main">
@@ -203,6 +211,7 @@
             <p>点击「获取文章列表」，勾选要导入的文章，或直接全量同步。</p>
           </div>
         </section>
+        </div>
       </template>
     </template>
 
@@ -429,7 +438,8 @@ onMounted(loadPlatforms)
 
 <style scoped>
 .sync-page {
-  max-width: 1180px;
+  /* 占满后台内容区（老板要求），不再锁 1180px 留出右侧空白 */
+  width: 100%;
   padding-bottom: 24px;
 }
 
@@ -496,12 +506,30 @@ onMounted(loadPlatforms)
   margin-bottom: 16px;
 }
 
-/* ---- 账号卡 ---- */
+/* 宽屏：导入区占主列，账号卡固定右栏，避免全宽长条 */
+.connect-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-areas: 'import account';
+  gap: 16px;
+  align-items: start;
+}
+
+.account-panel {
+  grid-area: account;
+  position: sticky;
+  top: 16px;
+}
+
+.import-panel {
+  grid-area: import;
+}
+
 .account-row {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
 }
 
 .platform-badge {
@@ -571,9 +599,54 @@ onMounted(loadPlatforms)
 }
 
 .account-actions {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+  width: 100%;
+}
+
+.account-actions .el-button {
+  margin-left: 0;
+}
+
+.account-actions .el-button--text {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+
+.account-tips {
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px dashed var(--el-border-color-lighter);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.account-tips li {
+  position: relative;
+  padding-left: 12px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--el-text-color-secondary);
+}
+
+.account-tips li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--el-color-primary) 60%, transparent);
+}
+
+.account-tips b {
+  color: var(--el-text-color-regular);
+  font-weight: 600;
 }
 
 /* ---- 凭据表单 ---- */
@@ -759,10 +832,33 @@ onMounted(loadPlatforms)
   color: var(--el-color-danger);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
+  .connect-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'account' 'import';
+  }
+  .account-panel {
+    position: static;
+  }
   .account-actions {
-    width: 100%;
+    grid-template-columns: auto auto auto;
     justify-content: flex-start;
+    width: auto;
+  }
+  .account-actions .el-button--text {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .account-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .account-actions {
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
   }
 }
 </style>
