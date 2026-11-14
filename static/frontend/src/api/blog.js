@@ -141,6 +141,10 @@ export default {
   verifySyncCredential: (platform, cookie) =>
     call(`/api/admin/blog/sync/platforms/${platform}/verify`, 'POST', { body: { cookie } }),
   syncTaxonomy: (platform) => call(`/api/admin/blog/sync/platforms/${platform}/taxonomy`, 'GET'),
+  syncPlatformArticles: (platform, params = {}) =>
+    call(`/api/admin/blog/sync/platforms/${platform}/articles`, 'GET', { query: params }),
+  syncImportArticles: (platform, payload) =>
+    call(`/api/admin/blog/sync/platforms/${platform}/import`, 'POST', { body: payload }),
   syncArticleStatus: (articleId) => call(`/api/admin/blog/sync/articles/${articleId}`, 'GET'),
   pushArticleSync: (articleId, platform, payload = {}) =>
     call(`/api/admin/blog/sync/articles/${articleId}/${platform}`, 'POST', { body: payload }),

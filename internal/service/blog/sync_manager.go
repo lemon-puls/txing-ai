@@ -75,6 +75,44 @@ type PlatformTaxonomy struct {
 	Tags       []PlatformTag      `json:"tags"`
 }
 
+// ==================== 反向导入（平台 → 本站） ====================
+// 与推送一样与平台无关：适配器实现 PlatformImporter 即可被导入面板使用；
+// 未实现的平台只在列表里不出现导入入口，不影响其它能力。
+
+// PlatformArticle 平台侧文章条目（列表用）
+type PlatformArticle struct {
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	Summary     string     `json:"summary"`
+	URL         string     `json:"url"`
+	CoverURL    string     `json:"coverUrl,omitempty"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+	Views       int        `json:"views,omitempty"`
+}
+
+// PlatformArticlePage 分页结果
+type PlatformArticlePage struct {
+	Items   []PlatformArticle `json:"items"`
+	Cursor  string            `json:"cursor"`
+	HasMore bool              `json:"hasMore"`
+}
+
+// PlatformArticleContent 平台文章正文（导入用）
+type PlatformArticleContent struct {
+	Title       string     `json:"title"`
+	Markdown    string     `json:"markdown"`
+	Summary     string     `json:"summary"`
+	CoverURL    string     `json:"coverUrl,omitempty"`
+	URL         string     `json:"url,omitempty"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+}
+
+// PlatformImporter 可选能力：能列出并读取账号文章的平台实现它
+type PlatformImporter interface {
+	ListArticles(ctx context.Context, cred, cursor string, limit int) (*PlatformArticlePage, error)
+	FetchArticle(ctx context.Context, cred, articleID string) (*PlatformArticleContent, error)
+}
+
 // PlatformAdapter 第三方平台适配器。实现必须并发安全（仅依赖传入参数与自身无状态）。
 type PlatformAdapter interface {
 	// Platform 平台标识（domain.SyncPlatformJuejin 等，落库与前端路由共用）

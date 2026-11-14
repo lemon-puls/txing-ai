@@ -2,6 +2,7 @@ package blog
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -157,6 +158,55 @@ func AdminPushArticleSync(ctx *gin.Context) {
 func AdminSyncTaxonomy(ctx *gin.Context) {
 	svc := newService(ctx)
 	out, err := svc.SyncTaxonomy(ctx, ctx.Param("platform"))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminListPlatformArticles 列出平台账号文章（导入面板用）
+// @Summary 列出第三方平台我的文章（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param platform path string true "平台标识"
+// @Param cursor query string false "分页游标"
+// @Param limit query int false "每页数量（≤50）"
+// @Success 200 {object} utils.Response{data=vo.SyncArticlePageVO}
+// @Router /api/admin/blog/sync/platforms/{platform}/articles [get]
+func AdminListPlatformArticles(ctx *gin.Context) {
+	limit := 20
+	if v, err := strconv.Atoi(ctx.Query("limit")); err == nil && v > 0 {
+		limit = v
+	}
+	svc := newService(ctx)
+	out, err := svc.ListPlatformArticles(ctx, ctx.Param("platform"), ctx.Query("cursor"), limit)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminImportPlatformArticles 从平台导入文章
+// @Summary 从第三方平台导入文章（管理端）
+// @Description 勾选导入（articleIds）或全量导入（all=true）；按平台文章 ID 去重，已存在自动跳过
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param platform path string true "平台标识"
+// @Param data body dto.SyncImportReq true "导入选项"
+// @Success 200 {object} utils.Response{data=vo.SyncImportResultVO}
+// @Router /api/admin/blog/sync/platforms/{platform}/import [post]
+func AdminImportPlatformArticles(ctx *gin.Context) {
+	var req dto.SyncImportReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	authorID := utils.GetFromContext[int64](ctx, "userId")
+	svc := newService(ctx)
+	out, err := svc.ImportPlatformArticles(ctx, authorID, ctx.Param("platform"), req.ArticleIds, req.All)
 	if err != nil {
 		fail(ctx, err)
 		return

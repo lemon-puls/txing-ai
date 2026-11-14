@@ -121,6 +121,7 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	// 多平台同步：平台凭据（掘金 Cookie，加密落库）+ 每篇文章的同步记录
 	db.AutoMigrate(&model.BlogSyncAccount{})
 	db.AutoMigrate(&model.BlogSyncRecord{})
+	db.AutoMigrate(&model.BlogImportRecord{})
 
 	// 设置 GORM 的 JSON 序列化器
 	db.Config.PrepareStmt = true

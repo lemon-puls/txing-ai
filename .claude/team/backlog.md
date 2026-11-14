@@ -5,6 +5,16 @@
 
 ## 进行中
 
+### P1 — 反向同步：从第三方平台导入文章（掘金先行） · `done`（2026-11-14；老板需求「全量同步已存在跳过 + 列文章勾选同步」；真实账号端到端验收；证据 `.claude/team/reports/evidence/sync-import-*.png`）
+- 架构：`PlatformImporter` 可选接口（ListArticles / FetchArticle）+ 类型断言——新平台实现即出现在导入面板，未实现的平台自动隐藏入口，推送能力互不影响；编排层（分页枚举、去重、建草稿、记录落库）完全平台无关。
+- 去重：新增 `blog_import_records(platform, platform_post_id)` 唯一键；导入前查记录 + 文章存在性，已存在直接 skipped；文章被手动删除后清旧记录可重新导入；记录写入失败会回滚刚建的文章，避免下次重复。
+- 后端：`GET /api/admin/blog/sync/platforms/:platform/articles`（分页 + 已导入标记）、`POST .../import`（勾选 articleIds 或 all 全量，最多 20 页×20 条）；导入为本站草稿（public/physical 直存）、正文剥离掘金 frontmatter、封面外链保留。
+- 顺手修复：`coverKey` 对**外链封面**误提取 key 会导致现签成坏链——新增 `coverKeyValue`，只有本桶 URL 提取 key，外链原样保留（`resolveCoverURL` 同步）。
+- 前端：同步平台页新增「从XX导入文章」区：获取/刷新列表、全选、逐行勾选（已导入行禁用并显示「已导入」标签 + 去编辑）、加载更多、同步选中、全量同步（跳过已存在）、结果摘要与失败原因。
+- 验收：真实账号列表（10 条/页、cursor 分页、阅读量/发布时间正确）；勾选导入 1 篇成功并可在编辑器打开（正文 13.9k 字、13 张图、无 frontmatter 残留）；同篇重复导入 skipped；全量同步 58 篇成功、1 篇已存在跳过、0 失败；UI 端到端（列表→勾选→同步→结果摘要→已导入标记）通过；单测 9 项（列表分页/详情 payload 含 client_type/frontmatter 剥离等）全过；测试导入数据已全部清理。
+- 踩坑记录：① 掘金详情接口必须传 `client_type: 2608`，否则 err_code=0 但 data=null、err_msg=参数错误；② `blog_articles` 无软删除列，去重 SQL 里加 `deleted_at IS NULL` 会让计数恒为 0 → 误判文章已删 → 重复导入（已修）。
+
+
 ### P1 — 多平台同步推送（掘金先行） · `done`（2026-11-14；老板确认「默认推草稿箱 + 图片自动转存」；接口形态取自开源实现逆向验证，不引 MCP 运行时；单测 + 真实接口错误路径 + UI 验收；证据 `.claude/team/reports/evidence/sync-settings-juejin.png`、`editor-sync-card.png`）
 - 架构（老板要求抽象解耦、易于扩展）：`PlatformAdapter` 接口（VerifyCredential / Push / UploadImage / Taxonomy）+ `init()` 注册表；编排层（双链展开、图片下载→图床→重写、封面转存、同步记录）全部平台无关——新增平台 = 一个适配器文件 + 注册一行。调研结论：现有掘金 MCP（unomcp/JueJin-MCP 等）要么是无头浏览器方案（需常驻 Chrome、XPath 脆弱、不支持封面）要么只读，故只复用其验证过的端点知识，不引运行时。
 - 后端：`blog_sync_accounts`（凭据 AES-GCM 加密落库，接口永不回传原文）+ `blog_sync_records`（文章×平台唯一，幂等重推=更新同一草稿）；7 个管理端接口（平台列表/凭据保存·删除·验证/推送/记录/分类标签字典）；推送流程：`[[双链]]`展开为站内链接（导流）→ 本站图片 presign 下载 → 转存掘金图床重写（单张失败降级保留原链+警告，≤12 张/5MB）→ 封面转存 → 创建/更新草稿 → 失败落记录（保留 draft id 供下次继续更新）。

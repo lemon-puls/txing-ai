@@ -153,3 +153,11 @@ type SyncPushReq struct {
 	CategoryID string   `json:"categoryId" binding:"omitempty,max=64"`
 	TagIds     []string `json:"tagIds" binding:"omitempty,max=10"`
 }
+
+// SyncImportReq 导入平台文章
+type SyncImportReq struct {
+	// ArticleIds 勾选的文章（all=true 时忽略）
+	ArticleIds []string `json:"articleIds" binding:"omitempty,max=200"`
+	// All 全量导入（已存在自动跳过）
+	All bool `json:"all"`
+}

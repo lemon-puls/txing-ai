@@ -59,3 +59,18 @@ const (
 type SyncPlatform string
 
 func (p SyncPlatform) String() string { return string(p) }
+
+// BlogImportRecord 反向导入记录：平台文章 → 本站文章。
+// 唯一键 (platform, platform_post_id) 支撑「全量同步时已存在则跳过」。
+type BlogImportRecord struct {
+	Id             int64     `gorm:"primaryKey;column:id" json:"id"`
+	Platform       string    `gorm:"column:platform;type:varchar(32);not null;uniqueIndex:uk_import_platform_post,priority:1;comment:平台标识" json:"platform"`
+	PlatformPostId string    `gorm:"column:platform_post_id;type:varchar(64);not null;uniqueIndex:uk_import_platform_post,priority:2;comment:平台文章ID" json:"platformPostId"`
+	PlatformURL    string    `gorm:"column:platform_url;type:varchar(512);comment:平台侧链接" json:"platformUrl"`
+	ArticleId      int64     `gorm:"column:article_id;type:bigint;not null;index;comment:本站文章ID" json:"articleId"`
+	Title          string    `gorm:"column:title;type:varchar(255);comment:导入时的标题" json:"title"`
+	CreateTime     time.Time `gorm:"column:create_time;autoCreateTime" json:"createTime"`
+	UpdateTime     time.Time `gorm:"column:update_time;autoUpdateTime" json:"updateTime"`
+}
+
+func (BlogImportRecord) TableName() string { return "blog_import_records" }

@@ -645,7 +645,7 @@ func (s *Service) Create(ctx context.Context, authorID int64, req *dto.BlogSaveR
 		Slug:           slug,
 		Title:          strings.TrimSpace(req.Title),
 		Summary:        req.Summary,
-		CoverURL:       coverKey(req.CoverURL),
+		CoverURL:       s.coverKeyValue(req.CoverURL),
 		ContentMD:      contentMD,
 		Status:         domain.BlogStatusDraft,
 		Visibility:     visibility,
@@ -710,7 +710,7 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 
 	article.Title = strings.TrimSpace(req.Title)
 	article.Summary = req.Summary
-	article.CoverURL = coverKey(req.CoverURL)
+	article.CoverURL = s.coverKeyValue(req.CoverURL)
 	article.ContentMD = s.canonicalContent(req.ContentMD)
 	article.Visibility = visibility
 	article.SeriesId = req.SeriesID

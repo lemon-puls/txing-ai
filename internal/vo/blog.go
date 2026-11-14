@@ -293,3 +293,44 @@ type SyncPushVO struct {
 	Url      string   `json:"url,omitempty"`
 	Warnings []string `json:"warnings,omitempty"`
 }
+
+// ---- 反向导入（平台 → 本站） ----
+
+// SyncArticleItemVO 平台文章条目（导入面板列表）
+type SyncArticleItemVO struct {
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	Summary     string     `json:"summary,omitempty"`
+	URL         string     `json:"url,omitempty"`
+	CoverURL    string     `json:"coverUrl,omitempty"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+	Views       int        `json:"views,omitempty"`
+	// Imported 已导入本站（ArticleID 指向本站文章）
+	Imported  bool  `json:"imported"`
+	ArticleID int64 `json:"articleId,omitempty"`
+}
+
+// SyncArticlePageVO 平台文章分页
+type SyncArticlePageVO struct {
+	Items   []SyncArticleItemVO `json:"items"`
+	Cursor  string              `json:"cursor,omitempty"`
+	HasMore bool                `json:"hasMore"`
+}
+
+// SyncImportItemVO 单篇导入结果
+type SyncImportItemVO struct {
+	ID        string `json:"id"`
+	Title     string `json:"title,omitempty"`
+	// Status imported / skipped / failed
+	Status    string `json:"status"`
+	ArticleID int64  `json:"articleId,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// SyncImportResultVO 导入汇总
+type SyncImportResultVO struct {
+	Imported int                `json:"imported"`
+	Skipped  int                `json:"skipped"`
+	Failed   int                `json:"failed"`
+	Items    []SyncImportItemVO `json:"items"`
+}

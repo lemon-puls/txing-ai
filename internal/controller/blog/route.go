@@ -54,6 +54,8 @@ func Register(router gin.IRouter) {
 		adminRouter.DELETE("/blog/sync/platforms/:platform/credential", AdminDeleteSyncCredential)
 		adminRouter.POST("/blog/sync/platforms/:platform/verify", AdminVerifySyncCredential)
 		adminRouter.GET("/blog/sync/platforms/:platform/taxonomy", AdminSyncTaxonomy)
+		adminRouter.GET("/blog/sync/platforms/:platform/articles", AdminListPlatformArticles)
+		adminRouter.POST("/blog/sync/platforms/:platform/import", AdminImportPlatformArticles)
 		adminRouter.GET("/blog/sync/articles/:id", AdminSyncArticleStatus)
 		adminRouter.POST("/blog/sync/articles/:id/:platform", AdminPushArticleSync)
 		adminRouter.POST("/blog/ai/draft-from-wiki", AdminAIDraftFromWiki)

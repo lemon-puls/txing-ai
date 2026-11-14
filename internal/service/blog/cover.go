@@ -35,11 +35,12 @@ func coverKey(raw string) string {
 // 站内静态路径原样返回；COS key 现签（有效期由 sign_expire 控制）。
 // 未配置 COS 或签名失败时退回存库值，避免把裸 key 抛给前端。
 func (s *Service) resolveCoverURL(raw string) string {
-	key := coverKey(raw)
+	key := s.coverKeyValue(raw)
 	if key == "" {
 		return raw
 	}
-	if strings.HasPrefix(key, "/") {
+	if strings.HasPrefix(key, "/") || strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
+		// 站内静态路径与外链封面都直接返回（外链不参与现签）
 		return key
 	}
 	if s.cos == nil {
@@ -55,4 +56,19 @@ func (s *Service) resolveCoverURL(raw string) string {
 // Cover display URL for server-side consumers such as OG cards.
 func (s *Service) CoverDisplayURL(raw string) string {
 	return s.resolveCoverURL(raw)
+}
+
+// coverKeyValue 服务层归一化：只有「本桶 URL」才提取对象 key；
+// 外链封面（如掘金 CDN、导入文章）原样保留，否则会被误签成指向本桶的坏链。
+func (s *Service) coverKeyValue(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://") {
+		if s == nil || s.cos == nil || !s.cos.OwnsURL(raw) {
+			return raw
+		}
+	}
+	return coverKey(raw)
 }

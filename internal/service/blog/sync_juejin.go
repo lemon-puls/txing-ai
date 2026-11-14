@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,8 +65,26 @@ func newJuejinClient(base, cookie string) *juejinClient {
 	return &juejinClient{cookie: strings.TrimSpace(cookie), base: base, http: &http.Client{Timeout: syncHTTPTimeout}}
 }
 
-// do 发起掘金 API 请求；掘金统一返回 {err_code, err_msg, data}
+// juejinEnvelope 掘金统一响应外壳：分页游标与 has_more 在 data 之外
+type juejinEnvelope struct {
+	ErrCode int             `json:"err_code"`
+	ErrMsg  string          `json:"err_msg"`
+	Data    json.RawMessage `json:"data"`
+	Cursor  string          `json:"cursor"`
+	HasMore bool            `json:"has_more"`
+}
+
+// do 发起掘金 API 请求并返回 data
 func (c *juejinClient) do(ctx context.Context, method, path string, query string, body any) (json.RawMessage, error) {
+	env, err := c.doFull(ctx, method, path, query, body)
+	if err != nil {
+		return nil, err
+	}
+	return env.Data, nil
+}
+
+// doFull 返回完整外壳（分页接口需要 cursor / has_more）
+func (c *juejinClient) doFull(ctx context.Context, method, path string, query string, body any) (*juejinEnvelope, error) {
 	url := c.base + path
 	if query != "" {
 		url += "?" + query
@@ -108,11 +127,7 @@ func (c *juejinClient) do(ctx context.Context, method, path string, query string
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("掘金接口 HTTP %d", resp.StatusCode)
 	}
-	var envelope struct {
-		ErrCode int             `json:"err_code"`
-		ErrMsg  string          `json:"err_msg"`
-		Data    json.RawMessage `json:"data"`
-	}
+	var envelope juejinEnvelope
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		return nil, fmt.Errorf("掘金响应解析失败：%s", truncateRunes(string(raw), 200))
 	}
@@ -123,7 +138,7 @@ func (c *juejinClient) do(ctx context.Context, method, path string, query string
 		}
 		return nil, errors.New("掘金：" + msg)
 	}
-	return envelope.Data, nil
+	return &envelope, nil
 }
 
 // ---- 凭据验证 ----
@@ -492,4 +507,132 @@ func (j *juejinAdapter) Taxonomy(ctx context.Context, cred string) (*PlatformTax
 		}
 	}
 	return out, nil
+}
+
+// ---- 反向导入：列出 / 读取账号文章 ----
+// 端点：content_api/v1/article/query_list（按 user_id 分页）与 content_api/v1/article/detail
+
+func (j *juejinAdapter) userID(ctx context.Context, client *juejinClient) (string, error) {
+	data, err := client.do(ctx, http.MethodGet, "/user_api/v1/user/get", "aid=2608&spider=0", nil)
+	if err != nil {
+		return "", err
+	}
+	var user struct {
+		UserID string `json:"user_id"`
+	}
+	if err := json.Unmarshal(data, &user); err != nil || user.UserID == "" {
+		return "", errors.New("未取到掘金用户 ID，请检查 Cookie")
+	}
+	return user.UserID, nil
+}
+
+func (j *juejinAdapter) ListArticles(ctx context.Context, cred, cursor string, limit int) (*PlatformArticlePage, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	if cursor == "" {
+		cursor = "0"
+	}
+	client := newJuejinClient(j.base(), cred)
+	userID, err := j.userID(ctx, client)
+	if err != nil {
+		return nil, err
+	}
+	env, err := client.doFull(ctx, http.MethodPost, "/content_api/v1/article/query_list", "", map[string]any{
+		"user_id":   userID,
+		"cursor":    cursor,
+		"limit":     limit,
+		"sort_type": 2, // 最新优先
+	})
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ArticleID   string `json:"article_id"`
+		ArticleInfo struct {
+			ArticleID    string `json:"article_id"`
+			Title        string `json:"title"`
+			BriefContent string `json:"brief_content"`
+			CoverImage   string `json:"cover_image"`
+			Ctime        string `json:"ctime"`
+			ViewCount    int    `json:"view_count"`
+		} `json:"article_info"`
+	}
+	if err := json.Unmarshal(env.Data, &rows); err != nil {
+		return nil, fmt.Errorf("掘金文章列表解析失败：%s", truncateRunes(string(env.Data), 200))
+	}
+	page := &PlatformArticlePage{Items: make([]PlatformArticle, 0, len(rows)), Cursor: env.Cursor, HasMore: env.HasMore}
+	for _, r := range rows {
+		id := r.ArticleInfo.ArticleID
+		if id == "" {
+			id = r.ArticleID
+		}
+		item := PlatformArticle{
+			ID:       id,
+			Title:    strings.TrimSpace(r.ArticleInfo.Title),
+			Summary:  strings.TrimSpace(r.ArticleInfo.BriefContent),
+			CoverURL: r.ArticleInfo.CoverImage,
+			Views:    r.ArticleInfo.ViewCount,
+			URL:      juejinPostURL + id,
+		}
+		if ts, err := strconv.ParseInt(r.ArticleInfo.Ctime, 10, 64); err == nil && ts > 0 {
+			t := time.Unix(ts, 0)
+			item.PublishedAt = &t
+		}
+		page.Items = append(page.Items, item)
+	}
+	return page, nil
+}
+
+func (j *juejinAdapter) FetchArticle(ctx context.Context, cred, articleID string) (*PlatformArticleContent, error) {
+	client := newJuejinClient(j.base(), cred)
+	// client_type 必传：缺失时掘金返回 err_msg="参数错误"、data=null（实测）
+	data, err := client.do(ctx, http.MethodPost, "/content_api/v1/article/detail", "", map[string]any{
+		"article_id":  articleID,
+		"client_type": 2608,
+	})
+	if err != nil {
+		return nil, err
+	}
+	var detail struct {
+		ArticleInfo struct {
+			ArticleID    string `json:"article_id"`
+			Title        string `json:"title"`
+			MarkContent  string `json:"mark_content"`
+			BriefContent string `json:"brief_content"`
+			CoverImage   string `json:"cover_image"`
+			Ctime        string `json:"ctime"`
+		} `json:"article_info"`
+	}
+	if err := json.Unmarshal(data, &detail); err != nil {
+		return nil, fmt.Errorf("掘金文章详情解析失败：%s", truncateRunes(string(data), 200))
+	}
+	md := stripJuejinFrontmatter(detail.ArticleInfo.MarkContent)
+	if strings.TrimSpace(md) == "" {
+		return nil, errors.New("该掘金文章没有 Markdown 正文（可能不是 Markdown 编辑器创建）")
+	}
+	out := &PlatformArticleContent{
+		Title:    strings.TrimSpace(detail.ArticleInfo.Title),
+		Markdown: md,
+		Summary:  strings.TrimSpace(detail.ArticleInfo.BriefContent),
+		CoverURL: detail.ArticleInfo.CoverImage,
+		URL:      juejinPostURL + articleID,
+	}
+	if ts, err := strconv.ParseInt(detail.ArticleInfo.Ctime, 10, 64); err == nil && ts > 0 {
+		t := time.Unix(ts, 0)
+		out.PublishedAt = &t
+	}
+	return out, nil
+}
+
+// stripJuejinFrontmatter 掘金正文可能带 --- 包裹的主题/高亮配置，导入时去掉
+func stripJuejinFrontmatter(md string) string {
+	s := strings.TrimSpace(md)
+	if !strings.HasPrefix(s, "---") {
+		return md
+	}
+	if idx := strings.Index(s[3:], "\n---"); idx >= 0 {
+		return strings.TrimSpace(s[3+idx+4:])
+	}
+	return md
 }

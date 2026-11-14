@@ -206,3 +206,81 @@ func TestJuejinGenTokenShape(t *testing.T) {
 		t.Fatalf("gen_token 解析失败：%+v", wrap)
 	}
 }
+
+// ---- 反向导入：掘金列表 / 详情形态回归（含 client_type 必传这个坑） ----
+
+func TestJuejinListArticlesShape(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/user_api/v1/user/get":
+			w.Write([]byte(`{"err_code":0,"data":{"user_id":"42"}}`))
+		case "/content_api/v1/article/query_list":
+			var body map[string]any
+			json.NewDecoder(r.Body).Decode(&body)
+			if body["user_id"] != "42" {
+				t.Errorf("query_list 应带 user_id，实际 %v", body)
+			}
+			w.Write([]byte(`{"err_code":0,"cursor":"20","has_more":true,"data":[
+				{"article_id":"a1","article_info":{"article_id":"a1","title":"标题一","brief_content":"摘要一","ctime":"1762000000","view_count":123,"cover_image":"https://cdn/x.jpg"}}]}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	ad := &juejinAdapter{apiBase: srv.URL}
+	page, err := ad.ListArticles(context.Background(), "c", "", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !page.HasMore || page.Cursor != "20" {
+		t.Fatalf("分页元信息丢失：%+v", page)
+	}
+	if len(page.Items) != 1 || page.Items[0].Title != "标题一" || page.Items[0].Views != 123 {
+		t.Fatalf("条目解析失败：%+v", page.Items)
+	}
+	if page.Items[0].PublishedAt == nil {
+		t.Fatalf("ctime 应解析为发布时间")
+	}
+}
+
+func TestJuejinFetchArticleShape(t *testing.T) {
+	var gotBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&gotBody)
+		w.Write([]byte(`{"err_code":0,"data":{"article_info":{"article_id":"a1","title":"标题","mark_content":"---\ntheme: z-blue\n---\n\n正文 **粗体**","brief_content":"摘要","cover_image":"https://cdn/c.jpg","ctime":"1762000000"}}}`))
+	}))
+	defer srv.Close()
+
+	ad := &juejinAdapter{apiBase: srv.URL}
+	out, err := ad.FetchArticle(context.Background(), "c", "a1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 关键：缺 client_type 时掘金返回 err_msg=参数错误、data=null（真实踩坑）
+	if gotBody["client_type"] != float64(2608) {
+		t.Fatalf("详情请求必须带 client_type=2608，实际 %v", gotBody)
+	}
+	if out.Title != "标题" || out.Summary != "摘要" {
+		t.Fatalf("元信息解析失败：%+v", out)
+	}
+	if strings.HasPrefix(out.Markdown, "---") || !strings.Contains(out.Markdown, "**粗体**") {
+		t.Fatalf("frontmatter 应被剥离：%q", out.Markdown)
+	}
+	if out.URL == "" || out.CoverURL == "" {
+		t.Fatalf("链接/封面缺失：%+v", out)
+	}
+}
+
+func TestStripJuejinFrontmatter(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"---\ntheme: x\nhighlight: y\n---\n\n正文", "正文"},
+		{"正文直接开始", "正文直接开始"},
+		{"---\n没有结束标记", "---\n没有结束标记"},
+	}
+	for _, c := range cases {
+		if got := stripJuejinFrontmatter(c.in); got != c.want {
+			t.Errorf("strip(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
