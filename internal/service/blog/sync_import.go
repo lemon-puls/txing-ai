@@ -176,6 +176,31 @@ func (s *Service) ImportPlatformArticles(
 		}
 		item.Title = content.Title
 
+		// 跨平台去重：同一篇文章可能同时发布在 CSDN/掘金，标题（忽略空白）相同视为同一篇，
+		// 只保留第一次导入的站内文章，其余平台只登记映射，避免重复内容
+		if existingID := s.findArticleByTitle(ctx, content.Title); existingID > 0 {
+			record = domain.BlogImportRecord{
+				Platform:       platform,
+				PlatformPostId: platformID,
+				PlatformURL:    content.URL,
+				ArticleId:      existingID,
+				Title:          content.Title,
+			}
+			if err := s.db.WithContext(ctx).Create(&record).Error; err != nil {
+				item.Status = "failed"
+				item.Reason = "保存导入记录失败：" + err.Error()
+				result.Failed++
+				result.Items = append(result.Items, item)
+				continue
+			}
+			item.Status = "skipped"
+			item.ArticleID = existingID
+			item.Reason = "同标题文章已存在（跨平台去重）"
+			result.Skipped++
+			result.Items = append(result.Items, item)
+			continue
+		}
+
 		created, err := s.Create(ctx, authorID, &dto.BlogSaveReq{
 			Title:      content.Title,
 			Summary:    truncateRunes(content.Summary, 500),
@@ -212,4 +237,23 @@ func (s *Service) ImportPlatformArticles(
 		result.Items = append(result.Items, item)
 	}
 	return result, nil
+}
+
+// findArticleByTitle 按标题查找站内文章（忽略所有空白字符）：
+// 跨平台去重用，返回 0 表示没有同标题文章
+func (s *Service) findArticleByTitle(ctx context.Context, title string) int64 {
+	normalized := strings.Join(strings.Fields(title), "")
+	if normalized == "" {
+		return 0
+	}
+	var row domain.BlogArticle
+	err := s.db.WithContext(ctx).
+		Select("id").
+		Where("REPLACE(TRIM(title), ' ', '') = ?", normalized).
+		Order("id ASC").
+		First(&row).Error
+	if err != nil {
+		return 0
+	}
+	return row.Id
 }

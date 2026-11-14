@@ -61,3 +61,9 @@ go test ./...
 - 需要真实 DB 的只读服务 smoke：用临时程序 `tx := db.Begin(); defer tx.Rollback()`，`blogsvc.NewService(tx)` 传入事务 DB，造数或复用后断言，最后删掉临时目录并用 SQL 确认无残留。注意 `Service` 内部都用 `s.db.WithContext`，事务连接可用。
 - 新增接口后验证 Swagger：`make gen` 后 `grep "versions/{versionId}" docs/swagger.yaml`，并确认 definitions 里有对应 VO。
 - `go build ./...` 通过不代表路由可用：gin 同一 method + 静态/参数段冲突会在注册时 panic，新增 `:param` 路由后跑一次服务启动或至少补路由 smoke。
+
+## 多平台导入去重口径
+- 平台内去重：`blog_import_records(platform, platform_post_id)` 唯一键，重复导入同一平台文章直接跳过。
+- 跨平台去重：同一篇文章可能同时发在 CSDN/掘金。导入时按**标题归一化（去掉所有空白）**比对站内文章；命中则只登记该平台的映射记录并跳过，不建重复文章。
+- 排查重复：`SELECT REPLACE(TRIM(title),' ','') t, COUNT(*) FROM blog_articles GROUP BY t HAVING COUNT(*)>1;`
+- 注意：不要用 slug 判断（相同标题会生成 `-2` 后缀），也不要把跨平台映射当成重复（一条文章可有多条 `blog_import_records`）。
