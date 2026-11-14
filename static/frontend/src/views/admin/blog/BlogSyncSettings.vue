@@ -5,7 +5,9 @@
         <h1 class="page-title">同步平台</h1>
         <p class="page-desc">把文章推送到第三方平台，或从平台导入历史文章。凭据加密保存在服务器，不会回传明文。</p>
       </div>
-      <div class="view-switch" role="tablist" aria-label="同步平台视图">
+      <div class="page-head-actions">
+        <el-button round size="small" @click="openAgentTokens">浏览器扩展 · 自动续期</el-button>
+        <div class="view-switch" role="tablist" aria-label="同步平台视图">
         <button
           type="button"
           role="tab"
@@ -24,6 +26,7 @@
         >
           平台数据
         </button>
+        </div>
       </div>
     </header>
 
@@ -712,6 +715,13 @@ onBeforeUnmount(() => {
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--el-text-color-primary);
+}
+
+.page-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .page-desc {
