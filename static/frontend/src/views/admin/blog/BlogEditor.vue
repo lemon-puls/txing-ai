@@ -258,6 +258,12 @@
                 {{ juejinConnected ? `已连接${juejinAccountName ? `：${juejinAccountName}` : ''}` : '未连接' }}
               </span>
             </div>
+            <div v-if="juejinMetrics" class="sync-metrics">
+              <span>阅读 <b>{{ juejinMetrics.views || 0 }}</b></span>
+              <span>点赞 <b>{{ juejinMetrics.diggs || 0 }}</b></span>
+              <span>评论 <b>{{ juejinMetrics.comments || 0 }}</b></span>
+              <span>收藏 <b>{{ juejinMetrics.collects || 0 }}</b></span>
+            </div>
             <div v-if="juejinRecord" class="sync-record">
               <template v-if="juejinRecord.status === 'failed'">
                 <span class="sync-error">{{ juejinRecord.errorMsg || '上次推送失败' }}</span>
@@ -1495,6 +1501,7 @@ const saveCurrentDraft = () => save(false)
 const juejinConnected = ref(false)
 const juejinAccountName = ref('')
 const juejinRecord = ref(null)
+const juejinMetrics = ref(null)
 const syncLoading = ref(false)
 const syncWarnings = ref([])
 
@@ -1519,6 +1526,14 @@ async function loadSyncStatus() {
     }
     if (recRes.code === 0) {
       juejinRecord.value = (recRes.data || []).find((r) => r.platform === 'juejin') || null
+    }
+    // 平台侧互动数据（阅读/点赞/评论/收藏）；没有记录时接口不返回该文章
+    const metricRes = await blogApi.syncArticleMetrics({
+      platform: 'juejin',
+      articleIds: [articleId.value]
+    })
+    if (metricRes.code === 0) {
+      juejinMetrics.value = (metricRes.data || [])[0] || null
     }
   } catch {
     // 同步是可选能力，状态加载失败不打扰写作
@@ -2807,6 +2822,22 @@ onBeforeUnmount(() => {
 }
 
 /* 体检弹窗里的 AI 校对说明 */
+
+/* 同步卡内的平台互动数据 */
+.sync-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 4px;
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+
+.sync-metrics b {
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+
 /* 同步推送卡片 */
 .sync-platform-row {
   display: flex;

@@ -334,3 +334,94 @@ type SyncImportResultVO struct {
 	Failed   int                `json:"failed"`
 	Items    []SyncImportItemVO `json:"items"`
 }
+
+// ---- 平台数据看板 ----
+
+// PlatformArticleStatVO 平台文章（带互动数据）
+type PlatformArticleStatVO struct {
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	URL         string     `json:"url,omitempty"`
+	Views       int        `json:"views"`
+	Diggs       int        `json:"diggs"`
+	Comments    int        `json:"comments"`
+	Collects    int        `json:"collects"`
+	PublishedAt *time.Time `json:"publishedAt,omitempty"`
+	ArticleId   int64      `json:"articleId,omitempty"`
+}
+
+// PlatformTrendPointVO 每日趋势点（累计值 + 当日新增）
+type PlatformTrendPointVO struct {
+	Date         string `json:"date"`
+	Views        int64  `json:"views"`
+	NewViews     int64  `json:"newViews"`
+	Diggs        int64  `json:"diggs"`
+	NewDiggs     int64  `json:"newDiggs"`
+	Comments     int64  `json:"comments"`
+	Collects     int64  `json:"collects"`
+	ArticleCount int    `json:"articleCount"`
+}
+
+// PlatformSyncActivityVO 最近同步动态
+type PlatformSyncActivityVO struct {
+	ArticleID    int64      `json:"articleId"`
+	Title        string     `json:"title"`
+	Status       string     `json:"status"`
+	URL          string     `json:"url,omitempty"`
+	ErrorMsg     string     `json:"errorMsg,omitempty"`
+	LastSyncedAt *time.Time `json:"lastSyncedAt,omitempty"`
+}
+
+// PlatformUnsyncedArticleVO 未同步到平台的本站文章
+type PlatformUnsyncedArticleVO struct {
+	ArticleID int64  `json:"articleId"`
+	Title     string `json:"title"`
+}
+
+// PlatformDashboardVO 平台数据看板
+type PlatformDashboardVO struct {
+	Platform       string                    `json:"platform"`
+	ArticleCount   int                       `json:"articleCount"`
+	TotalViews     int64                     `json:"totalViews"`
+	TotalDiggs     int64                     `json:"totalDiggs"`
+	TotalComments  int64                     `json:"totalComments"`
+	TotalCollects  int64                     `json:"totalCollects"`
+	PublishedCount int64                     `json:"publishedCount"`
+	SyncedCount    int64                     `json:"syncedCount"`
+	TopArticles    []PlatformArticleStatVO   `json:"topArticles"`
+	Trend          []PlatformTrendPointVO    `json:"trend"`
+	Recent         []PlatformSyncActivityVO  `json:"recent"`
+	UnsyncedArticles []PlatformUnsyncedArticleVO `json:"unsyncedArticles"`
+}
+
+// ArticlePlatformMetricsVO 单篇文章在某平台的同步与数据
+type ArticlePlatformMetricsVO struct {
+	ArticleID    int64      `json:"articleId"`
+	Platform     string     `json:"platform"`
+	Title        string     `json:"title,omitempty"`
+	Status       string     `json:"status,omitempty"`
+	DraftID      string     `json:"draftId,omitempty"`
+	PostID       string     `json:"postId,omitempty"`
+	URL          string     `json:"url,omitempty"`
+	Views        int        `json:"views"`
+	Diggs        int        `json:"diggs"`
+	Comments     int        `json:"comments"`
+	Collects     int        `json:"collects"`
+	ErrorMsg     string     `json:"errorMsg,omitempty"`
+	LastSyncedAt *time.Time `json:"lastSyncedAt,omitempty"`
+}
+
+// BulkPushItemVO 批量推送单条结果
+type BulkPushItemVO struct {
+	ArticleID int64  `json:"articleId"`
+	Status    string `json:"status"`
+	URL       string `json:"url,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+}
+
+// BulkPushResultVO 批量推送汇总
+type BulkPushResultVO struct {
+	Pushed int              `json:"pushed"`
+	Failed int              `json:"failed"`
+	Items  []BulkPushItemVO `json:"items"`
+}

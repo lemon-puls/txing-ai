@@ -143,6 +143,10 @@ export default {
   syncTaxonomy: (platform) => call(`/api/admin/blog/sync/platforms/${platform}/taxonomy`, 'GET'),
   syncPlatformArticles: (platform, params = {}) =>
     call(`/api/admin/blog/sync/platforms/${platform}/articles`, 'GET', { query: params }),
+  syncPlatformDashboard: (platform, params = {}) =>
+    call(`/api/admin/blog/sync/platforms/${platform}/dashboard`, 'GET', { query: params }),
+  syncArticleMetrics: (payload) => call('/api/admin/blog/sync/articles/metrics', 'POST', { body: payload }),
+  syncBulkPush: (payload) => call('/api/admin/blog/sync/articles/bulk', 'POST', { body: payload }),
   syncImportArticles: (platform, payload) =>
     call(`/api/admin/blog/sync/platforms/${platform}/import`, 'POST', { body: payload }),
   syncArticleStatus: (articleId) => call(`/api/admin/blog/sync/articles/${articleId}`, 'GET'),

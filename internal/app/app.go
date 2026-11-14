@@ -6,6 +6,10 @@ import (
 	"fmt"
 	"go.uber.org/zap"
 	"net/http"
+	"time"
+
+	"gorm.io/gorm"
+
 	agent "txing-ai/internal/agent/agent"
 	"txing-ai/internal/global"
 	"txing-ai/internal/global/config"
@@ -18,6 +22,7 @@ import (
 	"txing-ai/internal/utils"
 	"txing-ai/internal/utils/captcha"
 
+	blogsvc "txing-ai/internal/service/blog"
 	wikisvc "txing-ai/internal/service/wiki"
 	workflowservice "txing-ai/internal/service/workflow"
 
@@ -131,6 +136,9 @@ func New(ctx context.Context, appConfig *global.AppConfig) Server {
 	// 启动指标采样协程（周期 Gather → 环形缓冲）
 	obsStop := obs.StartSampler()
 
+	// 启动第三方平台每日快照协程：每小时检查一次，缺当日快照则补（趋势图数据源）
+	startPlatformStatSampler(db)
+
 	// 端口在包级 serverPort 定义（确保先于 LoadConfig 的 flag.Parse 注册）
 	flag.Parse()
 
@@ -146,4 +154,24 @@ func New(ctx context.Context, appConfig *global.AppConfig) Server {
 		impl:        srv,
 		resProvider: resProvider,
 		obsStop:     obsStop}
+}
+
+// startPlatformStatSampler 每小时检查一次第三方平台当日快照，缺失则采集。
+// 单次采集含平台 API 请求，放在独立协程且失败静默（不影响主服务）。
+func startPlatformStatSampler(db *gorm.DB) {
+	go func() {
+		time.Sleep(30 * time.Second) // 启动后稍等，避开启动高峰
+		svc := blogsvc.NewService(db)
+		for {
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						log.Error("平台每日快照采集 panic", zap.Any("recover", r))
+					}
+				}()
+				svc.EnsureDailyStats(context.Background())
+			}()
+			time.Sleep(time.Hour)
+		}
+	}()
 }

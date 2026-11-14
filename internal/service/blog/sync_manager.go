@@ -88,6 +88,9 @@ type PlatformArticle struct {
 	CoverURL    string     `json:"coverUrl,omitempty"`
 	PublishedAt *time.Time `json:"publishedAt,omitempty"`
 	Views       int        `json:"views,omitempty"`
+	Diggs       int        `json:"diggs,omitempty"`
+	Comments    int        `json:"comments,omitempty"`
+	Collects    int        `json:"collects,omitempty"`
 }
 
 // PlatformArticlePage 分页结果

@@ -213,3 +213,79 @@ func AdminImportPlatformArticles(ctx *gin.Context) {
 	}
 	utils.OkWithData(ctx, out)
 }
+
+// AdminPlatformDashboard 平台数据看板
+// @Summary 第三方平台数据看板（管理端）
+// @Description 平台文章总数、总阅读/点赞/评论/收藏、Top10、同步覆盖率与每日趋势（每日快照）
+// @Tags 博客管理
+// @Produce json
+// @Param platform path string true "平台标识"
+// @Param days query int false "趋势天数（默认30）"
+// @Param refresh query int false "1=强制刷新平台数据"
+// @Success 200 {object} utils.Response{data=vo.PlatformDashboardVO}
+// @Router /api/admin/blog/sync/platforms/{platform}/dashboard [get]
+func AdminPlatformDashboard(ctx *gin.Context) {
+	days := 30
+	if v, err := strconv.Atoi(ctx.Query("days")); err == nil && v > 0 {
+		days = v
+	}
+	force := ctx.Query("refresh") == "1"
+	svc := newService(ctx)
+	out, err := svc.PlatformDashboard(ctx, ctx.Param("platform"), days, force)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminArticlePlatformMetrics 文章级平台数据（批量）
+// @Summary 文章的平台同步状态与数据（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.ArticleIDsReq true "文章 ID 列表与平台"
+// @Success 200 {object} utils.Response{data=[]vo.ArticlePlatformMetricsVO}
+// @Router /api/admin/blog/sync/articles/metrics [post]
+func AdminArticlePlatformMetrics(ctx *gin.Context) {
+	var req dto.ArticleIDsReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	svc := newService(ctx)
+	out, err := svc.ArticlePlatformMetrics(ctx, req.Platform, req.ArticleIds)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminBulkPushArticles 批量推送文章到平台
+// @Summary 批量推送文章到第三方平台（管理端）
+// @Description 逐篇推送（默认草稿），单篇失败不影响其它；已推送过的更新同一草稿
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.ArticleIDsReq true "文章 ID 列表与平台"
+// @Success 200 {object} utils.Response{data=vo.BulkPushResultVO}
+// @Router /api/admin/blog/sync/articles/bulk [post]
+func AdminBulkPushArticles(ctx *gin.Context) {
+	var req dto.ArticleIDsReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	mode := strings.TrimSpace(req.Mode)
+	if mode == "" {
+		mode = "draft"
+	}
+	svc := newService(ctx)
+	out, err := svc.BulkPushArticles(ctx, req.Platform, req.ArticleIds, mode)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}

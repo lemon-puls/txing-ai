@@ -13,6 +13,17 @@ type BlogListReq struct {
 	Keyword  string `form:"keyword" json:"keyword"`
 	Status   string `form:"status" json:"status"`     // 仅后台列表使用
 	Featured bool   `form:"featured" json:"featured"` // 公开列表：featured=1 仅返回精选
+	// 后台列表：按第三方平台同步状态筛选（Platform + SyncState=unsynced/synced）
+	Platform  string `form:"platform" json:"platform"`
+	SyncState string `form:"syncState" json:"syncState"`
+}
+
+// ArticleIDsReq 批量操作的文章 ID 集合
+type ArticleIDsReq struct {
+	ArticleIds []int64 `json:"articleIds" binding:"required,min=1,max=200"`
+	Platform   string  `json:"platform" binding:"required,max=32"`
+	// Mode 批量推送：draft（默认）/ publish
+	Mode string `json:"mode" binding:"omitempty,oneof=draft publish"`
 }
 
 // BlogImagePlanReq AI 配图计划

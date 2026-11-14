@@ -579,6 +579,19 @@ func (s *Service) AdminList(ctx context.Context, req *dto.BlogListReq) (*page.Pa
 		like := "%" + escapeLike(kw) + "%"
 		q = q.Where("(title LIKE ? OR slug LIKE ?)", like, like)
 	}
+	// 第三方平台同步筛选：已同步 = 平台数据缓存里有对应文章，或有推送记录
+	if platform := strings.TrimSpace(req.Platform); platform != "" {
+		sub := s.db.Model(&domain.BlogPlatformArticle{}).
+			Select("article_id").Where("platform = ? AND article_id > 0", platform)
+		sub2 := s.db.Model(&domain.BlogSyncRecord{}).
+			Select("article_id").Where("platform = ?", platform)
+		switch req.SyncState {
+		case "unsynced":
+			q = q.Where("id NOT IN (?) AND id NOT IN (?)", sub, sub2)
+		case "synced":
+			q = q.Where("id IN (?) OR id IN (?)", sub, sub2)
+		}
+	}
 
 	var total int64
 	if err := q.Count(&total).Error; err != nil {

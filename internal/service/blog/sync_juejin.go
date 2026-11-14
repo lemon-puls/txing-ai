@@ -556,6 +556,9 @@ func (j *juejinAdapter) ListArticles(ctx context.Context, cred, cursor string, l
 			CoverImage   string `json:"cover_image"`
 			Ctime        string `json:"ctime"`
 			ViewCount    int    `json:"view_count"`
+			DiggCount    int    `json:"digg_count"`
+			CommentCount int    `json:"comment_count"`
+			CollectCount int    `json:"collect_count"`
 		} `json:"article_info"`
 	}
 	if err := json.Unmarshal(env.Data, &rows); err != nil {
@@ -573,6 +576,9 @@ func (j *juejinAdapter) ListArticles(ctx context.Context, cred, cursor string, l
 			Summary:  strings.TrimSpace(r.ArticleInfo.BriefContent),
 			CoverURL: r.ArticleInfo.CoverImage,
 			Views:    r.ArticleInfo.ViewCount,
+			Diggs:    r.ArticleInfo.DiggCount,
+			Comments: r.ArticleInfo.CommentCount,
+			Collects: r.ArticleInfo.CollectCount,
 			URL:      juejinPostURL + id,
 		}
 		if ts, err := strconv.ParseInt(r.ArticleInfo.Ctime, 10, 64); err == nil && ts > 0 {

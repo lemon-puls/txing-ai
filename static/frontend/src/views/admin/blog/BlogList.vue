@@ -55,6 +55,17 @@
         <el-option label="已发布" value="published" />
         <el-option label="已归档" value="archived" />
       </el-select>
+      <el-select
+        v-if="syncPlatform"
+        v-model="syncState"
+        placeholder="平台同步"
+        clearable
+        class="status-select"
+        @change="applyFilter"
+      >
+        <el-option label="未同步到平台" value="unsynced" />
+        <el-option label="已同步到平台" value="synced" />
+      </el-select>
       <el-button type="primary" round @click="applyFilter">查询</el-button>
       <el-button round @click="resetFilter">重置</el-button>
       <el-tooltip content="刷新列表与知识库状态" placement="top">
@@ -64,8 +75,31 @@
       </el-tooltip>
     </el-card>
 
+    <!-- 批量操作条：勾选后出现，避免常驻占位 -->
+    <div v-if="selectedIds.length" class="bulk-bar">
+      <span class="bulk-count">已选 {{ selectedIds.length }} 篇</span>
+      <el-button
+        type="primary"
+        round
+        size="small"
+        :loading="bulkPushing"
+        :disabled="!syncPlatform"
+        @click="bulkPush"
+      >
+        批量推送到{{ syncPlatformLabel }}草稿箱
+      </el-button>
+      <el-button round size="small" @click="clearSelection">取消</el-button>
+    </div>
+
     <el-card class="table-card" shadow="never">
-      <el-table v-if="!isNarrow" :data="list" v-loading="loading" style="width: 100%">
+      <el-table
+        v-if="!isNarrow"
+        :data="list"
+        v-loading="loading"
+        style="width: 100%"
+        @selection-change="onSelectionChange"
+      >
+        <el-table-column type="selection" width="42" :selectable="() => true" />
         <el-table-column label="文章" min-width="280">
           <template #default="{ row }">
             <div class="title-cell">
@@ -149,6 +183,25 @@
           <template #default="{ row }">
             <span v-if="row.series" class="muted">{{ row.series.title }}</span>
             <span v-else class="muted">—</span>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="syncPlatform" label="掘金" width="132">
+          <template #default="{ row }">
+            <el-tooltip
+              :disabled="!syncOf(row.id)"
+              :content="syncTooltip(row.id)"
+              placement="top"
+            >
+              <div v-if="syncOf(row.id)" class="sync-cell">
+                <el-tag size="small" round effect="plain" :type="syncTagType(row.id)">
+                  {{ syncStateText(row.id) }}
+                </el-tag>
+                <span v-if="syncOf(row.id).views" class="sync-cell-metrics">
+                  {{ syncOf(row.id).views }} 阅读
+                </span>
+              </div>
+              <span v-else class="muted">未同步</span>
+            </el-tooltip>
           </template>
         </el-table-column>
         <el-table-column label="阅读" width="90">
@@ -283,7 +336,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document, Loading, Refresh, Search } from '@element-plus/icons-vue'
@@ -515,6 +568,15 @@ const page = ref(1)
 const pageSize = 10
 const keyword = ref('')
 const status = ref('')
+// 第三方平台同步：平台列 / 未同步筛选 / 批量推送
+const syncPlatform = ref('')
+const syncPlatformLabel = computed(() =>
+  syncPlatform.value === 'juejin' ? '掘金' : syncPlatform.value
+)
+const syncState = ref('')
+const syncMap = ref({})
+const selectedIds = ref([])
+const bulkPushing = ref(false)
 const stats = ref({
   published: 0,
   drafts: 0,
@@ -548,11 +610,15 @@ async function loadList({ silent = false } = {}) {
       page: page.value,
       pageSize,
       status: status.value || undefined,
-      keyword: keyword.value.trim() || undefined
+      keyword: keyword.value.trim() || undefined,
+      platform: syncState.value ? syncPlatform.value : undefined,
+      syncState: syncState.value || undefined
     })
     if (res.code === 0) {
       list.value = res.data?.records || []
       total.value = res.data?.total || 0
+      selectedIds.value = []
+      loadPlatformMetrics()
     } else if (!silent) {
       ElMessage.error(res.msg || '加载失败')
     }
@@ -577,12 +643,108 @@ async function loadStats() {
   }
 }
 
+// ---- 平台同步状态与批量推送 ----
+async function loadSyncPlatform() {
+  try {
+    const res = await blogApi.syncPlatforms()
+    if (res.code !== 0) return
+    const connected = (res.data || []).find((p) => p.credentialSaved && p.enabled)
+    syncPlatform.value = connected?.platform || ''
+  } catch {
+    // 同步是可选能力，失败不打扰
+  }
+}
+
+async function loadPlatformMetrics() {
+  if (!syncPlatform.value || !list.value.length) {
+    syncMap.value = {}
+    return
+  }
+  try {
+    const res = await blogApi.syncArticleMetrics({
+      platform: syncPlatform.value,
+      articleIds: list.value.map((row) => row.id)
+    })
+    if (res.code === 0) {
+      const map = {}
+      for (const item of res.data || []) map[item.articleId] = item
+      syncMap.value = map
+    }
+  } catch {
+    syncMap.value = {}
+  }
+}
+
+// 只把「真有同步/平台数据」的对象视为已同步；空对象一律按未同步处理
+const syncOf = (id) => {
+  const m = syncMap.value[id]
+  if (!m) return null
+  if (!m.status && !m.postId && !m.draftId && !m.views) return null
+  return m
+}
+
+function syncStateText(id) {
+  const m = syncOf(id)
+  if (!m) return '未同步'
+  if (m.status === 'failed') return '同步失败'
+  if (m.status === 'published' || m.views > 0) return '已发布'
+  return '已推草稿'
+}
+
+function syncTagType(id) {
+  const m = syncOf(id)
+  if (!m) return 'info'
+  if (m.status === 'failed') return 'danger'
+  if (m.status === 'published' || m.views > 0) return 'success'
+  return 'primary'
+}
+
+function syncTooltip(id) {
+  const m = syncOf(id)
+  if (!m) return ''
+  if (m.errorMsg) return m.errorMsg
+  return `阅读 ${m.views || 0} · 点赞 ${m.diggs || 0} · 评论 ${m.comments || 0} · 收藏 ${m.collects || 0}`
+}
+
+function onSelectionChange(rows) {
+  selectedIds.value = rows.map((row) => row.id)
+}
+
+function clearSelection() {
+  selectedIds.value = []
+}
+
+async function bulkPush() {
+  if (!selectedIds.value.length || !syncPlatform.value) return
+  bulkPushing.value = true
+  try {
+    const res = await blogApi.syncBulkPush({
+      platform: syncPlatform.value,
+      articleIds: [...selectedIds.value],
+      mode: 'draft'
+    })
+    if (res.code === 0) {
+      const r = res.data || {}
+      ElMessage.success(`推送完成：成功 ${r.pushed || 0} 篇${r.failed ? `，失败 ${r.failed} 篇` : ''}`)
+      selectedIds.value = []
+      await loadList()
+    } else {
+      ElMessage.error(res.msg || '批量推送失败')
+    }
+  } catch {
+    ElMessage.error('批量推送失败，请重试')
+  } finally {
+    bulkPushing.value = false
+  }
+}
+
 function applyFilter() {
   page.value = 1
   loadList()
 }
 
 function resetFilter() {
+  syncState.value = ''
   keyword.value = ''
   status.value = ''
   page.value = 1
@@ -660,6 +822,7 @@ onMounted(() => {
   narrowMq = window.matchMedia('(max-width: 768px)')
   isNarrow.value = narrowMq.matches
   narrowMq.addEventListener('change', onNarrowMqChange)
+  loadSyncPlatform()
   loadList()
   loadStats()
 })
@@ -862,6 +1025,39 @@ html.dark .featured-tag {
 
 .ingest-action:hover .arrow-icon {
   transform: translateX(3px);
+}
+
+
+/* ---- 平台同步列与批量操作条 ---- */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+}
+
+.bulk-count {
+  font-size: 13px;
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+
+.sync-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.sync-cell-metrics {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 11px;
+  color: var(--el-text-color-placeholder);
 }
 
 .pagination-wrap {

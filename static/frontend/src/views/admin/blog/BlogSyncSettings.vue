@@ -2,8 +2,11 @@
   <div class="sync-settings">
     <div class="sync-head">
       <h2 class="sync-title">同步平台</h2>
-      <p class="sync-desc">把博客文章一键推送到第三方平台的草稿箱，在你确认后再发布。凭据加密保存在本服务器，不会回传明文。</p>
+      <p class="sync-desc">推送、导入与平台数据看板。凭据加密保存在本服务器，不会回传明文。</p>
     </div>
+
+    <el-tabs v-model="activeTab" class="sync-tabs">
+      <el-tab-pane label="连接与导入" name="connect">
 
     <!-- 平台卡片：v-for 适配器注册表，新增平台无需改页面 -->
     <el-card v-for="platform in platforms" :key="platform.platform" class="platform-card" shadow="never">
@@ -166,6 +169,12 @@
         </template>
       </div>
     </el-card>
+      </el-tab-pane>
+
+      <el-tab-pane label="平台数据" name="data">
+        <PlatformDashboardPanel :platforms="platforms" />
+      </el-tab-pane>
+    </el-tabs>
   </div>
 </template>
 
@@ -173,6 +182,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
+import PlatformDashboardPanel from './PlatformDashboardPanel.vue'
 import blogApi from '@/api/blog'
 
 const router = useRouter()
@@ -181,6 +191,7 @@ const router = useRouter()
 const PLATFORM_LABELS = { juejin: '稀土掘金' }
 const PLATFORM_LOGOS = { juejin: '稀土' }
 
+const activeTab = ref('connect')
 const platforms = ref([])
 const credentialInputs = reactive({})
 const saving = ref('')

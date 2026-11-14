@@ -122,6 +122,8 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.BlogSyncAccount{})
 	db.AutoMigrate(&model.BlogSyncRecord{})
 	db.AutoMigrate(&model.BlogImportRecord{})
+	db.AutoMigrate(&model.BlogPlatformArticle{})
+	db.AutoMigrate(&model.BlogPlatformStatDaily{})
 
 	// 设置 GORM 的 JSON 序列化器
 	db.Config.PrepareStmt = true
