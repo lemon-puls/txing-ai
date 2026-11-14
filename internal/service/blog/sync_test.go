@@ -474,3 +474,13 @@ func TestJuejinFirstPublishGuidance(t *testing.T) {
 		t.Fatalf("应提示首次发布去掘金：%v", err)
 	}
 }
+
+// 掘金 encrypted_word_count 公式回归：真实抓包 real=332 → encrypted=1077680
+func TestJuejinMaskWordCount(t *testing.T) {
+	if got := juejinMaskWordCount(332); got != 1077680 {
+		t.Fatalf("maskCount(332) = %d, want 1077680", got)
+	}
+	if juejinMaskWordCount(0) == 0 {
+		t.Fatal("maskCount 不应等于 real（服务端会判参数错误）")
+	}
+}

@@ -292,10 +292,20 @@
                 type="primary"
                 round
                 class="full"
-                :disabled="syncLoading || rewritePending || !juejinRecord?.draftId"
+                :loading="publishing"
+                :disabled="syncLoading || publishing || rewritePending || !juejinRecord?.draftId"
+                @click="openPublish"
+              >
+                直接发布
+              </el-button>
+              <el-button
+                v-if="!juejinRecord?.postId"
+                text
+                class="full sync-link-btn"
+                :disabled="!juejinRecord?.draftId"
                 @click="openJuejinDraft"
               >
-                去掘金发布
+                或去掘金编辑器发布
               </el-button>
               <el-button
                 v-else
@@ -310,7 +320,7 @@
               </el-button>
             </div>
             <p v-if="juejinConnected && !juejinRecord?.postId" class="hint">
-              首次发布请点「去掘金发布」：在掘金确认分类、标签后发布；发布后即可用「重新发布（覆盖）」一键更新。
+              「直接发布」会提交掘金审核（一般几分钟到数小时）；正文或摘要过短时平台可能拒绝，可改用「去掘金编辑器发布」。
             </p>
             <p v-if="juejinRecord?.postId" class="hint sync-overwrite-hint">
               重新发布会更新平台上同一篇文章（阅读与互动数据保留），你在掘金后台的修改会被本站内容覆盖。
@@ -500,6 +510,38 @@
         </button>
       </div>
       <el-empty v-if="!titleCandidates.length" description="暂无候选标题" />
+    </el-dialog>
+
+    <!-- 首次直接发布：掘金要求分类 + 标签 -->
+    <el-dialog v-model="publishVisible" title="直接发布到掘金" width="min(520px, 92vw)" align-center>
+      <p class="publish-tip">发布后进入掘金审核（一般几分钟到数小时），通过后公开可见。正文或摘要过短可能被平台拒绝。</p>
+      <el-form label-position="top">
+        <el-form-item label="分类" required>
+          <el-select v-model="publishCategory" class="full" filterable :loading="taxonomyLoading" placeholder="选择掘金分类">
+            <el-option v-for="c in taxonomy.categories" :key="c.id" :label="c.name" :value="c.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标签（1~2 个，掘金限制最多 2 个）" required>
+          <el-select
+            v-model="publishTags"
+            class="full"
+            multiple
+            filterable
+            remote
+            reserve-keyword
+            :multiple-limit="2"
+            :remote-method="searchTags"
+            :loading="tagLoading"
+            placeholder="输入关键词搜索标签"
+          >
+            <el-option v-for="tag in taxonomy.tags" :key="tag.id" :label="tag.name" :value="tag.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button round @click="publishVisible = false">取消</el-button>
+        <el-button type="primary" round :loading="publishing" :disabled="publishing" @click="confirmPublish">确认发布</el-button>
+      </template>
     </el-dialog>
 
     <!-- 内容体检 + AI 校对：离线规则问题列表 + 一键 AI 校对（错别字/语病/标点/用词） -->
@@ -1609,6 +1651,92 @@ async function republishToJuejin() {
     ElMessage.error('网络异常，请重试')
   } finally {
     republishing.value = false
+  }
+}
+
+// --- 首次直接发布（分类 + 标签） ---
+const publishVisible = ref(false)
+const publishing = ref(false)
+const taxonomyLoading = ref(false)
+const tagLoading = ref(false)
+const taxonomy = ref({ categories: [], tags: [] })
+const publishCategory = ref('')
+const publishTags = ref([])
+const PUBLISH_PREF_KEY = 'blog_sync_juejin_publish_pref'
+
+async function openPublish() {
+  if (rewritePending.value) {
+    ElMessage.warning('请先接受或拒绝当前改写')
+    return
+  }
+  try {
+    const pref = JSON.parse(localStorage.getItem(PUBLISH_PREF_KEY) || '{}')
+    if (!publishCategory.value && pref.categoryId) publishCategory.value = pref.categoryId
+    if (!publishTags.value.length && Array.isArray(pref.tagIds)) publishTags.value = pref.tagIds
+  } catch {
+    // 本地偏好损坏忽略
+  }
+  publishVisible.value = true
+  if (taxonomy.value.categories.length) return
+  taxonomyLoading.value = true
+  try {
+    const res = await blogApi.syncTaxonomy('juejin')
+    if (res.code === 0) {
+      taxonomy.value = { categories: res.data?.categories || [], tags: res.data?.tags || [] }
+    } else {
+      ElMessage.error(res.msg || '加载掘金分类/标签失败')
+    }
+  } catch {
+    ElMessage.error('加载掘金分类/标签失败')
+  } finally {
+    taxonomyLoading.value = false
+  }
+}
+
+async function searchTags(keyword) {
+  tagLoading.value = true
+  try {
+    const res = await blogApi.syncSearchTags('juejin', keyword || '')
+    if (res.code === 0) taxonomy.value.tags = res.data?.tags || []
+  } catch {
+    // 保留上次结果
+  } finally {
+    tagLoading.value = false
+  }
+}
+
+async function confirmPublish() {
+  if (publishing.value) return
+  if (!publishCategory.value) {
+    ElMessage.warning('请选择掘金分类')
+    return
+  }
+  if (!publishTags.value.length) {
+    ElMessage.warning('请至少选择一个掘金标签')
+    return
+  }
+  const saved = await saveCurrentDraft()
+  if (!saved) return
+  publishing.value = true
+  try {
+    const res = await blogApi.pushArticleSync(articleId.value, 'juejin', {
+      mode: 'publish',
+      categoryId: publishCategory.value,
+      tagIds: publishTags.value
+    })
+    if (res.code === 0) {
+      localStorage.setItem(PUBLISH_PREF_KEY, JSON.stringify({ categoryId: publishCategory.value, tagIds: publishTags.value }))
+      publishVisible.value = false
+      await loadSyncStatus()
+      ElMessage.success('已提交发布，掘金审核通过后公开可见')
+    } else {
+      await loadSyncStatus()
+      ElMessage.error(res.msg || '发布失败')
+    }
+  } catch {
+    ElMessage.error('网络异常，请重试')
+  } finally {
+    publishing.value = false
   }
 }
 
@@ -2895,6 +3023,21 @@ onBeforeUnmount(() => {
 
 /* 体检弹窗里的 AI 校对说明 */
 
+
+.sync-link-btn {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.publish-tip {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
 
 .sync-overwrite-hint {
   margin-top: 8px;

@@ -528,8 +528,9 @@ func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, o
 		return outcome, errors.New("直接发布至少需要选择一个掘金标签")
 	}
 
-	// 发布（实测 schema：word_count 需双字段；column_ids/theme_ids 必须为数组）
-	wordCount := len([]rune(post.Markdown))
+	// 发布（实测 schema）：encrypted_word_count 必须是 maskCount 公式，不能与 origin 相同，
+	// 否则服务端返回「参数错误」。公式来自编辑器：mask = (real ^ 538942) + 538942。
+	realCount := juejinRealWordCount(post.Markdown)
 	publishPayload := map[string]any{
 		"draft_id":              draftID,
 		"sync_to_org":           false,
@@ -539,8 +540,8 @@ func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, o
 		"tag_ids":               post.TagIDs,
 		"brief_content":         post.Summary,
 		"cover_image":           post.CoverURL,
-		"origin_word_count":     wordCount,
-		"encrypted_word_count":  wordCount,
+		"origin_word_count":     realCount,
+		"encrypted_word_count":  juejinMaskWordCount(realCount),
 	}
 	data, err := client.do(ctx, http.MethodPost, "/content_api/v1/article/publish", "", publishPayload)
 	if err != nil {
@@ -578,7 +579,7 @@ func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, o
 		// 首次发布：掘金对 API 直接创建的草稿不会真正发布（草稿 article_id 仍为 0）。
 		// 此时提示作者去掘金编辑器完成首次发布；已发布文章的重发不受影响。
 		if linkedID, derr := j.draftArticleID(ctx, client, draftID); derr == nil && (linkedID == "" || linkedID == "0") {
-			return outcome, errors.New("掘金未接受该草稿的首次发布，请点「去掘金发布」在平台完成首次发布；之后可用「重新发布（覆盖）」一键更新")
+			return outcome, errors.New("掘金未接受本次发布（常见原因：正文或摘要过短）。可补充内容后重试，或点「去掘金发布」在平台完成首次发布")
 		}
 		return outcome, errors.New("掘金未返回文章 ID，请到掘金创作中心确认")
 	}
@@ -852,4 +853,17 @@ func stripJuejinFrontmatter(md string) string {
 		return strings.TrimSpace(s[3+idx+4:])
 	}
 	return md
+}
+
+// juejinMaskWordCount 掘金发布接口的 encrypted_word_count 算法（编辑器源码）：
+// mask = (real XOR 538942) + 538942
+func juejinMaskWordCount(real int) int {
+	const salt = 538942
+	return (real ^ salt) + salt
+}
+
+// juejinRealWordCount 正文字数（去空白后的字符数），与编辑器 real-count 口径近似
+func juejinRealWordCount(markdown string) int {
+	text := strings.Join(strings.Fields(markdown), "")
+	return len([]rune(text))
 }
