@@ -1,0 +1,165 @@
+package blog
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"txing-ai/internal/dto"
+	"txing-ai/internal/domain"
+	"txing-ai/internal/utils"
+)
+
+// ==================== 多平台同步（管理端） ====================
+// 凭据原文只进不外带：保存即验证，接口仅返回状态与昵称。
+
+// AdminSyncPlatforms 平台列表与连接状态
+// @Summary 同步平台列表（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=[]vo.SyncPlatformVO}
+// @Router /api/admin/blog/sync/platforms [get]
+func AdminSyncPlatforms(ctx *gin.Context) {
+	utils.OkWithData(ctx, newService(ctx).SyncPlatforms(ctx))
+}
+
+// AdminSaveSyncCredential 保存平台凭据（先验证后落库）
+// @Summary 保存同步平台凭据（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param platform path string true "平台标识"
+// @Param data body dto.SyncCredentialReq true "凭据原文（掘金为整串 Cookie）"
+// @Success 200 {object} utils.Response{data=vo.SyncPlatformVO}
+// @Router /api/admin/blog/sync/platforms/{platform}/credential [put]
+func AdminSaveSyncCredential(ctx *gin.Context) {
+	var req dto.SyncCredentialReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	svc := newService(ctx)
+	adapter, err := svc.GetPlatformAdapter(domain.SyncPlatform(ctx.Param("platform")))
+	if err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), nil)
+		return
+	}
+	out, err := svc.SaveSyncCredential(ctx, adapter, strings.TrimSpace(req.Cookie))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminDeleteSyncCredential 移除平台凭据
+// @Summary 移除同步平台凭据（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param platform path string true "平台标识"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/sync/platforms/{platform}/credential [delete]
+func AdminDeleteSyncCredential(ctx *gin.Context) {
+	svc := newService(ctx)
+	if err := svc.DeleteSyncCredential(ctx, ctx.Param("platform")); err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.Ok(ctx)
+}
+
+// AdminVerifySyncCredential 验证凭据（可传新凭据测试，不传则验证已保存的）
+// @Summary 验证同步平台凭据（管理端）
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param platform path string true "平台标识"
+// @Param data body dto.SyncCredentialReq false "可选：待验证的凭据"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/sync/platforms/{platform}/verify [post]
+func AdminVerifySyncCredential(ctx *gin.Context) {
+	var req dto.SyncCredentialReq
+	_ = ctx.ShouldBindJSON(&req)
+	svc := newService(ctx)
+	adapter, err := svc.GetPlatformAdapter(domain.SyncPlatform(ctx.Param("platform")))
+	if err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), nil)
+		return
+	}
+	out, err := svc.VerifySyncCredential(ctx, adapter, strings.TrimSpace(req.Cookie))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminSyncArticleStatus 文章的各平台同步记录
+// @Summary 文章同步记录（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param id path int true "文章ID"
+// @Success 200 {object} utils.Response{data=[]vo.SyncRecordVO}
+// @Router /api/admin/blog/sync/articles/{id} [get]
+func AdminSyncArticleStatus(ctx *gin.Context) {
+	var articleID int64
+	if _, err := fmt.Sscanf(ctx.Param("id"), "%d", &articleID); err != nil {
+		utils.ErrorWithMsg(ctx, "文章 ID 无效", nil)
+		return
+	}
+	svc := newService(ctx)
+	utils.OkWithData(ctx, svc.SyncArticleStatus(ctx, articleID))
+}
+
+// AdminPushArticleSync 推送文章到平台
+// @Summary 推送文章到同步平台（管理端）
+// @Description 默认推送为平台草稿（mode=draft）；重复推送更新同一篇平台草稿，不产生重复文章
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param id path int true "文章ID"
+// @Param platform path string true "平台标识"
+// @Param data body dto.SyncPushReq false "推送选项"
+// @Success 200 {object} utils.Response{data=vo.SyncPushVO}
+// @Router /api/admin/blog/sync/articles/{id}/{platform} [post]
+func AdminPushArticleSync(ctx *gin.Context) {
+	var req dto.SyncPushReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		req = dto.SyncPushReq{}
+	}
+	svc := newService(ctx)
+	var articleID int64
+	if _, err := fmt.Sscanf(ctx.Param("id"), "%d", &articleID); err != nil {
+		utils.ErrorWithMsg(ctx, "文章 ID 无效", nil)
+		return
+	}
+	out, err := svc.PushArticleToPlatform(ctx, articleID, ctx.Param("platform"), req.Mode, req.CategoryID, req.TagIds)
+	if out == nil || err != nil {
+		// 失败时也带上已生成的记录快照（含失败原因），便于前端展示
+		if out != nil {
+			utils.OkWithData(ctx, out)
+			return
+		}
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}
+
+// AdminSyncTaxonomy 平台分类/标签字典（直接发布模式）
+// @Summary 平台分类与标签（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param platform path string true "平台标识"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/sync/platforms/{platform}/taxonomy [get]
+func AdminSyncTaxonomy(ctx *gin.Context) {
+	svc := newService(ctx)
+	out, err := svc.SyncTaxonomy(ctx, ctx.Param("platform"))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, out)
+}

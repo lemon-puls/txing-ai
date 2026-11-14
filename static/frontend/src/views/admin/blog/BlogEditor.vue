@@ -249,6 +249,50 @@
         </el-card>
 
         <el-card shadow="never" class="side-card">
+          <template #header><span class="side-title">同步推送</span></template>
+          <div v-if="!isEdit" class="hint">先保存为草稿后即可推送到第三方平台。</div>
+          <template v-else>
+            <div class="sync-platform-row">
+              <span class="sync-platform-name">稀土掘金</span>
+              <span class="sync-platform-state" :class="juejinConnected ? 'is-ok' : 'is-empty'">
+                {{ juejinConnected ? `已连接${juejinAccountName ? `：${juejinAccountName}` : ''}` : '未连接' }}
+              </span>
+            </div>
+            <div v-if="juejinRecord" class="sync-record">
+              <template v-if="juejinRecord.status === 'failed'">
+                <span class="sync-error">{{ juejinRecord.errorMsg || '上次推送失败' }}</span>
+              </template>
+              <template v-else>
+                <a v-if="juejinRecord.url" :href="juejinRecord.url" target="_blank" rel="noopener" class="sync-link">
+                  {{ juejinRecord.status === 'published' ? '查看已发布文章' : '查看平台草稿' }}
+                </a>
+                <span v-if="juejinRecord.lastSyncedAt" class="sync-time">
+                  {{ formatSyncTime(juejinRecord.lastSyncedAt) }} 同步
+                </span>
+              </template>
+            </div>
+            <el-button
+              v-if="juejinConnected"
+              type="primary"
+              round
+              class="full"
+              :loading="syncLoading"
+              :disabled="syncLoading || rewritePending"
+              @click="pushToJuejin"
+            >
+              {{ juejinRecord?.draftId ? '更新掘金草稿' : '推送到掘金草稿箱' }}
+            </el-button>
+            <div v-if="!juejinConnected" class="sync-connect">
+              <el-button round class="full" @click="router.push('/admin/blog/sync')">去连接掘金账号</el-button>
+            </div>
+            <p class="hint">推送到掘金草稿箱（不直接发布）；正文图片与封面自动转存掘金图床；重复推送更新同一篇草稿。</p>
+            <div v-if="syncWarnings.length" class="sync-warnings">
+              <p v-for="w in syncWarnings" :key="w">⚠ {{ w }}</p>
+            </div>
+          </template>
+        </el-card>
+
+        <el-card shadow="never" class="side-card">
           <template #header><span class="side-title">组织与样式</span></template>
           <el-form label-position="top" class="side-form">
             <el-form-item label="系列">
@@ -1447,6 +1491,73 @@ async function save(publish) {
 // the restore flow reuses the normal draft save; true means persisted
 const saveCurrentDraft = () => save(false)
 
+// --- 同步推送（掘金先行）：默认推草稿箱，重复推送更新同一篇草稿 ---
+const juejinConnected = ref(false)
+const juejinAccountName = ref('')
+const juejinRecord = ref(null)
+const syncLoading = ref(false)
+const syncWarnings = ref([])
+
+function formatSyncTime(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+async function loadSyncStatus() {
+  if (!isEdit.value) return
+  try {
+    const [platRes, recRes] = await Promise.all([
+      blogApi.syncPlatforms(),
+      blogApi.syncArticleStatus(articleId.value)
+    ])
+    if (platRes.code === 0) {
+      const j = (platRes.data || []).find((p) => p.platform === 'juejin')
+      juejinConnected.value = Boolean(j?.credentialSaved && j?.enabled)
+      juejinAccountName.value = j?.accountName || ''
+    }
+    if (recRes.code === 0) {
+      juejinRecord.value = (recRes.data || []).find((r) => r.platform === 'juejin') || null
+    }
+  } catch {
+    // 同步是可选能力，状态加载失败不打扰写作
+  }
+}
+
+async function pushToJuejin() {
+  if (syncLoading.value || !isEdit.value) return
+  if (rewritePending.value) {
+    ElMessage.warning('请先接受或拒绝当前改写')
+    return
+  }
+  // 推送读取的是库里内容：先把未保存修改落一次草稿
+  const saved = await saveCurrentDraft()
+  if (!saved) return
+  syncLoading.value = true
+  syncWarnings.value = []
+  try {
+    const res = await blogApi.pushArticleSync(articleId.value, 'juejin', { mode: 'draft' })
+    if (res.code === 0) {
+      syncWarnings.value = res.data?.warnings || []
+      await loadSyncStatus()
+      ElMessage.success(
+        res.data?.warnings?.length
+          ? '已推送到掘金草稿箱（部分图片未能转存，见右侧提示）'
+          : '已推送到掘金草稿箱，可在掘金里确认后发布'
+      )
+    } else {
+      // 失败也刷新记录（后端已落失败原因）
+      await loadSyncStatus()
+      ElMessage.error(res.msg || '推送失败')
+    }
+  } catch {
+    ElMessage.error('网络异常，请重试')
+  } finally {
+    syncLoading.value = false
+  }
+}
+
 async function generateSummary() {
   if (!form.contentMd.trim()) {
     ElMessage.warning('请先填写正文')
@@ -2088,6 +2199,7 @@ onMounted(async () => {
   await loadArticle()
   await restoreLocalDraft()
   loadAiImageStatus()
+  loadSyncStatus()
   autosaveTimer = setInterval(() => {
     saveLocalDraft()
     // 防抖可能因持续输入一直推迟，这里每 30 秒兜底一次
@@ -2695,6 +2807,72 @@ onBeforeUnmount(() => {
 }
 
 /* 体检弹窗里的 AI 校对说明 */
+/* 同步推送卡片 */
+.sync-platform-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sync-platform-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.sync-platform-state {
+  font-size: 12px;
+}
+
+.sync-platform-state.is-ok {
+  color: var(--el-color-success);
+}
+
+.sync-platform-state.is-empty {
+  color: var(--el-text-color-placeholder);
+}
+
+.sync-record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+
+.sync-link {
+  color: var(--el-color-primary);
+  text-decoration: none;
+}
+
+.sync-link:hover {
+  text-decoration: underline;
+}
+
+.sync-time {
+  color: var(--el-text-color-placeholder);
+}
+
+.sync-error {
+  color: var(--el-color-danger);
+}
+
+.sync-warnings {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--el-fill-color-light);
+}
+
+.sync-warnings p {
+  margin: 2px 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+
 .proofread-tip {
   margin: 12px 0 0;
   padding: 10px 14px;

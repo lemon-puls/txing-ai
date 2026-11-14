@@ -132,6 +132,19 @@ export default {
   aiImageRegenerate: (id) => call(`/api/admin/blog/ai/images/${id}/regenerate`, 'POST'),
   aiDraftFromWiki: (pageIds) => call('/api/admin/blog/ai/draft-from-wiki', 'POST', { body: { pageIds } }),
 
+  // --- 多平台同步 ---
+  syncPlatforms: () => call('/api/admin/blog/sync/platforms', 'GET'),
+  saveSyncCredential: (platform, cookie) =>
+    call(`/api/admin/blog/sync/platforms/${platform}/credential`, 'PUT', { body: { cookie } }),
+  deleteSyncCredential: (platform) =>
+    call(`/api/admin/blog/sync/platforms/${platform}/credential`, 'DELETE'),
+  verifySyncCredential: (platform, cookie) =>
+    call(`/api/admin/blog/sync/platforms/${platform}/verify`, 'POST', { body: { cookie } }),
+  syncTaxonomy: (platform) => call(`/api/admin/blog/sync/platforms/${platform}/taxonomy`, 'GET'),
+  syncArticleStatus: (articleId) => call(`/api/admin/blog/sync/articles/${articleId}`, 'GET'),
+  pushArticleSync: (articleId, platform, payload = {}) =>
+    call(`/api/admin/blog/sync/articles/${articleId}/${platform}`, 'POST', { body: payload }),
+
   publish: (id) => call(`/api/admin/blog/articles/${id}/publish`, 'POST'),
   unpublish: (id) => call(`/api/admin/blog/articles/${id}/unpublish`, 'POST'),
   ingestWiki: (id) => call(`/api/admin/blog/articles/${id}/ingest-wiki`, 'POST'),

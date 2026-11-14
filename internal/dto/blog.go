@@ -138,3 +138,18 @@ type BlogQAReq struct {
 	Question  string              `json:"question" binding:"required,max=4000"`
 	History   []BlogQAHistoryItem `json:"history,omitempty"`
 }
+
+// ==================== 多平台同步 ====================
+
+// SyncCredentialReq 平台凭据（掘金为整串 Cookie）
+type SyncCredentialReq struct {
+	Cookie string `json:"cookie" binding:"omitempty,max=8000"`
+}
+
+// SyncPushReq 推送选项
+type SyncPushReq struct {
+	// Mode draft=平台草稿（默认）/ publish=直接发布
+	Mode       string   `json:"mode" binding:"omitempty,oneof=draft publish"`
+	CategoryID string   `json:"categoryId" binding:"omitempty,max=64"`
+	TagIds     []string `json:"tagIds" binding:"omitempty,max=10"`
+}

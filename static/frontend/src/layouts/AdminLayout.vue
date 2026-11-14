@@ -159,6 +159,7 @@ import { useThemeStore } from '@/stores/theme'
 import {
   User,
   Fold,
+  Link,
   Expand,
   CaretBottom,
   Monitor,
@@ -211,7 +212,8 @@ const menuItems = [
       { path: '/admin/blog', title: '文章管理', icon: Document },
       { path: '/admin/blog/series', title: '系列管理', icon: Collection },
       { path: '/admin/blog/themes', title: '主题管理', icon: Brush },
-      { path: '/admin/blog/stats', title: '数据统计', icon: TrendCharts }
+      { path: '/admin/blog/stats', title: '数据统计', icon: TrendCharts },
+      { path: '/admin/blog/sync', title: '同步平台', icon: Link }
     ]
   },
   { path: '/admin/ops-assistant', title: '运营助手', icon: MagicStick }

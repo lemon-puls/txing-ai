@@ -262,3 +262,34 @@ type BlogProofreadFinding struct {
 	// Type 问题类型：typo/grammar/punctuation/wording
 	Type string `json:"type,omitempty"`
 }
+
+// ==================== 多平台同步 ====================
+
+// SyncPlatformVO 平台连接状态（凭据只回状态，永不回原文）
+type SyncPlatformVO struct {
+	Platform       string     `json:"platform"`
+	Enabled        bool       `json:"enabled"`
+	AccountName    string     `json:"accountName,omitempty"`
+	CredentialSaved bool      `json:"credentialSaved"`
+	LastVerifiedAt *time.Time `json:"lastVerifiedAt,omitempty"`
+}
+
+// SyncRecordVO 单篇文章在某平台的同步记录
+type SyncRecordVO struct {
+	Platform      string     `json:"platform"`
+	Status        string     `json:"status"`
+	DraftId       string     `json:"draftId,omitempty"`
+	PostId        string     `json:"postId,omitempty"`
+	Url           string     `json:"url,omitempty"`
+	ErrorMsg      string     `json:"errorMsg,omitempty"`
+	LastSyncedAt  *time.Time `json:"lastSyncedAt,omitempty"`
+}
+
+// SyncPushVO 推送结果
+type SyncPushVO struct {
+	Status   string   `json:"status"`
+	DraftId  string   `json:"draftId,omitempty"`
+	PostId   string   `json:"postId,omitempty"`
+	Url      string   `json:"url,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
+}

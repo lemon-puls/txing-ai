@@ -377,6 +377,16 @@ const router = createRouter({
           }
         },
         {
+          path: 'blog/sync',
+          name: 'AdminBlogSync',
+          component: () => import('@/views/admin/blog/BlogSyncSettings.vue'),
+          meta: {
+            title: '同步平台',
+            icon: 'Link',
+            roles: ['admin']
+          }
+        },
+        {
           path: 'blog/series',
           name: 'AdminBlogSeries',
           component: () => import('@/views/admin/blog/BlogSeries.vue'),
