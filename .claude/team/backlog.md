@@ -5,6 +5,13 @@
 
 ## 进行中
 
+### P1 — 修复代码块行号把 SQL 等代码拆错行 · `done`（2026-11-14；老板反馈导入文章 SQL 块预览错乱；编辑器预览 + 公开页双端验收；证据 `.claude/team/reports/evidence/code-line-numbers-fix-*.png`）
+- 现象：`SET GLOBAL ...` 等语句在预览里被拆成「SET」独占一行、其余文本全部挤回第 1 行。
+- 根因（存量 bug，非导入引入）：`blogMarkdown.addCodeLineNumbers` 遍历高亮 DOM 时用变量 `current` 记录「第一行」；每结束一个行内 `<span>`（hljs 的 `SET` / 注释等）就把 `currentParent` 重置回第一行，导致 span 之后的文本回到第 1 行。任何「换行后紧跟高亮片段」的代码块都会中招（SQL 最明显）。
+- 修复：引入随换行更新的 `currentLine`，span 结束后回到当前行；跨行 span 的 clone 逻辑不变。编辑器 bytemd 预览与公开文章页共用该函数，一处修复双端生效。
+- 验收：该 SQL 块 11 行逐行正确（`-- 开启慢查询日志` / `SET GLOBAL slow_query_log = ON;` / 空行 / …）且行号 1–11 对齐、hljs 高亮保留；公开页同样正确；Go 代码块 10 行无回归；`pnpm build` 通过。
+
+
 ### P1 — 反向同步：从第三方平台导入文章（掘金先行） · `done`（2026-11-14；老板需求「全量同步已存在跳过 + 列文章勾选同步」；真实账号端到端验收；证据 `.claude/team/reports/evidence/sync-import-*.png`）
 - 架构：`PlatformImporter` 可选接口（ListArticles / FetchArticle）+ 类型断言——新平台实现即出现在导入面板，未实现的平台自动隐藏入口，推送能力互不影响；编排层（分页枚举、去重、建草稿、记录落库）完全平台无关。
 - 去重：新增 `blog_import_records(platform, platform_post_id)` 唯一键；导入前查记录 + 文章存在性，已存在直接 skipped；文章被手动删除后清旧记录可重新导入；记录写入失败会回滚刚建的文章，避免下次重复。

@@ -255,16 +255,20 @@ export function addCodeLineNumbers(codeEl) {
   if (!codeEl || codeEl.querySelector('.blog-code-line')) return
 
   const lines = []
-  let current = document.createElement('span')
+  const current = document.createElement('span')
   current.className = 'blog-code-line'
   lines.push(current)
   let currentParent = current
+  // currentLine 必须随换行更新：行内 span 结束后要回到「当前行」而不是第一行，
+  // 否则 `<span>SET</span> GLOBAL ...` 这类高亮片段会把后续文本全部挤回第一行（SQL 代码块踩过）
+  let currentLine = current
   const openStack = []
 
   const startLine = () => {
     const line = document.createElement('span')
     line.className = 'blog-code-line'
     lines.push(line)
+    currentLine = line
     let parent = line
     for (const item of openStack) {
       const clone = item.orig.cloneNode(false)
@@ -290,7 +294,7 @@ export function addCodeLineNumbers(codeEl) {
     openStack.push({ orig: node, clone })
     for (const child of [...node.childNodes]) walk(child)
     openStack.pop()
-    currentParent = openStack.length ? openStack[openStack.length - 1].clone : current
+    currentParent = openStack.length ? openStack[openStack.length - 1].clone : currentLine
   }
 
   for (const child of [...codeEl.childNodes]) walk(child)
