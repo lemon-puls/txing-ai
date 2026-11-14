@@ -511,6 +511,33 @@ func AdminAITags(ctx *gin.Context) {
 	utils.OkWithData(ctx, gin.H{"tags": tags})
 }
 
+// AdminAIProofread 全文校对（B2）
+// @Summary AI 校对：检查错别字/语病/标点/用词（管理端）
+// @Description 返回以「原文逐字片段」为锚点的建议列表，前端定位后进入行内 diff 审阅；长文按段落分块逐块送检
+// @Tags 博客管理
+// @Accept json
+// @Produce json
+// @Param data body dto.BlogAIWritingReq true "标题与正文"
+// @Success 200 {object} utils.Response{data=map[string]interface{}}
+// @Router /api/admin/blog/ai/proofread [post]
+func AdminAIProofread(ctx *gin.Context) {
+	var req dto.BlogAIWritingReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	if strings.TrimSpace(req.ContentMD) == "" {
+		utils.ErrorWithMsg(ctx, "正文为空，无法校对", nil)
+		return
+	}
+	findings, err := newService(ctx).Proofread(ctx, req.Title, req.ContentMD)
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"findings": findings})
+}
+
 // AdminAITitles 生成标题候选
 // @Summary 生成文章标题候选（管理端）
 // @Tags 博客管理

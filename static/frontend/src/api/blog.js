@@ -123,6 +123,7 @@ export default {
   aiTitles: (contentMd) => call('/api/admin/blog/ai/titles', 'POST', { body: { contentMd } }),
   aiPolish: (text) => call('/api/admin/blog/ai/polish', 'POST', { body: { text } }),
   aiRewrite: (payload) => call('/api/admin/blog/ai/rewrite', 'POST', { body: payload }),
+  aiProofread: (title, contentMd) => call('/api/admin/blog/ai/proofread', 'POST', { body: { title, contentMd } }),
   aiTheme: (payload) => call('/api/admin/blog/themes/ai', 'POST', { body: payload }),
   aiImagePlan: (payload) => call('/api/admin/blog/ai/image/plan', 'POST', { body: payload }),
   aiImageGenerate: (payload) => call('/api/admin/blog/ai/image/generate', 'POST', { body: payload }),

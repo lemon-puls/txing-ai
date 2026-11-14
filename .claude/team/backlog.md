@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### B2 — AI 校对（错别字/语病/标点/用词 → 行内 diff 逐处采纳） · `done`（2026-11-14；真实 LLM 端到端验收；证据 `.claude/team/reports/evidence/proofread-*.png`）
+- 后端：`POST /api/admin/blog/ai/proofread`（复用 ExecuteLLM 链路）；长文按段落边界分块（≤8000 字/块、最多 8 块）逐块送检；建议以「原文逐字片段」为锚点（original/suggestion/reason/type），容错解析 JSON（剥围栏、过滤空/无改动/超长锚点），单篇上限 40 条；`proofread_test.go` 覆盖解析与切块。
+- 前端：体检弹窗由 MessageBox 改为 el-dialog（规则问题列表 + 「AI 校对」按钮）；建议按锚点在正文中定位替换后，经 `MarkdownInput.startFullReview(text, label)` 复用选区改写的整条行内 diff 管线（Alt+Y/N、逐处/全部接受拒绝、一级撤销），审阅条文案随来源切换（AI 校对预览/撤销本次校对）；锚点定位失败的建议跳过并在结果 Toast 中说明。
+- 验收：埋 3 个错别字（段路/问提/决解）走真实 LLM，全部命中且锚点精准；浏览器端到端：体检弹窗 → AI 校对 → 行内 diff「AI 校对预览 · 剩余 3 处」→ 接受全部 → 正文修正 + 撤销条「接受 3 处 · 拒绝 0 处」→ 8 秒可撤销；测试文章已删除；`pnpm build` + `go test` 通过。
+
 ### A3 — 构建分包与首屏瘦身 · `done`（2026-11-14；vite preview + Network 缓存禁用实测，全站 icon/警告扫描通过）
 - 基线：单 entry 1.4MB（EP 全量 JS + 全量 280 图标 + app 代码），**每页**强制 453KB gzip 基座；文章/列表页懒块里另藏 highlight.js 全语言包（190+ 语言，296KB gzip）。
 - 做法：① `manualChunks` 拆 vue-vendor/echarts（刻意不合并 EP——交给 Rollup 按引用图切共享子集，公开页只载用到的组件）；② 图标全量注册 → 按需清单 144 枚（`plugins/element-icons.js`，脚本核对模板/字符串 props/菜单配置三来源）；③ `unplugin-vue-components` + ElementPlusResolver 组件按需（locale 移 `App.vue` 的 el-config-provider；v-loading 在 main.js 手动注册；保留全量 CSS 兜底脚本侧 ElMessage 样式）；④ highlight.js 全量 → `lib/common`（4 个文件：blogMarkdown/MarkdownInput/chat/test）；⑤ 顺手修两个存量 bug：菜单 `Robot` 非 EP 图标渲染为空 → `MagicStick`；`Github` 自定义图标 template 字符串在 runtime-only 构建不编译 → render function（iconResolver + about 页）。
@@ -17,8 +22,7 @@
 - 验证：`go build ./...` + `go test ./static/... ./internal/service/blog/...` 通过；8086 独立实例 curl：带封面文章 og:image 为现签绝对地址、docker 存量 URL 篇重签成功、wiki 页 title/description/canonical 注入、系列/标签页命名 meta、`/dash/wiki` 默认 meta、不存在 slug 回退原始 index、非博客路由零改动。
 
 ### P0 — 接下来开发队列（老板 2026-11-14 拍板） · `todo`
-- 顺序：**B2 → B3 → C2 → D**（A2/A3 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
-- **B2 AI 校对**：AI 语病/错别字/标点检查接编辑器「体检」，产出建议并复用词级 diff 审阅 UI（Alt+Y/N 逐条采纳）。
+- 顺序：**B3 → C2 → D**（A2/A3/B2 已完成；A1 环境三件事留在部署提醒，不进开发队列；B1 搜索词记录、C1 定时发布本轮不做）。
 - **B3 AI 封面图**：AI 配图面板扩展「设为封面」，写入 `coverKey` 归一化链路。
 - **C2 打印/导出 PDF**：`@media print` 干净版式（隐藏顶栏/侧栏/小书虫，正文单列）。
 - **D 阅读端细节**：阅读历史/稍后再读（localStorage）；RSS 订阅入口露出（`/dash/blog/rss.xml` 已有）。

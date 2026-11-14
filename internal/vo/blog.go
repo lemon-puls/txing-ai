@@ -249,3 +249,16 @@ type BlogArticleVO struct {
 	// Backlinks 引用了本文的其他公开文章（入链）
 	Backlinks []BlogRelatedPostVO `json:"backlinks,omitempty"`
 }
+
+// BlogProofreadFinding AI 校对建议（B2）
+// One proofreading suggestion anchored by an exact substring of the article.
+type BlogProofreadFinding struct {
+	// Original 原文中逐字存在的连续片段（前端按它定位）
+	Original string `json:"original"`
+	// Suggestion 建议替换为的内容
+	Suggestion string `json:"suggestion"`
+	// Reason 简短原因（面向作者）
+	Reason string `json:"reason,omitempty"`
+	// Type 问题类型：typo/grammar/punctuation/wording
+	Type string `json:"type,omitempty"`
+}

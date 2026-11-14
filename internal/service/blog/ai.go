@@ -2,6 +2,7 @@ package blog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -195,6 +196,129 @@ func (s *Service) Rewrite(ctx context.Context, text, instruction, title string) 
 - 不编造事实；修改要求不明确时，按最保守的方式调整。`
 	input := "文章标题：" + title + "\n\n修改要求：" + instruction + "\n\n待改写文本：\n" + truncateRunes(text, polishMaxRunes)
 	return s.runLLM(ctx, system, input, 4096)
+}
+
+// proofreadMaxChunkRunes 校对分块上限：与选区润色同量级，保证单次输出质量
+const proofreadMaxChunkRunes = polishMaxRunes
+
+// proofreadMaxChunks 最多个分块：超长文章只校对前 N 块（8 块 ≈ 6.4 万字）
+const proofreadMaxChunks = 8
+
+// proofreadMaxFindings 单篇合并后的建议上限
+const proofreadMaxFindings = 40
+
+// Proofread 全文校对（B2）：检查错别字、语病、标点与明显用词不当。
+// 长文按段落分块逐块送检；建议以「原文逐字片段」为锚点返回，前端据此定位并进入行内 diff 审阅。
+func (s *Service) Proofread(ctx context.Context, title, content string) ([]vo.BlogProofreadFinding, error) {
+	if strings.TrimSpace(content) == "" {
+		return nil, errors.New("正文为空，无法校对")
+	}
+	findings := make([]vo.BlogProofreadFinding, 0, 8)
+	for i, chunk := range splitProofreadChunks(content, proofreadMaxChunkRunes, proofreadMaxChunks) {
+		// 分块前带标题，帮助模型理解语境；只对正文块送检
+		out, err := s.runLLM(ctx, proofreadSystemPrompt(), proofreadChunkInput(title, i, chunk), 2048)
+		if err != nil {
+			return nil, err
+		}
+		findings = append(findings, parseProofreadFindings(out)...)
+		if len(findings) >= proofreadMaxFindings {
+			break
+		}
+	}
+	if len(findings) > proofreadMaxFindings {
+		findings = findings[:proofreadMaxFindings]
+	}
+	return findings, nil
+}
+
+func proofreadSystemPrompt() string {
+	return `你是严谨的中文技术博客校对编辑。检查给定 Markdown 文本中的错别字、语病、标点错误和明显用词不当。
+只报告确定的问题；不做风格改写、不调整句式偏好、不改动专业术语。
+输出要求：
+1. 只输出 JSON 数组，不要解释、注释或 Markdown 代码围栏；
+2. 每项格式：{"original":"原文片段","suggestion":"替换为","reason":"不超过20字的原因","type":"typo|grammar|punctuation|wording"}；
+3. original 必须是原文中逐字存在的连续片段（不超过 50 字），并带少量上下文保证唯一性；
+4. 不要修改代码块（三反引号围栏内）、行内代码、链接 URL、HTML 标签、专有名词和代码标识符；
+5. 没有问题时输出 []。`
+}
+
+func proofreadChunkInput(title string, index int, chunk string) string {
+	var b strings.Builder
+	if strings.TrimSpace(title) != "" {
+		b.WriteString("文章标题：" + strings.TrimSpace(title) + "\n\n")
+	}
+	if index > 0 {
+		b.WriteString("（正文片段，接续上文）\n\n")
+	}
+	b.WriteString(chunk)
+	return b.String()
+}
+
+// splitProofreadChunks 按段落边界把正文切成 ≤maxRunes 的块（最多 maxChunks 块）
+func splitProofreadChunks(content string, maxRunes, maxChunks int) []string {
+	runes := []rune(content)
+	if len(runes) <= maxRunes {
+		return []string{content}
+	}
+	chunks := make([]string, 0, maxChunks)
+	start := 0
+	for start < len(runes) && len(chunks) < maxChunks {
+		end := start + maxRunes
+		if end >= len(runes) {
+			chunks = append(chunks, string(runes[start:]))
+			break
+		}
+		// 在窗口内找最后一个段落边界（空行），尽量不劈开段落
+		cut := end
+		window := runes[start:end]
+		for i := len(window) - 1; i > maxRunes/2; i-- {
+			if window[i] == '\n' && i+1 < len(window) && window[i+1] == '\n' {
+				cut = start + i + 1
+				break
+			}
+		}
+		chunks = append(chunks, string(runes[start:cut]))
+		start = cut
+	}
+	return chunks
+}
+
+// parseProofreadFindings 容错解析模型输出的 JSON 数组
+func parseProofreadFindings(raw string) []vo.BlogProofreadFinding {
+	text := strings.TrimSpace(raw)
+	// 去掉模型偶尔附带的代码围栏
+	if strings.HasPrefix(text, "```") {
+		if idx := strings.Index(text, "\n"); idx >= 0 {
+			text = text[idx+1:]
+		}
+		text = strings.TrimSuffix(strings.TrimSpace(text), "```")
+	}
+	start := strings.Index(text, "[")
+	end := strings.LastIndex(text, "]")
+	if start < 0 || end <= start {
+		return nil
+	}
+	var items []vo.BlogProofreadFinding
+	if err := json.Unmarshal([]byte(text[start:end+1]), &items); err != nil {
+		return nil
+	}
+	result := make([]vo.BlogProofreadFinding, 0, len(items))
+	for _, item := range items {
+		item.Original = strings.TrimSpace(item.Original)
+		item.Suggestion = strings.TrimSpace(item.Suggestion)
+		item.Reason = strings.TrimSpace(item.Reason)
+		switch item.Type {
+		case "typo", "grammar", "punctuation", "wording":
+		default:
+			item.Type = "grammar"
+		}
+		// 过滤无意义建议：空原文、无改动、锚点超长
+		if item.Original == "" || item.Suggestion == item.Original || len([]rune(item.Original)) > 200 {
+			continue
+		}
+		result = append(result, item)
+	}
+	return result
 }
 
 // DraftFromWiki 从知识库页面生成博客初稿

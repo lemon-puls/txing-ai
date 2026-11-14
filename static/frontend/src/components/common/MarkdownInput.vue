@@ -25,7 +25,7 @@
       <div v-if="rewritePending" class="ai-rewrite-bar">
         <div class="ai-rewrite-bar-main">
           <span class="ai-rewrite-bar-label">
-            AI 改写预览
+            {{ reviewLabel }}预览
             <span class="ai-rewrite-bar-count">
               剩余 {{ rewriteSummary.remaining }} 处 · 第 {{ rewriteSummary.index }} / {{ rewriteSummary.total }}
             </span>
@@ -48,10 +48,10 @@
       <div v-if="undoVisible && undoSummary && !rewritePending" class="ai-rewrite-bar ai-rewrite-undo">
         <div class="ai-rewrite-bar-main">
           <span class="ai-rewrite-bar-label">
-            AI 改写已应用
+            {{ reviewLabel }}已应用
             <span class="ai-rewrite-bar-count">接受 {{ undoSummary.accepted }} 处 · 拒绝 {{ undoSummary.rejected }} 处</span>
           </span>
-          <button type="button" class="ai-rewrite-undo-btn" @click="performUndo">撤销本次改写</button>
+          <button type="button" class="ai-rewrite-undo-btn" @click="performUndo">撤销本次{{ undoLabelText }}</button>
         </div>
       </div>
       <!-- 全屏时右下角操作提示 -->
@@ -909,7 +909,32 @@ function rejectPendingRewrite() {
   return count
 }
 
-defineExpose({ rejectPendingRewrite })
+// 审阅条文案随来源切换（选区改写 / 全文 AI 校对）
+// review-bar wording follows the review source (selection rewrite / full-doc proofread)
+const reviewLabel = ref('AI 改写')
+// 撤销按钮用短词（改写/校对），去掉「AI」前缀避免「撤销本次AI 校对」这种拗口文案
+const undoLabelText = computed(() => reviewLabel.value.replace(/^AI\s*/, ''))
+
+// 全文审阅入口（AI 校对）：与选区改写共用同一条行内 diff 管线，
+// 差别仅在 diff 范围是整个文档（选区被临时置为全文，收尾逻辑照常恢复）
+// full-document review entry for AI proofread; reuses the selection-rewrite
+// pipeline with the selection temporarily set to the whole document
+function startFullReview(nextText, label) {
+  reviewLabel.value = String(label || 'AI 改写')
+  if (pendingRewrite) {
+    return Promise.resolve({ mode: 'rejected', accepted: 0, rejected: 0, busy: true })
+  }
+  // bytemd 的 CM5 实例挂在其根节点上，动作栏之外通过 DOM 取回
+  const cm = rootRef.value?.querySelector('.CodeMirror')?.CodeMirror
+  if (!cm) {
+    return Promise.resolve({ mode: 'rejected', accepted: 0, rejected: 0, noop: true })
+  }
+  const lastLine = cm.lineCount() - 1
+  cm.setSelection({ line: 0, ch: 0 }, { line: lastLine, ch: cm.getLine(lastLine).length })
+  return showInlineDiff({ editor: cm }, String(nextText ?? ''))
+}
+
+defineExpose({ rejectPendingRewrite, startFullReview })
 
 onBeforeUnmount(() => {
   clearTimeout(restoreModeTimer)
@@ -931,6 +956,7 @@ const aiRewritePlugin = () => ({
         click: (ctx) => {
           if (!props.aiRewriteHandler) return
           const text = ctx.editor.getSelection()
+          reviewLabel.value = 'AI 改写'
           if (!text || !text.trim()) {
             props.aiRewriteHandler({ empty: true })
             return

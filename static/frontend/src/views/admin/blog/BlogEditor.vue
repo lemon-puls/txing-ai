@@ -425,6 +425,24 @@
       <el-empty v-if="!titleCandidates.length" description="暂无候选标题" />
     </el-dialog>
 
+    <!-- 内容体检 + AI 校对：离线规则问题列表 + 一键 AI 校对（错别字/语病/标点/用词） -->
+    <el-dialog v-model="healthVisible" title="内容体检" width="min(560px, 92vw)" align-center>
+      <div v-if="healthIssues.length" class="publish-check">
+        <p>以下内容会影响展示或阅读体验：</p>
+        <ul>
+          <li v-for="item in healthIssues" :key="item">{{ item }}</li>
+        </ul>
+      </div>
+      <div v-else class="publish-check"><p>规则体检未发现明显问题。</p></div>
+      <p class="proofread-tip">「AI 校对」由 AI 检查全文的错别字、语病、标点与用词，结果以行内 diff 呈现，逐处确认后才写入正文。</p>
+      <template #footer>
+        <el-button round @click="healthVisible = false">关闭</el-button>
+        <el-button round type="primary" :loading="proofreading" :disabled="proofreading || rewritePending" @click="runProofread">
+          AI 校对
+        </el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="draftVisible" title="从知识库生成初稿" width="min(620px, 92vw)" align-center>
       <el-form label-position="top">
         <el-form-item label="选择知识库页面（仅已发布）">
@@ -888,15 +906,103 @@ async function runHealthCheck() {
     ElMessage.warning('先写点内容再检查')
     return
   }
-  const issues = await collectIssues()
-  if (!issues.length) {
-    ElMessage.success('未发现明显问题')
+  healthIssues.value = await collectIssues()
+  healthVisible.value = true
+}
+
+// --- AI 校对（B2）：全文错别字/语病/标点/用词，结果走行内 diff 审阅 ---
+const healthVisible = ref(false)
+const healthIssues = ref([])
+const proofreading = ref(false)
+let proofreadSeq = 0
+
+async function runProofread() {
+  if (rewritePending.value) {
+    ElMessage.warning('请先接受或拒绝当前改写')
     return
   }
-  await ElMessageBox.alert(issuesHtml(issues), '内容体检', {
-    dangerouslyUseHTMLString: true,
-    confirmButtonText: '知道了'
-  })
+  const content = form.contentMd || ''
+  if (!content.trim()) {
+    ElMessage.warning('正文还是空的')
+    return
+  }
+  const reqId = ++proofreadSeq
+  proofreading.value = true
+  let res
+  try {
+    res = await blogApi.aiProofread(form.title.trim(), content)
+  } catch (e) {
+    if (reqId === proofreadSeq) {
+      console.error('[blog-editor] ai proofread failed', e)
+      ElMessage.error('网络异常，请重试')
+    }
+    return
+  } finally {
+    if (reqId === proofreadSeq) proofreading.value = false
+  }
+  if (reqId !== proofreadSeq) return
+  if (res.code !== 0) {
+    ElMessage.error(res.msg || 'AI 校对失败')
+    return
+  }
+
+  const findings = Array.isArray(res.data?.findings) ? res.data.findings : []
+  if (!findings.length) {
+    healthVisible.value = false
+    ElMessage.success('AI 校对完成：没有发现错别字或语病')
+    return
+  }
+
+  // 锚点定位：按建议逐个替换；AI 引用的片段找不到时跳过并在结果里说明
+  let text = content
+  let applied = 0
+  let skipped = 0
+  for (const f of findings) {
+    const original = String(f?.original || '')
+    const suggestion = String(f?.suggestion || '')
+    if (!original || suggestion === original) {
+      skipped++
+      continue
+    }
+    const idx = text.indexOf(original)
+    if (idx < 0) {
+      skipped++
+      continue
+    }
+    text = text.slice(0, idx) + suggestion + text.slice(idx + original.length)
+    applied++
+  }
+  if (!applied) {
+    ElMessage.info('AI 给出的建议无法定位到正文，已全部跳过')
+    return
+  }
+
+  healthVisible.value = false
+  let result
+  try {
+    result = await editorRef.value.startFullReview(text, 'AI 校对')
+  } catch (e) {
+    console.error('[blog-editor] apply proofread failed', e)
+    ElMessage.error('应用校对结果失败，请重试')
+    return
+  }
+  if (editorUnmounting) return
+  if (suppressRewriteResultToast) {
+    suppressRewriteResultToast = false
+    return
+  }
+  const skippedNote = skipped ? `；${skipped} 处建议无法定位已跳过` : ''
+  if (result?.mode === 'accepted') {
+    dirty.value = true
+    const rejected = Number(result.rejected) || 0
+    ElMessage.success(
+      `AI 校对完成：接受 ${Number(result.accepted) || 0} 处${rejected ? `，拒绝 ${rejected} 处` : ''}${skippedNote}`
+    )
+  } else if (result?.noop) {
+    ElMessage.info('AI 没有产生改动')
+  } else if (!result?.busy) {
+    ElMessage.info('已拒绝全部校对建议，正文未改动' + skippedNote)
+  }
 }
 
 async function publishWithCheck() {
@@ -2577,6 +2683,17 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+}
+
+/* 体检弹窗里的 AI 校对说明 */
+.proofread-tip {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
 }
 
 .rewrite-label {
