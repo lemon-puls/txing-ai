@@ -202,68 +202,6 @@
 
       </section>
 
-      <!-- 我的阅读：本机阅读历史（继续阅读）与稍后再读，只存 localStorage，清空仅影响当前浏览器 -->
-      <section
-        v-if="continueReading.length || readLaterList.length"
-        class="my-reading"
-        aria-labelledby="my-reading-title"
-      >
-        <div class="section-head">
-          <h2 id="my-reading-title" class="section-title">
-            我的阅读
-            <span class="section-en">MY READING</span>
-          </h2>
-          <button
-            v-if="continueReading.length"
-            type="button"
-            class="section-link"
-            @click="clearReadingHistory"
-          >
-            清除历史
-          </button>
-        </div>
-
-        <div v-if="continueReading.length" class="my-reading-block">
-          <div class="my-reading-label">继续阅读</div>
-          <div class="continue-grid">
-            <div v-for="item in continueReading" :key="item.slug" class="continue-card">
-              <router-link :to="`/blog/${item.slug}`" class="continue-main">
-                <span class="continue-title">{{ item.title }}</span>
-                <span class="continue-progress" aria-hidden="true">
-                  <span class="continue-progress-fill" :style="{ width: `${item.progress}%` }"></span>
-                </span>
-                <span class="continue-meta">{{ item.progress >= 95 ? '已读完' : `读到 ${Math.max(1, Math.round(item.progress))}%` }}</span>
-              </router-link>
-              <button
-                type="button"
-                class="continue-remove"
-                :aria-label="`从阅读历史移除《${item.title}》`"
-                @click="removeFromHistory(item.slug)"
-              >
-                <el-icon :size="12"><Close /></el-icon>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div v-if="readLaterList.length" class="my-reading-block">
-          <div class="my-reading-label">稍后再读</div>
-          <div class="saved-chips">
-            <span v-for="item in readLaterList" :key="item.slug" class="saved-chip">
-              <router-link :to="`/blog/${item.slug}`" class="saved-chip-link">{{ item.title }}</router-link>
-              <button
-                type="button"
-                class="saved-chip-remove"
-                :aria-label="`从稍后再读移除《${item.title}》`"
-                @click="removeFromReadLater(item.slug)"
-              >
-                <el-icon :size="11"><Close /></el-icon>
-              </button>
-            </span>
-          </div>
-        </div>
-      </section>
-
       <!-- 全部文章：统一列表行 + 极简分页 -->
       <section
         v-if="!aiQuestion || posts.length || loading"
@@ -340,6 +278,9 @@
     </div>
 
     <AiCompanion mode="global" />
+
+    <!-- 我的阅读：左侧悬浮入口（本机数据，无内容时不显示） -->
+    <MyReadingDock />
   </div>
 </template>
 
@@ -354,9 +295,9 @@ import ArticleCard from '@/components/blog/ArticleCard.vue'
 import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import ArticleListRow from '@/components/blog/ArticleListRow.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
+import MyReadingDock from '@/components/blog/MyReadingDock.vue'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import { applySeo, absoluteUrl, clearSeo } from '@/utils/seo'
-import { clearHistory, listHistory, listSaved, removeHistory, removeSaved } from '@/utils/readingList'
 
 defineOptions({ name: 'BlogList' })
 
@@ -367,9 +308,6 @@ const isAdmin = computed(() => Boolean(userStore.isAdmin))
 
 const posts = ref([])
 const featuredRaw = ref([])
-// 我的阅读（本机）：继续阅读只看有进度的历史；稍后再读单独一块
-const continueReading = ref([])
-const readLaterList = ref([])
 const tags = ref([])
 const seriesList = ref([])
 const loading = ref(false)
@@ -594,29 +532,6 @@ async function loadFeatured() {
   }
 }
 
-// --- 我的阅读（本机 localStorage）：继续阅读 + 稍后再读 ---
-function loadReadingLists() {
-  continueReading.value = listHistory()
-    .filter((item) => Number(item.progress) > 0)
-    .slice(0, 4)
-  readLaterList.value = listSaved().slice(0, 8)
-}
-
-function removeFromHistory(slug) {
-  removeHistory(slug)
-  loadReadingLists()
-}
-
-function removeFromReadLater(slug) {
-  removeSaved(slug)
-  loadReadingLists()
-}
-
-function clearReadingHistory() {
-  clearHistory()
-  loadReadingLists()
-}
-
 async function loadPosts() {
   loading.value = true
   loadError.value = false
@@ -770,7 +685,6 @@ watch([year, month], () => {
 })
 
 onMounted(() => {
-  loadReadingLists()
   applySeo({
     title: '博客 - Txing AI',
     description: '记录工程实践、产品设计与日常思考的博客：AI 工程、知识管理与设计系统。',
@@ -1228,181 +1142,6 @@ onBeforeUnmount(() => {
   transition: color var(--bp-ease);
 }
 
-/* 我的阅读：本机数据，视觉上比正式区块轻一档 */
-.my-reading {
-  margin-top: var(--bp-space-16);
-}
-
-.my-reading-block + .my-reading-block {
-  margin-top: var(--bp-space-6);
-}
-
-.my-reading-label {
-  margin-bottom: var(--bp-space-3);
-  font-family: var(--bp-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: var(--bp-text-faint);
-}
-
-.continue-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--bp-space-3);
-}
-
-.continue-card {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  border: 1px solid var(--bp-line);
-  border-radius: 12px;
-  background: var(--bp-surface);
-  transition: border-color var(--bp-ease), transform var(--bp-ease);
-}
-
-.continue-card:hover {
-  border-color: color-mix(in srgb, var(--el-color-primary) 35%, var(--bp-line));
-}
-
-.continue-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 12px 10px;
-  text-decoration: none;
-  color: inherit;
-}
-
-.continue-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--bp-text);
-}
-
-.continue-progress {
-  display: block;
-  height: 3px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--bp-text-faint) 22%, transparent);
-  overflow: hidden;
-}
-
-.continue-progress-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--el-color-primary);
-}
-
-.continue-meta {
-  font-family: var(--bp-mono);
-  font-size: 11px;
-  color: var(--bp-text-faint);
-}
-
-.continue-remove,
-.saved-chip-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: transparent;
-  color: var(--bp-text-faint);
-  cursor: pointer;
-  transition: color var(--bp-ease);
-}
-
-.continue-remove {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  opacity: 0;
-}
-
-.continue-card:hover .continue-remove,
-.continue-remove:focus-visible {
-  opacity: 1;
-}
-
-.continue-remove:hover,
-.saved-chip-remove:hover {
-  color: var(--el-color-danger);
-}
-
-/* 触摸端没有 hover：移除按钮常显，命中区补到 32px */
-@media (hover: none) {
-  .continue-remove {
-    opacity: 1;
-  }
-}
-
-.saved-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--bp-space-2);
-}
-
-.saved-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 6px 10px;
-  border: 1px solid var(--bp-line);
-  border-radius: 999px;
-  background: var(--bp-surface);
-}
-
-.saved-chip-link {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 240px;
-  font-size: 12.5px;
-  text-decoration: none;
-  color: var(--bp-text-muted);
-  transition: color var(--bp-ease);
-}
-
-.saved-chip:hover .saved-chip-link {
-  color: var(--bp-accent-text);
-}
-
-.saved-chip-remove {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-}
-
-@media (max-width: 1024px) {
-  .continue-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .continue-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .continue-remove {
-    opacity: 1;
-    width: 28px;
-    height: 28px;
-  }
-  .saved-chip-link {
-    max-width: 180px;
-  }
-}
 
 /* 14px 高的文字链接：纵向补到 44px 命中区 */
 .section-link::after {

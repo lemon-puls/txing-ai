@@ -27,6 +27,15 @@ function writeList(key, list) {
   }
 }
 
+// 写入成功后广播变更：悬浮入口（角标/面板）无需轮询即可实时刷新
+function notifyChange() {
+  try {
+    window.dispatchEvent(new CustomEvent('blog:reading-changed'))
+  } catch {
+    // 事件失败不影响存储结果
+  }
+}
+
 /** 阅读历史（最近在读在前） */
 export function listHistory() {
   return readList(HISTORY_KEY).filter((item) => item && item.slug)
@@ -50,6 +59,7 @@ export function recordHistory({ slug, title, progress = 0 }) {
   if (idx >= 0) list.splice(idx, 1)
   list.unshift(next)
   writeList(HISTORY_KEY, list.slice(0, HISTORY_LIMIT))
+  notifyChange()
 }
 
 export function removeHistory(slug) {
@@ -57,10 +67,12 @@ export function removeHistory(slug) {
     HISTORY_KEY,
     listHistory().filter((item) => item.slug !== slug)
   )
+  notifyChange()
 }
 
 export function clearHistory() {
   writeList(HISTORY_KEY, [])
+  notifyChange()
 }
 
 /** 稍后再读列表（最近添加在前） */
@@ -83,10 +95,12 @@ export function toggleSaved({ slug, title }) {
   if (idx >= 0) {
     list.splice(idx, 1)
     writeList(SAVED_KEY, list)
+    notifyChange()
     return false
   }
   list.unshift({ slug, title: title || slug, addedAt: Date.now() })
   writeList(SAVED_KEY, list.slice(0, SAVED_LIMIT))
+  notifyChange()
   return true
 }
 
@@ -95,4 +109,5 @@ export function removeSaved(slug) {
     SAVED_KEY,
     listSaved().filter((item) => item.slug !== slug)
   )
+  notifyChange()
 }

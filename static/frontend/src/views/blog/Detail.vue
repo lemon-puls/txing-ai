@@ -508,6 +508,9 @@
       :title="article.title"
       :access-token="currentAccessToken"
     />
+
+    <!-- 我的阅读：左侧悬浮入口（本机数据，无内容时不显示） -->
+    <MyReadingDock />
   </div>
 </template>
 
@@ -527,6 +530,7 @@ import MarkdownViewer from '@/components/blog/MarkdownViewer.vue'
 import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ImgLightbox from '@/components/blog/ImgLightbox.vue'
 import ReadingBuddy from '@/components/blog/ReadingBuddy.vue'
+import MyReadingDock from '@/components/blog/MyReadingDock.vue'
 import RecommendedReading from '@/components/blog/RecommendedReading.vue'
 import ArticleGraph from '@/components/blog/ArticleGraph.vue'
 import { useUserStore } from '@/stores/user'
