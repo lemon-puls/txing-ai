@@ -31,7 +31,7 @@
       <el-empty v-if="!platforms.length" description="暂无可接入的平台" />
 
       <template v-for="platform in platforms" :key="platform.platform">
-        <div class="connect-layout">
+        <div class="connect-layout" :class="{ 'is-single': !platform.credentialSaved }">
         <!-- 账号卡：右侧竖排；未连接时直接给表单 -->
         <section class="panel account-panel">
           <div class="account-row">
@@ -90,7 +90,7 @@
                 <summary>如何获取 Cookie？</summary>
                 <ol>
                   <li>浏览器登录 {{ platformLabel(platform.platform) }}，按 <kbd>F12</kbd> 打开开发者工具</li>
-                  <li>切到 Network，任选一个 <code>api.juejin.cn</code> 请求</li>
+                  <li>切到 Network，任选一个 {{ platformHost(platform.platform) }} 请求</li>
                   <li>复制请求头里 <code>Cookie:</code> 后的整串内容，粘贴到上方</li>
                 </ol>
                 <p>Cookie 约 1~3 个月过期，失效后在此重新粘贴即可。</p>
@@ -229,8 +229,11 @@ import blogApi from '@/api/blog'
 const router = useRouter()
 
 // 平台展示信息（新平台接入时在两个 map 里补一行即可）
-const PLATFORM_LABELS = { juejin: '稀土掘金' }
-const PLATFORM_LOGOS = { juejin: '稀土' }
+const PLATFORM_LABELS = { juejin: '稀土掘金', csdn: 'CSDN' }
+const PLATFORM_LOGOS = { juejin: '稀土', csdn: 'CSDN' }
+const PLATFORM_HOSTS = { juejin: 'api.juejin.cn', csdn: 'blog.csdn.net' }
+
+const platformHost = (p) => PLATFORM_HOSTS[p] || '平台站点' 
 
 const activeTab = ref('connect')
 // 已连接时凭据表单默认收起，按平台记录展开状态
@@ -249,6 +252,7 @@ const platformLogo = (p) => PLATFORM_LOGOS[p] || p.slice(0, 2).toUpperCase()
 
 function cookiePlaceholder(platform) {
   if (platform === 'juejin') return 'sessionid_us=...; uuid_tt_dd=...; ...（整串 Cookie）'
+  if (platform === 'csdn') return 'UserName=xxx; UserToken=xxx; ...（整串 Cookie）'
   return '整串 Cookie 或凭据'
 }
 
@@ -523,6 +527,11 @@ onMounted(loadPlatforms)
 
 .import-panel {
   grid-area: import;
+}
+
+.connect-layout.is-single {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'account';
 }
 
 .account-row {

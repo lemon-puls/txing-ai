@@ -1,0 +1,467 @@
+package blog
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"txing-ai/internal/domain"
+)
+
+
+// ==================== CSDN 平台适配器 ====================
+// 端点与阿里云 API 网关签名形态来自开源实现 Articli（k8scat/Articli）验证：
+//   - 基址 https://bizapi.csdn.net，凭据为登录 Cookie
+//   - 请求需带 X-Ca-Key/X-Ca-Secret 网关签名（AppKey 为 CSDN Web 端公开常量）
+//   - 发布与存草稿同一端点，status 字段区分（0=发布，2=草稿），重复保存传 id 即更新
+//
+// 未验证项（错误会透传并优雅降级）：文章列表 / 详情 / 图床上传的具体响应形态。
+
+func init() {
+	registerPlatformAdapter(&csdnAdapter{})
+}
+
+const (
+	csdnBizAPI     = "https://bizapi.csdn.net"
+	csdnBlogBase   = "https://blog.csdn.net"
+	// CSDN Web 端打包文件里的公开网关常量（社区多个实现一致）
+	csdnResourceAppKey    = "203803574"
+	csdnResourceAppSecret = "9znpamsyl2c7cdrr9sas0le9vbc3r6ba"
+	csdnUserAppKey        = "203796071"
+	csdnUserAppSecret     = "i5rbx2z2ivnxzidzpfc0z021imsp2nec"
+	csdnUserAgent         = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
+
+type csdnAdapter struct{}
+
+func (j *csdnAdapter) Platform() string { return domain.SyncPlatformCSDN }
+
+// ---- HTTP 基础设施 ----
+
+type csdnClient struct {
+	cookie string
+	http   *http.Client
+}
+
+func newCSDNClient(cookie string) *csdnClient {
+	return &csdnClient{cookie: cookie, http: &http.Client{Timeout: syncHTTPTimeout}}
+}
+
+// signGateway 阿里云 API 网关签名（与 aliyun-api-gateway-sign-golang 行为一致）：
+// StringToSign = METHOD\nAccept\nContent-MD5\nContent-Type\nDate\n + x-ca-* 头排序拼接 + path?sortedQuery
+func csdnSignGateway(req *http.Request, key, secret string) {
+	t := time.Now()
+	ms := t.UnixNano() / 1e6
+	req.Header.Set("X-Ca-Timestamp", strconv.FormatInt(ms, 10))
+	req.Header.Set("X-Ca-Nonce", strconv.FormatInt(t.UnixNano(), 10))
+	req.Header.Set("X-Ca-Key", key)
+
+	var buf strings.Builder
+	buf.WriteString(strings.ToUpper(req.Method))
+	buf.WriteString("\n")
+	buf.WriteString(req.Header.Get("Accept"))
+	buf.WriteString("\n")
+	buf.WriteString(req.Header.Get("Content-MD5"))
+	buf.WriteString("\n")
+	buf.WriteString(req.Header.Get("Content-Type"))
+	buf.WriteString("\n")
+	buf.WriteString(req.Header.Get("Date"))
+	buf.WriteString("\n")
+
+	// 只签 X-Ca- 前缀头，排序后逐行 key:value\n
+	caKeys := make([]string, 0)
+	for k := range req.Header {
+		if strings.HasPrefix(k, "X-Ca-") {
+			caKeys = append(caKeys, k)
+		}
+	}
+	sort.Strings(caKeys)
+	for _, k := range caKeys {
+		buf.WriteString(k)
+		buf.WriteString(":")
+		buf.WriteString(req.Header.Get(k))
+		buf.WriteString("\n")
+	}
+	// 规范化 path?query（query 按 key 排序、只取首个值）
+	q := req.URL.Query()
+	qk := make([]string, 0, len(q))
+	for k := range q {
+		qk = append(qk, k)
+	}
+	sort.Strings(qk)
+	path := req.URL.Path
+	if len(qk) > 0 {
+		path += "?"
+	}
+	for i, k := range qk {
+		path += k
+		if v := q.Get(k); v != "" {
+			path += "=" + v
+		}
+		if i != len(qk)-1 {
+			path += "&"
+		}
+	}
+	buf.WriteString(path)
+
+	mac := hmacSHA256([]byte(secret), []byte(buf.String()))
+	req.Header.Set("X-Ca-Signature", base64.StdEncoding.EncodeToString(mac))
+	req.Header.Set("X-Ca-Signature-Headers", strings.Join(caKeys, ","))
+}
+
+// do 调用 bizapi 网关；CSDN 统一返回 {code(200=成功), message, data}
+func (c *csdnClient) do(ctx context.Context, gatewayKey, gatewaySecret, method, path string, body any) (json.RawMessage, error) {
+	rawURL := csdnBizAPI + path
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, reader)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Cookie", c.cookie)
+	req.Header.Set("User-Agent", csdnUserAgent)
+	req.Header.Set("Accept", "*/*")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	csdnSignGateway(req, gatewayKey, gatewaySecret)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return nil, errors.New("CSDN 拒绝了请求（登录态失效或签名校验失败），请到「同步平台」更新 Cookie")
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("CSDN 接口 HTTP %d", resp.StatusCode)
+	}
+	var envelope struct {
+		Code    int             `json:"code"`
+		Message string          `json:"message"`
+		Data    json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return nil, fmt.Errorf("CSDN 响应解析失败：%s", truncateRunes(string(raw), 200))
+	}
+	// code=200 为成功；其余透传 message
+	if envelope.Code != 200 {
+		msg := envelope.Message
+		if msg == "" {
+			msg = fmt.Sprintf("错误码 %d", envelope.Code)
+		}
+		return nil, errors.New("CSDN：" + msg)
+	}
+	return envelope.Data, nil
+}
+
+func (j *csdnAdapter) cookieValue(cred, key string) string {
+	for _, part := range strings.Split(cred, ";") {
+		kv := strings.SplitN(strings.TrimSpace(part), "=", 2)
+		if len(kv) == 2 && kv[0] == key {
+			return kv[1]
+		}
+	}
+	return ""
+}
+
+// ---- 凭据验证 ----
+
+func (j *csdnAdapter) VerifyCredential(ctx context.Context, cred string) (*PlatformAccount, error) {
+	client := newCSDNClient(cred)
+	data, err := client.do(ctx, csdnUserAppKey, csdnUserAppSecret, http.MethodGet, "/community-personal/v1/get-personal-info", nil)
+	if err != nil {
+		return nil, err
+	}
+	var info struct {
+		Basic struct {
+			Nickname string `json:"nickname"`
+			Username string `json:"username"`
+		} `json:"basic"`
+		Username string `json:"username"`
+	}
+	if err := json.Unmarshal(data, &info); err != nil {
+		return nil, fmt.Errorf("CSDN 账号信息解析失败：%s", truncateRunes(string(data), 200))
+	}
+	name := strings.TrimSpace(info.Basic.Nickname)
+	if name == "" {
+		name = strings.TrimSpace(info.Basic.Username)
+	}
+	if name == "" {
+		name = strings.TrimSpace(info.Username)
+	}
+	if name == "" {
+		return nil, errors.New("Cookie 无效或已过期（未取到 CSDN 昵称），请重新复制")
+	}
+	return &PlatformAccount{Name: name}, nil
+}
+
+// ---- 发布 / 存草稿 ----
+// CSDN 的发布与存草稿同一端点：status=0 发布、status=2 草稿；带 id 即更新原文章（覆盖）。
+
+func (j *csdnAdapter) Push(ctx context.Context, cred string, post *SyncPost, opts PushOptions) (*PushOutcome, error) {
+	client := newCSDNClient(cred)
+
+	pubStatus := "draft"
+	status := 2 // 草稿
+	if opts.Mode == SyncModePublish {
+		pubStatus = "publish"
+		status = 0
+	}
+
+	summary := post.Summary
+	if len([]rune(summary)) > 256 {
+		summary = string([]rune(summary)[:256])
+	}
+	coverImages := []string{}
+	if post.CoverURL != "" {
+		coverImages = []string{post.CoverURL}
+	}
+
+	payload := map[string]any{
+		"source":            "pc_mdeditor",
+		"is_new":            1,
+		"title":             post.Title,
+		"markdowncontent":   post.Markdown,
+		// CSDN 存储端需要 HTML 正文；空串时平台按 Markdown 渲染，但带上可避免部分校验
+		"content":           "",
+		"Description":       summary,
+		"tags":              strings.Join(post.TagIDs, ","),
+		"categories":        post.CategoryID,
+		"cover_images":      coverImages,
+		"cover_type":        map[bool]int{true: 1, false: 0}[post.CoverURL != ""],
+		"pubStatus":         pubStatus,
+		"status":            status,
+		"read_type":         "public",
+		"authorized_status": false,
+		"resource_url":      "https://blog.csdn.net",
+	}
+	if post.PlatformPostID != "" {
+		payload["id"] = post.PlatformPostID
+	}
+
+	data, err := client.do(ctx, csdnResourceAppKey, csdnResourceAppSecret, http.MethodPost, "/blog-console-api/v3/mdeditor/saveArticle", payload)
+	if err != nil {
+		return nil, err
+	}
+	var saved struct {
+		ID   int64  `json:"id"`
+		URL  string `json:"url"`
+	}
+	if err := json.Unmarshal(data, &saved); err != nil || saved.ID == 0 {
+		return nil, fmt.Errorf("CSDN 未返回文章 ID：%s", truncateRunes(string(data), 200))
+	}
+	articleID := strconv.FormatInt(saved.ID, 10)
+	outcomeURL := saved.URL
+	if outcomeURL == "" {
+		outcomeURL = "https://blog.csdn.net/article/details/" + articleID
+	}
+	return &PushOutcome{DraftID: articleID, PostID: articleID, URL: outcomeURL}, nil
+}
+
+// ---- 图床转存 ----
+// CSDN 图床（imgservice）未经验证；失败时编排层会降级保留原链接并给出警告。
+
+func (j *csdnAdapter) UploadImage(ctx context.Context, cred string, data []byte, filename string) (string, error) {
+	username := j.cookieValue(cred, "UserName")
+	buf := &bytes.Buffer{}
+	w := multipart.NewWriter(buf)
+	part, _ := w.CreateFormFile("file", filename)
+	part.Write(data)
+	w.Close()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		"https://imgservice.csdn.net/direct/v1.0/image/upload/watermark?url=&username="+url.QueryEscape(username), buf)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", csdnUserAgent)
+	req.Header.Set("Referer", "https://editor.csdn.net/")
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	req.Header.Set("Cookie", cred)
+	resp, err := (&http.Client{Timeout: syncHTTPTimeout}).Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", err
+	}
+	var envelope struct {
+		Status bool `json:"status"`
+		Data   struct {
+			ImgURL string `json:"img_url"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return "", fmt.Errorf("CSDN 图床响应解析失败：%s", truncateRunes(string(raw), 200))
+	}
+	if !envelope.Status || envelope.Data.ImgURL == "" {
+		return "", errors.New("CSDN 图床未返回图片地址")
+	}
+	return envelope.Data.ImgURL, nil
+}
+
+// ---- 分类 / 标签 ----
+// CSDN 的分类与标签是自由文本（保存时逗号分隔），无需字典接口。
+
+func (j *csdnAdapter) Taxonomy(ctx context.Context, cred string) (*PlatformTaxonomy, error) {
+	return nil, ErrSyncUnsupported
+}
+
+// ---- 反向导入：列出 / 读取账号文章 ----
+// 列表端点未经 Articli 验证（其只覆盖保存）；响应形态有差异时错误会透传。
+
+func (j *csdnAdapter) ListArticles(ctx context.Context, cred, cursor string, limit int) (*PlatformArticlePage, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	page := 1
+	if cursor != "" {
+		if p, err := strconv.Atoi(cursor); err == nil && p > 0 {
+			page = p
+		}
+	}
+	client := newCSDNClient(cred)
+	path := "/blog-console-api/v3/article/list"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		csdnBizAPI+path+fmt.Sprintf("?page=%d&size=%d", page, limit), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Cookie", cred)
+	req.Header.Set("User-Agent", csdnUserAgent)
+	req.Header.Set("Accept", "*/*")
+	csdnSignGateway(req, csdnResourceAppKey, csdnResourceAppSecret)
+	resp, err := client.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	var envelope struct {
+		Code int `json:"code"`
+		Data struct {
+			List []struct {
+				ID          json.Number `json:"id"`
+				Title       string      `json:"title"`
+				Description string      `json:"description"`
+				URL         string      `json:"url"`
+				PostTime    string      `json:"post_time"`
+				ViewCount   int         `json:"view_count"`
+				CommentCount int        `json:"comment_count"`
+				DiggCount   int         `json:"digg_count"`
+				CollectCount int        `json:"collect_count"`
+			} `json:"list"`
+			Total json.Number `json:"total"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return nil, fmt.Errorf("CSDN 文章列表解析失败：%s", truncateRunes(string(raw), 200))
+	}
+	page2 := &PlatformArticlePage{Items: make([]PlatformArticle, 0, len(envelope.Data.List))}
+	for _, r := range envelope.Data.List {
+		id := r.ID.String()
+		if id == "" {
+			continue
+		}
+		item := PlatformArticle{
+			ID:       id,
+			Title:    strings.TrimSpace(r.Title),
+			Summary:  strings.TrimSpace(r.Description),
+			URL:      r.URL,
+			Views:    r.ViewCount,
+			Comments: r.CommentCount,
+			Diggs:    r.DiggCount,
+			Collects: r.CollectCount,
+		}
+		if ts, err := strconv.ParseInt(r.PostTime, 10, 64); err == nil && ts > 0 {
+			t := time.Unix(ts, 0)
+			item.PublishedAt = &t
+		}
+		page2.Items = append(page2.Items, item)
+	}
+	// CSDN 列表是页码分页：还有下一页 = 本页满页
+	page2.HasMore = len(envelope.Data.List) == limit
+	page2.Cursor = strconv.Itoa(page + 1)
+	if !page2.HasMore {
+		page2.Cursor = ""
+	}
+	return page2, nil
+}
+
+func (j *csdnAdapter) FetchArticle(ctx context.Context, cred, articleID string) (*PlatformArticleContent, error) {
+	client := newCSDNClient(cred)
+	// 编辑器读取接口（Clown95/CSDN-Blog-Export 验证的路径，经 bizapi 网关）
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		csdnBizAPI+"/blog-console-api/v3/mdeditor/getArticle?id="+url.QueryEscape(articleID), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Cookie", cred)
+	req.Header.Set("User-Agent", csdnUserAgent)
+	req.Header.Set("Accept", "*/*")
+	csdnSignGateway(req, csdnResourceAppKey, csdnResourceAppSecret)
+	resp, err := client.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, err
+	}
+	var envelope struct {
+		Code int `json:"code"`
+		Data struct {
+			Title          string `json:"title"`
+			Markdowncontent string `json:"markdowncontent"`
+			Content        string `json:"content"`
+			Description    string `json:"description"`
+			CoverList      []struct {
+				URL string `json:"url"`
+			} `json:"cover_list"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		return nil, fmt.Errorf("CSDN 文章详情解析失败：%s", truncateRunes(string(raw), 200))
+	}
+	md := strings.TrimSpace(envelope.Data.Markdowncontent)
+	if md == "" {
+		return nil, errors.New("该 CSDN 文章没有 Markdown 正文")
+	}
+	out := &PlatformArticleContent{
+		Title:    strings.TrimSpace(envelope.Data.Title),
+		Markdown: md,
+		Summary:  strings.TrimSpace(envelope.Data.Description),
+		URL:      "https://blog.csdn.net/article/details/" + articleID,
+	}
+	if len(envelope.Data.CoverList) > 0 {
+		out.CoverURL = envelope.Data.CoverList[0].URL
+	}
+	return out, nil
+}

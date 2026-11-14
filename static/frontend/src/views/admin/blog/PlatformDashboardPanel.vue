@@ -162,7 +162,7 @@ const chartText = computed(() => (themeStore.isDark ? '#a3a6ad' : '#6b7280'))
 const chartGrid = computed(() => (themeStore.isDark ? '#2b2b2b' : '#f1f5f9'))
 const chartRest = computed(() => (themeStore.isDark ? '#3a3a3a' : '#e5e7eb'))
 
-const PLATFORM_LABELS = { juejin: '稀土掘金' }
+const PLATFORM_LABELS = { juejin: '稀土掘金', csdn: 'CSDN' }
 const label = (p) => PLATFORM_LABELS[p] || p
 
 const connectedPlatforms = computed(() => props.platforms.filter((p) => p.credentialSaved))

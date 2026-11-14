@@ -110,3 +110,6 @@ type BlogPlatformStatDaily struct {
 }
 
 func (BlogPlatformStatDaily) TableName() string { return "blog_platform_stat_daily" }
+
+// SyncPlatformCSDN CSDN 平台标识
+const SyncPlatformCSDN = "csdn"
