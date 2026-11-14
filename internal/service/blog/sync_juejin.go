@@ -59,6 +59,9 @@ type juejinClient struct {
 	cookie string
 	base   string
 	http   *http.Client
+	// 写接口需要 CSRF token（掘金 Web 端由 secsdk 自动附加）；这里手动获取并缓存
+	csrfToken  string
+	csrfExpire time.Time
 }
 
 func newJuejinClient(base, cookie string) *juejinClient {
@@ -112,6 +115,12 @@ func (c *juejinClient) doFull(ctx context.Context, method, path string, query st
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	// 写请求（POST/PUT/DELETE）必须带 CSRF token，否则掘金返回 err_msg="参数错误"
+	if method == http.MethodPost || method == http.MethodPut || method == http.MethodDelete {
+		if token, err := c.ensureCSRFToken(ctx); err == nil && token != "" {
+			req.Header.Set("x-secsdk-csrf-token", token)
+		}
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, err
@@ -139,6 +148,45 @@ func (c *juejinClient) doFull(ctx context.Context, method, path string, query st
 		return nil, errors.New("掘金：" + msg)
 	}
 	return &envelope, nil
+}
+
+// ensureCSRFToken 获取并缓存 CSRF token：
+// HEAD /user_api/v1/sys/token 带 x-secsdk-csrf-request: 1，
+// 响应头 x-ware-csrf-token 形如 "0,<token>,<ageMs>,<msg>"。
+func (c *juejinClient) ensureCSRFToken(ctx context.Context) (string, error) {
+	if c.csrfToken != "" && time.Now().Before(c.csrfExpire) {
+		return c.csrfToken, nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, c.base+"/user_api/v1/sys/token", nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", juejinUserAgent)
+	req.Header.Set("Referer", juejinWebBase+"/")
+	req.Header.Set("Origin", juejinWebBase)
+	req.Header.Set("x-secsdk-csrf-request", "1")
+	if c.cookie != "" {
+		req.Header.Set("Cookie", c.cookie)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	raw := resp.Header.Get("x-ware-csrf-token")
+	parts := strings.Split(raw, ",")
+	if len(parts) < 2 || strings.TrimSpace(parts[0]) != "0" || strings.TrimSpace(parts[1]) == "" {
+		return "", errors.New("获取掘金 CSRF token 失败")
+	}
+	c.csrfToken = strings.TrimSpace(parts[1])
+	age := time.Hour
+	if len(parts) > 2 {
+		if ms, err := strconv.Atoi(strings.TrimSpace(parts[2])); err == nil && ms > 0 {
+			age = time.Duration(ms) * time.Millisecond
+		}
+	}
+	c.csrfExpire = time.Now().Add(age / 2) // 提前一半时间刷新
+	return c.csrfToken, nil
 }
 
 // ---- 凭据验证 ----
@@ -414,6 +462,15 @@ func (x *juejinImageX) uploadBytes(ctx context.Context, url, auth string, data [
 // ---- 草稿 / 发布 ----// ---- 草稿 / 发布 ----
 
 func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, opts PushOptions) (*PushOutcome, error) {
+	// 发布前置校验放在最前：缺分类/标签时不建草稿、不发请求
+	if opts.Mode == SyncModePublish {
+		if strings.TrimSpace(post.CategoryID) == "" {
+			return nil, errors.New("直接发布需要选择掘金分类")
+		}
+		if len(post.TagIDs) == 0 {
+			return nil, errors.New("直接发布至少需要选择一个掘金标签")
+		}
+	}
 	client := newJuejinClient(j.base(), cred)
 	article := map[string]any{
 		"title":         post.Title,
@@ -428,13 +485,17 @@ func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, o
 		article["category_id"] = post.CategoryID
 	}
 
+	// 已发布但缺草稿 ID（例如导入的文章）：向平台查它关联的草稿，
+	// 后续更新该草稿再发布 = 覆盖同一篇文章（article_id 不变）
 	draftID := post.PlatformDraftID
-	if draftID == "" {
-		payload := map[string]any{}
-		for k, v := range article {
-			payload[k] = v
+	if draftID == "" && post.PlatformPostID != "" {
+		if resolved, err := j.articleDraftID(ctx, client, post.PlatformPostID); err == nil {
+			draftID = resolved
 		}
-		data, err := client.do(ctx, http.MethodPost, "/content_api/v1/article_draft/create", "", payload)
+	}
+
+	if draftID == "" {
+		data, err := client.do(ctx, http.MethodPost, "/content_api/v1/article_draft/create", "", article)
 		if err != nil {
 			return nil, err
 		}
@@ -456,24 +517,87 @@ func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, o
 		}
 	}
 
-	outcome := &PushOutcome{DraftID: draftID, URL: juejinDraftURL + draftID}
+	outcome := &PushOutcome{DraftID: draftID, PostID: post.PlatformPostID, URL: juejinDraftURL + draftID}
 	if opts.Mode != SyncModePublish {
 		return outcome, nil
 	}
-	// 发布：从草稿发布（分类/标签需在 payload 里给齐，掘金侧强校验）
-	publishPayload := map[string]any{
-		"draft_id":   draftID,
-		"column_ids": []string{},
-		"category_id": post.CategoryID,
-		"tag_ids":    post.TagIDs,
-		"brief_content": post.Summary,
-		"cover_image": post.CoverURL,
+	if post.CategoryID == "" {
+		return outcome, errors.New("直接发布需要选择掘金分类")
 	}
-	if _, err := client.do(ctx, http.MethodPost, "/content_api/v1/article/publish", "", publishPayload); err != nil {
+	if len(post.TagIDs) == 0 {
+		return outcome, errors.New("直接发布至少需要选择一个掘金标签")
+	}
+
+	// 发布（实测 schema：word_count 需双字段；column_ids/theme_ids 必须为数组）
+	wordCount := len([]rune(post.Markdown))
+	publishPayload := map[string]any{
+		"draft_id":              draftID,
+		"sync_to_org":           false,
+		"column_ids":            []string{},
+		"theme_ids":             []string{},
+		"category_id":           post.CategoryID,
+		"tag_ids":               post.TagIDs,
+		"brief_content":         post.Summary,
+		"cover_image":           post.CoverURL,
+		"origin_word_count":     wordCount,
+		"encrypted_word_count":  wordCount,
+	}
+	data, err := client.do(ctx, http.MethodPost, "/content_api/v1/article/publish", "", publishPayload)
+	if err != nil {
 		return outcome, fmt.Errorf("草稿已更新，但发布失败：%w", err)
 	}
-	// 发布后掘金不直接回文章 id，链接以草稿跳转；作者在掘金确认后可得正式链接
-	return &PushOutcome{DraftID: draftID, PostID: "", URL: juejinWebBase}, nil
+	// 发布响应形态不稳定：可能是 {article_id}、{id}、纯字符串 id 或数字
+	var published struct {
+		ArticleID string `json:"article_id"`
+		ID        string `json:"id"`
+	}
+	postID := ""
+	if json.Unmarshal(data, &published) == nil {
+		postID = published.ArticleID
+		if postID == "" {
+			postID = published.ID
+		}
+	}
+	if postID == "" {
+		var strID string
+		if json.Unmarshal(data, &strID) == nil {
+			postID = strID
+		}
+	}
+	if postID == "" {
+		var numID json.Number
+		if json.Unmarshal(data, &numID) == nil {
+			postID = numID.String()
+		}
+	}
+	// 已发布文章重发时平台会返回同一 article_id（覆盖更新，阅读/互动数据保留）
+	if postID == "" {
+		postID = post.PlatformPostID
+	}
+	if postID == "" {
+		return outcome, fmt.Errorf("发布成功但未取到文章 ID（平台返回：%s），请到掘金创作中心确认", truncateRunes(string(data), 120))
+	}
+	return &PushOutcome{DraftID: draftID, PostID: postID, URL: juejinPostURL + postID}, nil
+}
+
+// articleDraftID 查询已发布文章关联的草稿 ID（用于覆盖更新）
+func (j *juejinAdapter) articleDraftID(ctx context.Context, client *juejinClient, articleID string) (string, error) {
+	data, err := client.do(ctx, http.MethodPost, "/content_api/v1/article/detail", "", map[string]any{
+		"article_id":  articleID,
+		"client_type": 2608,
+	})
+	if err != nil {
+		return "", err
+	}
+	var detail struct {
+		ArticleInfo struct {
+			DraftID string `json:"draft_id"`
+		} `json:"article_info"`
+	}
+	if err := json.Unmarshal(data, &detail); err != nil {
+		return "", err
+	}
+	return detail.ArticleInfo.DraftID, nil
 }
 
 // ---- 分类 / 标签字典（直接发布模式的下拉数据） ----
@@ -482,31 +606,59 @@ func (j *juejinAdapter) Taxonomy(ctx context.Context, cred string) (*PlatformTax
 	client := newJuejinClient(j.base(), cred)
 	out := &PlatformTaxonomy{Categories: []PlatformCategory{}, Tags: []PlatformTag{}}
 
-	if data, err := client.do(ctx, http.MethodGet, "/content_api/v1/categories/query", "aid=2608", nil); err == nil {
+	// 分类：GET query_category_briefs（数组直接在 data 里）
+	if data, err := client.do(ctx, http.MethodGet, "/tag_api/v1/query_category_briefs", "aid=2608", nil); err == nil {
 		var cats []struct {
-			ID           string `json:"category_id"`
-			CategoryName string `json:"category_name"`
+			ID   string `json:"category_id"`
+			Name string `json:"category_name"`
 		}
 		if json.Unmarshal(data, &cats) == nil {
 			for _, c := range cats {
-				out.Categories = append(out.Categories, PlatformCategory{ID: c.ID, Name: c.CategoryName})
+				if c.ID != "" {
+					out.Categories = append(out.Categories, PlatformCategory{ID: c.ID, Name: c.Name})
+				}
 			}
 		}
 	}
-	if data, err := client.do(ctx, http.MethodGet, "/content_api/v1/tags/query/with_cursor", "aid=2608&cursor=0&limit=100", nil); err == nil {
-		var tags struct {
-			Tags []struct {
-				ID      string `json:"tag_id"`
-				TagName string `json:"tag_name"`
-			} `json:"tags"`
-		}
-		if json.Unmarshal(data, &tags) == nil {
-			for _, tg := range tags.Tags {
-				out.Tags = append(out.Tags, PlatformTag{ID: tg.ID, Name: tg.TagName})
-			}
-		}
-	}
+	// 标签：POST query_tag_list，空 key_word 返回默认热度列表（名字嵌套在 tag.tag_name）
+	out.Tags = j.searchTags(ctx, client, "")
 	return out, nil
+}
+
+// SearchTags 标签搜索（掘金发布最多选 2 个标签）
+func (j *juejinAdapter) SearchTags(ctx context.Context, cred, keyword string) ([]PlatformTag, error) {
+	return j.searchTags(ctx, newJuejinClient(j.base(), cred), keyword), nil
+}
+
+func (j *juejinAdapter) searchTags(ctx context.Context, client *juejinClient, keyword string) []PlatformTag {
+	data, err := client.do(ctx, http.MethodPost, "/tag_api/v1/query_tag_list", "aid=2608", map[string]any{
+		"key_word": keyword,
+	})
+	if err != nil {
+		return []PlatformTag{}
+	}
+	var rows []struct {
+		TagID string `json:"tag_id"`
+		Tag   struct {
+			TagID   string `json:"tag_id"`
+			TagName string `json:"tag_name"`
+		} `json:"tag"`
+	}
+	if json.Unmarshal(data, &rows) != nil {
+		return []PlatformTag{}
+	}
+	out := make([]PlatformTag, 0, len(rows))
+	for _, r := range rows {
+		id := r.TagID
+		if id == "" {
+			id = r.Tag.TagID
+		}
+		if id == "" || r.Tag.TagName == "" {
+			continue
+		}
+		out = append(out, PlatformTag{ID: id, Name: r.Tag.TagName})
+	}
+	return out
 }
 
 // ---- 反向导入：列出 / 读取账号文章 ----

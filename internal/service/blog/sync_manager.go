@@ -110,6 +110,11 @@ type PlatformArticleContent struct {
 	PublishedAt *time.Time `json:"publishedAt,omitempty"`
 }
 
+// PlatformTagSearcher 可选能力：标签搜索（发布时选标签用）
+type PlatformTagSearcher interface {
+	SearchTags(ctx context.Context, cred, keyword string) ([]PlatformTag, error)
+}
+
 // PlatformImporter 可选能力：能列出并读取账号文章的平台实现它
 type PlatformImporter interface {
 	ListArticles(ctx context.Context, cred, cursor string, limit int) (*PlatformArticlePage, error)
@@ -277,4 +282,21 @@ func (s *Service) VerifySyncCredential(ctx context.Context, adapter PlatformAdap
 		}
 	}
 	return adapter.VerifyCredential(ctx, cred)
+}
+
+// SearchPlatformTags 平台标签搜索（发布选标签用）
+func (s *Service) SearchPlatformTags(ctx context.Context, platform, keyword string) ([]PlatformTag, error) {
+	adapter, err := s.getPlatformAdapter(platform)
+	if err != nil {
+		return nil, err
+	}
+	searcher, ok := adapter.(PlatformTagSearcher)
+	if !ok {
+		return nil, ErrSyncUnsupported
+	}
+	cred, err := s.loadSyncCredential(ctx, platform)
+	if err != nil {
+		return nil, err
+	}
+	return searcher.SearchTags(ctx, cred, keyword)
 }

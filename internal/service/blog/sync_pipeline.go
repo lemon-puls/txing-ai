@@ -248,6 +248,15 @@ func (s *Service) PushArticleToPlatform(
 	if mode != SyncModeDraft && mode != SyncModePublish {
 		return nil, errors.New("不支持的推送模式：" + mode)
 	}
+	// 发布前置校验：掘金强校验分类与标签，提前拦下，避免先建草稿再失败
+	if mode == SyncModePublish {
+		if strings.TrimSpace(categoryID) == "" {
+			return nil, errors.New("直接发布需要选择平台分类")
+		}
+		if len(tagIDs) == 0 {
+			return nil, errors.New("直接发布至少需要选择一个平台标签")
+		}
+	}
 	cred, err := s.loadSyncCredential(ctx, platform)
 	if err != nil {
 		return nil, err
@@ -312,7 +321,10 @@ func (s *Service) PushArticleToPlatform(
 	}
 	outcome, err := adapter.Push(ctx, cred, post, PushOptions{Mode: mode})
 	if err != nil {
-		// 失败也要落记录：作者在面板上能看到原因；旧 draft id 保留以便下次继续更新
+		// 失败也要落记录：保留本次已创建的草稿 ID，避免下次重复新建
+		if outcome != nil && outcome.DraftID != "" {
+			record.PlatformDraftId = outcome.DraftID
+		}
 		voErr, pushErr := markFailure(err.Error())
 		return voErr, pushErr
 	}

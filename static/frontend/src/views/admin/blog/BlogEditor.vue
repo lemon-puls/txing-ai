@@ -277,21 +277,32 @@
                 </span>
               </template>
             </div>
-            <el-button
-              v-if="juejinConnected"
-              type="primary"
-              round
-              class="full"
-              :loading="syncLoading"
-              :disabled="syncLoading || rewritePending"
-              @click="pushToJuejin"
-            >
-              {{ juejinRecord?.draftId ? '更新掘金草稿' : '推送到掘金草稿箱' }}
-            </el-button>
+            <div v-if="juejinConnected" class="sync-actions">
+              <el-button
+                round
+                class="full"
+                :loading="syncLoading"
+                :disabled="syncLoading || rewritePending"
+                @click="pushToJuejin"
+              >
+                {{ juejinRecord?.draftId ? '更新掘金草稿' : '推送到草稿箱' }}
+              </el-button>
+              <el-button
+                type="primary"
+                round
+                class="full"
+                :disabled="syncLoading || rewritePending || !juejinRecord?.draftId"
+                @click="openJuejinDraft"
+              >
+                去掘金发布
+              </el-button>
+            </div>
+            <p v-if="juejinConnected" class="hint">
+              推送只更新草稿内容；在掘金确认分类、标签并发布后会进入平台审核。重复推送更新同一篇草稿，不会产生重复文章。
+            </p>
             <div v-if="!juejinConnected" class="sync-connect">
               <el-button round class="full" @click="router.push('/admin/blog/sync')">去连接掘金账号</el-button>
             </div>
-            <p class="hint">推送到掘金草稿箱（不直接发布）；正文图片与封面自动转存掘金图床；重复推送更新同一篇草稿。</p>
             <div v-if="syncWarnings.length" class="sync-warnings">
               <p v-for="w in syncWarnings" :key="w">⚠ {{ w }}</p>
             </div>
@@ -1538,6 +1549,16 @@ async function loadSyncStatus() {
   } catch {
     // 同步是可选能力，状态加载失败不打扰写作
   }
+}
+
+// 打开掘金草稿编辑器（首次发布在掘金侧确认分类/标签）
+function openJuejinDraft() {
+  const url = juejinRecord.value?.url
+  if (!url) {
+    ElMessage.warning('还没有可打开的草稿，请先推送到草稿箱')
+    return
+  }
+  window.open(url, '_blank', 'noopener')
 }
 
 async function pushToJuejin() {
@@ -2822,6 +2843,17 @@ onBeforeUnmount(() => {
 }
 
 /* 体检弹窗里的 AI 校对说明 */
+
+
+.sync-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-actions .el-button {
+  margin-left: 0;
+}
 
 /* 同步卡内的平台互动数据 */
 .sync-metrics {

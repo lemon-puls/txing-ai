@@ -57,6 +57,11 @@ func (f *fakeAdapter) UploadImage(ctx context.Context, cred string, data []byte,
 
 func TestTransferMarkdownImages(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
 		w.Write([]byte("fake-image-bytes"))
 	}))
 	defer srv.Close()
@@ -108,6 +113,11 @@ func TestJuejinPushCreateDraft(t *testing.T) {
 	var gotPath, gotBody map[string]any
 	var gotCookie string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
 		gotPath = map[string]any{"path": r.URL.Path}
 		gotCookie = r.Header.Get("Cookie")
 		body := map[string]any{}
@@ -146,6 +156,11 @@ func TestJuejinPushCreateDraft(t *testing.T) {
 
 func TestJuejinPushUpdateExistingDraft(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
 		if r.URL.Path == "/content_api/v1/article_draft/update" {
 			w.Write([]byte(`{"err_code":0,"data":{}}`))
 			return
@@ -169,6 +184,11 @@ func TestJuejinPushUpdateExistingDraft(t *testing.T) {
 
 func TestJuejinVerifyCredential(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
 		w.Write([]byte(`{"err_code":0,"data":{"user_name":"Txing"}}`))
 	}))
 	defer srv.Close()
@@ -211,6 +231,11 @@ func TestJuejinGenTokenShape(t *testing.T) {
 
 func TestJuejinListArticlesShape(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
 		switch r.URL.Path {
 		case "/user_api/v1/user/get":
 			w.Write([]byte(`{"err_code":0,"data":{"user_id":"42"}}`))
@@ -247,6 +272,11 @@ func TestJuejinListArticlesShape(t *testing.T) {
 func TestJuejinFetchArticleShape(t *testing.T) {
 	var gotBody map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
 		json.NewDecoder(r.Body).Decode(&gotBody)
 		w.Write([]byte(`{"err_code":0,"data":{"article_info":{"article_id":"a1","title":"标题","mark_content":"---\ntheme: z-blue\n---\n\n正文 **粗体**","brief_content":"摘要","cover_image":"https://cdn/c.jpg","ctime":"1762000000"}}}`))
 	}))
@@ -282,5 +312,119 @@ func TestStripJuejinFrontmatter(t *testing.T) {
 		if got := stripJuejinFrontmatter(c.in); got != c.want {
 			t.Errorf("strip(%q) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+// ---- 发布 / 覆盖更新 ----
+
+func TestJuejinPushPublish(t *testing.T) {
+	var publishBody map[string]any
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
+		paths = append(paths, r.URL.Path)
+		switch r.URL.Path {
+		case "/content_api/v1/article_draft/create":
+			w.Write([]byte(`{"err_code":0,"data":{"id":"d1"}}`))
+		case "/content_api/v1/article/publish":
+			json.NewDecoder(r.Body).Decode(&publishBody)
+			// 已发布文章重发时掘金返回同一 article_id
+			w.Write([]byte(`{"err_code":0,"data":{"article_id":"a-999"}}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	ad := &juejinAdapter{apiBase: srv.URL}
+	out, err := ad.Push(context.Background(), "c", &SyncPost{
+		Title: "t", Markdown: "12345", Summary: "s",
+		CategoryID: "cat1", TagIDs: []string{"tag1"},
+	}, PushOptions{Mode: SyncModePublish})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 必须回填文章 ID 与正式链接，供同步记录与前端使用
+	if out.PostID != "a-999" || !strings.Contains(out.URL, "/post/a-999") {
+		t.Fatalf("发布结果不完整：%+v", out)
+	}
+	if publishBody["draft_id"] != "d1" || publishBody["origin_word_count"] != float64(5) {
+		t.Fatalf("发布 payload 不符：%v", publishBody)
+	}
+	if _, ok := publishBody["column_ids"].([]any); !ok {
+		t.Fatalf("column_ids 必须是数组：%v", publishBody["column_ids"])
+	}
+}
+
+func TestJuejinPushPublishRequiresTaxonomy(t *testing.T) {
+	ad := &juejinAdapter{apiBase: "http://127.0.0.1:1"}
+	// 服务层已拦截；适配器兜底也应给出明确错误，而不是静默建草稿
+	if _, err := ad.Push(context.Background(), "c", &SyncPost{Title: "t", Markdown: "m"},
+		PushOptions{Mode: SyncModePublish}); err == nil {
+		t.Fatal("缺少分类时应报错")
+	}
+}
+
+func TestJuejinPushResolvesDraftForPublished(t *testing.T) {
+	var updateBody map[string]any
+	var updated bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
+		switch r.URL.Path {
+		case "/content_api/v1/article/detail":
+			w.Write([]byte(`{"err_code":0,"data":{"article_info":{"draft_id":"draft-live"}}}`))
+		case "/content_api/v1/article_draft/update":
+			updated = true
+			json.NewDecoder(r.Body).Decode(&updateBody)
+			w.Write([]byte(`{"err_code":0,"data":{}}`))
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	ad := &juejinAdapter{apiBase: srv.URL}
+	out, err := ad.Push(context.Background(), "c", &SyncPost{
+		Title: "t", Markdown: "m", PlatformPostID: "a-1",
+	}, PushOptions{Mode: SyncModeDraft})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 已发布文章：先查关联草稿，再更新该草稿（不新建），保证覆盖同一篇
+	if !updated || updateBody["id"] != "draft-live" {
+		t.Fatalf("应更新平台关联草稿，实际 %v", updateBody)
+	}
+	if out.DraftID != "draft-live" || out.PostID != "a-1" {
+		t.Fatalf("结果不符：%+v", out)
+	}
+}
+
+func TestJuejinSearchTags(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 写请求前会先 HEAD 取 CSRF token；测试服务返回固定 token
+		if r.Method == http.MethodHead && r.URL.Path == "/user_api/v1/sys/token" {
+			w.Header().Set("x-ware-csrf-token", "0,test-token,3600000")
+			return
+		}
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["key_word"] != "Java" {
+			t.Errorf("应透传 key_word，实际 %v", body)
+		}
+		w.Write([]byte(`{"err_code":0,"data":[{"tag_id":"t1","tag":{"tag_id":"t1","tag_name":"Java"}}]}`))
+	}))
+	defer srv.Close()
+	ad := &juejinAdapter{apiBase: srv.URL}
+	tags, err := ad.SearchTags(context.Background(), "c", "Java")
+	if err != nil || len(tags) != 1 || tags[0].Name != "Java" {
+		t.Fatalf("标签搜索失败：%v %+v", err, tags)
 	}
 }

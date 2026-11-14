@@ -140,6 +140,8 @@ export default {
     call(`/api/admin/blog/sync/platforms/${platform}/credential`, 'DELETE'),
   verifySyncCredential: (platform, cookie) =>
     call(`/api/admin/blog/sync/platforms/${platform}/verify`, 'POST', { body: { cookie } }),
+  syncSearchTags: (platform, keyword = '') =>
+    call(`/api/admin/blog/sync/platforms/${platform}/tags`, 'GET', { query: { keyword } }),
   syncTaxonomy: (platform) => call(`/api/admin/blog/sync/platforms/${platform}/taxonomy`, 'GET'),
   syncPlatformArticles: (platform, params = {}) =>
     call(`/api/admin/blog/sync/platforms/${platform}/articles`, 'GET', { query: params }),

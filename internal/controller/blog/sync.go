@@ -289,3 +289,21 @@ func AdminBulkPushArticles(ctx *gin.Context) {
 	}
 	utils.OkWithData(ctx, out)
 }
+
+// AdminSearchPlatformTags 平台标签搜索（发布选标签）
+// @Summary 搜索第三方平台标签（管理端）
+// @Tags 博客管理
+// @Produce json
+// @Param platform path string true "平台标识"
+// @Param keyword query string false "关键词"
+// @Success 200 {object} utils.Response
+// @Router /api/admin/blog/sync/platforms/{platform}/tags [get]
+func AdminSearchPlatformTags(ctx *gin.Context) {
+	svc := newService(ctx)
+	out, err := svc.SearchPlatformTags(ctx, ctx.Param("platform"), ctx.Query("keyword"))
+	if err != nil {
+		fail(ctx, err)
+		return
+	}
+	utils.OkWithData(ctx, gin.H{"tags": out})
+}
