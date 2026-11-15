@@ -137,7 +137,15 @@
                   <span class="hs-heat">热度 {{ item.heat }}</span>
                 </div>
 
-                <h3 class="hs-title" :title="displayTitle(item)">{{ displayTitle(item) }}</h3>
+                <h3 class="hs-title" :title="displayTitle(item)">
+                  <a
+                    v-if="item.articleSlug"
+                    :href="detailHref(item)"
+                    class="hs-title-link"
+                    @click.prevent="goDetail(item)"
+                  >{{ displayTitle(item) }}</a>
+                  <template v-else>{{ displayTitle(item) }}</template>
+                </h3>
 
                 <!-- GitHub 仓库关键信息：一眼看清体量、增速、创建时间与语言 -->
                 <div v-if="repoMeta(item)" class="hs-repo-meta">{{ repoMeta(item) }}</div>
@@ -453,10 +461,15 @@ function reload() {
   resetAndReload()
 }
 
+function detailHref(item) {
+  if (!item.articleSlug) return item.url || '#'
+  const anchor = item.anchor || `hotspot-${item.id}`
+  return `/blog/${item.articleSlug}#${anchor}`
+}
+
 function goDetail(item) {
   if (!item.articleSlug) return
-  const anchor = item.anchor || `hotspot-${item.id}`
-  router.push(`/blog/${item.articleSlug}#${anchor}`)
+  router.push(detailHref(item))
 }
 
 async function loadMeta() {
@@ -770,6 +783,18 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.hs-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.hs-title-link:hover,
+.hs-title-link:focus-visible {
+  color: var(--bp-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .hs-title {
   margin: var(--bp-space-3) 0 0;
   font-size: 16.5px;
@@ -978,7 +1003,19 @@ onBeforeUnmount(() => {
     padding: var(--bp-space-4);
   }
 
-  .hs-title {
+  .hs-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.hs-title-link:hover,
+.hs-title-link:focus-visible {
+  color: var(--bp-accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hs-title {
     white-space: normal;
     display: -webkit-box;
     -webkit-line-clamp: 2;
