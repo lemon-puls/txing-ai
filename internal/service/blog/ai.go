@@ -26,7 +26,7 @@ import (
 // 复用 workflow.ExecuteLLM 与渠道模型解析，与 wiki/ops 保持同一套 LLM 链路。
 
 const (
-	defaultAIModel     = "deepseek-v3"
+	defaultAIModel     = "deepseek-flash"
 	defaultQAMaxRunes  = 30000
 	defaultQAHistory   = 10
 	defaultRatePerIP   = 10

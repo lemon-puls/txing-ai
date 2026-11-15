@@ -88,3 +88,9 @@ go test ./...
 - 公开列表游标用 `date|heat|id` 复合游标；纯日期游标在同日条目多于页容量时会丢数据。
 - AI 日报的分发边界要全链路排除：ListPublic、featured、recommendations、ListTags、ListSeries、ListArchive、RSS、sitemap、blog_search_articles；详情页补 `X-Robots-Tag: noindex`。
 - DeepSeek 工具 API：`POST /v1/tools/search`（query≤128、count 1-50、need_content、rerank_score 0-3、authority -1~4）与 `/v1/tools/fetch`；¥5/1000 次成功请求，408/429/5xx 可重试，其余 4xx 不重试，402 余额不足。
+
+## 博客 AI 写作模型（改写/润色/校对/摘要/阅读伴侣）
+- 模型名来自 `BlogConfig.QAModel`（config.yaml `blog.qa_model`），留空回退 `defaultAIModel`（现为 `deepseek-flash`）。
+- 逻辑模型名需在**渠道设置的 models + mappings** 中存在，否则 `ChannelModelResolver.Resolve` 失败，`ExecuteLLM` 会**静默回退默认 OpenAI 配置**（错误表现为 api.openai.com），不会明确报“模型未配置”——改完必须真实调用一次验证。
+- DeepSeek 2026-11 官方只保留 `deepseek-flash`（V4.1-Flash-1017 等）与 `deepseek-v4-pro`；`deepseek-chat`/`deepseek-reasoner`/`deepseek-v4-flash` 是旧名（更新日志称 2026-07-24 停用，实测仍可用但随时下线）。`deepseek-v3` 已从官方文档移除。
+- 排查实际模型：在 resolver 临时打日志（channelId/Name + mappedModel），真实调用后回滚；或看渠道映射推断。

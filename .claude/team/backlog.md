@@ -5,6 +5,13 @@
 
 ## 进行中
 
+### P1 — 博客 AI 写作模型从 deepseek-v3 切到 deepseek-flash · `done`（2026-11-15；真实改写验收）
+- 现象：编辑器 AI 改写实际请求 `deepseek-v3`（默认值），6/6 命中 Eino DeepSeek 渠道并映射为 `deepseek-chat`（已过官方停用日期的兼容别名）；DeepSeek 官方现仅推荐 `deepseek-flash` / `deepseek-v4-pro`。
+- 修改：① `defaultAIModel` 改为 `deepseek-flash`；② `config.yaml.sample` 的 `blog.qa_model` 默认写 `deepseek-flash`；③ 本机 runtime 配置新增 `blog.enabled/qa_model`；④ 渠道「Eino DeepSeek」models 与 mappings 增加 `deepseek-flash → deepseek-flash`。
+- 验收：真实调用改写 2 次，请求 `deepseek-flash` → 渠道 11 → 上游 `deepseek-flash`，均成功；单测通过。
+- 注意：渠道模型是数据库配置，**生产库需同样添加 `deepseek-flash`**；否则 resolver 失败会静默回退默认 OpenAI 端点。规则已写入 blog-backend skill。
+
+
 ### P0 — 技术热点收集/展示（AI 日报 + /hotspot） · `done`（2026-11-15；mock 全链路 + 真实 DB 集成测试 + 浏览器验收）
 - 需求确认：grill 10+ 轮，定稿 `docs/hotspot_design.md`；列表按条目、每日整篇日报、点击条目跳文章锚点、DeepSeek 搜索/抓取以工具暴露给 agent 且供应商可换、独立 `/hotspot`、自动发布并标记 AI、分发边界排除、只生成当天不支持历史回填、URL 去重 + 90 天保留。
 - 后端：3 张表 + 文章 `ai_generated/source_type`；两阶段采集/写作；热度综合分；工具+token 上限；进程内调度（到点/失败重试 2 次/清理）；8 个 API；mock/deepseek 双 provider（key AES-GCM 加密、不回显）；分发边界全链路过滤 + 服务端 noindex。

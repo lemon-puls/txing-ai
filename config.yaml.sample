@@ -105,8 +105,8 @@ wiki:
 blog:
   # 总开关：false 时阅读伴侣等公开 AI 能力下线
   enabled: true
-  # 阅读伴侣模型名，留空走默认渠道解析
-  qa_model: ""
+  # 博客 AI 模型名（阅读伴侣/改写/润色/摘要共用），留空回退 deepseek-flash
+  qa_model: "deepseek-flash"
   # 阅读伴侣上下文预算（rune）
   qa_max_context_runes: 30000
   # 多轮历史窗口条数
