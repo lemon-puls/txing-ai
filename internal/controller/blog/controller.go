@@ -325,18 +325,25 @@ func AskCompanion(ctx *gin.Context) {
 	rdb := getRedis(ctx)
 	// 超管不参与公开问答限流（前端会带上登录 token）；
 	// 匿名请求没有 role 上下文，必须先判断 userId 是否存在，避免类型断言 panic
-	isAdmin := false
-	if _, ok := utils.GetUIDFromContextAllowEmpty(ctx); ok {
-		isAdmin = utils.GetIsAdminFromContext(ctx)
-	}
-	if !isAdmin {
-		if err := svc.CheckQALimit(ctx, rdb, ctx.ClientIP()); err != nil {
-			ctx.JSON(http.StatusTooManyRequests, utils.Response{
-				Code: global.CodeServerInternalError,
-				Msg:  err.Error(),
-			})
-			return
+	_, hasUID := utils.GetUIDFromContextAllowEmpty(ctx)
+	if hasUID {
+		if !utils.GetIsAdminFromContext(ctx) {
+			if err := svc.CheckQALimit(ctx, rdb, ctx.ClientIP()); err != nil {
+				ctx.JSON(http.StatusTooManyRequests, utils.Response{
+					Code: global.CodeServerInternalError,
+					Msg:  err.Error(),
+				})
+				return
+			}
 		}
+	} else if strings.HasPrefix(ctx.GetHeader("Authorization"), "Bearer ") {
+		// 带了 token 但验证失败（过期/伪造）：返回 401 让前端刷新后重试，
+		// 否则过期超管会被当成匿名限流，用户无法自愈
+		ctx.JSON(http.StatusUnauthorized, utils.Response{
+			Code: global.CodeServerInternalError,
+			Msg:  "登录已过期，请重试",
+		})
+		return
 	}
 	article, err := svc.GetPublicBySlugWithAccess(ctx, ctx.Param("slug"), ctx.GetHeader("X-Blog-Access"), rdb)
 	if err != nil {

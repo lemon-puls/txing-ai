@@ -1,4 +1,5 @@
 import apiClient from './config'
+import authService from './auth'
 
 // 博客 API 封装（后端 OpenAPI 客户端尚未重新生成，先手工包装；
 // 与 generated 客户端共用同一 apiClient，自动附带 Authorization 与 401 刷新逻辑）
@@ -46,6 +47,24 @@ async function postSSE(path, payload, { headers, onMessage, onError, onComplete 
     })
     const contentType = response.headers.get('content-type') || ''
     if (!contentType.includes('text/event-stream')) {
+      // 401 = token 过期：走公共刷新流程后重试一次（仅首次请求时处理）
+      if (response.status === 401 && !payload.__retried) {
+        const retry = (newToken) =>
+          postSSE(path, { ...payload, __retried: true }, {
+            headers: { ...headers, Authorization: `Bearer ${newToken}` },
+            onMessage, onError, onComplete
+          })
+        try {
+          return await authService.handle401Error(
+            { status: 401 }, path,
+            apiClient.callApi.bind(apiClient, '/api/user/refresh', 'POST'),
+            retry, onError
+          )
+        } catch (e) {
+          onError?.(e)
+          return controller
+        }
+      }
       const data = await response.json().catch(() => ({}))
       throw new Error(data.msg || `请求失败（HTTP ${response.status}）`)
     }

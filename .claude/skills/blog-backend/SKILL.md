@@ -140,3 +140,9 @@ go test ./...
 - 超管跳过 `CheckQALimit`；非超管超限返回 **HTTP 429 JSON**（`utils.Response`），不再用 200 包装失败。
 - 前端 SSE 客户端要带登录 token，否则超管也会被限流。
 - 失败响应不是 SSE，前端 `postSSE` 会 parse JSON 抛错，必须立即结束流式 UI。
+
+### 过期 token 的 SSE 静默降级（2026-11-15 修复）
+- OptionalAuth 路由对过期 token 会静默按匿名处理：超管被限流时只会看到 429，无法自愈。
+- 修复：控制器里检测「带 Authorization 但 userId 不存在」→ 返回 **401 JSON**「登录已过期」，让前端走刷新重试；匿名（无 Authorization）才真正走限流。
+- 前端 SSE 客户端必须处理 401：调 `authService.handle401Error` 刷新 token 后重试一次（payload 加 `__retried` 标记防死循环）。
+- 不要只依赖 localStorage 里 token 的有效期判断，后端也可能因时钟/重启失效，必须以 401 响应驱动刷新。

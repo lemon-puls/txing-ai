@@ -5,6 +5,12 @@
 
 ## 进行中
 
+### P1 — 超管问答再次限流：过期 token 静默降级为匿名 · `done`（2026-11-15）
+- 现象：超管又被「提问次数已达上限」拦截；SSE 请求无自动刷新 token。
+- 根因：qa 路由用 OptionalAuth，access token 过期后静默当匿名 → 命中限流 429；前端 SSE 客户端（postSSE）也没有 401 刷新逻辑，普通 apiClient 的刷新流程覆盖不到它。
+- 修复：① 后端检测「带 Bearer 但验证失败」返回 401 JSON「登录已过期」；② postSSE 收到 401 时走 `authService.handle401Error` 刷新并重试一次（`__retried` 防循环）。
+- 验收：伪造过期 token curl → 401；有效超管 token → 200 SSE；`pnpm build` 通过。
+
 ### P2 — AI 问答历史本地持久化 · `done`（2026-11-15）
 - 需求确认：老板选择本地保存方案（不做服务端会话）。
 - 实现：按 `article:<slug>` / `global` 分别写 localStorage，保留最近 30 条消息与会话 ID；发送时先存问题，完成/失败/停止/卸载时存最终回答；切换文章自动切 key；空回答过滤、历史不以 assistant 开头。
