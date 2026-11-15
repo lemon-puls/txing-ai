@@ -56,7 +56,17 @@
         <el-option label="已归档" value="archived" />
       </el-select>
       <el-select
-        v-if="syncPlatform"
+        v-if="syncPlatforms.length"
+        v-model="filterPlatform"
+        placeholder="同步平台"
+        clearable
+        class="status-select"
+        @change="onFilterPlatformChange"
+      >
+        <el-option v-for="p in syncPlatforms" :key="p.platform" :label="platformName(p.platform)" :value="p.platform" />
+      </el-select>
+      <el-select
+        v-if="filterPlatform"
         v-model="syncState"
         placeholder="平台同步"
         clearable
@@ -78,15 +88,18 @@
     <!-- 批量操作条：勾选后出现，避免常驻占位 -->
     <div v-if="selectedIds.length" class="bulk-bar">
       <span class="bulk-count">已选 {{ selectedIds.length }} 篇</span>
+      <el-select v-if="syncPlatforms.length > 1" v-model="bulkPlatform" size="small" class="bulk-platform-select">
+        <el-option v-for="p in syncPlatforms" :key="p.platform" :label="platformName(p.platform)" :value="p.platform" />
+      </el-select>
       <el-button
         type="primary"
         round
         size="small"
         :loading="bulkPushing"
-        :disabled="!syncPlatform"
+        :disabled="!bulkPlatform"
         @click="bulkPush"
       >
-        批量推送到{{ syncPlatformLabel }}草稿箱
+        批量推送到{{ platformName(bulkPlatform) }}草稿箱
       </el-button>
       <el-button round size="small" @click="clearSelection">取消</el-button>
     </div>
@@ -100,7 +113,7 @@
         @selection-change="onSelectionChange"
       >
         <el-table-column type="selection" width="42" :selectable="() => true" />
-        <el-table-column label="文章" min-width="280">
+        <el-table-column label="文章" min-width="220">
           <template #default="{ row }">
             <div class="title-cell">
               <span class="title-line">
@@ -111,17 +124,17 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column label="状态" width="88">
           <template #default="{ row }">
             <el-tag :type="statusType(row.status)" effect="light" round>{{ statusText(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="可见性" width="100">
+        <el-table-column label="可见性" width="84">
           <template #default="{ row }">
             <span class="muted">{{ visibilityText(row.visibility) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="知识库" width="170">
+        <el-table-column label="知识库" width="128">
           <template #default="{ row }">
             <div v-if="row.ingest" class="ingest-cell">
               <el-tooltip
@@ -179,42 +192,72 @@
             <span v-else class="muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column label="系列" min-width="120">
+        <el-table-column v-if="!compactTable" label="系列" min-width="88">
           <template #default="{ row }">
             <span v-if="row.series" class="muted">{{ row.series.title }}</span>
             <span v-else class="muted">—</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="syncPlatform" label="掘金" width="132">
+        <el-table-column
+          v-for="p in compactTable ? [] : syncPlatforms"
+          :key="p.platform"
+          :label="platformName(p.platform)"
+          width="108"
+        >
           <template #default="{ row }">
             <el-tooltip
-              :disabled="!syncOf(row.id)"
-              :content="syncTooltip(row.id)"
+              :disabled="!syncOf(row.id, p.platform)"
+              :content="syncTooltip(row.id, p.platform)"
               placement="top"
             >
-              <div v-if="syncOf(row.id)" class="sync-cell">
-                <el-tag size="small" round effect="plain" :type="syncTagType(row.id)">
-                  {{ syncStateText(row.id) }}
+              <div v-if="syncOf(row.id, p.platform)" class="sync-cell">
+                <el-tag size="small" round effect="plain" :type="syncTagType(row.id, p.platform)">
+                  {{ syncStateText(row.id, p.platform) }}
                 </el-tag>
-                <span v-if="syncOf(row.id).views" class="sync-cell-metrics">
-                  {{ syncOf(row.id).views }} 阅读
+                <span v-if="syncOf(row.id, p.platform).views" class="sync-cell-metrics">
+                  {{ syncOf(row.id, p.platform).views }} 阅读
                 </span>
               </div>
               <span v-else class="muted">未同步</span>
             </el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column label="阅读" width="90">
+        <el-table-column v-if="compactTable && syncPlatforms.length" label="同步" width="146">
+          <template #default="{ row }">
+            <div class="sync-compact">
+              <span v-for="p in syncPlatforms" :key="p.platform" class="sync-compact-row">
+                <span class="sync-compact-name">{{ platformName(p.platform) }}</span>
+                <el-tooltip
+                  :disabled="!syncOf(row.id, p.platform)"
+                  :content="syncTooltip(row.id, p.platform)"
+                  placement="top"
+                >
+                  <el-tag
+                    v-if="syncOf(row.id, p.platform)"
+                    size="small"
+                    round
+                    effect="plain"
+                    :type="syncTagType(row.id, p.platform)"
+                  >
+                    {{ syncStateText(row.id, p.platform) }}
+                  </el-tag>
+                  <span v-else class="muted">未同步</span>
+                </el-tooltip>
+              </span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="!compactTable" label="阅读" width="72">
           <template #default="{ row }">
             <span class="muted">{{ formatViews(row.views) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="更新时间" width="140">
+        <el-table-column v-if="!compactTable" label="更新时间" width="104">
           <template #default="{ row }">
             <span class="muted">{{ formatDate(row.publishedAt || row.updateTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="172" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="$router.push(`/admin/blog/editor/${row.id}`)">编辑</el-button>
             <el-button v-if="row.status !== 'published'" link type="success" @click="onPublish(row)">发布</el-button>
@@ -351,6 +394,9 @@ const router = useRouter()
 // 断点 ≤768px：表格改为卡片列表（其余页面仍用表格 + 横向滚动）
 // breakpoint ≤768px: render cards instead of the 7-column table
 const isNarrow = ref(false)
+// 列数较多：≤1399 时合并同步列并收起次要列，保证 1250 不被裁切
+const compactTableQuery = window.matchMedia('(max-width: 1399px)')
+const compactTable = ref(compactTableQuery.matches)
 let narrowMq = null
 
 function onNarrowMqChange(event) {
@@ -569,12 +615,11 @@ const pageSize = 10
 const keyword = ref('')
 const status = ref('')
 // 第三方平台同步：平台列 / 未同步筛选 / 批量推送
-const syncPlatform = ref('')
-const syncPlatformLabel = computed(() =>
-  syncPlatform.value === 'juejin' ? '掘金' : syncPlatform.value
-)
+const syncPlatforms = ref([]) // 已连接平台
+const filterPlatform = ref('')
+const bulkPlatform = ref('')
 const syncState = ref('')
-const syncMap = ref({})
+const syncMaps = ref({}) // platform -> { articleId: metrics }
 const selectedIds = ref([])
 const bulkPushing = ref(false)
 const stats = ref({
@@ -611,7 +656,7 @@ async function loadList({ silent = false } = {}) {
       pageSize,
       status: status.value || undefined,
       keyword: keyword.value.trim() || undefined,
-      platform: syncState.value ? syncPlatform.value : undefined,
+      platform: filterPlatform.value && syncState.value ? filterPlatform.value : undefined,
       syncState: syncState.value || undefined
     })
     if (res.code === 0) {
@@ -644,63 +689,76 @@ async function loadStats() {
 }
 
 // ---- 平台同步状态与批量推送 ----
+const PLATFORM_NAMES = { juejin: '稀土掘金', csdn: 'CSDN' }
+const platformName = (p) => PLATFORM_NAMES[p] || p || '平台'
+
 async function loadSyncPlatform() {
   try {
     const res = await blogApi.syncPlatforms()
     if (res.code !== 0) return
-    const connected = (res.data || []).find((p) => p.credentialSaved && p.enabled)
-    syncPlatform.value = connected?.platform || ''
+    syncPlatforms.value = (res.data || []).filter((p) => p.credentialSaved && p.enabled)
+    if (!bulkPlatform.value && syncPlatforms.value.length) {
+      bulkPlatform.value = syncPlatforms.value[0].platform
+    }
+    if (!filterPlatform.value) {
+      syncState.value = ''
+    }
   } catch {
     // 同步是可选能力，失败不打扰
   }
 }
 
+// 切换筛选平台时清空同步状态，避免「掘金的筛选条件套到 CSDN」
+function onFilterPlatformChange() {
+  syncState.value = ''
+  applyFilter()
+}
+
 async function loadPlatformMetrics() {
-  if (!syncPlatform.value || !list.value.length) {
-    syncMap.value = {}
+  if (!syncPlatforms.value.length || !list.value.length) {
+    syncMaps.value = {}
     return
   }
-  try {
-    const res = await blogApi.syncArticleMetrics({
-      platform: syncPlatform.value,
-      articleIds: list.value.map((row) => row.id)
-    })
-    if (res.code === 0) {
+  const ids = list.value.map((row) => row.id)
+  const next = {}
+  for (const p of syncPlatforms.value) {
+    try {
+      const res = await blogApi.syncArticleMetrics({ platform: p.platform, articleIds: ids })
       const map = {}
-      for (const item of res.data || []) map[item.articleId] = item
-      syncMap.value = map
+      if (res.code === 0) {
+        for (const item of res.data || []) {
+          if (item.status || item.postId || item.draftId || item.views) map[item.articleId] = item
+        }
+      }
+      next[p.platform] = map
+    } catch {
+      next[p.platform] = {}
     }
-  } catch {
-    syncMap.value = {}
   }
+  syncMaps.value = next
 }
 
-// 只把「真有同步/平台数据」的对象视为已同步；空对象一律按未同步处理
-const syncOf = (id) => {
-  const m = syncMap.value[id]
-  if (!m) return null
-  if (!m.status && !m.postId && !m.draftId && !m.views) return null
-  return m
-}
+// 取某篇文章在某平台的同步数据；空对象视为未同步
+const syncOf = (id, platform) => syncMaps.value[platform]?.[id] || null
 
-function syncStateText(id) {
-  const m = syncOf(id)
+function syncStateText(id, platform) {
+  const m = syncOf(id, platform)
   if (!m) return '未同步'
   if (m.status === 'failed') return '同步失败'
   if (m.status === 'published' || m.views > 0) return '已发布'
   return '已推草稿'
 }
 
-function syncTagType(id) {
-  const m = syncOf(id)
+function syncTagType(id, platform) {
+  const m = syncOf(id, platform)
   if (!m) return 'info'
   if (m.status === 'failed') return 'danger'
   if (m.status === 'published' || m.views > 0) return 'success'
   return 'primary'
 }
 
-function syncTooltip(id) {
-  const m = syncOf(id)
+function syncTooltip(id, platform) {
+  const m = syncOf(id, platform)
   if (!m) return ''
   if (m.errorMsg) return m.errorMsg
   return `阅读 ${m.views || 0} · 点赞 ${m.diggs || 0} · 评论 ${m.comments || 0} · 收藏 ${m.collects || 0}`
@@ -715,17 +773,19 @@ function clearSelection() {
 }
 
 async function bulkPush() {
-  if (!selectedIds.value.length || !syncPlatform.value) return
+  if (!selectedIds.value.length || !bulkPlatform.value) return
   bulkPushing.value = true
   try {
     const res = await blogApi.syncBulkPush({
-      platform: syncPlatform.value,
+      platform: bulkPlatform.value,
       articleIds: [...selectedIds.value],
       mode: 'draft'
     })
     if (res.code === 0) {
       const r = res.data || {}
-      ElMessage.success(`推送完成：成功 ${r.pushed || 0} 篇${r.failed ? `，失败 ${r.failed} 篇` : ''}`)
+      ElMessage.success(
+        `已推送到${platformName(bulkPlatform.value)}：成功 ${r.pushed || 0} 篇${r.failed ? `，失败 ${r.failed} 篇` : ''}`
+      )
       selectedIds.value = []
       await loadList()
     } else {
@@ -744,6 +804,7 @@ function applyFilter() {
 }
 
 function resetFilter() {
+  filterPlatform.value = ''
   syncState.value = ''
   keyword.value = ''
   status.value = ''
@@ -816,7 +877,12 @@ async function onDelete(row) {
   }
 }
 
+function onCompactTableMqChange(e) {
+  compactTable.value = e.matches
+}
+
 onMounted(() => {
+  compactTableQuery.addEventListener('change', onCompactTableMqChange)
   // 后台页面可能被 keep-alive 缓存：用响应式 ref + change 监听，不能只在挂载时读一次
   // admin pages may be kept alive → reactive ref + change listener instead of a one-off read
   narrowMq = window.matchMedia('(max-width: 768px)')
@@ -828,6 +894,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  compactTableQuery.removeEventListener('change', onCompactTableMqChange)
   narrowMq?.removeEventListener('change', onNarrowMqChange)
   unmounted = true
   stopPolling()
@@ -1041,10 +1108,32 @@ html.dark .featured-tag {
   background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
 }
 
+.bulk-platform-select {
+  width: 132px;
+}
+
 .bulk-count {
   font-size: 13px;
   color: var(--el-color-primary);
   font-weight: 600;
+}
+
+.sync-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sync-compact-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sync-compact-name {
+  min-width: 26px;
+  font-size: 11.5px;
+  color: var(--el-text-color-placeholder);
 }
 
 .sync-cell {

@@ -579,17 +579,18 @@ func (s *Service) AdminList(ctx context.Context, req *dto.BlogListReq) (*page.Pa
 		like := "%" + escapeLike(kw) + "%"
 		q = q.Where("(title LIKE ? OR slug LIKE ?)", like, like)
 	}
-	// 第三方平台同步筛选：已同步 = 平台数据缓存里有对应文章，或有推送记录
+	// 第三方平台同步筛选：已同步 = 平台数据缓存里有对应文章，或有推送记录。
+	// 用 EXISTS/NOT EXISTS 而非 NOT IN 子查询：子查询含 NULL 或语法差异会导致计数偏差
 	if platform := strings.TrimSpace(req.Platform); platform != "" {
-		sub := s.db.Model(&domain.BlogPlatformArticle{}).
-			Select("article_id").Where("platform = ? AND article_id > 0", platform)
-		sub2 := s.db.Model(&domain.BlogSyncRecord{}).
-			Select("article_id").Where("platform = ?", platform)
+		mapped := `EXISTS (SELECT 1 FROM blog_platform_articles p
+			WHERE p.article_id = blog_articles.id AND p.platform = ? AND p.article_id > 0)`
+		pushed := `EXISTS (SELECT 1 FROM blog_sync_records r
+			WHERE r.article_id = blog_articles.id AND r.platform = ?)`
 		switch req.SyncState {
 		case "unsynced":
-			q = q.Where("id NOT IN (?) AND id NOT IN (?)", sub, sub2)
+			q = q.Where("NOT "+mapped+" AND NOT "+pushed, platform, platform)
 		case "synced":
-			q = q.Where("id IN (?) OR id IN (?)", sub, sub2)
+			q = q.Where(mapped+" OR "+pushed, platform, platform)
 		}
 	}
 
