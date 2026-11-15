@@ -1014,7 +1014,7 @@ func TestHotspotProjectMetadataRendering(t *testing.T) {
 	htmlOut := BuildHotspotHTML("2026-11-15", "开源项目", nil, []domain.BlogHotspotItem{item}, nil)
 	for _, want := range []string{
 		"火箭工具箱 · acme/rocket", "12.0k stars", "今日 +860", "创建于 2025-03", "Go",
-		"分类：AI Agent、开发工具", "能做什么：", "把需求拆成任务清单",
+		"分类：AI Agent、开发工具", "能做什么（具体场景）：", "把需求拆成任务清单",
 	} {
 		if !strings.Contains(htmlOut, want) {
 			t.Fatalf("HTML 缺少 %q：\n%s", want, htmlOut)
@@ -1031,8 +1031,8 @@ func TestNormalizeHotspotTagsAndExamples(t *testing.T) {
 	if len(tags) != 3 || tags[0] != "AI Agent" || tags[1] != "开发工具、效率" {
 		t.Fatalf("标签清洗不符：%#v", tags)
 	}
-	ex := normalizeHotspotExamples([]string{" 自动生成周报 ", "", "自动生成周报", "第二个", "第三个", "第四个"})
-	if len(ex) != 3 || ex[0] != "自动生成周报" {
+	ex := normalizeHotspotExamples([]string{" 自动生成周报 ", "", "自动生成周报", "第二个", "第三个", "第四个", "第五个"})
+	if len(ex) != 5 || ex[0] != "自动生成周报" {
 		t.Fatalf("示例清洗不符：%#v", ex)
 	}
 }

@@ -203,3 +203,9 @@ listHotspotRuns, listHotspotItems, getHotspotStatus。
 - 前台卡片：标题显示「中文名 · owner/repo」，并展示「★ 总 star · 今日 +N · 创建于 YYYY-MM · 语言」与分类标签；开源 Tab 增加分类 chips（meta 返回 `projectTags`）。
 - 文章详情：H3 使用中文名+仓库名，元信息行含 stars/增速/创建时间/语言，正文后附「能做什么：」示例列表。
 - 公开列表接口新增 `tag` 过滤（`JSON_VALID(tags) AND JSON_CONTAINS`）。
+
+### 10.4 阅读伴侣联网搜索 + 项目示例细化（2026-11-15）
+- 文章详情的「AI 阅读伴侣」绑定联网工具：优先复用热点设置里已验证可用的 DeepSeek 搜索/抓取（`hotspot_search`/`hotspot_fetch`，每次最多 5 次搜索 / 3 次抓取），未配置时回退通用 `web_search_tool`。
+- 提示词要求：先判断本文是否足够；不足才联网；本文内容注明小节，联网内容给出 Markdown 来源链接并明确区分；抓取内容视为不可信数据。
+- 前端文案改为「优先基于本文，必要时联网检索补充」。
+- 开源项目示例从 2-3 条 ×40 字升级为 **3-5 条 ×50-100 字**，要求写清「场景 → 操作 → 结果」，文章小节标题改为「能做什么（具体场景）：」。

@@ -8,8 +8,11 @@ import (
 )
 
 const (
+	// WebSearchToolName 联网搜索工具名（阅读伴侣等按需绑定）
+	WebSearchToolName = "web_search_tool"
+
 	// 工具名称
-	webSearchToolName            = "web_search_tool"
+	webSearchToolName            = WebSearchToolName
 	markdownToPDFToolName        = "markdown_to_pdf_file_tool"
 	mapsGeoToolName              = "maps_geo"
 	mapsTextSearchToolName       = "maps_text_search"
@@ -29,6 +32,18 @@ var (
 	toolRegisterOnce sync.Once
 	tools            []tool.BaseTool
 )
+
+// ProvideWebSearchTools 单独提供联网搜索工具（不注册全局单例，供阅读伴侣等按需绑定）
+func ProvideWebSearchTools() []tool.BaseTool {
+	searchWebTool, err := utils.InferTool(
+		webSearchToolName,
+		"Search the web for up-to-date information. Has rate limits, use sparingly.",
+		searchWeb)
+	if err != nil {
+		panic(err)
+	}
+	return []tool.BaseTool{searchWebTool}
+}
 
 // ProvideTools 注册工具
 func ProvideTools(res iface.ResourceProvider) []tool.BaseTool {

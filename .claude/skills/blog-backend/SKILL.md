@@ -117,3 +117,9 @@ go test ./...
 - 标签存 JSON 数组；公开筛选用 `JSON_VALID(tags) AND JSON_CONTAINS(tags, JSON_QUOTE(?))`。
 - 卡片标题「中文名 · owner/repo」，仓库指标行展示 ★ 总数 / 今日 +N / 创建时间 / 语言；文章正文追加「能做什么：」示例列表。
 - 项目元信息写作也要覆盖**同日已存在的榜单条目**，不能只处理 fresh 候选。
+
+### 阅读伴侣联网搜索（2026-11-15）
+- AskCompanion 需要工具循环：`AllTools` + `ToolNames` + `MaxToolRounds`（3），否则模型只能看文章上下文。
+- 优先复用热点设置里的 DeepSeek provider（`hotspot.ProvideTools`，每次 5 搜/3 抓）；未配置时回退 `web_search_tool`。现有 SearchAPI 可能 429，DeepSeek 搜索更稳。
+- 提示词要求先看本文、信息不足才搜索；本文注明小节，联网给出 Markdown 来源链接，并区分来源；抓取内容不可信。
+- 项目示例：prompt 要 3-5 条、每条 50-100 字，写清「场景→操作→结果」；normalize 上限 5 条/180 字，小节标题「能做什么（具体场景）：」。

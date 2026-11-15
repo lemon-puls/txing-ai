@@ -929,7 +929,7 @@ recurring 的 line 是一句话（不超过 40 字），说明这条旧热点为
 对标记为 [project] 的开源项目，额外输出：
 - cn_name：4-12 个汉字的中文名称，让人一眼知道它是做什么的（不要直译 owner/repo）；
 - tags：1-3 个分类标签，优先从「AI Agent、开发工具、文档、数据库、前端框架、云原生、Skills、安全、效率工具、学习资源、基础设施、其他」中选择；
-- examples：2-3 条通俗示例，每条不超过 40 字，说明「可以用它做什么 / 解决什么问题」，用生活化表达，避免堆术语。
+- examples：3-5 条具体示例，每条 50-100 字。要写清楚「什么场景下、用它做什么操作、得到什么结果」，像给同事举例一样具体；避免空泛口号和术语堆砌。
 新闻条目不需要 cn_name / tags / examples。
 
 只输出 JSON（不要解释、不要代码围栏）：
@@ -1099,7 +1099,7 @@ func BuildHotspotHTML(date, domainNames string, newsItems, projectItems []domain
 				b.WriteString("<p>" + html.EscapeString(item.Summary) + "</p>\n")
 			}
 			if examples := parseHotspotStringList(item.Examples); len(examples) > 0 {
-				b.WriteString("<p><strong>能做什么：</strong></p>\n<ul>\n")
+				b.WriteString("<p><strong>能做什么（具体场景）：</strong></p>\n<ul>\n")
 				for _, ex := range examples {
 					b.WriteString("<li>" + html.EscapeString(ex) + "</li>\n")
 				}
@@ -1223,7 +1223,7 @@ func BuildHotspotMarkdown(date, domainNames string, newsItems, projectItems []do
 				b.WriteString(item.Summary + "\n\n")
 			}
 			if examples := parseHotspotStringList(item.Examples); len(examples) > 0 {
-				b.WriteString("**能做什么：**\n\n")
+				b.WriteString("**能做什么（具体场景）：**\n\n")
 				for _, ex := range examples {
 					b.WriteString("- " + ex + "\n")
 				}
@@ -2212,22 +2212,22 @@ func normalizeHotspotTags(tags []string) []string {
 	return out
 }
 
-// normalizeHotspotExamples 清洗通俗示例：去重、限长、最多 3 条
+// normalizeHotspotExamples 清洗通俗示例：去重、限长、最多 5 条
 func normalizeHotspotExamples(items []string) []string {
-	out := make([]string, 0, 3)
+	out := make([]string, 0, 5)
 	seen := map[string]bool{}
 	for _, it := range items {
 		it = strings.TrimSpace(it)
 		if it == "" {
 			continue
 		}
-		it = truncateRunes(it, 120)
+		it = truncateRunes(it, 180)
 		if seen[it] {
 			continue
 		}
 		seen[it] = true
 		out = append(out, it)
-		if len(out) >= 3 {
+		if len(out) >= 5 {
 			break
 		}
 	}
@@ -2285,7 +2285,7 @@ func (s *Service) hotspotProjectMetaWithLLM(ctx context.Context, settings *domai
 	b.WriteString("为下列开源项目生成元信息。每个项目输出：\n")
 	b.WriteString("- cn_name：4-12 个汉字的中文名称，一眼看懂它做什么，不要直译 owner/repo；\n")
 	b.WriteString("- tags：1-3 个分类标签，优先从「AI Agent、开发工具、文档、数据库、前端框架、云原生、Skills、安全、效率工具、学习资源、基础设施、其他」选择；\n")
-	b.WriteString("- examples：2-3 条通俗示例，每条不超过 40 字，说明「可以用它做什么 / 解决什么问题」，生活化表达，避免术语堆砌。\n")
+	b.WriteString("- examples：3-5 条具体示例，每条 50-100 字。写清楚「什么场景下、用它做什么操作、得到什么结果」，像给同事举例一样具体，避免空泛口号和术语堆砌。\n")
 	b.WriteString("只输出 JSON（不要解释、不要代码围栏）：\n")
 	b.WriteString(`{"items":[{"url":"条目URL","cn_name":"中文名","tags":["分类"],"examples":["示例"]}]}` + "\n\n项目清单：\n")
 	for _, c := range projects {

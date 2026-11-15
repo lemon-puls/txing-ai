@@ -37,7 +37,7 @@
         <div ref="bodyRef" class="panel-body">
           <div class="welcome">
             <p>{{ welcomeText }}</p>
-            <p>{{ isGlobal ? '试试这些问题：' : '可以基于本文内容回答问题，例如：' }}</p>
+            <p>{{ isGlobal ? '试试这些问题：' : '可以先基于本文回答，必要时联网补充，例如：' }}</p>
             <div class="suggestions">
               <button v-for="s in suggestions" :key="s" type="button" @click="useSuggestion(s)">{{ s }}</button>
             </div>
@@ -240,7 +240,7 @@ const welcomeText = computed(() => {
 })
 
 const footerHint = computed(() => {
-  if (!isGlobal.value) return '回答仅基于本文内容'
+  if (!isGlobal.value) return '优先基于本文，必要时联网检索补充'
   return kbEmpty.value ? '回答基于博客文章' : '回答基于博客与知识库'
 })
 
