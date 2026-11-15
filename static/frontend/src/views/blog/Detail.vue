@@ -1305,7 +1305,9 @@ function setReaderPref(key, value) {
 const tocDrawerVisible = ref(false)
 const tocFabRef = ref(null)
 
-// --- 划词提问：选中正文 8–500 字后，在选区上方浮出「问 AI 这段」 ---
+// --- 划词提问：选中正文 8–2000 字后，在选区上方浮出「问 AI 这段」 ---
+const SELECTION_MIN_RUNES = 8
+const SELECTION_MAX_RUNES = 2000
 const companionRef = ref(null)
 const selectionAsk = reactive({ visible: false, x: 0, y: 0, text: '' })
 
@@ -1320,7 +1322,7 @@ function onSelectionEnd() {
     return
   }
   const text = sel.toString().replace(/\s+/g, ' ').trim()
-  if (text.length < 8 || text.length > 500) {
+  if (text.length < SELECTION_MIN_RUNES || text.length > SELECTION_MAX_RUNES) {
     hideSelectionAsk()
     return
   }

@@ -597,8 +597,11 @@ function focusComposer() {
 }
 
 // 划词提问入口：带着选中原文打开面板
+const QUOTE_MAX_CHARS = 1200
+
 function openWithQuote(text) {
-  const cleaned = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 500)
+  // 超长选区只截取前 1200 字作为追问上下文，避免把整篇正文塞进模型
+  const cleaned = String(text || '').replace(/\s+/g, ' ').trim().slice(0, QUOTE_MAX_CHARS)
   if (cleaned) quote.value = cleaned
   open.value = true
 }
