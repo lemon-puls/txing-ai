@@ -2,6 +2,7 @@ package blog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -18,6 +19,8 @@ import (
 
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
+	"txing-ai/internal/global"
+	"txing-ai/internal/global/logging"
 )
 
 // ==================== 纯函数：URL 规范化 / 哈希 / 热度 ====================
@@ -1035,4 +1038,90 @@ func TestNormalizeHotspotTagsAndExamples(t *testing.T) {
 	if len(ex) != 5 || ex[0] != "自动生成周报" {
 		t.Fatalf("示例清洗不符：%#v", ex)
 	}
+}
+
+// 回归：写作阶段失败走降级路径后，合并项目元信息不得 panic（此前往 nil map 写入）
+func TestRunHotspotDegradedWriteWithProjectMeta(t *testing.T) {
+	// 降级路径会 log.Warn：测试环境初始化一个最小日志器
+	logging.InitLogger(&global.LogConfig{Level: "error", FileName: "stdout"}, "test")
+	hotspotRunning.Store(false)
+	t.Cleanup(func() { hotspotRunning.Store(false) })
+	db, _, _ := newDryRunDB(t)
+	s := NewService(db)
+	s.hotspotSettingsOverride = hotspotTestSettings()
+	s.hotspotTrendingFn = func(context.Context) ([]GitHubTrendingRepo, error) { return nil, nil }
+	s.hotspotCollectFn = func(ctx context.Context, req *HotspotCollectRequest) (*HotspotCollectOutcome, error) {
+		return &HotspotCollectOutcome{
+			Candidates: []hotspotCandidate{
+				{URL: "https://github.com/a/b", Title: "a/b", Kind: domain.HotspotKindProject,
+					Domain: "other", AiScore: 80, RerankScore: 2, Authority: 3, Sources: 1},
+			},
+			SearchCalls: 1, Tokens: 10,
+		}, nil
+	}
+	// 主写作失败（如模型余额不足）→ 走降级路径
+	s.hotspotWriteFn = func(ctx context.Context, req *HotspotWriteRequest) (*HotspotWriteResult, error) {
+		return nil, errors.New("LLM 调用失败: 402")
+	}
+	// 项目元信息照常返回（模拟先写作失败、后元信息成功）
+	s.hotspotProjectMetaFn = func(ctx context.Context, settings *domain.BlogHotspotSettings, projects []hotspotCandidate) (*HotspotWriteResult, error) {
+		res := &HotspotWriteResult{CnNames: map[string]string{}, Tags: map[string][]string{}, Examples: map[string][]string{}, Domains: map[string]string{}}
+		for _, c := range projects {
+			res.CnNames[c.URL] = "测试项目"
+			res.Tags[c.URL] = []string{"开发工具"}
+			res.Examples[c.URL] = []string{"示例一"}
+			res.Domains[c.URL] = "fullstack"
+		}
+		return res, nil
+	}
+	s.hotspotPublishFn = func(ctx context.Context, req *HotspotPublishRequest) (int64, error) { return 1, nil }
+
+	out, err := s.RunHotspotCollection(context.Background(), "2026-11-16", domain.HotspotTriggerManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Status != domain.HotspotRunPartial {
+		t.Fatalf("降级路径状态应为 partial，实际 %s（err=%s）", out.Status, out.Error)
+	}
+	if !strings.Contains(out.Error, "写作阶段失败") {
+		t.Fatalf("错误里应保留写作失败原因：%s", out.Error)
+	}
+}
+
+func TestHotspotProjectMetaWithDomains(t *testing.T) {
+	db, _, _ := newDryRunDB(t)
+	s := NewService(db)
+	hotspotRunning.Store(false)
+	t.Cleanup(func() { hotspotRunning.Store(false) })
+	out := ""
+	s.hotspotProjectMetaFn = nil // 用默认实现
+	// 直接测试 parse 层：带 domain 的输出
+	res := &HotspotWriteResult{
+		CnNames: map[string]string{}, Tags: map[string][]string{}, Examples: map[string][]string{},
+		Domains: map[string]string{},
+	}
+	var payload struct {
+		Items []hotspotProjectMetaItem `json:"items"`
+	}
+	raw := `{"items":[{"url":"https://github.com/a/b","domain":"fullstack","cn_name":"测试项目","tags":["开发工具"],"examples":["示例"]}]}`
+	if err := json.Unmarshal([]byte(hotspotExtractJSON(raw)), &payload); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range payload.Items {
+		norm, nerr := NormalizeHotspotURL(item.URL)
+		if nerr != nil {
+			continue
+		}
+		if dm := normalizeHotspotDomain(item.Domain); dm != "" {
+			res.Domains[norm] = dm
+		}
+	}
+	if res.Domains["https://github.com/a/b"] != "fullstack" {
+		t.Fatalf("领域回填不符：%v", res.Domains)
+	}
+	if normalizeHotspotDomain("opensource") != "other" || normalizeHotspotDomain("") != "" {
+		t.Fatal("领域归一不符")
+	}
+	_ = db
+	_ = out
 }

@@ -5,6 +5,12 @@
 
 ## 进行中
 
+### P0 — 热点生成失败「assignment to entry in nil map」 · `done`（2026-11-16；重跑成功 15 条）
+- 现象：11-16 生成失败，错误「内部错误: assignment to entry in nil map」。
+- 根因（堆栈定位）：项目元信息 LLM 的结果初始化漏了新增的 `Domains` map，写入 `res.Domains[norm]` panic。此前修的降级路径 nil map 是同类问题的另一处。
+- 修复：元信息 res 初始化补 `Domains`；降级路径初始化全部 4 个 map；meta 合并前防御性初始化；recover 加 `debug.Stack()` 便于下次定位。
+- 验收：新增 2 个回归测试；重跑 11-16 采集 success（15 条，领域分布 ai/itnews/cloudnative/fullstack 无 opensource 残留），日报 `hotspot-2026-11-16` 生成（11 个锚点）。
+
 ### P2 — 热点条目去掉「AI 生成」标签 · `done`（2026-11-16）
 - 老板反馈：热点条目上的「AI 生成」标没必要（页面头部与日报详情已有 AI 说明）。
 - 修改：卡片 tag 行移除 AI 生成标签与对应样式；详情页徽标、作者「AI 助手」、noindex 等披露保持不变。

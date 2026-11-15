@@ -152,3 +152,9 @@ go test ./...
 - 项目领域归类：项目元信息 LLM 输出 `domain` 字段回填；GitHub Trending 候选先占位 other；存量 opensource 条目由调度器启动时关键词迁移（幂等）。
 - meta chips：启用领域（排除 opensource）+ other；两个 Tab 共用领域 chips，分类 tags chips 仅项目 Tab。
 - 新增领域 key 时必须同步 `normalizeHotspotDomain` 的白名单，否则会被归为 other。
+
+### nil map panic 排查（2026-11-16 热点案例）
+- 「assignment to entry in nil map」出现在**多个分散的 map 初始化点**时，逐个补初始化不如先加 panic 堆栈：recover 里用 `zap.String("stack", string(debug.Stack()))`，一次定位。
+- 本次真实根因链：写作失败降级路径 `HotspotWriteResult` 只初始化了 2 个 map → 后来给结构体新增 `Domains` 字段时，**项目元信息函数的 res 初始化漏了它**（另一个初始化点）→ 运行时 panic。
+- 教训：给返回聚合结果的 struct **新增 map/slice 字段时，grep 所有构造点**逐一补初始化；或在构造函数里集中初始化。
+- 测试注意：降级路径会 log.Warn，单测需先 `logging.InitLogger(&global.LogConfig{Level:"error", FileName:"stdout"}, "test")`，否则 zap nil 再 panic 干扰定位。

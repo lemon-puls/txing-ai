@@ -11,6 +11,7 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -1290,7 +1291,9 @@ func (s *Service) StartHotspotRun(ctx context.Context, runDate, trigger string) 
 		defer release()
 		defer func() {
 			if r := recover(); r != nil {
-				log.Error("热点采集 panic", zap.Any("recover", r))
+				log.Error("热点采集 panic",
+					zap.Any("recover", r),
+					zap.String("stack", string(debug.Stack())))
 				s.markHotspotRunFailed(context.Background(), run, fmt.Sprintf("内部错误: %v", r))
 			}
 		}()
@@ -1479,7 +1482,14 @@ func (s *Service) executeHotspotRun(ctx context.Context, run *domain.BlogHotspot
 			line := strings.TrimSpace(firstNonEmpty(r.Summary, r.Snippet, r.Title))
 			lines[r.Url] = truncateRunes(line, hotspotLineMaxRunes)
 		}
-		writeOut = &HotspotWriteResult{Intros: intros, RecurringLines: lines}
+		writeOut = &HotspotWriteResult{
+			Intros:         intros,
+			RecurringLines: lines,
+			CnNames:        map[string]string{},
+			Tags:           map[string][]string{},
+			Examples:       map[string][]string{},
+			Domains:        map[string]string{},
+		}
 	}
 
 	// 5.4 项目元信息单独一次轻量 LLM：中文名、分类标签、通俗示例（比塞进长 JSON 更可靠）
@@ -1497,6 +1507,18 @@ func (s *Service) executeHotspotRun(ctx context.Context, run *domain.BlogHotspot
 		if metaOut, merr := metaFn(ctx, row, metaProjects); merr != nil {
 			log.Warn("热点项目元信息生成失败，跳过中文名/标签/示例", zap.Error(merr))
 		} else {
+			if writeOut.CnNames == nil {
+				writeOut.CnNames = map[string]string{}
+			}
+			if writeOut.Tags == nil {
+				writeOut.Tags = map[string][]string{}
+			}
+			if writeOut.Examples == nil {
+				writeOut.Examples = map[string][]string{}
+			}
+			if writeOut.Domains == nil {
+				writeOut.Domains = map[string]string{}
+			}
 			for k, v := range metaOut.CnNames {
 				writeOut.CnNames[k] = v
 			}
@@ -2359,7 +2381,8 @@ func (s *Service) hotspotProjectMetaWithLLM(ctx context.Context, settings *domai
 	}
 	res := &HotspotWriteResult{
 		CnNames: map[string]string{}, Tags: map[string][]string{}, Examples: map[string][]string{},
-		Tokens: estimateLLMTokens(system, b.String(), out),
+		Domains: map[string]string{},
+		Tokens:  estimateLLMTokens(system, b.String(), out),
 	}
 	var payload struct {
 		Items []hotspotProjectMetaItem `json:"items"`
