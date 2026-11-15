@@ -30,11 +30,11 @@ func init() {
 }
 
 const (
-	juejinAPIBase    = "https://api.juejin.cn"
-	juejinWebBase    = "https://juejin.cn"
-	juejinDraftURL   = "https://juejin.cn/editor/drafts/"
-	juejinPostURL    = "https://juejin.cn/post/"
-	juejinUserAgent  = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+	juejinAPIBase   = "https://api.juejin.cn"
+	juejinWebBase   = "https://juejin.cn"
+	juejinDraftURL  = "https://juejin.cn/editor/drafts/"
+	juejinPostURL   = "https://juejin.cn/post/"
+	juejinUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 	// editType 10 = Markdown 编辑器
 	juejinEditTypeMD = 10
 )
@@ -535,16 +535,16 @@ func (j *juejinAdapter) Push(ctx context.Context, cred string, post *SyncPost, o
 	// 否则服务端返回「参数错误」。公式来自编辑器：mask = (real ^ 538942) + 538942。
 	realCount := juejinRealWordCount(post.Markdown)
 	publishPayload := map[string]any{
-		"draft_id":              draftID,
-		"sync_to_org":           false,
-		"column_ids":            []string{},
-		"theme_ids":             []string{},
-		"category_id":           post.CategoryID,
-		"tag_ids":               post.TagIDs,
-		"brief_content":         post.Summary,
-		"cover_image":           post.CoverURL,
-		"origin_word_count":     realCount,
-		"encrypted_word_count":  juejinMaskWordCount(realCount),
+		"draft_id":             draftID,
+		"sync_to_org":          false,
+		"column_ids":           []string{},
+		"theme_ids":            []string{},
+		"category_id":          post.CategoryID,
+		"tag_ids":              post.TagIDs,
+		"brief_content":        post.Summary,
+		"cover_image":          post.CoverURL,
+		"origin_word_count":    realCount,
+		"encrypted_word_count": juejinMaskWordCount(realCount),
 	}
 	data, err := client.do(ctx, http.MethodPost, "/content_api/v1/article/publish", "", publishPayload)
 	if err != nil {

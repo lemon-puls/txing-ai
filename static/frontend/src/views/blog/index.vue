@@ -12,6 +12,7 @@
         <template #actions>
           <div class="hero-links">
             <router-link to="/blog/archive">归档</router-link>
+            <router-link to="/hotspot">热点</router-link>
             <a href="/api/blog/rss.xml" target="_blank" rel="noopener">RSS</a>
             <router-link to="/wiki" class="is-strong">知识库 <ArrowIcon :size="12" /></router-link>
           </div>

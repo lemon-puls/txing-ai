@@ -139,6 +139,9 @@ func New(ctx context.Context, appConfig *global.AppConfig) Server {
 	// 启动第三方平台每日快照协程：每小时检查一次，缺当日快照则补（趋势图数据源）
 	startPlatformStatSampler(db)
 
+	// 启动技术热点采集调度协程：每 10 分钟 tick（到点采集/失败重试/过期清理）
+	blogsvc.StartHotspotScheduler(db)
+
 	// 端口在包级 serverPort 定义（确保先于 LoadConfig 的 flag.Parse 注册）
 	flag.Parse()
 

@@ -20,7 +20,6 @@ import (
 	"txing-ai/internal/domain"
 )
 
-
 // ==================== CSDN 平台适配器 ====================
 // 端点与阿里云 API 网关签名形态来自开源实现 Articli（k8scat/Articli）验证：
 //   - 基址 https://bizapi.csdn.net，凭据为登录 Cookie
@@ -34,8 +33,8 @@ func init() {
 }
 
 const (
-	csdnBizAPI     = "https://bizapi.csdn.net"
-	csdnBlogBase   = "https://blog.csdn.net"
+	csdnBizAPI   = "https://bizapi.csdn.net"
+	csdnBlogBase = "https://blog.csdn.net"
 	// CSDN Web 端打包文件里的公开网关常量（社区多个实现一致）
 	csdnResourceAppKey    = "203803574"
 	csdnResourceAppSecret = "9znpamsyl2c7cdrr9sas0le9vbc3r6ba"
@@ -249,19 +248,19 @@ func (j *csdnAdapter) Push(ctx context.Context, cred string, post *SyncPost, opt
 		contentHTML = "<p>" + post.Markdown + "</p>"
 	}
 	payload := map[string]any{
-		"source":            "pc_mdeditor",
-		"is_new":            1,
-		"title":             post.Title,
-		"markdowncontent":   post.Markdown,
-		"content":           contentHTML,
-		"Description":       summary,
-		"tags":              strings.Join(post.TagNames, ","),
-		"categories":        strings.Join(post.TagNames[:min(len(post.TagNames), 2)], ","),
-		"cover_images":      coverImages,
-		"cover_type":        map[bool]int{true: 1, false: 0}[post.CoverURL != ""],
-		"pubStatus":         pubStatus,
-		"status":            status,
-		"read_type":         "public",
+		"source":             "pc_mdeditor",
+		"is_new":             1,
+		"title":              post.Title,
+		"markdowncontent":    post.Markdown,
+		"content":            contentHTML,
+		"Description":        summary,
+		"tags":               strings.Join(post.TagNames, ","),
+		"categories":         strings.Join(post.TagNames[:min(len(post.TagNames), 2)], ","),
+		"cover_images":       coverImages,
+		"cover_type":         map[bool]int{true: 1, false: 0}[post.CoverURL != ""],
+		"pubStatus":          pubStatus,
+		"status":             status,
+		"read_type":          "public",
 		"authorized_status":  false,
 		"resource_url":       "https://blog.csdn.net",
 		"type":               "original",
@@ -280,8 +279,8 @@ func (j *csdnAdapter) Push(ctx context.Context, cred string, post *SyncPost, opt
 		return nil, err
 	}
 	var saved struct {
-		ID   int64  `json:"id"`
-		URL  string `json:"url"`
+		ID  int64  `json:"id"`
+		URL string `json:"url"`
 	}
 	if err := json.Unmarshal(data, &saved); err != nil || saved.ID == 0 {
 		return nil, fmt.Errorf("CSDN 未返回文章 ID：%s", truncateRunes(string(data), 200))
@@ -482,10 +481,10 @@ func (j *csdnAdapter) FetchArticle(ctx context.Context, cred, articleID string) 
 	var envelope struct {
 		Code int `json:"code"`
 		Data struct {
-			Title           string `json:"title"`
-			Markdowncontent string `json:"markdowncontent"`
-			Content         string `json:"content"`
-			Description     string `json:"description"`
+			Title           string   `json:"title"`
+			Markdowncontent string   `json:"markdowncontent"`
+			Content         string   `json:"content"`
+			Description     string   `json:"description"`
 			Tags            string   `json:"tags"`
 			Categories      string   `json:"categories"`
 			CoverImages     []string `json:"cover_images"`

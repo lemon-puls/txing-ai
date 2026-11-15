@@ -112,6 +112,27 @@ export default {
   recommendations: (params = {}, { silent = false } = {}) =>
     call('/api/blog/recommendations', 'GET', { query: params, silent }),
 
+  // --- 技术热点（docs/hotspot_design.md 第 7 节契约） ---
+  // 公开条目列表：{tab, domain, keyword, cursor(YYYY-MM-DD), limit} → {items, nextCursor, hasMore}
+  getHotspotList: (params = {}, { silent = false } = {}) =>
+    call('/api/blog/hotspot', 'GET', { query: params, silent }),
+  // 公开元数据：enabled 领域 [{key, name}]（领域中文名以此为准，不前端硬编码）
+  getHotspotMeta: ({ silent = false } = {}) =>
+    call('/api/blog/hotspot/meta', 'GET', { silent }),
+  // 管理端：读配置（providerKeySet:bool，绝不回传 key）
+  getHotspotSettings: () => call('/api/admin/blog/hotspot/settings', 'GET'),
+  // 管理端：保存配置；providerKey 非空才更新密钥（调用方决定是否携带）
+  saveHotspotSettings: (data) => call('/api/admin/blog/hotspot/settings', 'PUT', { body: data }),
+  // 管理端：立即生成今日（异步）→ {runId}
+  runHotspotNow: () => call('/api/admin/blog/hotspot/run', 'POST'),
+  // 管理端：运行记录分页（含 estCostYuan）
+  listHotspotRuns: (params = {}) => call('/api/admin/blog/hotspot/runs', 'GET', { query: params }),
+  // 管理端：条目分页（含已归档）{page, pageSize, domain, kind, status}
+  listHotspotItems: (params = {}) => call('/api/admin/blog/hotspot/items', 'GET', { query: params }),
+  // 管理端：{todayStatus, lastStatus, running}（菜单红点 / 轮询用；silent 避免布局层弹 toast）
+  getHotspotStatus: ({ silent = false } = {}) =>
+    call('/api/admin/blog/hotspot/status', 'GET', { silent }),
+
   // --- 管理端 ---
   adminList: (params = {}) => call('/api/admin/blog/articles', 'GET', { query: params }),
   adminGet: (id) => call(`/api/admin/blog/articles/${id}`, 'GET'),

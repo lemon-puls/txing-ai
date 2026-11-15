@@ -121,6 +121,10 @@ func GetPublic(ctx *gin.Context) {
 	if uid, ok := utils.GetUIDFromContextAllowEmpty(ctx); ok && utils.GetIsAdminFromContext(ctx) {
 		detail.CanEdit = svc.CanEditArticle(ctx, detail.Id, uid)
 	}
+	// AI 生成的热点日报不进搜索索引：服务端响应头比前端 meta 更可靠
+	if detail.AiGenerated {
+		ctx.Header("X-Robots-Tag", "noindex, nofollow")
+	}
 	utils.OkWithData(ctx, detail)
 }
 

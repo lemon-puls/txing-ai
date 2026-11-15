@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -32,6 +33,10 @@ import (
 
 // 常见业务错误
 var (
+	// hotspotRunning 进程内运行标志：调度/手动/重试共用，运行中忽略新触发。
+	// 必须是包级变量：Service 按请求构造，字段级标志无法跨请求互斥。
+	hotspotRunning atomic.Bool
+
 	ErrNotFound          = errors.New("文章不存在")
 	ErrPasswordRequired  = errors.New("密码文章必须设置访问密码")
 	ErrVisibilityInvalid = errors.New("可见性取值不合法")
@@ -46,6 +51,14 @@ var (
 type Service struct {
 	db  *gorm.DB
 	cos *utils.COSClient // 可选：用于把 COS key 现签成可访问 URL
+
+	// --- 技术热点（docs/hotspot_design.md） ---
+	// 可注入阶段函数：默认真实现，单测注入假实现（LLM 不真实调用）
+	hotspotCollectFn HotspotCollectFn
+	hotspotWriteFn   HotspotWriteFn
+	hotspotPublishFn HotspotPublishFn
+	// hotspotSettingsOverride 仅测试注入：绕过数据库读取设置（DryRun DB 无法返回行）
+	hotspotSettingsOverride *domain.BlogHotspotSettings
 }
 
 // NewService 构造 Service；cosClient 可选，未提供时封面按存库值原样返回
@@ -54,6 +67,7 @@ func NewService(db *gorm.DB, cosClients ...*utils.COSClient) *Service {
 	if len(cosClients) > 0 {
 		s.cos = cosClients[0]
 	}
+	s.initHotspotDefaults()
 	return s
 }
 
@@ -71,8 +85,10 @@ func (s *Service) ListPublic(ctx context.Context, req *dto.BlogListReq) (*page.P
 
 	// 关键词优先走 MySQL ngram FULLTEXT；索引缺失时自动降级 LIKE
 	buildQuery := func(useFulltext bool) *gorm.DB {
+		// AI 生成文章（技术热点日报）不进公开列表；详情页仍可直接访问
 		q := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).
-			Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
+			Where("status = ? AND visibility = ? AND ai_generated = ?",
+				domain.BlogStatusPublished, domain.BlogVisibilityPublic, false)
 
 		if req.Featured {
 			q = q.Where("featured = ?", true)
@@ -211,10 +227,11 @@ func (s *Service) Recommendations(ctx context.Context, req *dto.BlogRecommendReq
 		}
 	}
 
-	// 候选集一次查出（只取列表所需列）。
+	// 候选集一次查出（只取列表所需列）。AI 生成文章不参与推荐。
 	q := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).
 		Select("id, slug, title, summary, cover_url, theme_key, series_id, featured, published_at, reading_minutes, word_count, views, update_time").
-		Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
+		Where("status = ? AND visibility = ? AND ai_generated = ?",
+			domain.BlogStatusPublished, domain.BlogVisibilityPublic, false)
 	if excludeID > 0 {
 		q = q.Where("id <> ?", excludeID)
 	}
@@ -495,8 +512,8 @@ func (s *Service) ListTags(ctx context.Context) ([]vo.BlogTagVO, error) {
 		Select("bt.id, bt.slug, bt.name, COUNT(a.id) AS article_count").
 		Joins("JOIN blog_article_tags AS bat ON bat.tag_id = bt.id").
 		Joins("JOIN blog_articles AS a ON a.id = bat.article_id").
-		Where("bt.delete_time IS NULL AND a.delete_time IS NULL AND a.status = ? AND a.visibility = ?",
-			domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		Where("bt.delete_time IS NULL AND a.delete_time IS NULL AND a.status = ? AND a.visibility = ? AND a.ai_generated = ?",
+			domain.BlogStatusPublished, domain.BlogVisibilityPublic, false).
 		Group("bt.id, bt.slug, bt.name").
 		Order("article_count DESC, bt.id ASC").
 		Scan(&rows).Error
@@ -522,8 +539,8 @@ func (s *Service) ListSeries(ctx context.Context) ([]vo.BlogSeriesVO, error) {
 	}
 	err := s.db.WithContext(ctx).Table("blog_series AS bs").
 		Select("bs.id, bs.slug, bs.title, bs.description, bs.sort_order, COUNT(a.id) AS article_count").
-		Joins("LEFT JOIN blog_articles AS a ON a.series_id = bs.id AND a.delete_time IS NULL AND a.status = ? AND a.visibility = ?",
-			domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		Joins("LEFT JOIN blog_articles AS a ON a.series_id = bs.id AND a.delete_time IS NULL AND a.status = ? AND a.visibility = ? AND a.ai_generated = ?",
+			domain.BlogStatusPublished, domain.BlogVisibilityPublic, false).
 		Where("bs.delete_time IS NULL").
 		Group("bs.id, bs.slug, bs.title, bs.description, bs.sort_order").
 		Order("bs.sort_order ASC, bs.id ASC").
@@ -550,8 +567,8 @@ func (s *Service) ListArchive(ctx context.Context) ([]vo.BlogArchiveVO, error) {
 	}
 	err := s.db.WithContext(ctx).Table("blog_articles").
 		Select("YEAR(published_at) AS year, MONTH(published_at) AS month, COUNT(*) AS count").
-		Where("delete_time IS NULL AND status = ? AND visibility = ? AND published_at IS NOT NULL",
-			domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		Where("delete_time IS NULL AND status = ? AND visibility = ? AND ai_generated = ? AND published_at IS NOT NULL",
+			domain.BlogStatusPublished, domain.BlogVisibilityPublic, false).
 		Group("YEAR(published_at), MONTH(published_at)").
 		Order("year DESC, month DESC").
 		Scan(&rows).Error
@@ -1264,6 +1281,8 @@ func (s *Service) toBriefList(records []domain.BlogArticle, admin bool) []vo.Blo
 			Tags:           tagMap[a.Id],
 			Series:         seriesMap[a.SeriesId],
 			Featured:       a.Featured,
+			AiGenerated:    a.AiGenerated,
+			SourceType:     a.SourceType,
 			UpdateTime:     a.UpdateTime,
 		}
 		if admin {
@@ -1290,6 +1309,8 @@ func (s *Service) toDetailVO(a domain.BlogArticle, admin bool) *vo.BlogArticleVO
 			Views:          a.Views,
 			Tags:           []vo.BlogTagVO{},
 			Featured:       a.Featured,
+			AiGenerated:    a.AiGenerated,
+			SourceType:     a.SourceType,
 		},
 		ContentMD:    s.presignContent(a.ContentMD),
 		AiImageStyle: a.AiImageStyle,

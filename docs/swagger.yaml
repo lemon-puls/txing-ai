@@ -168,6 +168,27 @@ definitions:
     required:
     - agentType
     type: object
+  dto.ArticleIDsReq:
+    properties:
+      articleIds:
+        items:
+          type: integer
+        maxItems: 200
+        minItems: 1
+        type: array
+      mode:
+        description: Mode 批量推送：draft（默认）/ publish
+        enum:
+        - draft
+        - publish
+        type: string
+      platform:
+        maxLength: 32
+        type: string
+    required:
+    - articleIds
+    - platform
+    type: object
   dto.BatchDeleteRequest:
     properties:
       ids:
@@ -261,8 +282,14 @@ definitions:
     type: object
   dto.BlogSaveReq:
     properties:
+      aiImageStyle:
+        maxLength: 32
+        type: string
       allowIngest:
         type: boolean
+      baseUpdateTime:
+        description: BaseUpdateTime 乐观锁基线：客户端上次读取到的 update_time；服务端发现已更新则拒绝写入
+        type: string
       codeTheme:
         maxLength: 64
         type: string
@@ -555,6 +582,10 @@ definitions:
         description: 模型头像
         example: https://example.com/avatar.png
         type: string
+      capability:
+        description: 模型能力 text/image
+        example: text
+        type: string
       default:
         description: 是否为默认模型
         example: false
@@ -703,6 +734,81 @@ definitions:
     - key
     - type
     type: object
+  dto.HotspotDomainReq:
+    properties:
+      enabled:
+        type: boolean
+      key:
+        maxLength: 32
+        type: string
+      name:
+        maxLength: 64
+        type: string
+      queries:
+        items:
+          type: string
+        maxItems: 10
+        type: array
+    type: object
+  dto.HotspotSettingsReq:
+    properties:
+      domains:
+        items:
+          $ref: '#/definitions/dto.HotspotDomainReq'
+        maxItems: 20
+        type: array
+      enabled:
+        type: boolean
+      excludeSites:
+        items:
+          type: string
+        maxItems: 50
+        type: array
+      maxFetchCalls:
+        maximum: 200
+        minimum: 1
+        type: integer
+      maxItems:
+        maximum: 50
+        minimum: 1
+        type: integer
+      maxModelTokens:
+        maximum: 10000000
+        minimum: 1000
+        type: integer
+      maxSearchCalls:
+        maximum: 100
+        minimum: 1
+        type: integer
+      minHeat:
+        maximum: 100
+        minimum: 0
+        type: integer
+      provider:
+        enum:
+        - deepseek
+        - mock
+        type: string
+      providerBaseUrl:
+        maxLength: 255
+        type: string
+      providerKey:
+        maxLength: 512
+        type: string
+      retainDays:
+        maximum: 3650
+        minimum: 1
+        type: integer
+      scheduleTime:
+        maxLength: 5
+        type: string
+      timezone:
+        maxLength: 64
+        type: string
+      writerModel:
+        maxLength: 100
+        type: string
+    type: object
   dto.LoginReq:
     properties:
       captcha:
@@ -841,6 +947,59 @@ definitions:
         type: string
     required:
     - email
+    type: object
+  dto.SyncAgentCredentialReq:
+    properties:
+      cookie:
+        maxLength: 20000
+        type: string
+      platform:
+        maxLength: 32
+        type: string
+    required:
+    - cookie
+    - platform
+    type: object
+  dto.SyncAgentTokenReq:
+    properties:
+      label:
+        maxLength: 60
+        type: string
+    type: object
+  dto.SyncCredentialReq:
+    properties:
+      cookie:
+        maxLength: 8000
+        type: string
+    type: object
+  dto.SyncImportReq:
+    properties:
+      all:
+        description: All 全量导入（已存在自动跳过）
+        type: boolean
+      articleIds:
+        description: ArticleIds 勾选的文章（all=true 时忽略）
+        items:
+          type: string
+        maxItems: 200
+        type: array
+    type: object
+  dto.SyncPushReq:
+    properties:
+      categoryId:
+        maxLength: 64
+        type: string
+      mode:
+        description: Mode draft=平台草稿（默认）/ publish=直接发布
+        enum:
+        - draft
+        - publish
+        type: string
+      tagIds:
+        items:
+          type: string
+        maxItems: 10
+        type: array
     type: object
   dto.UpdateAboutMeContactReq:
     properties:
@@ -1080,6 +1239,10 @@ definitions:
       avatar:
         description: 模型头像
         example: https://example.com/avatar.png
+        type: string
+      capability:
+        description: 模型能力 text/image
+        example: text
         type: string
       default:
         description: 是否为默认模型
@@ -1650,6 +1813,35 @@ definitions:
       version:
         type: integer
     type: object
+  vo.ArticlePlatformMetricsVO:
+    properties:
+      articleId:
+        type: integer
+      collects:
+        type: integer
+      comments:
+        type: integer
+      diggs:
+        type: integer
+      draftId:
+        type: string
+      errorMsg:
+        type: string
+      lastSyncedAt:
+        type: string
+      platform:
+        type: string
+      postId:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+      views:
+        type: integer
+    type: object
   vo.AttachmentVO:
     properties:
       fileName:
@@ -1665,6 +1857,79 @@ definitions:
         description: 文件 URL
         type: string
     type: object
+  vo.BlogAIImageVO:
+    properties:
+      alt:
+        type: string
+      articleId:
+        type: integer
+      createdAt:
+        type: string
+      id:
+        type: integer
+      intent:
+        type: string
+      kind:
+        type: string
+      mermaidSource:
+        type: string
+      model:
+        type: string
+      prompt:
+        type: string
+      sectionAnchor:
+        type: string
+      size:
+        type: string
+      url:
+        type: string
+    type: object
+  vo.BlogAIPlanItemVO:
+    properties:
+      alt:
+        type: string
+      anchorFallback:
+        type: boolean
+      anchorQuote:
+        type: string
+      intent:
+        type: string
+      kind:
+        type: string
+      mermaid:
+        type: string
+      prompt:
+        type: string
+      scope:
+        description: Scope 计划范围：section=按小节 / selection=按选中内容
+        type: string
+      sectionHeading:
+        type: string
+    type: object
+  vo.BlogAIPlanVO:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/vo.BlogAIPlanItemVO'
+        type: array
+      skipped:
+        items:
+          type: string
+        type: array
+      style:
+        type: string
+    type: object
+  vo.BlogAIQuotaVO:
+    properties:
+      configured:
+        type: boolean
+      limit:
+        type: integer
+      unlimited:
+        type: boolean
+      used:
+        type: integer
+    type: object
   vo.BlogArchiveVO:
     properties:
       count:
@@ -1676,6 +1941,9 @@ definitions:
     type: object
   vo.BlogArticleBriefVO:
     properties:
+      aiGenerated:
+        description: AI 生成标记（技术热点日报等）：卡片显示「AI 生成」标签，列表分发接口已排除此类文章
+        type: boolean
       coverUrl:
         type: string
       featured:
@@ -1686,6 +1954,12 @@ definitions:
         allOf:
         - $ref: '#/definitions/vo.BlogIngestStatusVO'
         description: Ingest 仅管理端列表填充；公开列表保持 nil（不序列化）
+      matchField:
+        description: 搜索结果上下文：仅公开列表带 keyword 时填充
+        type: string
+      matchSnippet:
+        description: 命中正文时的上下文片段
+        type: string
       publishedAt:
         type: string
       readingMinutes:
@@ -1693,6 +1967,8 @@ definitions:
       series:
         $ref: '#/definitions/vo.BlogSeriesBriefVO'
       slug:
+        type: string
+      sourceType:
         type: string
       status:
         type: string
@@ -1717,7 +1993,20 @@ definitions:
     type: object
   vo.BlogArticleVO:
     properties:
+      aiGenerated:
+        description: AI 生成标记（技术热点日报等）：卡片显示「AI 生成」标签，列表分发接口已排除此类文章
+        type: boolean
+      aiImageStyle:
+        type: string
       allowIngest:
+        type: boolean
+      backlinks:
+        description: Backlinks 引用了本文的其他公开文章（入链）
+        items:
+          $ref: '#/definitions/vo.BlogRelatedPostVO'
+        type: array
+      canEdit:
+        description: CanEdit 当前访问者能否在后台编辑本文（公开接口按可选登录态计算）
         type: boolean
       codeTheme:
         type: string
@@ -1735,6 +2024,12 @@ definitions:
         allOf:
         - $ref: '#/definitions/vo.BlogIngestStatusVO'
         description: Ingest 仅管理端列表填充；公开列表保持 nil（不序列化）
+      matchField:
+        description: 搜索结果上下文：仅公开列表带 keyword 时填充
+        type: string
+      matchSnippet:
+        description: 命中正文时的上下文片段
+        type: string
       publishedAt:
         type: string
       readingMinutes:
@@ -1754,6 +2049,8 @@ definitions:
       seriesOrder:
         type: integer
       slug:
+        type: string
+      sourceType:
         type: string
       status:
         type: string
@@ -1833,6 +2130,50 @@ definitions:
       wikiKbKey:
         type: string
     type: object
+  vo.BlogMediaItemVO:
+    properties:
+      key:
+        type: string
+      lastModified:
+        type: string
+      name:
+        type: string
+      size:
+        type: integer
+      url:
+        type: string
+    type: object
+  vo.BlogMediaPageVO:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/vo.BlogMediaItemVO'
+        type: array
+      nextMarker:
+        type: string
+    type: object
+  vo.BlogQuestionDraftVO:
+    properties:
+      id:
+        type: integer
+      slug:
+        type: string
+      title:
+        type: string
+    type: object
+  vo.BlogQuestionVO:
+    properties:
+      count:
+        type: integer
+      lastAskedAt:
+        type: string
+      question:
+        type: string
+      sampleAnswer:
+        type: string
+    type: object
   vo.BlogRelatedPostVO:
     properties:
       slug:
@@ -1845,6 +2186,19 @@ definitions:
       slug:
         type: string
       summary:
+        type: string
+      title:
+        type: string
+    type: object
+  vo.BlogSeriesArticleVO:
+    properties:
+      id:
+        type: integer
+      seriesOrder:
+        type: integer
+      slug:
+        type: string
+      status:
         type: string
       title:
         type: string
@@ -1921,6 +2275,35 @@ definitions:
       title:
         type: string
       views:
+        type: integer
+    type: object
+  vo.BlogViewsTrendPointVO:
+    properties:
+      date:
+        type: string
+      views:
+        type: integer
+    type: object
+  vo.BulkPushItemVO:
+    properties:
+      articleId:
+        type: integer
+      reason:
+        type: string
+      status:
+        type: string
+      url:
+        type: string
+    type: object
+  vo.BulkPushResultVO:
+    properties:
+      failed:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/vo.BulkPushItemVO'
+        type: array
+      pushed:
         type: integer
     type: object
   vo.ChannelVO:
@@ -2148,6 +2531,128 @@ definitions:
         description: 预签名URL
         type: string
     type: object
+  vo.HotspotDomainBriefVO:
+    properties:
+      key:
+        type: string
+      name:
+        type: string
+    type: object
+  vo.HotspotDomainVO:
+    properties:
+      enabled:
+        type: boolean
+      key:
+        type: string
+      name:
+        type: string
+      queries:
+        items:
+          type: string
+        type: array
+    type: object
+  vo.HotspotMetaVO:
+    properties:
+      domains:
+        items:
+          $ref: '#/definitions/vo.HotspotDomainBriefVO'
+        type: array
+    type: object
+  vo.HotspotPublicItemVO:
+    properties:
+      anchor:
+        type: string
+      articleSlug:
+        description: 点击「详情」跳 /blog/{slug}#anchor
+        type: string
+      date:
+        description: first_seen 日期 YYYY-MM-DD（分组展示用）
+        type: string
+      domain:
+        type: string
+      heat:
+        type: integer
+      id:
+        type: integer
+      kind:
+        type: string
+      publishedAt:
+        type: string
+      recurring:
+        description: Recurring 该条目曾被再次收录（持续关注），前台可加小标
+        type: boolean
+      siteIcon:
+        type: string
+      siteName:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+    type: object
+  vo.HotspotPublicPageVO:
+    properties:
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/vo.HotspotPublicItemVO'
+        type: array
+      nextCursor:
+        type: string
+    type: object
+  vo.HotspotSettingsVO:
+    properties:
+      domains:
+        items:
+          $ref: '#/definitions/vo.HotspotDomainVO'
+        type: array
+      enabled:
+        type: boolean
+      excludeSites:
+        items:
+          type: string
+        type: array
+      maxFetchCalls:
+        type: integer
+      maxItems:
+        type: integer
+      maxModelTokens:
+        type: integer
+      maxSearchCalls:
+        type: integer
+      minHeat:
+        type: integer
+      provider:
+        type: string
+      providerBaseUrl:
+        type: string
+      providerKeySet:
+        type: boolean
+      retainDays:
+        type: integer
+      scheduleTime:
+        type: string
+      timezone:
+        type: string
+      updateTime:
+        type: string
+      writerModel:
+        type: string
+    type: object
+  vo.HotspotStatusVO:
+    properties:
+      lastStatus:
+        description: 最近一次运行状态，无记录为空
+        type: string
+      running:
+        type: boolean
+      todayStatus:
+        description: 今日运行状态，未运行为空
+        type: string
+    type: object
   vo.LoginVO:
     properties:
       age:
@@ -2256,6 +2761,10 @@ definitions:
         description: 模型头像
         example: https://example.com/avatar.png
         type: string
+      capability:
+        description: 模型能力 text/image
+        example: text
+        type: string
       created_at:
         description: 创建时间
         type: string
@@ -2305,6 +2814,103 @@ definitions:
       title:
         type: string
       updateTime:
+        type: string
+    type: object
+  vo.PlatformArticleStatVO:
+    properties:
+      articleId:
+        type: integer
+      collects:
+        type: integer
+      comments:
+        type: integer
+      diggs:
+        type: integer
+      id:
+        type: string
+      publishedAt:
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+      views:
+        type: integer
+    type: object
+  vo.PlatformDashboardVO:
+    properties:
+      articleCount:
+        type: integer
+      platform:
+        type: string
+      publishedCount:
+        type: integer
+      recent:
+        items:
+          $ref: '#/definitions/vo.PlatformSyncActivityVO'
+        type: array
+      syncedCount:
+        type: integer
+      topArticles:
+        items:
+          $ref: '#/definitions/vo.PlatformArticleStatVO'
+        type: array
+      totalCollects:
+        type: integer
+      totalComments:
+        type: integer
+      totalDiggs:
+        type: integer
+      totalViews:
+        type: integer
+      trend:
+        items:
+          $ref: '#/definitions/vo.PlatformTrendPointVO'
+        type: array
+      unsyncedArticles:
+        items:
+          $ref: '#/definitions/vo.PlatformUnsyncedArticleVO'
+        type: array
+    type: object
+  vo.PlatformSyncActivityVO:
+    properties:
+      articleId:
+        type: integer
+      errorMsg:
+        type: string
+      lastSyncedAt:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+    type: object
+  vo.PlatformTrendPointVO:
+    properties:
+      articleCount:
+        type: integer
+      collects:
+        type: integer
+      comments:
+        type: integer
+      date:
+        type: string
+      diggs:
+        type: integer
+      newDiggs:
+        type: integer
+      newViews:
+        type: integer
+      views:
+        type: integer
+    type: object
+  vo.PlatformUnsyncedArticleVO:
+    properties:
+      articleId:
+        type: integer
+      title:
         type: string
     type: object
   vo.PresetVO:
@@ -2367,6 +2973,133 @@ definitions:
       name:
         type: string
       topology:
+        type: string
+    type: object
+  vo.SyncAgentTokenVO:
+    properties:
+      createTime:
+        type: string
+      id:
+        type: integer
+      label:
+        type: string
+      lastUsedAt:
+        type: string
+      token:
+        type: string
+    type: object
+  vo.SyncArticleItemVO:
+    properties:
+      articleId:
+        type: integer
+      coverUrl:
+        type: string
+      id:
+        type: string
+      imported:
+        description: Imported 已导入本站（ArticleID 指向本站文章）
+        type: boolean
+      publishedAt:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+      url:
+        type: string
+      views:
+        type: integer
+    type: object
+  vo.SyncArticlePageVO:
+    properties:
+      cursor:
+        type: string
+      hasMore:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/vo.SyncArticleItemVO'
+        type: array
+    type: object
+  vo.SyncImportItemVO:
+    properties:
+      articleId:
+        type: integer
+      id:
+        type: string
+      reason:
+        type: string
+      status:
+        description: Status imported / skipped / failed
+        type: string
+      title:
+        type: string
+      warnings:
+        description: Warnings 图片转存等非阻断问题
+        items:
+          type: string
+        type: array
+    type: object
+  vo.SyncImportResultVO:
+    properties:
+      failed:
+        type: integer
+      imported:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/vo.SyncImportItemVO'
+        type: array
+      skipped:
+        type: integer
+    type: object
+  vo.SyncPlatformVO:
+    properties:
+      accountName:
+        type: string
+      credentialSaved:
+        type: boolean
+      enabled:
+        type: boolean
+      lastAgentSyncAt:
+        type: string
+      lastVerifiedAt:
+        type: string
+      lastVerifyError:
+        type: string
+      platform:
+        type: string
+    type: object
+  vo.SyncPushVO:
+    properties:
+      draftId:
+        type: string
+      postId:
+        type: string
+      status:
+        type: string
+      url:
+        type: string
+      warnings:
+        items:
+          type: string
+        type: array
+    type: object
+  vo.SyncRecordVO:
+    properties:
+      draftId:
+        type: string
+      errorMsg:
+        type: string
+      lastSyncedAt:
+        type: string
+      platform:
+        type: string
+      postId:
+        type: string
+      status:
+        type: string
+      url:
         type: string
     type: object
   vo.TemplateVO:
@@ -3231,6 +3964,97 @@ paths:
       summary: 从知识库生成博客初稿（管理端）
       tags:
       - 博客管理
+  /api/admin/blog/ai/image/generate:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogAIImageVO'
+              type: object
+      summary: AI 配图生成（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/image/plan:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogAIPlanVO'
+              type: object
+      summary: AI 配图计划（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/image/quota:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogAIQuotaVO'
+              type: object
+      summary: AI 配图额度（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/images:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogAIImageVO'
+                  type: array
+              type: object
+      summary: AI 配图记录（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/images/{id}/regenerate:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogAIImageVO'
+              type: object
+      summary: AI 配图重生成（管理端）
+      tags:
+      - 博客管理
   /api/admin/blog/ai/polish:
     post:
       consumes:
@@ -3250,6 +4074,34 @@ paths:
           schema:
             $ref: '#/definitions/utils.Response'
       summary: 润色文本（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/ai/proofread:
+    post:
+      consumes:
+      - application/json
+      description: 返回以「原文逐字片段」为锚点的建议列表，前端定位后进入行内 diff 审阅；长文按段落分块逐块送检
+      parameters:
+      - description: 标题与正文
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogAIWritingReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  additionalProperties: true
+                  type: object
+              type: object
+      summary: AI 校对：检查错别字/语病/标点/用词（管理端）
       tags:
       - 博客管理
   /api/admin/blog/ai/rewrite:
@@ -3626,6 +4478,222 @@ paths:
       summary: 知识页相关文章（管理端）
       tags:
       - 博客管理
+  /api/admin/blog/hotspot/items:
+    get:
+      description: 含已归档条目，data 为 page.PageVo[vo.HotspotItemVO]；支持领域/类型/状态筛选
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 领域 key
+        in: query
+        name: domain
+        type: string
+      - description: news/project
+        in: query
+        name: kind
+        type: string
+      - description: active/archived
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 热点条目（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/hotspot/run:
+    post:
+      description: 异步执行并返回 runId，前端轮询 runs 接口刷新；已有任务在运行时报错
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    format: int64
+                    type: integer
+                  type: object
+              type: object
+      summary: 立即生成今日热点日报（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/hotspot/runs:
+    get:
+      description: 按日期倒序，data 为 page.PageVo[vo.HotspotRunVO]；estCostYuan 为字符串展示值（元）
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 热点运行记录（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/hotspot/settings:
+    get:
+      description: 单行配置；已配置过 API Key 时 providerKeySet=true，接口绝不回传 Key 原文
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.HotspotSettingsVO'
+              type: object
+      summary: 热点采集设置（管理端）
+      tags:
+      - 博客管理
+    put:
+      consumes:
+      - application/json
+      description: providerKey 非空才更新密钥；执行时间须为 HH:MM；provider=deepseek 时必须已配置 Key
+      parameters:
+      - description: 采集设置
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.HotspotSettingsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.HotspotSettingsVO'
+              type: object
+      summary: 保存热点采集设置（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/hotspot/status:
+    get:
+      description: 返回 todayStatus/lastStatus/running，菜单红点用
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.HotspotStatusVO'
+              type: object
+      summary: 热点运行状态（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/media:
+    get:
+      parameters:
+      - description: 目录前缀：blog/ media/ image/
+        in: query
+        name: prefix
+        type: string
+      - description: 续页游标
+        in: query
+        name: marker
+        type: string
+      - description: 数量，默认 48，最大 96
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogMediaPageVO'
+              type: object
+      summary: 图片库列表（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/questions:
+    get:
+      parameters:
+      - description: 统计天数，默认 90
+        in: query
+        name: days
+        type: integer
+      - description: 返回数量，默认 20
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogQuestionVO'
+                  type: array
+              type: object
+      summary: 读者高频提问（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/questions/draft:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BlogQuestionDraftVO'
+              type: object
+      summary: 提问转知识页草稿（管理端）
+      tags:
+      - 博客管理
   /api/admin/blog/series:
     get:
       produces:
@@ -3718,6 +4786,39 @@ paths:
       summary: 更新系列（管理端）
       tags:
       - 博客管理
+  /api/admin/blog/series/{id}/articles:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogSeriesArticleVO'
+                  type: array
+              type: object
+      summary: 系列内文章（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/series/{id}/order:
+    put:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 系列内排序（管理端）
+      tags:
+      - 博客管理
   /api/admin/blog/stats/articles:
     get:
       parameters:
@@ -3757,6 +4858,435 @@ paths:
                   $ref: '#/definitions/vo.BlogStatsOverviewVO'
               type: object
       summary: 博客总览统计（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/stats/views-trend:
+    get:
+      parameters:
+      - description: 天数，默认 30，最大 180
+        in: query
+        name: days
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.BlogViewsTrendPointVO'
+                  type: array
+              type: object
+      summary: 每日阅读趋势（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/agent-tokens:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.SyncAgentTokenVO'
+                  type: array
+              type: object
+      summary: 扩展接入令牌列表（管理端）
+      tags:
+      - 博客管理
+    post:
+      consumes:
+      - application/json
+      description: 令牌只允许写入平台凭据，可随时吊销；明文仅返回一次
+      parameters:
+      - description: 备注
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/dto.SyncAgentTokenReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SyncAgentTokenVO'
+              type: object
+      summary: 生成浏览器扩展接入令牌（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/agent-tokens/{id}:
+    delete:
+      parameters:
+      - description: 令牌ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 吊销扩展接入令牌（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/articles/{id}:
+    get:
+      parameters:
+      - description: 文章ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.SyncRecordVO'
+                  type: array
+              type: object
+      summary: 文章同步记录（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/articles/{id}/{platform}:
+    post:
+      consumes:
+      - application/json
+      description: 默认推送为平台草稿（mode=draft）；重复推送更新同一篇平台草稿，不产生重复文章
+      parameters:
+      - description: 文章ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      - description: 推送选项
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/dto.SyncPushReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SyncPushVO'
+              type: object
+      summary: 推送文章到同步平台（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/articles/bulk:
+    post:
+      consumes:
+      - application/json
+      description: 逐篇推送（默认草稿），单篇失败不影响其它；已推送过的更新同一草稿
+      parameters:
+      - description: 文章 ID 列表与平台
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ArticleIDsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.BulkPushResultVO'
+              type: object
+      summary: 批量推送文章到第三方平台（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/articles/metrics:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章 ID 列表与平台
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ArticleIDsReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.ArticlePlatformMetricsVO'
+                  type: array
+              type: object
+      summary: 文章的平台同步状态与数据（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/platforms:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/vo.SyncPlatformVO'
+                  type: array
+              type: object
+      summary: 同步平台列表（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/platforms/{platform}/articles:
+    get:
+      parameters:
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      - description: 分页游标
+        in: query
+        name: cursor
+        type: string
+      - description: 每页数量（≤50）
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SyncArticlePageVO'
+              type: object
+      summary: 列出第三方平台我的文章（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/platforms/{platform}/credential:
+    delete:
+      parameters:
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 移除同步平台凭据（管理端）
+      tags:
+      - 博客管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      - description: 凭据原文（掘金为整串 Cookie）
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SyncCredentialReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SyncPlatformVO'
+              type: object
+      summary: 保存同步平台凭据（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/platforms/{platform}/dashboard:
+    get:
+      description: 平台文章总数、总阅读/点赞/评论/收藏、Top10、同步覆盖率与每日趋势（每日快照）
+      parameters:
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      - description: 趋势天数（默认30）
+        in: query
+        name: days
+        type: integer
+      - description: 1=强制刷新平台数据
+        in: query
+        name: refresh
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.PlatformDashboardVO'
+              type: object
+      summary: 第三方平台数据看板（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/platforms/{platform}/import:
+    post:
+      consumes:
+      - application/json
+      description: 勾选导入（articleIds）或全量导入（all=true）；按平台文章 ID 去重，已存在自动跳过
+      parameters:
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      - description: 导入选项
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SyncImportReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SyncImportResultVO'
+              type: object
+      summary: 从第三方平台导入文章（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/platforms/{platform}/tags:
+    get:
+      parameters:
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      - description: 关键词
+        in: query
+        name: keyword
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 搜索第三方平台标签（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/platforms/{platform}/taxonomy:
+    get:
+      parameters:
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 平台分类与标签（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/sync/platforms/{platform}/verify:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 平台标识
+        in: path
+        name: platform
+        required: true
+        type: string
+      - description: 可选：待验证的凭据
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/dto.SyncCredentialReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 验证同步平台凭据（管理端）
       tags:
       - 博客管理
   /api/admin/blog/themes:
@@ -3849,6 +5379,27 @@ paths:
                   $ref: '#/definitions/vo.BlogThemeVO'
               type: object
       summary: 更新自定义主题（管理端）
+      tags:
+      - 博客管理
+  /api/admin/blog/themes/ai:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      summary: AI 生成自定义主题（管理端）
       tags:
       - 博客管理
   /api/admin/channel:
@@ -5250,6 +6801,63 @@ paths:
       summary: 博客与知识库联合问答（公开）
       tags:
       - 博客
+  /api/blog/hotspot:
+    get:
+      description: 仅返回 active 且在保留期内的条目，按发现日期倒序+热度倒序；cursor 为日期（翻页取更早日期）
+      parameters:
+      - description: news（默认）/project
+        in: query
+        name: tab
+        type: string
+      - description: 领域 key
+        in: query
+        name: domain
+        type: string
+      - description: 标题/介绍关键词
+        in: query
+        name: keyword
+        type: string
+      - description: 游标日期 YYYY-MM-DD
+        in: query
+        name: cursor
+        type: string
+      - description: 每页数量，默认 30，上限 100
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.HotspotPublicPageVO'
+              type: object
+      summary: 技术热点列表（公开）
+      tags:
+      - 博客
+  /api/blog/hotspot/meta:
+    get:
+      description: 返回启用领域（key/name），领域筛选 chips 用
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.HotspotMetaVO'
+              type: object
+      summary: 热点领域列表（公开）
+      tags:
+      - 博客
   /api/blog/recommendations:
     get:
       description: 仅返回已发布且公开的文章；排序优先级：精选 → 与 exclude 共享标签/同系列 → 其余最新
@@ -5310,6 +6918,33 @@ paths:
       summary: 博客系列列表（公开）
       tags:
       - 博客
+  /api/blog/sync/agent/credential:
+    post:
+      consumes:
+      - application/json
+      description: 请求头 X-Sync-Token 携带接入令牌；只允许写入凭据
+      parameters:
+      - description: 平台与 Cookie
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SyncAgentCredentialReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SyncPlatformVO'
+              type: object
+      summary: 浏览器扩展同步平台凭据（公开接口 + 接入令牌）
+      tags:
+      - 博客管理
   /api/blog/tags:
     get:
       produces:
@@ -6758,17 +8393,33 @@ paths:
       summary: 校验工作流拓扑
       tags:
       - 工作流管理
+  /robots.txt:
+    get:
+      produces:
+      - application/xml
+      - text/plain
+      responses:
+        "200":
+          description: robots.txt
+          schema:
+            type: string
+      summary: 站点爬虫协议（公开）
+      tags:
+      - 博客
+      - 博客
   /sitemap.xml:
     get:
       produces:
       - application/xml
+      - text/plain
       responses:
         "200":
-          description: sitemap
+          description: robots.txt
           schema:
             type: string
-      summary: 站点地图（公开）
+      summary: 站点爬虫协议（公开）
       tags:
+      - 博客
       - 博客
 schemes:
 - http

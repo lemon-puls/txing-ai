@@ -7,6 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	// 嵌入 tzdata：保证容器/精简镜像内 time.LoadLocation("Asia/Shanghai") 可用（热点调度时区）
+	_ "time/tzdata"
 	"txing-ai/internal/app"
 	"txing-ai/internal/global"
 	"txing-ai/internal/global/config"

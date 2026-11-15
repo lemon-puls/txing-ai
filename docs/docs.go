@@ -1095,6 +1095,170 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/blog/ai/image/generate": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "AI 配图生成（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BlogAIImageVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/image/plan": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "AI 配图计划（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BlogAIPlanVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/image/quota": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "AI 配图额度（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BlogAIQuotaVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/images": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "AI 配图记录（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.BlogAIImageVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/images/{id}/regenerate": {
+            "post": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "AI 配图重生成（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BlogAIImageVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/ai/polish": {
             "post": {
                 "consumes": [
@@ -1123,6 +1287,53 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/ai/proofread": {
+            "post": {
+                "description": "返回以「原文逐字片段」为锚点的建议列表，前端定位后进入行内 diff 审阅；长文按段落分块逐块送检",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "AI 校对：检查错别字/语病/标点/用词（管理端）",
+                "parameters": [
+                    {
+                        "description": "标题与正文",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogAIWritingReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": true
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -1740,6 +1951,369 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/blog/hotspot/items": {
+            "get": {
+                "description": "含已归档条目，data 为 page.PageVo[vo.HotspotItemVO]；支持领域/类型/状态筛选",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "热点条目（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "领域 key",
+                        "name": "domain",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "news/project",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "active/archived",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/hotspot/run": {
+            "post": {
+                "description": "异步执行并返回 runId，前端轮询 runs 接口刷新；已有任务在运行时报错",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "立即生成今日热点日报（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "integer",
+                                                "format": "int64"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/hotspot/runs": {
+            "get": {
+                "description": "按日期倒序，data 为 page.PageVo[vo.HotspotRunVO]；estCostYuan 为字符串展示值（元）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "热点运行记录（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/hotspot/settings": {
+            "get": {
+                "description": "单行配置；已配置过 API Key 时 providerKeySet=true，接口绝不回传 Key 原文",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "热点采集设置（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.HotspotSettingsVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "providerKey 非空才更新密钥；执行时间须为 HH:MM；provider=deepseek 时必须已配置 Key",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "保存热点采集设置（管理端）",
+                "parameters": [
+                    {
+                        "description": "采集设置",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.HotspotSettingsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.HotspotSettingsVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/hotspot/status": {
+            "get": {
+                "description": "返回 todayStatus/lastStatus/running，菜单红点用",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "热点运行状态（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.HotspotStatusVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/media": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "图片库列表（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "目录前缀：blog/ media/ image/",
+                        "name": "prefix",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "续页游标",
+                        "name": "marker",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "数量，默认 48，最大 96",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BlogMediaPageVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/questions": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "读者高频提问（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "统计天数，默认 90",
+                        "name": "days",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "返回数量，默认 20",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.BlogQuestionVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/questions/draft": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "提问转知识页草稿（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BlogQuestionDraftVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/series": {
             "get": {
                 "produces": [
@@ -1895,6 +2469,62 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/blog/series/{id}/articles": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "系列内文章（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.BlogSeriesArticleVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/series/{id}/order": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "系列内排序（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/stats/articles": {
             "get": {
                 "produces": [
@@ -1968,6 +2598,720 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/blog/stats/views-trend": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "每日阅读趋势（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "天数，默认 30，最大 180",
+                        "name": "days",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.BlogViewsTrendPointVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/agent-tokens": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "扩展接入令牌列表（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.SyncAgentTokenVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "令牌只允许写入平台凭据，可随时吊销；明文仅返回一次",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "生成浏览器扩展接入令牌（管理端）",
+                "parameters": [
+                    {
+                        "description": "备注",
+                        "name": "data",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SyncAgentTokenReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SyncAgentTokenVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/agent-tokens/{id}": {
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "吊销扩展接入令牌（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "令牌ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/articles/bulk": {
+            "post": {
+                "description": "逐篇推送（默认草稿），单篇失败不影响其它；已推送过的更新同一草稿",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "批量推送文章到第三方平台（管理端）",
+                "parameters": [
+                    {
+                        "description": "文章 ID 列表与平台",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ArticleIDsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.BulkPushResultVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/articles/metrics": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "文章的平台同步状态与数据（管理端）",
+                "parameters": [
+                    {
+                        "description": "文章 ID 列表与平台",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ArticleIDsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.ArticlePlatformMetricsVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/articles/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "文章同步记录（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文章ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.SyncRecordVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/articles/{id}/{platform}": {
+            "post": {
+                "description": "默认推送为平台草稿（mode=draft）；重复推送更新同一篇平台草稿，不产生重复文章",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "推送文章到同步平台（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文章ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "推送选项",
+                        "name": "data",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SyncPushReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SyncPushVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/platforms": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "同步平台列表（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/vo.SyncPlatformVO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/platforms/{platform}/articles": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "列出第三方平台我的文章（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "分页游标",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量（≤50）",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SyncArticlePageVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/platforms/{platform}/credential": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "保存同步平台凭据（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "凭据原文（掘金为整串 Cookie）",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SyncCredentialReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SyncPlatformVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "移除同步平台凭据（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/platforms/{platform}/dashboard": {
+            "get": {
+                "description": "平台文章总数、总阅读/点赞/评论/收藏、Top10、同步覆盖率与每日趋势（每日快照）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "第三方平台数据看板（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "趋势天数（默认30）",
+                        "name": "days",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "1=强制刷新平台数据",
+                        "name": "refresh",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.PlatformDashboardVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/platforms/{platform}/import": {
+            "post": {
+                "description": "勾选导入（articleIds）或全量导入（all=true）；按平台文章 ID 去重，已存在自动跳过",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "从第三方平台导入文章（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "导入选项",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SyncImportReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SyncImportResultVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/platforms/{platform}/tags": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "搜索第三方平台标签（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键词",
+                        "name": "keyword",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/platforms/{platform}/taxonomy": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "平台分类与标签（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/sync/platforms/{platform}/verify": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "验证同步平台凭据（管理端）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "平台标识",
+                        "name": "platform",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "可选：待验证的凭据",
+                        "name": "data",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.SyncCredentialReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/blog/themes": {
             "get": {
                 "produces": [
@@ -2036,6 +3380,43 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/vo.BlogThemeVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/blog/themes/ai": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "AI 生成自定义主题（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
                                         }
                                     }
                                 }
@@ -4333,6 +5714,102 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/blog/hotspot": {
+            "get": {
+                "description": "仅返回 active 且在保留期内的条目，按发现日期倒序+热度倒序；cursor 为日期（翻页取更早日期）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客"
+                ],
+                "summary": "技术热点列表（公开）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "news（默认）/project",
+                        "name": "tab",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "领域 key",
+                        "name": "domain",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "标题/介绍关键词",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "游标日期 YYYY-MM-DD",
+                        "name": "cursor",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量，默认 30，上限 100",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.HotspotPublicPageVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/blog/hotspot/meta": {
+            "get": {
+                "description": "返回启用领域（key/name），领域筛选 chips 用",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客"
+                ],
+                "summary": "热点领域列表（公开）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.HotspotMetaVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/blog/recommendations": {
             "get": {
                 "description": "仅返回已发布且公开的文章；排序优先级：精选 → 与 exclude 共享标签/同系列 → 其余最新",
@@ -4426,6 +5903,52 @@ const docTemplate = `{
                                             "items": {
                                                 "$ref": "#/definitions/vo.BlogSeriesVO"
                                             }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/blog/sync/agent/credential": {
+            "post": {
+                "description": "请求头 X-Sync-Token 携带接入令牌；只允许写入凭据",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "博客管理"
+                ],
+                "summary": "浏览器扩展同步平台凭据（公开接口 + 接入令牌）",
+                "parameters": [
+                    {
+                        "description": "平台与 Cookie",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.SyncAgentCredentialReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SyncPlatformVO"
                                         }
                                     }
                                 }
@@ -6716,18 +8239,41 @@ const docTemplate = `{
                 }
             }
         },
+        "/robots.txt": {
+            "get": {
+                "produces": [
+                    "application/xml",
+                    "text/plain"
+                ],
+                "tags": [
+                    "博客",
+                    "博客"
+                ],
+                "summary": "站点爬虫协议（公开）",
+                "responses": {
+                    "200": {
+                        "description": "robots.txt",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/sitemap.xml": {
             "get": {
                 "produces": [
-                    "application/xml"
+                    "application/xml",
+                    "text/plain"
                 ],
                 "tags": [
+                    "博客",
                     "博客"
                 ],
-                "summary": "站点地图（公开）",
+                "summary": "站点爬虫协议（公开）",
                 "responses": {
                     "200": {
-                        "description": "sitemap",
+                        "description": "robots.txt",
                         "schema": {
                             "type": "string"
                         }
@@ -6978,6 +8524,35 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.ArticleIDsReq": {
+            "type": "object",
+            "required": [
+                "articleIds",
+                "platform"
+            ],
+            "properties": {
+                "articleIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "mode": {
+                    "description": "Mode 批量推送：draft（默认）/ publish",
+                    "type": "string",
+                    "enum": [
+                        "draft",
+                        "publish"
+                    ]
+                },
+                "platform": {
+                    "type": "string",
+                    "maxLength": 32
+                }
+            }
+        },
         "dto.BatchDeleteRequest": {
             "type": "object",
             "required": [
@@ -7116,8 +8691,16 @@ const docTemplate = `{
                 "title"
             ],
             "properties": {
+                "aiImageStyle": {
+                    "type": "string",
+                    "maxLength": 32
+                },
                 "allowIngest": {
                     "type": "boolean"
+                },
+                "baseUpdateTime": {
+                    "description": "BaseUpdateTime 乐观锁基线：客户端上次读取到的 update_time；服务端发现已更新则拒绝写入",
+                    "type": "string"
                 },
                 "codeTheme": {
                     "type": "string",
@@ -7544,6 +9127,11 @@ const docTemplate = `{
                     "type": "string",
                     "example": "https://example.com/avatar.png"
                 },
+                "capability": {
+                    "description": "模型能力 text/image",
+                    "type": "string",
+                    "example": "text"
+                },
                 "default": {
                     "description": "是否为默认模型",
                     "type": "boolean",
@@ -7740,6 +9328,108 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.HotspotDomainReq": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "type": "string",
+                    "maxLength": 32
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "queries": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "dto.HotspotSettingsReq": {
+            "type": "object",
+            "properties": {
+                "domains": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                        "$ref": "#/definitions/dto.HotspotDomainReq"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "excludeSites": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "maxFetchCalls": {
+                    "type": "integer",
+                    "maximum": 200,
+                    "minimum": 1
+                },
+                "maxItems": {
+                    "type": "integer",
+                    "maximum": 50,
+                    "minimum": 1
+                },
+                "maxModelTokens": {
+                    "type": "integer",
+                    "maximum": 10000000,
+                    "minimum": 1000
+                },
+                "maxSearchCalls": {
+                    "type": "integer",
+                    "maximum": 100,
+                    "minimum": 1
+                },
+                "minHeat": {
+                    "type": "integer",
+                    "maximum": 100,
+                    "minimum": 0
+                },
+                "provider": {
+                    "type": "string",
+                    "enum": [
+                        "deepseek",
+                        "mock"
+                    ]
+                },
+                "providerBaseUrl": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "providerKey": {
+                    "type": "string",
+                    "maxLength": 512
+                },
+                "retainDays": {
+                    "type": "integer",
+                    "maximum": 3650,
+                    "minimum": 1
+                },
+                "scheduleTime": {
+                    "type": "string",
+                    "maxLength": 5
+                },
+                "timezone": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "writerModel": {
+                    "type": "string",
+                    "maxLength": 100
+                }
+            }
+        },
         "dto.LoginReq": {
             "type": "object",
             "required": [
@@ -7924,6 +9614,82 @@ const docTemplate = `{
                     "description": "邮箱 Email",
                     "type": "string",
                     "example": "john@example.com"
+                }
+            }
+        },
+        "dto.SyncAgentCredentialReq": {
+            "type": "object",
+            "required": [
+                "cookie",
+                "platform"
+            ],
+            "properties": {
+                "cookie": {
+                    "type": "string",
+                    "maxLength": 20000
+                },
+                "platform": {
+                    "type": "string",
+                    "maxLength": 32
+                }
+            }
+        },
+        "dto.SyncAgentTokenReq": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "maxLength": 60
+                }
+            }
+        },
+        "dto.SyncCredentialReq": {
+            "type": "object",
+            "properties": {
+                "cookie": {
+                    "type": "string",
+                    "maxLength": 8000
+                }
+            }
+        },
+        "dto.SyncImportReq": {
+            "type": "object",
+            "properties": {
+                "all": {
+                    "description": "All 全量导入（已存在自动跳过）",
+                    "type": "boolean"
+                },
+                "articleIds": {
+                    "description": "ArticleIds 勾选的文章（all=true 时忽略）",
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "dto.SyncPushReq": {
+            "type": "object",
+            "properties": {
+                "categoryId": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "mode": {
+                    "description": "Mode draft=平台草稿（默认）/ publish=直接发布",
+                    "type": "string",
+                    "enum": [
+                        "draft",
+                        "publish"
+                    ]
+                },
+                "tagIds": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -8281,6 +10047,11 @@ const docTemplate = `{
                     "description": "模型头像",
                     "type": "string",
                     "example": "https://example.com/avatar.png"
+                },
+                "capability": {
+                    "description": "模型能力 text/image",
+                    "type": "string",
+                    "example": "text"
                 },
                 "default": {
                     "description": "是否为默认模型",
@@ -9092,6 +10863,50 @@ const docTemplate = `{
                 }
             }
         },
+        "vo.ArticlePlatformMetricsVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "collects": {
+                    "type": "integer"
+                },
+                "comments": {
+                    "type": "integer"
+                },
+                "diggs": {
+                    "type": "integer"
+                },
+                "draftId": {
+                    "type": "string"
+                },
+                "errorMsg": {
+                    "type": "string"
+                },
+                "lastSyncedAt": {
+                    "type": "string"
+                },
+                "platform": {
+                    "type": "string"
+                },
+                "postId": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
         "vo.AttachmentVO": {
             "type": "object",
             "properties": {
@@ -9113,6 +10928,117 @@ const docTemplate = `{
                 }
             }
         },
+        "vo.BlogAIImageVO": {
+            "type": "object",
+            "properties": {
+                "alt": {
+                    "type": "string"
+                },
+                "articleId": {
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "intent": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "mermaidSource": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "prompt": {
+                    "type": "string"
+                },
+                "sectionAnchor": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BlogAIPlanItemVO": {
+            "type": "object",
+            "properties": {
+                "alt": {
+                    "type": "string"
+                },
+                "anchorFallback": {
+                    "type": "boolean"
+                },
+                "anchorQuote": {
+                    "type": "string"
+                },
+                "intent": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "mermaid": {
+                    "type": "string"
+                },
+                "prompt": {
+                    "type": "string"
+                },
+                "scope": {
+                    "description": "Scope 计划范围：section=按小节 / selection=按选中内容",
+                    "type": "string"
+                },
+                "sectionHeading": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BlogAIPlanVO": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.BlogAIPlanItemVO"
+                    }
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "style": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BlogAIQuotaVO": {
+            "type": "object",
+            "properties": {
+                "configured": {
+                    "type": "boolean"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "unlimited": {
+                    "type": "boolean"
+                },
+                "used": {
+                    "type": "integer"
+                }
+            }
+        },
         "vo.BlogArchiveVO": {
             "type": "object",
             "properties": {
@@ -9130,6 +11056,10 @@ const docTemplate = `{
         "vo.BlogArticleBriefVO": {
             "type": "object",
             "properties": {
+                "aiGenerated": {
+                    "description": "AI 生成标记（技术热点日报等）：卡片显示「AI 生成」标签，列表分发接口已排除此类文章",
+                    "type": "boolean"
+                },
                 "coverUrl": {
                     "type": "string"
                 },
@@ -9147,6 +11077,14 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "matchField": {
+                    "description": "搜索结果上下文：仅公开列表带 keyword 时填充",
+                    "type": "string"
+                },
+                "matchSnippet": {
+                    "description": "命中正文时的上下文片段",
+                    "type": "string"
+                },
                 "publishedAt": {
                     "type": "string"
                 },
@@ -9157,6 +11095,9 @@ const docTemplate = `{
                     "$ref": "#/definitions/vo.BlogSeriesBriefVO"
                 },
                 "slug": {
+                    "type": "string"
+                },
+                "sourceType": {
                     "type": "string"
                 },
                 "status": {
@@ -9194,7 +11135,25 @@ const docTemplate = `{
         "vo.BlogArticleVO": {
             "type": "object",
             "properties": {
+                "aiGenerated": {
+                    "description": "AI 生成标记（技术热点日报等）：卡片显示「AI 生成」标签，列表分发接口已排除此类文章",
+                    "type": "boolean"
+                },
+                "aiImageStyle": {
+                    "type": "string"
+                },
                 "allowIngest": {
+                    "type": "boolean"
+                },
+                "backlinks": {
+                    "description": "Backlinks 引用了本文的其他公开文章（入链）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.BlogRelatedPostVO"
+                    }
+                },
+                "canEdit": {
+                    "description": "CanEdit 当前访问者能否在后台编辑本文（公开接口按可选登录态计算）",
                     "type": "boolean"
                 },
                 "codeTheme": {
@@ -9222,6 +11181,14 @@ const docTemplate = `{
                             "$ref": "#/definitions/vo.BlogIngestStatusVO"
                         }
                     ]
+                },
+                "matchField": {
+                    "description": "搜索结果上下文：仅公开列表带 keyword 时填充",
+                    "type": "string"
+                },
+                "matchSnippet": {
+                    "description": "命中正文时的上下文片段",
+                    "type": "string"
                 },
                 "publishedAt": {
                     "type": "string"
@@ -9251,6 +11218,9 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "slug": {
+                    "type": "string"
+                },
+                "sourceType": {
                     "type": "string"
                 },
                 "status": {
@@ -9371,6 +11341,74 @@ const docTemplate = `{
                 }
             }
         },
+        "vo.BlogMediaItemVO": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "lastModified": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BlogMediaPageVO": {
+            "type": "object",
+            "properties": {
+                "hasMore": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.BlogMediaItemVO"
+                    }
+                },
+                "nextMarker": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BlogQuestionDraftVO": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BlogQuestionVO": {
+            "type": "object",
+            "properties": {
+                "count": {
+                    "type": "integer"
+                },
+                "lastAskedAt": {
+                    "type": "string"
+                },
+                "question": {
+                    "type": "string"
+                },
+                "sampleAnswer": {
+                    "type": "string"
+                }
+            }
+        },
         "vo.BlogRelatedPostVO": {
             "type": "object",
             "properties": {
@@ -9389,6 +11427,26 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BlogSeriesArticleVO": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "seriesOrder": {
+                    "type": "integer"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "status": {
                     "type": "string"
                 },
                 "title": {
@@ -9506,6 +11564,51 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.BlogViewsTrendPointVO": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.BulkPushItemVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.BulkPushResultVO": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "integer"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.BulkPushItemVO"
+                    }
+                },
+                "pushed": {
                     "type": "integer"
                 }
             }
@@ -9843,6 +11946,190 @@ const docTemplate = `{
                 }
             }
         },
+        "vo.HotspotDomainBriefVO": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.HotspotDomainVO": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "queries": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "vo.HotspotMetaVO": {
+            "type": "object",
+            "properties": {
+                "domains": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.HotspotDomainBriefVO"
+                    }
+                }
+            }
+        },
+        "vo.HotspotPublicItemVO": {
+            "type": "object",
+            "properties": {
+                "anchor": {
+                    "type": "string"
+                },
+                "articleSlug": {
+                    "description": "点击「详情」跳 /blog/{slug}#anchor",
+                    "type": "string"
+                },
+                "date": {
+                    "description": "first_seen 日期 YYYY-MM-DD（分组展示用）",
+                    "type": "string"
+                },
+                "domain": {
+                    "type": "string"
+                },
+                "heat": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "publishedAt": {
+                    "type": "string"
+                },
+                "recurring": {
+                    "description": "Recurring 该条目曾被再次收录（持续关注），前台可加小标",
+                    "type": "boolean"
+                },
+                "siteIcon": {
+                    "type": "string"
+                },
+                "siteName": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.HotspotPublicPageVO": {
+            "type": "object",
+            "properties": {
+                "hasMore": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.HotspotPublicItemVO"
+                    }
+                },
+                "nextCursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.HotspotSettingsVO": {
+            "type": "object",
+            "properties": {
+                "domains": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.HotspotDomainVO"
+                    }
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "excludeSites": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "maxFetchCalls": {
+                    "type": "integer"
+                },
+                "maxItems": {
+                    "type": "integer"
+                },
+                "maxModelTokens": {
+                    "type": "integer"
+                },
+                "maxSearchCalls": {
+                    "type": "integer"
+                },
+                "minHeat": {
+                    "type": "integer"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "providerBaseUrl": {
+                    "type": "string"
+                },
+                "providerKeySet": {
+                    "type": "boolean"
+                },
+                "retainDays": {
+                    "type": "integer"
+                },
+                "scheduleTime": {
+                    "type": "string"
+                },
+                "timezone": {
+                    "type": "string"
+                },
+                "updateTime": {
+                    "type": "string"
+                },
+                "writerModel": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.HotspotStatusVO": {
+            "type": "object",
+            "properties": {
+                "lastStatus": {
+                    "description": "最近一次运行状态，无记录为空",
+                    "type": "string"
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "todayStatus": {
+                    "description": "今日运行状态，未运行为空",
+                    "type": "string"
+                }
+            }
+        },
         "vo.LoginVO": {
             "type": "object",
             "properties": {
@@ -9985,6 +12272,11 @@ const docTemplate = `{
                     "type": "string",
                     "example": "https://example.com/avatar.png"
                 },
+                "capability": {
+                    "description": "模型能力 text/image",
+                    "type": "string",
+                    "example": "text"
+                },
                 "created_at": {
                     "description": "创建时间",
                     "type": "string"
@@ -10051,6 +12343,154 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updateTime": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.PlatformArticleStatVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "collects": {
+                    "type": "integer"
+                },
+                "comments": {
+                    "type": "integer"
+                },
+                "diggs": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "publishedAt": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.PlatformDashboardVO": {
+            "type": "object",
+            "properties": {
+                "articleCount": {
+                    "type": "integer"
+                },
+                "platform": {
+                    "type": "string"
+                },
+                "publishedCount": {
+                    "type": "integer"
+                },
+                "recent": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.PlatformSyncActivityVO"
+                    }
+                },
+                "syncedCount": {
+                    "type": "integer"
+                },
+                "topArticles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.PlatformArticleStatVO"
+                    }
+                },
+                "totalCollects": {
+                    "type": "integer"
+                },
+                "totalComments": {
+                    "type": "integer"
+                },
+                "totalDiggs": {
+                    "type": "integer"
+                },
+                "totalViews": {
+                    "type": "integer"
+                },
+                "trend": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.PlatformTrendPointVO"
+                    }
+                },
+                "unsyncedArticles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.PlatformUnsyncedArticleVO"
+                    }
+                }
+            }
+        },
+        "vo.PlatformSyncActivityVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "errorMsg": {
+                    "type": "string"
+                },
+                "lastSyncedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.PlatformTrendPointVO": {
+            "type": "object",
+            "properties": {
+                "articleCount": {
+                    "type": "integer"
+                },
+                "collects": {
+                    "type": "integer"
+                },
+                "comments": {
+                    "type": "integer"
+                },
+                "date": {
+                    "type": "string"
+                },
+                "diggs": {
+                    "type": "integer"
+                },
+                "newDiggs": {
+                    "type": "integer"
+                },
+                "newViews": {
+                    "type": "integer"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.PlatformUnsyncedArticleVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "title": {
                     "type": "string"
                 }
             }
@@ -10133,6 +12573,199 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "topology": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.SyncAgentTokenVO": {
+            "type": "object",
+            "properties": {
+                "createTime": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "lastUsedAt": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.SyncArticleItemVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "coverUrl": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "imported": {
+                    "description": "Imported 已导入本站（ArticleID 指向本站文章）",
+                    "type": "boolean"
+                },
+                "publishedAt": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.SyncArticlePageVO": {
+            "type": "object",
+            "properties": {
+                "cursor": {
+                    "type": "string"
+                },
+                "hasMore": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.SyncArticleItemVO"
+                    }
+                }
+            }
+        },
+        "vo.SyncImportItemVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "Status imported / skipped / failed",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "warnings": {
+                    "description": "Warnings 图片转存等非阻断问题",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "vo.SyncImportResultVO": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "integer"
+                },
+                "imported": {
+                    "type": "integer"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.SyncImportItemVO"
+                    }
+                },
+                "skipped": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.SyncPlatformVO": {
+            "type": "object",
+            "properties": {
+                "accountName": {
+                    "type": "string"
+                },
+                "credentialSaved": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "lastAgentSyncAt": {
+                    "type": "string"
+                },
+                "lastVerifiedAt": {
+                    "type": "string"
+                },
+                "lastVerifyError": {
+                    "type": "string"
+                },
+                "platform": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.SyncPushVO": {
+            "type": "object",
+            "properties": {
+                "draftId": {
+                    "type": "string"
+                },
+                "postId": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "vo.SyncRecordVO": {
+            "type": "object",
+            "properties": {
+                "draftId": {
+                    "type": "string"
+                },
+                "errorMsg": {
+                    "type": "string"
+                },
+                "lastSyncedAt": {
+                    "type": "string"
+                },
+                "platform": {
+                    "type": "string"
+                },
+                "postId": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "url": {
                     "type": "string"
                 }
             }

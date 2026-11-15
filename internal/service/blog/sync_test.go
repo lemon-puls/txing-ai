@@ -526,7 +526,8 @@ func TestCSDNPushSaveArticle(t *testing.T) {
 	if _, err := ad.Taxonomy(context.Background(), "c"); !errors.Is(err, ErrSyncUnsupported) {
 		t.Fatalf("Taxonomy 应返回 ErrSyncUnsupported，实际 %v", err)
 	}
-	_ = gotPath; _ = bodies
+	_ = gotPath
+	_ = bodies
 }
 
 func TestCSDNCookieValue(t *testing.T) {

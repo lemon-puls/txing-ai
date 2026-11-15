@@ -208,7 +208,10 @@ type BlogArticleBriefVO struct {
 	Status         string             `json:"status,omitempty"`
 	Visibility     string             `json:"visibility,omitempty"`
 	Featured       bool               `json:"featured"`
-	UpdateTime     time.Time          `json:"updateTime"`
+	// AI 生成标记（技术热点日报等）：卡片显示「AI 生成」标签，列表分发接口已排除此类文章
+	AiGenerated bool      `json:"aiGenerated"`
+	SourceType  string    `json:"sourceType,omitempty"`
+	UpdateTime  time.Time `json:"updateTime"`
 	// 搜索结果上下文：仅公开列表带 keyword 时填充
 	MatchField   string `json:"matchField,omitempty"`   // title / summary / content
 	MatchSnippet string `json:"matchSnippet,omitempty"` // 命中正文时的上下文片段
@@ -267,24 +270,24 @@ type BlogProofreadFinding struct {
 
 // SyncPlatformVO 平台连接状态（凭据只回状态，永不回原文）
 type SyncPlatformVO struct {
-	Platform       string     `json:"platform"`
-	Enabled        bool       `json:"enabled"`
-	AccountName    string     `json:"accountName,omitempty"`
-	CredentialSaved bool      `json:"credentialSaved"`
-	LastVerifiedAt *time.Time `json:"lastVerifiedAt,omitempty"`
-	LastVerifyError string   `json:"lastVerifyError,omitempty"`
+	Platform        string     `json:"platform"`
+	Enabled         bool       `json:"enabled"`
+	AccountName     string     `json:"accountName,omitempty"`
+	CredentialSaved bool       `json:"credentialSaved"`
+	LastVerifiedAt  *time.Time `json:"lastVerifiedAt,omitempty"`
+	LastVerifyError string     `json:"lastVerifyError,omitempty"`
 	LastAgentSyncAt *time.Time `json:"lastAgentSyncAt,omitempty"`
 }
 
 // SyncRecordVO 单篇文章在某平台的同步记录
 type SyncRecordVO struct {
-	Platform      string     `json:"platform"`
-	Status        string     `json:"status"`
-	DraftId       string     `json:"draftId,omitempty"`
-	PostId        string     `json:"postId,omitempty"`
-	Url           string     `json:"url,omitempty"`
-	ErrorMsg      string     `json:"errorMsg,omitempty"`
-	LastSyncedAt  *time.Time `json:"lastSyncedAt,omitempty"`
+	Platform     string     `json:"platform"`
+	Status       string     `json:"status"`
+	DraftId      string     `json:"draftId,omitempty"`
+	PostId       string     `json:"postId,omitempty"`
+	Url          string     `json:"url,omitempty"`
+	ErrorMsg     string     `json:"errorMsg,omitempty"`
+	LastSyncedAt *time.Time `json:"lastSyncedAt,omitempty"`
 }
 
 // SyncPushVO 推送结果
@@ -321,14 +324,14 @@ type SyncArticlePageVO struct {
 
 // SyncImportItemVO 单篇导入结果
 type SyncImportItemVO struct {
-	ID        string `json:"id"`
-	Title     string `json:"title,omitempty"`
+	ID    string `json:"id"`
+	Title string `json:"title,omitempty"`
 	// Status imported / skipped / failed
 	Status    string `json:"status"`
-	ArticleID int64    `json:"articleId,omitempty"`
-	Reason    string   `json:"reason,omitempty"`
+	ArticleID int64  `json:"articleId,omitempty"`
+	Reason    string `json:"reason,omitempty"`
 	// Warnings 图片转存等非阻断问题
-	Warnings  []string `json:"warnings,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // SyncImportResultVO 导入汇总
@@ -384,17 +387,17 @@ type PlatformUnsyncedArticleVO struct {
 
 // PlatformDashboardVO 平台数据看板
 type PlatformDashboardVO struct {
-	Platform       string                    `json:"platform"`
-	ArticleCount   int                       `json:"articleCount"`
-	TotalViews     int64                     `json:"totalViews"`
-	TotalDiggs     int64                     `json:"totalDiggs"`
-	TotalComments  int64                     `json:"totalComments"`
-	TotalCollects  int64                     `json:"totalCollects"`
-	PublishedCount int64                     `json:"publishedCount"`
-	SyncedCount    int64                     `json:"syncedCount"`
-	TopArticles    []PlatformArticleStatVO   `json:"topArticles"`
-	Trend          []PlatformTrendPointVO    `json:"trend"`
-	Recent         []PlatformSyncActivityVO  `json:"recent"`
+	Platform         string                      `json:"platform"`
+	ArticleCount     int                         `json:"articleCount"`
+	TotalViews       int64                       `json:"totalViews"`
+	TotalDiggs       int64                       `json:"totalDiggs"`
+	TotalComments    int64                       `json:"totalComments"`
+	TotalCollects    int64                       `json:"totalCollects"`
+	PublishedCount   int64                       `json:"publishedCount"`
+	SyncedCount      int64                       `json:"syncedCount"`
+	TopArticles      []PlatformArticleStatVO     `json:"topArticles"`
+	Trend            []PlatformTrendPointVO      `json:"trend"`
+	Recent           []PlatformSyncActivityVO    `json:"recent"`
 	UnsyncedArticles []PlatformUnsyncedArticleVO `json:"unsyncedArticles"`
 }
 

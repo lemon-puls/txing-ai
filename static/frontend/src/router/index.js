@@ -173,6 +173,14 @@ const router = createRouter({
           ]
         },
         {
+          path: 'hotspot',
+          name: 'BlogHotspot',
+          component: () => import('@/views/blog/Hotspot.vue'),
+          meta: {
+            title: '技术热点'
+          }
+        },
+        {
           path: 'blog',
           component: () => import('@/layouts/HeaderLayout.vue'),
           children: [
@@ -373,6 +381,16 @@ const router = createRouter({
           component: () => import('@/views/admin/blog/BlogStats.vue'),
           meta: {
             title: '数据统计',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog/hotspot',
+          name: 'AdminBlogHotspot',
+          component: () => import('@/views/admin/blog/BlogHotspot.vue'),
+          meta: {
+            title: '热点管理',
+            icon: 'AlarmClock',
             roles: ['admin']
           }
         },

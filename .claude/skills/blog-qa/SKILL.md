@@ -89,3 +89,9 @@ curl -s 'http://host:port/api/wiki/pages?page=1&pageSize=100' \
 ## 报告
 
 `.claude/team/reports/<slug>-qa.md`，结论 + 步骤 + 证据 + P0/P1/P2。无登录态的管理端项写 BLOCKED，不写 PASS。
+
+### 热点功能验收
+- mock 验收：后台设置 provider=内置模拟数据 → 「立即生成今日」→ 运行记录 success、条目 4 条、文章 `hotspot-<date>` 发布；前台 `/hotspot` 两个 Tab 与领域 chips 正常；详情跳转锚点存在且滚动到位；文章有「AI 生成」标签、`X-Robots-Tag: noindex`。
+- 分发边界：博客列表/精选/推荐/标签/系列/归档、RSS、sitemap 均不出现 `hotspot-*`；`GET /api/blog/articles/<slug>` 响应头含 `X-Robots-Tag`。
+- 翻页：`limit=1` 逐页拉取，确认同日多条不丢；运行中第二次触发应返回「已有热点采集任务在运行」。
+- 清理：`DELETE FROM blog_hotspot_items; DELETE FROM blog_hotspot_runs; DELETE FROM blog_articles WHERE slug LIKE 'hotspot-%';`（软删除行占唯一索引，测试清理用 Unscoped/硬删）。

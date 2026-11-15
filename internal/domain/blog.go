@@ -45,7 +45,11 @@ type BlogArticle struct {
 	ThemeKey     string `gorm:"column:theme_key;type:varchar(64);comment:正文主题 key" json:"themeKey"`
 	CodeTheme    string `gorm:"column:code_theme;type:varchar(64);comment:代码高亮主题(highlight.js style，空=跟随正文主题)" json:"codeTheme"`
 	// AiImageStyle AI 配图风格（空=按正文主题映射）
-	AiImageStyle   string     `gorm:"column:ai_image_style;type:varchar(32);comment:AI 配图风格" json:"aiImageStyle"`
+	AiImageStyle string `gorm:"column:ai_image_style;type:varchar(32);comment:AI 配图风格" json:"aiImageStyle"`
+	// AiGenerated 是否 AI 生成（技术热点日报等）；分发边界（公开列表/标签/系列/归档/推荐/RSS/
+	// sitemap/博客问答检索）一律排除，AdminList 不过滤，详情页可直接访问
+	AiGenerated    bool       `gorm:"column:ai_generated;type:tinyint(1);not null;default:0;comment:AI生成标记" json:"aiGenerated"`
+	SourceType     string     `gorm:"column:source_type;type:varchar(32);comment:来源类型(hotspot_daily等)" json:"sourceType"`
 	AllowIngest    bool       `gorm:"column:allow_ingest;type:tinyint(1);default:0;comment:是否允许汇入知识库" json:"allowIngest"`
 	Featured       bool       `gorm:"column:featured;type:tinyint(1);default:0;comment:是否推荐" json:"featured"`
 	WordCount      int        `gorm:"column:word_count;type:int;default:0;comment:字数" json:"wordCount"`

@@ -96,10 +96,12 @@ func (d *QAToolDeps) searchArticles(ctx context.Context, p *searchParams) (searc
 	// 1) AND 短语：多词都要命中，最精确；
 	// 2) OR 短语：模型常给「RAG 检索增强生成」这类长查询，AND 过严时放宽；
 	// 3) LIKE 子串：ngram 停用词（RAG → ra/ag）或短词时兜底。
+	// AI 生成的热点日报不进问答检索语料（分发边界，与公开列表一致）
 	terms := searchtext.Terms(query)
 	scope := func() *gorm.DB {
 		return d.DB.WithContext(ctx).Model(&domain.BlogArticle{}).
-			Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic)
+			Where("status = ? AND visibility = ? AND ai_generated = ?",
+				domain.BlogStatusPublished, domain.BlogVisibilityPublic, false)
 	}
 
 	var candidates []domain.BlogArticle

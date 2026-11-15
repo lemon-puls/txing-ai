@@ -13,11 +13,12 @@ import (
 	"txing-ai/internal/vo"
 )
 
-// RSS 生成全文 RSS（仅公开已发布文章）
+// RSS 生成全文 RSS（仅公开已发布文章；AI 生成的热点日报不进订阅流）
 func (s *Service) RSS(ctx context.Context, siteURL string) (string, error) {
 	var articles []domain.BlogArticle
 	if err := s.db.WithContext(ctx).
-		Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		Where("status = ? AND visibility = ? AND ai_generated = ?",
+			domain.BlogStatusPublished, domain.BlogVisibilityPublic, false).
 		Order("published_at DESC, id DESC").
 		Limit(20).
 		Find(&articles).Error; err != nil {
@@ -63,7 +64,8 @@ func (s *Service) Sitemap(ctx context.Context, siteURL string) (string, error) {
 	var articles []domain.BlogArticle
 	if err := s.db.WithContext(ctx).
 		Select("slug, update_time, published_at").
-		Where("status = ? AND visibility = ?", domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		Where("status = ? AND visibility = ? AND ai_generated = ?",
+			domain.BlogStatusPublished, domain.BlogVisibilityPublic, false).
 		Order("published_at DESC, id DESC").
 		Find(&articles).Error; err != nil {
 		return "", err

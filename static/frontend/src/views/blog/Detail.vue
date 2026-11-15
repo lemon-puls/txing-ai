@@ -247,9 +247,15 @@
         </router-link>
 
         <header class="article-header">
+          <div v-if="article.aiGenerated" class="ai-gen-flag">
+            <span class="ai-gen-dot" aria-hidden="true"></span>
+            AI 生成 · 每日热点
+          </div>
           <h1 class="article-title">{{ article.title }}</h1>
           <p v-if="article.summary" class="article-summary">{{ article.summary }}</p>
           <div class="article-meta">
+            <span v-if="article.aiGenerated">AI 助手</span>
+            <span v-if="article.aiGenerated" class="dot">·</span>
             <span>{{ formatDate(article.publishedAt) }}</span>
             <span class="dot">·</span>
             <span>{{ article.readingMinutes }} 分钟</span>
@@ -1051,6 +1057,61 @@ async function loadThemes() {
   }
 }
 
+// --- AI 生成（每日热点日报）标记：动态 robots noindex，卸载/切篇时移除 ---
+const NOINDEX_META_ID = 'blog-ai-noindex'
+
+function syncNoindexMeta() {
+  const ai = Boolean(article.value?.aiGenerated)
+  let el = document.getElementById(NOINDEX_META_ID)
+  if (ai && !el) {
+    el = document.createElement('meta')
+    el.id = NOINDEX_META_ID
+    el.setAttribute('name', 'robots')
+    el.setAttribute('content', 'noindex')
+    document.head.appendChild(el)
+  } else if (!ai && el) {
+    el.remove()
+  }
+}
+
+function removeNoindexMeta() {
+  document.getElementById(NOINDEX_META_ID)?.remove()
+}
+
+// --- 热点锚点跳转（/hotspot → 日报对应条目）：内容渲染完成后定位 + 2s 渐隐高亮 ---
+let anchorFlashTimer = null
+
+// 空锚点 <a> 不可见（marked 还会把它包进空 <p>）：向上/向后走找到最近的可视块做定位与高亮
+function visibleAnchorTarget(el) {
+  if (el.offsetHeight > 0) return el
+  let node = el
+  for (let i = 0; i < 10 && node && node.offsetHeight === 0; i += 1) {
+    node = node.nextElementSibling || node.parentElement
+  }
+  return node || el
+}
+
+async function jumpToHotspotAnchor() {
+  const hash = route.hash || ''
+  if (!hash.startsWith('#hotspot-')) return
+  await nextTick()
+  // 正文与主题样式注入后再定位，避免字体/图片回流导致偏移
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  if (!article.value || needsPassword.value) return
+  let el = null
+  try {
+    el = document.getElementById(decodeURIComponent(hash.slice(1)))
+  } catch {
+    el = null
+  }
+  if (!el) return
+  const target = visibleAnchorTarget(el)
+  target.scrollIntoView({ block: 'center' })
+  target.classList.add('hotspot-anchor-flash')
+  clearTimeout(anchorFlashTimer)
+  anchorFlashTimer = setTimeout(() => target.classList.remove('hotspot-anchor-flash'), 2200)
+}
+
 async function load() {
   loading.value = true
   error.value = ''
@@ -1079,6 +1140,7 @@ async function load() {
       return
     }
     article.value = res.data
+    syncNoindexMeta()
     if (article.value.series) loadSeriesOutline(article.value.series.slug)
     syncReadLaterState()
     // 打开即计入历史（progress=0），滚动再持续更新
@@ -1102,6 +1164,7 @@ async function load() {
       })
     })
     blogApi.recordView(route.params.slug, accessToken).catch(() => {})
+    jumpToHotspotAnchor()
   } catch (e) {
     console.error('[blog] load article failed', e)
     error.value = '加载文章失败，请稍后重试'
@@ -1441,6 +1504,9 @@ onBeforeUnmount(() => {
   // 作废仍在等待的复制结果，避免卸载后再起复位计时器
   shareSeq += 1
   resetShareTimer()
+  // AI 日报：卸载时移除动态注入的 robots noindex 与锚点高亮计时器
+  clearTimeout(anchorFlashTimer)
+  removeNoindexMeta()
   clearSeo()
   document.title = 'Txing AI'
   document.getElementById('blog-code-theme-article')?.remove()
@@ -1626,6 +1692,54 @@ onBeforeUnmount(() => {
 
 .article-header {
   margin-bottom: var(--bp-space-8);
+}
+
+/* AI 生成 · 每日热点 标签（与博客卡片标签同一套主色淡染语言） */
+.ai-gen-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  margin-bottom: var(--bp-space-3);
+  border: 1px solid var(--bp-accent-line);
+  border-radius: var(--bp-radius-pill);
+  background: var(--bp-accent-soft);
+  color: var(--bp-accent-text);
+  font-family: var(--bp-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+.ai-gen-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bp-accent-text);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--el-color-primary) 60%, transparent);
+}
+
+/* 热点锚点跳转的渐隐高亮：主色淡染 2s 退出，亮暗都用 color-mix 保证可见 */
+.article-main :deep(.hotspot-anchor-flash) {
+  animation: hotspot-anchor-flash 2s ease-out both;
+  border-radius: 6px;
+}
+
+@keyframes hotspot-anchor-flash {
+  0% {
+    background-color: color-mix(in srgb, var(--el-color-primary) 28%, transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-main :deep(.hotspot-anchor-flash) {
+    animation: none;
+    background-color: color-mix(in srgb, var(--el-color-primary) 14%, transparent);
+  }
 }
 
 .article-meta {

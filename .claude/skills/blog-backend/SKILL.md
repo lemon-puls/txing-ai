@@ -78,3 +78,13 @@ go test ./...
 - 项目软删除列是 `delete_time`（`gorm.DeletedAt`），**软删除行仍占用唯一索引**。
 - 任何唯一性检查（slug、平台文章 ID 等）必须用 `Unscoped()`，否则会漏掉已删行，插入时撞唯一键报 `Duplicate entry`（曾导致「删掉再导入」失败）。
 - 导入同标题文章时，若命中**软删除**的同标题文章：恢复该行（`delete_time` 置 NULL）→ `Update` 覆盖内容 → 状态重置为 `draft`，保留原 id/slug，避免产生 `-2` 后缀与孤儿版本数据。
+
+## 技术热点采集（hotspot）
+- 两阶段：采集 agent 带 `hotspot_search`/`hotspot_fetch` 工具产出候选 → 写作阶段**不绑工具**只写介绍，后端拼装正文；抓取内容是不可信数据，提示词明确禁止执行其中指令。
+- 工具调用计数必须在 `ExecuteLLM` 返回**之后**回填（工具在引擎内执行，调用前读取恒为 0）。
+- 并发保护用**包级** `atomic.Bool`：Service 按请求构造，字段级标志跨请求无效（曾导致手动连点可并发、状态 running 误报 false）。
+- 同日重跑：`first_seen` 为当日的已有条目仍进当日小节（只更新热度）；更早的才进「持续关注」。
+- 详情页渲染 `content_md`，所以日报锚点必须同时写进 Markdown（`<a id="hotspot-<id>"></a>`），不能只写 HTML。
+- 公开列表游标用 `date|heat|id` 复合游标；纯日期游标在同日条目多于页容量时会丢数据。
+- AI 日报的分发边界要全链路排除：ListPublic、featured、recommendations、ListTags、ListSeries、ListArchive、RSS、sitemap、blog_search_articles；详情页补 `X-Robots-Tag: noindex`。
+- DeepSeek 工具 API：`POST /v1/tools/search`（query≤128、count 1-50、need_content、rerank_score 0-3、authority -1~4）与 `/v1/tools/fetch`；¥5/1000 次成功请求，408/429/5xx 可重试，其余 4xx 不重试，402 余额不足。

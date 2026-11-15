@@ -125,6 +125,10 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.BlogSyncAgentToken{})
 	db.AutoMigrate(&model.BlogPlatformArticle{})
 	db.AutoMigrate(&model.BlogPlatformStatDaily{})
+	// 技术热点：设置（单行）/ 运行记录（run_date 唯一）/ 热点条目（url_hash 唯一）
+	db.AutoMigrate(&model.BlogHotspotSettings{})
+	db.AutoMigrate(&model.BlogHotspotRun{})
+	db.AutoMigrate(&model.BlogHotspotItem{})
 
 	// 设置 GORM 的 JSON 序列化器
 	db.Config.PrepareStmt = true

@@ -20,7 +20,7 @@
           :router="true"
           :default-active="activeMenu"
         >
-          <AdminMenuItems :items="menuItems" />
+          <AdminMenuItems :items="menuItems" :badge="alertBadgePaths" />
         </el-menu>
       </el-scrollbar>
     </el-aside>
@@ -47,7 +47,7 @@
           :default-active="activeMenu"
           @select="closeDrawer"
         >
-          <AdminMenuItems :items="menuItems" />
+          <AdminMenuItems :items="menuItems" :badge="alertBadgePaths" />
         </el-menu>
       </el-scrollbar>
     </el-drawer>
@@ -177,10 +177,12 @@ import {
   Collection,
   Document,
   TrendCharts,
-  Brush
+  Brush,
+  AlarmClock
 } from '@element-plus/icons-vue'
 import ThemeDrawer from '@/components/common/ThemeDrawer.vue'
 import AdminMenuItems from '@/components/admin/AdminMenuItems.vue'
+import blogApi from '@/api/blog'
 import { useUserStore } from '@/stores/user'
 const route = useRoute()
 const router = useRouter()
@@ -213,6 +215,7 @@ const menuItems = [
       { path: '/admin/blog/series', title: '系列管理', icon: Collection },
       { path: '/admin/blog/themes', title: '主题管理', icon: Brush },
       { path: '/admin/blog/stats', title: '数据统计', icon: TrendCharts },
+      { path: '/admin/blog/hotspot', title: '热点管理', icon: AlarmClock },
       { path: '/admin/blog/sync', title: '同步平台', icon: Link }
     ]
   },
@@ -252,6 +255,29 @@ const activeMenu = computed(() => {
   return path
 })
 
+// 热点任务红点：今日/上次运行 failed 或 partial 时提醒去「热点管理」处理；
+// 挂载时拉一次，离开热点管理页时刷新一次（处理完后红点即时消失）
+const hotspotAlert = ref(false)
+const alertBadgePaths = computed(() => (hotspotAlert.value ? ['/admin/blog/hotspot'] : []))
+
+const isBadHotspotStatus = (status) => status === 'failed' || status === 'partial'
+
+async function loadHotspotAlert() {
+  try {
+    const res = await blogApi.getHotspotStatus({ silent: true })
+    if (res.code === 0) {
+      const data = res.data || {}
+      hotspotAlert.value = isBadHotspotStatus(data.todayStatus) || isBadHotspotStatus(data.lastStatus)
+    }
+  } catch {
+    // 红点属增强提醒：失败静默，不打扰后台使用
+  }
+}
+
+watch(() => route.path, (path, prevPath) => {
+  if (prevPath === '/admin/blog/hotspot' && path !== prevPath) loadHotspotAlert()
+})
+
 // 当前路由信息
 const currentRoute = computed(() => route)
 
@@ -283,6 +309,7 @@ onMounted(() => {
   mobileMq.addEventListener('change', onMobileMqChange)
   // 后台统一圆角按钮：给 body 打标记，连 teleport 到 body 的弹窗按钮也能命中
   document.body.classList.add('admin-shell')
+  loadHotspotAlert()
 })
 
 onBeforeUnmount(() => {

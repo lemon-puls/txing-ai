@@ -21,6 +21,9 @@ func Register(router gin.IRouter) {
 	router.GET("/blog/archive", ListArchive)
 	router.GET("/blog/themes", ListThemesPublic)
 	router.GET("/blog/rss.xml", RSS)
+	// 公开：技术热点（/hotspot 页）
+	router.GET("/blog/hotspot", ListHotspotPublic)
+	router.GET("/blog/hotspot/meta", HotspotMetaPublic)
 	// 公开：某知识页关联的博客文章
 	router.GET("/blog/by-wiki/:slug", AdminArticlesByWiki)
 
@@ -97,5 +100,13 @@ func Register(router gin.IRouter) {
 		adminRouter.POST("/blog/themes", AdminCreateTheme)
 		adminRouter.PUT("/blog/themes/:id", AdminUpdateTheme)
 		adminRouter.DELETE("/blog/themes/:id", AdminDeleteTheme)
+
+		// 技术热点：设置 / 手动运行 / 运行记录 / 条目 / 状态
+		adminRouter.GET("/blog/hotspot/settings", AdminGetHotspotSettings)
+		adminRouter.PUT("/blog/hotspot/settings", AdminSaveHotspotSettings)
+		adminRouter.POST("/blog/hotspot/run", AdminRunHotspotNow)
+		adminRouter.GET("/blog/hotspot/runs", AdminListHotspotRuns)
+		adminRouter.GET("/blog/hotspot/items", AdminListHotspotItems)
+		adminRouter.GET("/blog/hotspot/status", AdminHotspotStatus)
 	}
 }

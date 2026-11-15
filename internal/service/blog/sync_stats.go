@@ -356,14 +356,14 @@ func (s *Service) PlatformDashboard(ctx context.Context, platform string, days i
 	prevViews, prevDiggs := int64(0), int64(0)
 	for _, st := range stats {
 		out.Trend = append(out.Trend, vo.PlatformTrendPointVO{
-			Date:        st.StatDate,
-			Views:       st.TotalViews,
-			Diggs:       st.TotalDiggs,
-			Comments:    st.TotalComments,
-			Collects:    st.TotalCollects,
+			Date:         st.StatDate,
+			Views:        st.TotalViews,
+			Diggs:        st.TotalDiggs,
+			Comments:     st.TotalComments,
+			Collects:     st.TotalCollects,
 			ArticleCount: st.ArticleCount,
-			NewViews:    st.TotalViews - prevViews,
-			NewDiggs:    st.TotalDiggs - prevDiggs,
+			NewViews:     st.TotalViews - prevViews,
+			NewDiggs:     st.TotalDiggs - prevDiggs,
 		})
 		prevViews = st.TotalViews
 		prevDiggs = st.TotalDiggs
