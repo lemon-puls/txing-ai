@@ -199,7 +199,6 @@
       </div>
     </div>
 
-    <AiCompanion mode="global" />
   </div>
 </template>
 
@@ -209,7 +208,6 @@ import { useRouter } from 'vue-router'
 import { Loading, Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
-import AiCompanion from '@/components/blog/AiCompanion.vue'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import { applySeo, absoluteUrl, clearSeo } from '@/utils/seo'
 

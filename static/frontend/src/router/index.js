@@ -174,11 +174,17 @@ const router = createRouter({
         },
         {
           path: 'hotspot',
-          name: 'BlogHotspot',
-          component: () => import('@/views/blog/Hotspot.vue'),
-          meta: {
-            title: '技术热点'
-          }
+          component: () => import('@/layouts/HeaderLayout.vue'),
+          children: [
+            {
+              path: '',
+              name: 'BlogHotspot',
+              component: () => import('@/views/blog/Hotspot.vue'),
+              meta: {
+                title: '技术热点'
+              }
+            }
+          ]
         },
         {
           path: 'blog',
