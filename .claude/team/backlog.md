@@ -9,6 +9,7 @@
 - 老板反馈：批量推送不应单选平台；筛选需支持「所有平台均同步 / 均未同步 / 只同步指定平台」等组合。
 - 实现：① 每个平台三态（任意/已同步/未同步），条件之间 AND，面板内含「全部已同步 / 全部未同步 / 重置」快捷；参数 `syncFilters=csdn:synced,juejin:unsynced`；② 批量条平台改为多选下拉，逐平台调用批量推送并汇总结果，按钮文案「批量推送到 N 个平台草稿箱」。
 - 验收：`csdn:synced`=1、`csdn:synced,juejin:unsynced`=0、`csdn:unsynced,juejin:unsynced`=63、`csdn:synced,juejin:synced`=1；UI 组合筛选与批量多选正常；`pnpm build` 与后端测试通过。
+- 二轮（老板反馈「不要只显示 +1」）：多选下拉去掉 `collapse-tags`，宽度 210px 并加标签间距，已选平台（CSDN + 稀土掘金）全部平铺展示。
 - 规则更新到 blog-ux skill。
 
 

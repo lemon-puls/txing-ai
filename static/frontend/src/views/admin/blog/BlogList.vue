@@ -107,8 +107,6 @@
         v-model="bulkPlatforms"
         size="small"
         multiple
-        collapse-tags
-        collapse-tags-tooltip
         class="bulk-platform-select"
         placeholder="选择平台"
       >
@@ -1153,7 +1151,17 @@ html.dark .featured-tag {
 }
 
 .bulk-platform-select {
-  width: 132px;
+  /* 完整展示所有已选平台，不用 +N 折叠 */
+  width: 210px;
+}
+
+.bulk-platform-select :deep(.el-select__tags) {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.bulk-platform-select :deep(.el-tag) {
+  max-width: none;
 }
 
 .bulk-count {
