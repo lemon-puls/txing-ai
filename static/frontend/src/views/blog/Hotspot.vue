@@ -133,7 +133,6 @@
                 <div class="hs-tags">
                   <span v-if="domainName(item)" class="hs-tag hs-tag-domain">{{ domainName(item) }}</span>
                   <span v-for="tg in item.tags || []" :key="tg" class="hs-tag hs-tag-cat">{{ tg }}</span>
-                  <span class="hs-tag hs-tag-ai">AI 生成</span>
                   <span v-if="item.recurring" class="hs-tag hs-tag-recurring">持续关注</span>
                   <span class="hs-heat">热度 {{ item.heat }}</span>
                 </div>
@@ -800,9 +799,7 @@ onBeforeUnmount(() => {
   letter-spacing: 0.01em;
 }
 
-.hs-tag-ai {
-  border: 1px solid var(--bp-accent-line);
-  background: var(--bp-accent-soft);
+/* .hs-tag-ai 已移除：热点条目不再显示「AI 生成」标（页面头部与日报详情仍有说明） */
   color: var(--bp-accent-text);
 }
 
