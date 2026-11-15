@@ -73,3 +73,8 @@ go test ./...
 - 导入时：正文 Markdown/HTML 图片与封面 → 下载（限制大小）→ `COSClient.PutObject` 上传到 `blog/import/<platform>/<sha1>.<ext>` → 引用改成本站稳定地址（`CanonicalObjectURL`，不带签名，读取时由 `presignContent` 现签）。
 - 代码围栏内不改写；单张失败保留原链接并返回警告（不阻断导入），后台导入结果里展示。
 - 封面存 key（`coverKey` 会从本桶 URL 提取），正文存稳定 URL（库内不得出现 `q-sign`）。
+
+## 软删除与唯一索引（踩坑）
+- 项目软删除列是 `delete_time`（`gorm.DeletedAt`），**软删除行仍占用唯一索引**。
+- 任何唯一性检查（slug、平台文章 ID 等）必须用 `Unscoped()`，否则会漏掉已删行，插入时撞唯一键报 `Duplicate entry`（曾导致「删掉再导入」失败）。
+- 导入同标题文章时，若命中**软删除**的同标题文章：恢复该行（`delete_time` 置 NULL）→ `Update` 覆盖内容 → 状态重置为 `draft`，保留原 id/slug，避免产生 `-2` 后缀与孤儿版本数据。

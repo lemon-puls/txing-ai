@@ -1206,7 +1206,8 @@ func (s *Service) uniqueSlug(base string, excludeID int64) (string, error) {
 		if i > 1 {
 			candidate = fmt.Sprintf("%s-%d", base, i)
 		}
-		q := s.db.Model(&domain.BlogArticle{}).Where("slug = ?", candidate)
+		// 软删除行仍占着 slug 唯一索引：必须一并计入，否则新建时会撞唯一键
+		q := s.db.Unscoped().Model(&domain.BlogArticle{}).Where("slug = ?", candidate)
 		if excludeID > 0 {
 			q = q.Where("id <> ?", excludeID)
 		}

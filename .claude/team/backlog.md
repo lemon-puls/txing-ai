@@ -5,6 +5,13 @@
 
 ## 进行中
 
+### P1 — 修复「删掉后再导入」撞 slug 唯一键 · `done`（2026-11-15；真实账号验收）
+- 现象（老板反馈）：删除《ElasticSearch 读写 更新 批量操作执行原理》后重新导入报 `Duplicate entry ... for key blog_articles_idx_blog_articles_slug`。
+- 根因：项目用 `delete_time` 软删除，唯一索引仍占用；`uniqueSlug` 只统计未删除行 → 分配了已被占用的 slug。
+- 修复：① `uniqueSlug` 改 `Unscoped()`，软删除行一并计入（影响所有新建文章，避免 500）；② 导入时若命中同标题的软删除文章 → 恢复该行、覆盖内容、状态重置 `draft`，保留原 id/slug（无 `-2` 后缀、不产生孤儿版本）。
+- 验收：重新导入同一篇 → 返回「已恢复此前删除的同标题文章并导入最新内容」，articleId=920187，slug 保持原值，状态 draft，4 张图均在本站 COS；规则写入 blog-backend skill。
+
+
 ### P1 — 导入文章时把平台图片转存到本站 COS · `done`（2026-11-15；真实账号验收）
 - 问题（老板反馈）：从三方平台导入后，正文图片仍指向平台图床（juejin byteimg / csdn csdnimg），可能失效或防盗链。
 - 实现：新增 `sync_import_images.go`——正文 Markdown/HTML 图片与封面逐张下载（5MB 限制）→ `PutObject` 到 `blog/import/<platform>/<sha1>.<ext>`（内容哈希去重）→ 引用改为本站稳定地址（`CanonicalObjectURL`，无签名；读取时 `presignContent` 现签）；代码围栏内不改写；单张失败保留原链接并记录警告，导入结果面板展示。

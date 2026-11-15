@@ -207,6 +207,45 @@ func (s *Service) ImportPlatformArticles(
 		coverURL, coverWarnings := s.transferImportCover(ctx, platform, content.CoverURL)
 		item.Warnings = append(imgWarnings, coverWarnings...)
 
+		// 同标题文章此前被软删除：恢复该文章并覆盖内容，
+		// 既满足「删掉再导」的预期，也避免 slug 唯一索引冲突
+		if deletedID := s.findSoftDeletedByTitle(ctx, content.Title); deletedID > 0 {
+			if rerr := s.db.WithContext(ctx).Unscoped().Model(&domain.BlogArticle{}).
+				Where("id = ?", deletedID).Update("delete_time", nil).Error; rerr == nil {
+				if _, uerr := s.Update(ctx, deletedID, &dto.BlogSaveReq{
+					Title:      content.Title,
+					Summary:    truncateRunes(content.Summary, 500),
+					ContentMD:  markdown,
+					CoverURL:   coverURL,
+					Visibility: domain.BlogVisibilityPublic,
+				}); uerr == nil {
+					// 导入语义是草稿：恢复后重置状态与发布时间
+					s.db.WithContext(ctx).Model(&domain.BlogArticle{}).Where("id = ?", deletedID).
+						Updates(map[string]any{"status": domain.BlogStatusDraft, "published_at": nil})
+					record = domain.BlogImportRecord{
+						Platform:       platform,
+						PlatformPostId: platformID,
+						PlatformURL:    content.URL,
+						ArticleId:      deletedID,
+						Title:          content.Title,
+					}
+					if err := s.db.WithContext(ctx).Create(&record).Error; err != nil {
+						item.Status = "failed"
+						item.Reason = "保存导入记录失败：" + err.Error()
+						result.Failed++
+						result.Items = append(result.Items, item)
+						continue
+					}
+					item.Status = "imported"
+					item.ArticleID = deletedID
+					item.Reason = "已恢复此前删除的同标题文章并导入最新内容"
+					result.Imported++
+					result.Items = append(result.Items, item)
+					continue
+				}
+			}
+		}
+
 		created, err := s.Create(ctx, authorID, &dto.BlogSaveReq{
 			Title:      content.Title,
 			Summary:    truncateRunes(content.Summary, 500),
@@ -257,6 +296,25 @@ func (s *Service) findArticleByTitle(ctx context.Context, title string) int64 {
 		Select("id").
 		Where("REPLACE(TRIM(title), ' ', '') = ?", normalized).
 		Order("id ASC").
+		First(&row).Error
+	if err != nil {
+		return 0
+	}
+	return row.Id
+}
+
+// findSoftDeletedByTitle 查找同标题的软删除文章（导入时恢复复用）
+func (s *Service) findSoftDeletedByTitle(ctx context.Context, title string) int64 {
+	normalized := strings.Join(strings.Fields(title), "")
+	if normalized == "" {
+		return 0
+	}
+	var row domain.BlogArticle
+	err := s.db.WithContext(ctx).Unscoped().
+		Select("id").
+		Where("delete_time IS NOT NULL").
+		Where("REPLACE(TRIM(title), ' ', '') = ?", normalized).
+		Order("id DESC").
 		First(&row).Error
 	if err != nil {
 		return 0
