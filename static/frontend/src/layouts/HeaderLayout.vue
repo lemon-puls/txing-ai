@@ -138,6 +138,7 @@ const navItems = [
   { label: '网站导航', to: '/websites' },
   { label: 'AI 应用市场', to: '/workflow' },
   { label: '博客', to: '/blog' },
+  { label: '热点', to: '/hotspot' },
   { label: '知识库', to: '/wiki' },
   { label: '关于作者', to: '/about' }
 ]
