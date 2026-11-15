@@ -799,10 +799,6 @@ onBeforeUnmount(() => {
   letter-spacing: 0.01em;
 }
 
-/* .hs-tag-ai 已移除：热点条目不再显示「AI 生成」标（页面头部与日报详情仍有说明） */
-  color: var(--bp-accent-text);
-}
-
 .hs-tag-recurring {
   border: 1px solid color-mix(in srgb, var(--el-color-warning) 40%, transparent);
   background: color-mix(in srgb, var(--el-color-warning) 12%, transparent);
