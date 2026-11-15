@@ -323,9 +323,20 @@ func AskCompanion(ctx *gin.Context) {
 
 	svc := newService(ctx)
 	rdb := getRedis(ctx)
-	if err := svc.CheckQALimit(ctx, rdb, ctx.ClientIP()); err != nil {
-		utils.ErrorWithMsg(ctx, err.Error(), nil)
-		return
+	// 超管不参与公开问答限流（前端会带上登录 token）；
+	// 匿名请求没有 role 上下文，必须先判断 userId 是否存在，避免类型断言 panic
+	isAdmin := false
+	if _, ok := utils.GetUIDFromContextAllowEmpty(ctx); ok {
+		isAdmin = utils.GetIsAdminFromContext(ctx)
+	}
+	if !isAdmin {
+		if err := svc.CheckQALimit(ctx, rdb, ctx.ClientIP()); err != nil {
+			ctx.JSON(http.StatusTooManyRequests, utils.Response{
+				Code: global.CodeServerInternalError,
+				Msg:  err.Error(),
+			})
+			return
+		}
 	}
 	article, err := svc.GetPublicBySlugWithAccess(ctx, ctx.Param("slug"), ctx.GetHeader("X-Blog-Access"), rdb)
 	if err != nil {

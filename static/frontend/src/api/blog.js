@@ -29,6 +29,13 @@ async function postSSE(path, payload, { headers, onMessage, onError, onComplete 
     Accept: 'text/event-stream',
     ...(headers || {})
   }
+  // 可选登录态：超管问答跳过限流；匿名/过期 token 后端会忽略
+  try {
+    const token = localStorage.getItem('token')
+    if (token && !allHeaders.Authorization) allHeaders.Authorization = `Bearer ${token}`
+  } catch {
+    // localStorage 不可用时按匿名处理
+  }
 
   try {
     const response = await fetch(path, {

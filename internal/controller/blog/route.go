@@ -14,7 +14,8 @@ func Register(router gin.IRouter) {
 	router.GET("/blog/articles/:slug", middleware.OptionalAuthMiddleware(), GetPublic)
 	router.POST("/blog/articles/:slug/access", AccessPassword)
 	router.POST("/blog/articles/:slug/view", RecordView)
-	router.POST("/blog/articles/:slug/qa", AskCompanion)
+	// 可选鉴权：超管登录态下跳过问答限流
+	router.POST("/blog/articles/:slug/qa", middleware.OptionalAuthMiddleware(), AskCompanion)
 	router.POST("/blog/ask", AskBlog)
 	router.GET("/blog/tags", ListTags)
 	router.GET("/blog/series", ListSeries)

@@ -367,3 +367,8 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 自动滚动只在用户接近底部时执行，用户上翻历史时不要抢滚动。
 - 抽屉拖拽：pointermove 里**只直接改 drawer DOM 的 width**（requestAnimationFrame 节流），不要每帧改 Vue ref；拖动时给 body 加 class 禁用抽屉 width transition；pointerup 后再同步一次 ref/localStorage；setPointerCapture 用 try/catch。
 - Element Plus drawer 宽度有过渡，拖拽后立即测宽度会读到旧值；验证时等约 300ms 或读 inline style。
+
+### SSE 失败要立刻收尾
+- 限流/网络/服务端错误时：清空 pending 状态、隐藏「停止」、移除空的「…」回答气泡，错误文案留在输入框上方；否则用户会看到一直卡着的消息框。
+- 不要只设置 errorText 就结束，`streaming`、`assistant.pending`、工具状态和揭示队列都要复位/取消。
+- SSE 客户端需从 localStorage 带 `Authorization`，后台/超管豁免依赖这个头。

@@ -134,3 +134,9 @@ go test ./...
 - ExecuteLLM 会产生 ToolCallId/ShowMsg 的 Chunk；controller 的 callback 若只转发 content/show_msg，前端永远看不到工具过程。
 - AskCompanion 与 AskBlog 使用同一套 SSE 帧：tool_call（toolCallId/toolName/toolParams/status=运行）与 tool_result（toolResult/status=completed|failed），之后再转发 content 与 end。
 - 验证：真实提问后日志出现 `LLM 节点工具调用 nodeId=blog-companion`，SSE 里能看到 tool_call/tool_result 帧，最后才是 content 增量。
+
+### 公开 AI 端点：超管豁免与限流失败
+- 公开 SSE 路由可用 `OptionalAuthMiddleware`，前端请求必须带 `Authorization: Bearer <token>`；后端先用 `GetUIDFromContextAllowEmpty` 判断是否登录，再调用 `GetIsAdminFromContext`（匿名直接调用会因 role 不存在 panic）。
+- 超管跳过 `CheckQALimit`；非超管超限返回 **HTTP 429 JSON**（`utils.Response`），不再用 200 包装失败。
+- 前端 SSE 客户端要带登录 token，否则超管也会被限流。
+- 失败响应不是 SSE，前端 `postSSE` 会 parse JSON 抛错，必须立即结束流式 UI。

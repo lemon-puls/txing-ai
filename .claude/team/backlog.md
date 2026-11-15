@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### P1 — 超管问答免限流 + 限流失败 UI 卡死 · `done`（2026-11-15）
+- 现象：超管也被「提问次数已达上限」拦截；限流时回答气泡一直显示「…」和「停止」按钮。
+- 修复：公开 qa 路由加 OptionalAuth；先判断 userId 再判断 role（避免匿名 panic）；超管跳过 CheckQALimit，非超管返回 HTTP 429 JSON；前端 SSE 请求带 Authorization，并在失败时取消揭示队列、复位 streaming/pending、移除空回答气泡。
+- 验收：临时把单 IP 限制调为 1 后，匿名 curl 返回 429 JSON；超管 token curl 返回 200 SSE；浏览器匿名失败后仅保留提问消息、无「停止」、错误文案在底部；恢复超管 token 后正常流式回答。测试配置已恢复默认。
+
 ### P1 — 阅读伴侣流式不生效 & 抽屉拖拽卡顿 · `done`（2026-11-15）
 - 现象：回答一次性出现；拖拽调宽卡顿。
 - 根因：① 流式内容写在 push 前的原始对象上，Vue 未追踪，只在结束时整体渲染；② SSE 网络块一次 300+ 字，即使响应式正常也会成段跳；③ 拖拽每个 pointermove 都改 Vue ref，整棵消息树重渲染，且 EP drawer width 有 transition。

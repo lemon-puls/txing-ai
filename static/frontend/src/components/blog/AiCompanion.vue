@@ -391,6 +391,21 @@ async function send() {
     revealDone = true
   }
 
+  // 失败（限流/网络/服务端错误）：立即结束流式状态，移除空的“…”气泡
+  const failAnswer = (message) => {
+    abortReveal?.()
+    abortReveal = null
+    assistant.pending = false
+    streaming.value = false
+    toolStatus.value = ''
+    controller = null
+    errorText.value = message || '回答失败，请稍后重试'
+    if (!String(assistant.content || '').trim()) {
+      const idx = messages.value.indexOf(assistant)
+      if (idx >= 0) messages.value.splice(idx, 1)
+    }
+  }
+
   const handlers = {
     onMessage: (frame) => {
       if (frame.type === 'tool_call' && frame.status === 'running') {
@@ -418,11 +433,11 @@ async function send() {
         queue += frame.content || ''
         scheduleReveal()
       } else if (frame.type === 'error') {
-        errorText.value = frame.error || '回答失败'
+        failAnswer(frame.error || '回答失败')
       }
     },
     onError: (e) => {
-      errorText.value = e?.message || '网络异常，请稍后重试'
+      failAnswer(e?.message || '网络异常，请稍后重试')
     },
     onComplete: () => {
       revealDone = true
