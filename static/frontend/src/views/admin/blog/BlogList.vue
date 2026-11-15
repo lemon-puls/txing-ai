@@ -55,27 +55,41 @@
         <el-option label="已发布" value="published" />
         <el-option label="已归档" value="archived" />
       </el-select>
-      <el-select
+      <!-- 多平台组合筛选：每个平台可选 任意 / 已同步 / 未同步，条件之间为 AND -->
+      <el-popover
         v-if="syncPlatforms.length"
-        v-model="filterPlatform"
-        placeholder="同步平台"
-        clearable
-        class="status-select"
-        @change="onFilterPlatformChange"
+        v-model:visible="syncFilterVisible"
+        placement="bottom-start"
+        :width="280"
+        trigger="click"
+        popper-class="sync-filter-pop"
       >
-        <el-option v-for="p in syncPlatforms" :key="p.platform" :label="platformName(p.platform)" :value="p.platform" />
-      </el-select>
-      <el-select
-        v-if="filterPlatform"
-        v-model="syncState"
-        placeholder="平台同步"
-        clearable
-        class="status-select"
-        @change="applyFilter"
-      >
-        <el-option label="未同步到平台" value="unsynced" />
-        <el-option label="已同步到平台" value="synced" />
-      </el-select>
+        <template #reference>
+          <el-button round class="sync-filter-btn" :class="{ 'is-active': syncFilterSummary !== '平台同步' }">
+            {{ syncFilterSummary }}
+            <el-icon class="sync-filter-chevron" :size="12"><ArrowDown /></el-icon>
+          </el-button>
+        </template>
+        <div class="sync-filter-panel">
+          <div v-for="p in syncPlatforms" :key="p.platform" class="sync-filter-row">
+            <span class="sync-filter-name">{{ platformName(p.platform) }}</span>
+            <el-radio-group
+              v-model="syncFilters[p.platform]"
+              size="small"
+              @change="applyFilter"
+            >
+              <el-radio-button value="any">任意</el-radio-button>
+              <el-radio-button value="synced">已同步</el-radio-button>
+              <el-radio-button value="unsynced">未同步</el-radio-button>
+            </el-radio-group>
+          </div>
+          <div class="sync-filter-foot">
+            <el-button link size="small" @click="setAllSyncFilter('synced')">全部已同步</el-button>
+            <el-button link size="small" @click="setAllSyncFilter('unsynced')">全部未同步</el-button>
+            <el-button link size="small" @click="setAllSyncFilter('any')">重置</el-button>
+          </div>
+        </div>
+      </el-popover>
       <el-button type="primary" round @click="applyFilter">查询</el-button>
       <el-button round @click="resetFilter">重置</el-button>
       <el-tooltip content="刷新列表与知识库状态" placement="top">
@@ -88,7 +102,16 @@
     <!-- 批量操作条：勾选后出现，避免常驻占位 -->
     <div v-if="selectedIds.length" class="bulk-bar">
       <span class="bulk-count">已选 {{ selectedIds.length }} 篇</span>
-      <el-select v-if="syncPlatforms.length > 1" v-model="bulkPlatform" size="small" class="bulk-platform-select">
+      <el-select
+        v-if="syncPlatforms.length"
+        v-model="bulkPlatforms"
+        size="small"
+        multiple
+        collapse-tags
+        collapse-tags-tooltip
+        class="bulk-platform-select"
+        placeholder="选择平台"
+      >
         <el-option v-for="p in syncPlatforms" :key="p.platform" :label="platformName(p.platform)" :value="p.platform" />
       </el-select>
       <el-button
@@ -96,10 +119,10 @@
         round
         size="small"
         :loading="bulkPushing"
-        :disabled="!bulkPlatform"
+        :disabled="!bulkPlatforms.length"
         @click="bulkPush"
       >
-        批量推送到{{ platformName(bulkPlatform) }}草稿箱
+        批量推送到 {{ bulkPlatforms.length }} 个平台草稿箱
       </el-button>
       <el-button round size="small" @click="clearSelection">取消</el-button>
     </div>
@@ -379,10 +402,10 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Document, Loading, Refresh, Search } from '@element-plus/icons-vue'
+import { ArrowDown, Document, Loading, Refresh, Search } from '@element-plus/icons-vue'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import blogApi from '@/api/blog'
 import { formatDate, formatViews } from '@/utils/blogFormat'
@@ -616,10 +639,23 @@ const keyword = ref('')
 const status = ref('')
 // 第三方平台同步：平台列 / 未同步筛选 / 批量推送
 const syncPlatforms = ref([]) // 已连接平台
-const filterPlatform = ref('')
-const bulkPlatform = ref('')
-const syncState = ref('')
+// 组合筛选：platform -> any|synced|unsynced（条件之间为 AND）
+const syncFilters = reactive({})
+const syncFilterVisible = ref(false)
+const bulkPlatforms = ref([])
 const syncMaps = ref({}) // platform -> { articleId: metrics }
+
+const syncFilterSummary = computed(() => {
+  const parts = syncPlatforms.value
+    .filter((p) => syncFilters[p.platform] === 'synced' || syncFilters[p.platform] === 'unsynced')
+    .map((p) => `${platformName(p.platform)}${syncFilters[p.platform] === 'synced' ? '已同步' : '未同步'}`)
+  return parts.length ? parts.join(' · ') : '平台同步'
+})
+
+function setAllSyncFilter(state, { reload = true } = {}) {
+  for (const p of syncPlatforms.value) syncFilters[p.platform] = state
+  if (reload) applyFilter()
+}
 const selectedIds = ref([])
 const bulkPushing = ref(false)
 const stats = ref({
@@ -656,8 +692,7 @@ async function loadList({ silent = false } = {}) {
       pageSize,
       status: status.value || undefined,
       keyword: keyword.value.trim() || undefined,
-      platform: filterPlatform.value && syncState.value ? filterPlatform.value : undefined,
-      syncState: syncState.value || undefined
+      syncFilters: syncFilterParam.value || undefined
     })
     if (res.code === 0) {
       list.value = res.data?.records || []
@@ -697,22 +732,24 @@ async function loadSyncPlatform() {
     const res = await blogApi.syncPlatforms()
     if (res.code !== 0) return
     syncPlatforms.value = (res.data || []).filter((p) => p.credentialSaved && p.enabled)
-    if (!bulkPlatform.value && syncPlatforms.value.length) {
-      bulkPlatform.value = syncPlatforms.value[0].platform
+    for (const p of syncPlatforms.value) {
+      if (!syncFilters[p.platform]) syncFilters[p.platform] = 'any'
     }
-    if (!filterPlatform.value) {
-      syncState.value = ''
+    if (!bulkPlatforms.value.length) {
+      bulkPlatforms.value = syncPlatforms.value.map((p) => p.platform)
     }
   } catch {
     // 同步是可选能力，失败不打扰
   }
 }
 
-// 切换筛选平台时清空同步状态，避免「掘金的筛选条件套到 CSDN」
-function onFilterPlatformChange() {
-  syncState.value = ''
-  applyFilter()
-}
+// 组合筛选参数：csdn:synced,juejin:unsynced（只带非「任意」的平台）
+const syncFilterParam = computed(() =>
+  syncPlatforms.value
+    .filter((p) => syncFilters[p.platform] === 'synced' || syncFilters[p.platform] === 'unsynced')
+    .map((p) => `${p.platform}:${syncFilters[p.platform]}`)
+    .join(',')
+)
 
 async function loadPlatformMetrics() {
   if (!syncPlatforms.value.length || !list.value.length) {
@@ -773,26 +810,34 @@ function clearSelection() {
 }
 
 async function bulkPush() {
-  if (!selectedIds.value.length || !bulkPlatform.value) return
+  if (!selectedIds.value.length || !bulkPlatforms.value.length) return
+  const targets = [...bulkPlatforms.value]
+  const ids = [...selectedIds.value]
   bulkPushing.value = true
   try {
-    const res = await blogApi.syncBulkPush({
-      platform: bulkPlatform.value,
-      articleIds: [...selectedIds.value],
-      mode: 'draft'
-    })
-    if (res.code === 0) {
-      const r = res.data || {}
-      ElMessage.success(
-        `已推送到${platformName(bulkPlatform.value)}：成功 ${r.pushed || 0} 篇${r.failed ? `，失败 ${r.failed} 篇` : ''}`
-      )
+    const results = []
+    let okCount = 0
+    for (const platform of targets) {
+      try {
+        const res = await blogApi.syncBulkPush({ platform, articleIds: ids, mode: 'draft' })
+        if (res.code === 0) {
+          const r = res.data || {}
+          okCount++
+          results.push(`${platformName(platform)} 成功 ${r.pushed || 0} 篇${r.failed ? `，失败 ${r.failed} 篇` : ''}`)
+        } else {
+          results.push(`${platformName(platform)} 失败（${res.msg || '未知原因'}）`)
+        }
+      } catch {
+        results.push(`${platformName(platform)} 失败（网络异常）`)
+      }
+    }
+    if (okCount) {
+      ElMessage.success(`批量推送完成：${results.join('；')}`)
       selectedIds.value = []
       await loadList()
     } else {
-      ElMessage.error(res.msg || '批量推送失败')
+      ElMessage.error(`批量推送失败：${results.join('；')}`)
     }
-  } catch {
-    ElMessage.error('批量推送失败，请重试')
   } finally {
     bulkPushing.value = false
   }
@@ -804,8 +849,7 @@ function applyFilter() {
 }
 
 function resetFilter() {
-  filterPlatform.value = ''
-  syncState.value = ''
+  setAllSyncFilter('any', { reload: false })
   keyword.value = ''
   status.value = ''
   page.value = 1
@@ -1116,6 +1160,46 @@ html.dark .featured-tag {
   font-size: 13px;
   color: var(--el-color-primary);
   font-weight: 600;
+}
+
+.sync-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sync-filter-btn.is-active {
+  border-color: color-mix(in srgb, var(--el-color-primary) 45%, var(--el-border-color));
+  color: var(--el-color-primary);
+}
+
+.sync-filter-chevron {
+  color: var(--el-text-color-placeholder);
+}
+
+.sync-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sync-filter-name {
+  font-size: 12.5px;
+  color: var(--el-text-color-regular);
+}
+
+.sync-filter-foot {
+  display: flex;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--el-border-color-lighter);
 }
 
 .sync-compact {

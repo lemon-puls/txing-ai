@@ -579,19 +579,37 @@ func (s *Service) AdminList(ctx context.Context, req *dto.BlogListReq) (*page.Pa
 		like := "%" + escapeLike(kw) + "%"
 		q = q.Where("(title LIKE ? OR slug LIKE ?)", like, like)
 	}
-	// 第三方平台同步筛选：已同步 = 平台数据缓存里有对应文章，或有推送记录。
-	// 用 EXISTS/NOT EXISTS 而非 NOT IN 子查询：子查询含 NULL 或语法差异会导致计数偏差
-	if platform := strings.TrimSpace(req.Platform); platform != "" {
-		mapped := `EXISTS (SELECT 1 FROM blog_platform_articles p
-			WHERE p.article_id = blog_articles.id AND p.platform = ? AND p.article_id > 0)`
-		pushed := `EXISTS (SELECT 1 FROM blog_sync_records r
-			WHERE r.article_id = blog_articles.id AND r.platform = ?)`
-		switch req.SyncState {
-		case "unsynced":
-			q = q.Where("NOT "+mapped+" AND NOT "+pushed, platform, platform)
-		case "synced":
-			q = q.Where(mapped+" OR "+pushed, platform, platform)
+	// 第三方平台同步筛选（多平台组合，条件之间为 AND）：
+	//   syncFilters=csdn:synced,juejin:unsynced → CSDN 已同步 且 掘金未同步
+	// 已同步 = 平台数据缓存中有对应文章，或有推送记录；用 EXISTS 避免 NOT IN 的 NULL 陷阱
+	mappedSQL := `EXISTS (SELECT 1 FROM blog_platform_articles p
+		WHERE p.article_id = blog_articles.id AND p.platform = ? AND p.article_id > 0)`
+	pushedSQL := `EXISTS (SELECT 1 FROM blog_sync_records r
+		WHERE r.article_id = blog_articles.id AND r.platform = ?)`
+	applySyncFilter := func(platform, state string) {
+		platform = strings.TrimSpace(platform)
+		if platform == "" {
+			return
 		}
+		cond := "(" + mappedSQL + " OR " + pushedSQL + ")"
+		switch state {
+		case "synced":
+			q = q.Where(cond, platform, platform)
+		case "unsynced":
+			q = q.Where("NOT "+cond, platform, platform)
+		}
+	}
+	if filters := strings.TrimSpace(req.SyncFilters); filters != "" {
+		for _, pair := range strings.Split(filters, ",") {
+			parts := strings.SplitN(strings.TrimSpace(pair), ":", 2)
+			if len(parts) != 2 {
+				continue
+			}
+			applySyncFilter(parts[0], parts[1])
+		}
+	} else if platform := strings.TrimSpace(req.Platform); platform != "" {
+		// 兼容旧参数：单平台筛选
+		applySyncFilter(platform, req.SyncState)
 	}
 
 	var total int64

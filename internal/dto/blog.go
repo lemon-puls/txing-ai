@@ -16,6 +16,9 @@ type BlogListReq struct {
 	// 后台列表：按第三方平台同步状态筛选（Platform + SyncState=unsynced/synced）
 	Platform  string `form:"platform" json:"platform"`
 	SyncState string `form:"syncState" json:"syncState"`
+	// SyncFilters 多平台组合筛选，格式 "csdn:synced,juejin:unsynced"；
+	// 未列出的平台不参与过滤，多个条件为 AND
+	SyncFilters string `form:"syncFilters" json:"syncFilters"`
 }
 
 // ArticleIDsReq 批量操作的文章 ID 集合
