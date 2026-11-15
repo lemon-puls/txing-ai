@@ -383,3 +383,8 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 持久化时机：发送时先存用户问题，完成/失败/停止/卸载时再存最终内容；空 assistant 消息过滤，历史不以 assistant 开头。
 - 切换文章时先保存旧 key 再加载新 key；同一组件切换 slug 必须 watch props，而不是只依赖 onMounted。
 - 换设备/清浏览器数据会丢失，这是本地方案的预期边界。
+
+### 热点收藏（2026-11-15）
+- 收藏只针对开源项目卡片（kind=project），新闻不显示收藏按钮；存储 `blog_hotspot_starred`，上限 100，模式与 readingList 一致（try/catch + CustomEvent 广播）。
+- 左侧悬浮 dock：有收藏才出现，徽标=数量；面板含中文名、star、语言、标签、发现日期与「日报/原文/移除」操作。
+- 卡片按钮「☆ 收藏 / ★ 已收藏」，已收藏为警示色；toggle 后同步 starredMap，面板删除时通过事件刷新列表按钮。

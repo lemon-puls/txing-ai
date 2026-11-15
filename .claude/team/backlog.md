@@ -5,6 +5,13 @@
 
 ## 进行中
 
+### P2 — 热点开源项目收藏 + 左侧悬浮入口 · `done`（2026-11-15；浏览器验收）
+- 需求：热点开源项目支持收藏，左侧悬浮入口查看。
+- 实现：`utils/hotspotStarred.js`（localStorage，上限 100，事件广播）；`HotspotStarredDock.vue` 左侧 dock + 抽屉面板（中文名/star/语言/标签/发现日期 + 日报锚点/原文/移除/清空）；项目卡片「☆ 收藏/★ 已收藏」按钮（仅 kind=project）。
+- 验收：收藏 2 个项目 → dock 徽标 2、面板展示完整、刷新后保留；取消收藏实时同步；新闻卡无按钮；`/dash` 重新 embed 后生效。
+- 证据：`hotstar-panel.png`。
+
+
 ### P1 — 超管问答再次限流：过期 token 静默降级为匿名 · `done`（2026-11-15）
 - 现象：超管又被「提问次数已达上限」拦截；SSE 请求无自动刷新 token。
 - 根因：qa 路由用 OptionalAuth，access token 过期后静默当匿名 → 命中限流 429；前端 SSE 客户端（postSSE）也没有 401 刷新逻辑，普通 apiClient 的刷新流程覆盖不到它。

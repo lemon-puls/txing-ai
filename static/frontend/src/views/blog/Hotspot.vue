@@ -1,5 +1,6 @@
 <template>
   <div class="hotspot-page blog-public">
+    <HotspotStarredDock />
     <div class="page-shell">
       <BlogPageHeader
         eyebrow="HOTSPOT"
@@ -166,6 +167,17 @@
                   </span>
                   <span class="hs-date">{{ item.date }}</span>
                   <span class="hs-actions">
+                    <button
+                      v-if="item.kind === 'project'"
+                      type="button"
+                      class="hs-star"
+                      :class="{ 'is-starred': starredMap[item.url] }"
+                      :aria-label="starredMap[item.url] ? `取消收藏 ${displayTitle(item)}` : `收藏 ${displayTitle(item)}`"
+                      :title="starredMap[item.url] ? '取消收藏' : '收藏项目'"
+                      @click="toggleStar(item)"
+                    >
+                      {{ starredMap[item.url] ? '★ 已收藏' : '☆ 收藏' }}
+                    </button>
                     <button v-if="item.articleSlug" type="button" class="hs-detail" @click="goDetail(item)">
                       详情
                     </button>
@@ -216,6 +228,8 @@ import { useRouter } from 'vue-router'
 import { Loading, Search } from '@element-plus/icons-vue'
 import blogApi from '@/api/blog'
 import BlogPageHeader from '@/components/blog/BlogPageHeader.vue'
+import HotspotStarredDock from '@/components/blog/HotspotStarredDock.vue'
+import { isStarred, toggleStarred } from '@/utils/hotspotStarred'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import { applySeo, absoluteUrl, clearSeo } from '@/utils/seo'
 
@@ -333,6 +347,22 @@ function repoMeta(item) {
   return parts.join(' · ')
 }
 
+// 收藏状态：url -> true；监听变更事件同步（收藏面板删除时也要更新列表按钮）
+const starredMap = ref({})
+
+function refreshStarred() {
+  const map = {}
+  for (const item of items.value) {
+    if (isStarred(item.url)) map[item.url] = true
+  }
+  starredMap.value = map
+}
+
+function toggleStar(item) {
+  const now = toggleStarred(item)
+  starredMap.value = { ...starredMap.value, [item.url]: now }
+}
+
 function listParams() {
   return {
     tab: activeTab.value,
@@ -357,6 +387,7 @@ async function loadFirst() {
     items.value = res.data?.items || []
     cursor.value = res.data?.nextCursor || ''
     hasMore.value = Boolean(res.data?.hasMore) && Boolean(cursor.value)
+    refreshStarred()
   } catch (e) {
     console.error('[blog-hotspot] load list failed', e)
     if (seq !== fetchSeq) return
@@ -384,6 +415,7 @@ async function loadMore() {
     items.value.push(...batch.filter((it) => !seen.has(`${it.id}`)))
     cursor.value = res.data?.nextCursor || ''
     hasMore.value = Boolean(res.data?.hasMore) && Boolean(cursor.value)
+    refreshStarred()
   } catch (e) {
     console.error('[blog-hotspot] load more failed', e)
     // 追加页失败静默：保留已有内容，停止自动加载（用户刷新可重试）
@@ -485,7 +517,12 @@ async function loadMeta() {
   }
 }
 
+function onStarredChanged() {
+  refreshStarred()
+}
+
 onMounted(() => {
+  window.addEventListener('hotspot:starred-changed', onStarredChanged)
   applySeo({
     title: '技术热点 - Txing AI',
     description: 'AI 每日收集的技术新闻与热点开源项目，附日报解读与原文链接。',
@@ -503,6 +540,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('hotspot:starred-changed', onStarredChanged)
   observer?.disconnect()
   observer = null
   observedSentinel = null
@@ -897,6 +935,24 @@ onBeforeUnmount(() => {
 .filter-chip:focus-visible {
   outline: 2px solid var(--bp-accent-line);
   outline-offset: 2px;
+}
+
+.hs-star {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12.5px;
+  color: var(--bp-text-muted);
+  cursor: pointer;
+}
+
+.hs-star:hover {
+  color: var(--bp-accent-text);
+}
+
+.hs-star.is-starred {
+  color: #e6a23c;
+  font-weight: 600;
 }
 
 .hs-origin {
