@@ -2,12 +2,14 @@ package blog
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
@@ -25,7 +27,7 @@ const (
 	githubTrendingUA    = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 )
 
-var githubTrendingClient = &http.Client{Timeout: 30 * time.Second}
+var githubTrendingClient = &http.Client{Timeout: 15 * time.Second}
 
 // GitHubTrendingRepo 榜单条目
 type GitHubTrendingRepo struct {
@@ -34,8 +36,9 @@ type GitHubTrendingRepo struct {
 	URL         string
 	Description string
 	Language    string
-	Stars       int // 总 star（近似，页面缩写已展开）
-	StarsToday  int // 今日新增 star
+	Stars       int        // 总 star（近似，页面缩写已展开）
+	StarsToday  int        // 今日新增 star
+	CreatedAt   *time.Time // 仓库创建时间（GitHub API 补齐）
 }
 
 // FetchGitHubTrending 抓取当日 Trending 仓库（最多 10 条）；失败重试一次
@@ -67,7 +70,63 @@ func fetchGitHubTrendingOnce(ctx context.Context) ([]GitHubTrendingRepo, error) 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("github trending 返回 %d", resp.StatusCode)
 	}
-	return ParseGitHubTrendingHTML(resp.Body)
+	repos, err := ParseGitHubTrendingHTML(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	enrichGitHubRepoMeta(ctx, repos)
+	return repos, nil
+}
+
+// enrichGitHubRepoMeta 用 GitHub API 补齐仓库创建时间等元信息（未鉴权 60 次/小时，10 条/天足够）。
+// 失败静默：卡片只隐藏缺失字段，不影响榜单本身。
+func enrichGitHubRepoMeta(ctx context.Context, repos []GitHubTrendingRepo) {
+	const workers = 5
+	sem := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+	for i := range repos {
+		wg.Add(1)
+		go func(r *GitHubTrendingRepo) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			reqCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+			defer cancel()
+			req, err := http.NewRequestWithContext(reqCtx, http.MethodGet,
+				"https://api.github.com/repos/"+r.Owner+"/"+r.Name, nil)
+			if err != nil {
+				return
+			}
+			req.Header.Set("User-Agent", githubTrendingUA)
+			req.Header.Set("Accept", "application/vnd.github+json")
+			resp, err := githubTrendingClient.Do(req)
+			if err != nil {
+				return
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				return
+			}
+			var meta struct {
+				CreatedAt *time.Time `json:"created_at"`
+				Stars     int        `json:"stargazers_count"`
+				Language  string     `json:"language"`
+			}
+			if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&meta); err != nil {
+				return
+			}
+			if meta.CreatedAt != nil {
+				r.CreatedAt = meta.CreatedAt
+			}
+			if meta.Stars > 0 {
+				r.Stars = meta.Stars
+			}
+			if meta.Language != "" {
+				r.Language = meta.Language
+			}
+		}(&repos[i])
+	}
+	wg.Wait()
 }
 
 // ParseGitHubTrendingHTML 解析 Trending 页面（article.Box-row）
@@ -123,6 +182,9 @@ func BuildGitHubTrendingCandidates(repos []GitHubTrendingRepo, now time.Time) []
 		if repo.Language != "" {
 			hint += "，语言 " + repo.Language
 		}
+		if repo.CreatedAt != nil {
+			hint += "，创建于 " + repo.CreatedAt.Format("2006-01")
+		}
 		if repo.Description != "" {
 			hint += "。" + repo.Description
 		}
@@ -137,6 +199,8 @@ func BuildGitHubTrendingCandidates(repos []GitHubTrendingRepo, now time.Time) []
 			SummaryHint: hint,
 			Sources:     2,
 			RerankScore: 3, Authority: 4,
+			Stars: repo.Stars, StarsToday: repo.StarsToday,
+			RepoCreatedAt: repo.CreatedAt, Language: repo.Language,
 		})
 	}
 	return out

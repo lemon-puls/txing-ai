@@ -56,41 +56,55 @@ type HotspotRunVO struct {
 
 // HotspotItemVO 热点条目（管理端，含已归档）
 type HotspotItemVO struct {
-	Id          int64      `json:"id"`
-	Url         string     `json:"url"`
-	Title       string     `json:"title"`
-	SiteName    string     `json:"siteName,omitempty"`
-	SiteIcon    string     `json:"siteIcon,omitempty"`
-	PublishedAt *time.Time `json:"publishedAt,omitempty"`
-	Summary     string     `json:"summary,omitempty"`
-	Snippet     string     `json:"snippet,omitempty"`
-	RerankScore float64    `json:"rerankScore"`
-	Authority   int        `json:"authority"`
-	Heat        int        `json:"heat"`
-	Domain      string     `json:"domain,omitempty"`
-	Kind        string     `json:"kind"`
-	ArticleId   int64      `json:"articleId,omitempty"`
-	Anchor      string     `json:"anchor,omitempty"`
-	FirstSeenAt time.Time  `json:"firstSeenAt"`
-	LastSeenAt  time.Time  `json:"lastSeenAt"`
-	Status      string     `json:"status"`
+	Id            int64      `json:"id"`
+	Url           string     `json:"url"`
+	Title         string     `json:"title"`
+	CnName        string     `json:"cnName,omitempty"`
+	Tags          []string   `json:"tags,omitempty"`
+	Examples      []string   `json:"examples,omitempty"`
+	Stars         int        `json:"stars,omitempty"`
+	StarsToday    int        `json:"starsToday,omitempty"`
+	RepoCreatedAt *time.Time `json:"repoCreatedAt,omitempty"`
+	Language      string     `json:"language,omitempty"`
+	SiteName      string     `json:"siteName,omitempty"`
+	SiteIcon      string     `json:"siteIcon,omitempty"`
+	PublishedAt   *time.Time `json:"publishedAt,omitempty"`
+	Summary       string     `json:"summary,omitempty"`
+	Snippet       string     `json:"snippet,omitempty"`
+	RerankScore   float64    `json:"rerankScore"`
+	Authority     int        `json:"authority"`
+	Heat          int        `json:"heat"`
+	Domain        string     `json:"domain,omitempty"`
+	Kind          string     `json:"kind"`
+	ArticleId     int64      `json:"articleId,omitempty"`
+	Anchor        string     `json:"anchor,omitempty"`
+	FirstSeenAt   time.Time  `json:"firstSeenAt"`
+	LastSeenAt    time.Time  `json:"lastSeenAt"`
+	Status        string     `json:"status"`
 }
 
 // HotspotPublicItemVO 热点条目（公开 /hotspot 页）
 type HotspotPublicItemVO struct {
-	Id          int64      `json:"id"`
-	Title       string     `json:"title"`
-	Url         string     `json:"url"`
-	SiteName    string     `json:"siteName,omitempty"`
-	SiteIcon    string     `json:"siteIcon,omitempty"`
-	PublishedAt *time.Time `json:"publishedAt,omitempty"`
-	Summary     string     `json:"summary,omitempty"`
-	Heat        int        `json:"heat"`
-	Domain      string     `json:"domain,omitempty"`
-	Kind        string     `json:"kind"`
-	ArticleSlug string     `json:"articleSlug,omitempty"` // 点击「详情」跳 /blog/{slug}#anchor
-	Anchor      string     `json:"anchor,omitempty"`
-	Date        string     `json:"date"` // first_seen 日期 YYYY-MM-DD（分组展示用）
+	Id            int64      `json:"id"`
+	Title         string     `json:"title"`
+	CnName        string     `json:"cnName,omitempty"`
+	Tags          []string   `json:"tags,omitempty"`
+	Examples      []string   `json:"examples,omitempty"`
+	Stars         int        `json:"stars,omitempty"`
+	StarsToday    int        `json:"starsToday,omitempty"`
+	RepoCreatedAt *time.Time `json:"repoCreatedAt,omitempty"`
+	Language      string     `json:"language,omitempty"`
+	Url           string     `json:"url"`
+	SiteName      string     `json:"siteName,omitempty"`
+	SiteIcon      string     `json:"siteIcon,omitempty"`
+	PublishedAt   *time.Time `json:"publishedAt,omitempty"`
+	Summary       string     `json:"summary,omitempty"`
+	Heat          int        `json:"heat"`
+	Domain        string     `json:"domain,omitempty"`
+	Kind          string     `json:"kind"`
+	ArticleSlug   string     `json:"articleSlug,omitempty"` // 点击「详情」跳 /blog/{slug}#anchor
+	Anchor        string     `json:"anchor,omitempty"`
+	Date          string     `json:"date"` // first_seen 日期 YYYY-MM-DD（分组展示用）
 	// Recurring 该条目曾被再次收录（持续关注），前台可加小标
 	Recurring bool `json:"recurring"`
 }
@@ -111,6 +125,8 @@ type HotspotDomainBriefVO struct {
 // HotspotMetaVO 公开领域元信息
 type HotspotMetaVO struct {
 	Domains []HotspotDomainBriefVO `json:"domains"`
+	// ProjectTags 开源项目分类标签（按出现次数排序，前台筛选 chips）
+	ProjectTags []string `json:"projectTags,omitempty"`
 }
 
 // HotspotStatusVO 今日/最近运行状态（后台菜单红点用）

@@ -242,12 +242,31 @@
         </div>
       </template>
       <el-table v-loading="itemsLoading" :data="hotspotItems" size="default" class="rounded-table">
-        <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip />
+        <el-table-column label="标题" min-width="220" show-overflow-tooltip>
+          <template #default="{ row }">
+            {{ row.cnName && row.kind === 'project' ? `${row.cnName} · ${row.title}` : row.title }}
+          </template>
+        </el-table-column>
         <el-table-column label="领域" width="100">
           <template #default="{ row }">{{ domainName(row.domain) }}</template>
         </el-table-column>
         <el-table-column label="类型" width="72">
           <template #default="{ row }">{{ kindLabel(row.kind) }}</template>
+        </el-table-column>
+        <el-table-column label="分类" width="150" show-overflow-tooltip>
+          <template #default="{ row }">
+            {{ (row.tags || []).join('、') || '—' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="仓库" width="170">
+          <template #default="{ row }">
+            <span v-if="row.kind === 'project'" class="repo-cell">
+              <span v-if="row.stars">★ {{ formatStars(row.stars) }}</span>
+              <span v-if="row.starsToday">今日 +{{ row.starsToday }}</span>
+              <span v-if="row.repoCreatedAt">{{ String(row.repoCreatedAt).slice(0, 7) }}</span>
+            </span>
+            <span v-else>—</span>
+          </template>
         </el-table-column>
         <el-table-column label="热度" width="64" align="right">
           <template #default="{ row }">{{ row.heat ?? '—' }}</template>
@@ -867,6 +886,14 @@ onBeforeUnmount(stopPolling)
   display: inline-flex;
   align-items: center;
   gap: 10px;
+}
+
+.repo-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .seen-cell {

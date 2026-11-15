@@ -147,7 +147,7 @@ func AdminHotspotStatus(ctx *gin.Context) {
 func ListHotspotPublic(ctx *gin.Context) {
 	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "30"))
 	data, err := newService(ctx).ListPublicHotspotItems(ctx,
-		ctx.Query("tab"), ctx.Query("domain"), ctx.Query("keyword"),
+		ctx.Query("tab"), ctx.Query("domain"), ctx.Query("keyword"), ctx.Query("tag"),
 		ctx.Query("cursor"), limit)
 	if err != nil {
 		fail(ctx, err)

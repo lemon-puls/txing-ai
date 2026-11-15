@@ -110,3 +110,10 @@ go test ./...
 - 同日重跑：上一轮被归档的当日条目本轮重新入选时必须把 `status` 设回 active（否则正文有条目、列表看不到）；未入选的当日条目归档，避免正文与列表漂移。
 - 写作阶段 402/限流时降级：用候选的 SummaryHint/Snippet 当介绍继续发布，运行状态标 partial 并记录原因。
 - 采集输出可能被 token 截断：JSON 整体解析失败时按对象逐个抢救（字符串感知的括号扫描）。
+
+### 热点项目信息增强（2026-11-15）
+- 项目元信息（中文名/分类/示例）不要塞进长 intro 的同一次输出：实测模型会漏字段。拆成独立一次轻量 LLM（4096 tokens），输入带 stars/今日增速/语言/描述，输出 `{items:[{url,cn_name,tags,examples}]}`。
+- GitHub API `GET /repos/{owner}/{repo}` 可补 `created_at/stargazers_count/language`；未鉴权 60 次/小时，10 条/天足够，失败静默（字段留空）。
+- 标签存 JSON 数组；公开筛选用 `JSON_VALID(tags) AND JSON_CONTAINS(tags, JSON_QUOTE(?))`。
+- 卡片标题「中文名 · owner/repo」，仓库指标行展示 ★ 总数 / 今日 +N / 创建时间 / 语言；文章正文追加「能做什么：」示例列表。
+- 项目元信息写作也要覆盖**同日已存在的榜单条目**，不能只处理 fresh 候选。

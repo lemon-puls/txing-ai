@@ -445,6 +445,9 @@ func TestRunHotspotCollectionFullChain(t *testing.T) {
 	s := NewService(db)
 	s.hotspotSettingsOverride = hotspotTestSettings()
 	s.hotspotTrendingFn = func(context.Context) ([]GitHubTrendingRepo, error) { return nil, nil }
+	s.hotspotProjectMetaFn = func(context.Context, *domain.BlogHotspotSettings, []hotspotCandidate) (*HotspotWriteResult, error) {
+		return &HotspotWriteResult{CnNames: map[string]string{}, Tags: map[string][]string{}, Examples: map[string][]string{}}, nil
+	}
 	const runDate = "2026-11-15"
 
 	// 假采集：2 条入选（1 新闻 + 1 项目，含重复 URL 合并多源）、1 条低热度被过滤、1 条坏 URL
@@ -603,6 +606,9 @@ func TestRunHotspotCollectionConcurrentClaim(t *testing.T) {
 	s := NewService(db)
 	s.hotspotSettingsOverride = hotspotTestSettings()
 	s.hotspotTrendingFn = func(context.Context) ([]GitHubTrendingRepo, error) { return nil, nil }
+	s.hotspotProjectMetaFn = func(context.Context, *domain.BlogHotspotSettings, []hotspotCandidate) (*HotspotWriteResult, error) {
+		return &HotspotWriteResult{CnNames: map[string]string{}, Tags: map[string][]string{}, Examples: map[string][]string{}}, nil
+	}
 	var entered atomic.Int32
 	release := make(chan struct{})
 	s.hotspotCollectFn = func(ctx context.Context, req *HotspotCollectRequest) (*HotspotCollectOutcome, error) {
@@ -733,6 +739,9 @@ func TestHotspotFullChainIntegration(t *testing.T) {
 	s := NewService(db)
 	s.hotspotSettingsOverride = hotspotTestSettings()
 	s.hotspotTrendingFn = func(context.Context) ([]GitHubTrendingRepo, error) { return nil, nil }
+	s.hotspotProjectMetaFn = func(context.Context, *domain.BlogHotspotSettings, []hotspotCandidate) (*HotspotWriteResult, error) {
+		return &HotspotWriteResult{CnNames: map[string]string{}, Tags: map[string][]string{}, Examples: map[string][]string{}}, nil
+	}
 	ctx := context.Background()
 	runDate := time.Now().Format("2006-01-02")
 	slug := hotspotArticleSlug(runDate)
@@ -988,5 +997,42 @@ func TestSalvageHotspotCandidates(t *testing.T) {
 	}
 	if got[0].URL != "https://example.com/a" || got[1].Title != "B" {
 		t.Fatalf("抢救结果不符：%+v", got)
+	}
+}
+
+func TestHotspotProjectMetadataRendering(t *testing.T) {
+	created := time.Date(2025, 3, 18, 0, 0, 0, 0, time.UTC)
+	item := domain.BlogHotspotItem{
+		BaseModel: domain.BaseModel{Id: 7},
+		Anchor:    "hotspot-7", Title: "acme/rocket", CnName: "火箭工具箱",
+		Kind: domain.HotspotKindProject, Summary: "项目介绍",
+		Tags:     `["AI Agent","开发工具"]`,
+		Examples: `["把需求拆成任务清单","自动生成周报"]`,
+		Stars:    12000, StarsToday: 860, RepoCreatedAt: &created, Language: "Go",
+		Heat: 92,
+	}
+	htmlOut := BuildHotspotHTML("2026-11-15", "开源项目", nil, []domain.BlogHotspotItem{item}, nil)
+	for _, want := range []string{
+		"火箭工具箱 · acme/rocket", "12.0k stars", "今日 +860", "创建于 2025-03", "Go",
+		"分类：AI Agent、开发工具", "能做什么：", "把需求拆成任务清单",
+	} {
+		if !strings.Contains(htmlOut, want) {
+			t.Fatalf("HTML 缺少 %q：\n%s", want, htmlOut)
+		}
+	}
+	md := BuildHotspotMarkdown("2026-11-15", "开源项目", nil, []domain.BlogHotspotItem{item}, nil)
+	if !strings.Contains(md, "### 火箭工具箱 · acme/rocket") || !strings.Contains(md, "- 自动生成周报") {
+		t.Fatalf("Markdown 缺少项目中文名或示例：\n%s", md)
+	}
+}
+
+func TestNormalizeHotspotTagsAndExamples(t *testing.T) {
+	tags := normalizeHotspotTags([]string{" AI Agent ", "AI Agent", "开发工具,效率", "文档", "第四个"})
+	if len(tags) != 3 || tags[0] != "AI Agent" || tags[1] != "开发工具、效率" {
+		t.Fatalf("标签清洗不符：%#v", tags)
+	}
+	ex := normalizeHotspotExamples([]string{" 自动生成周报 ", "", "自动生成周报", "第二个", "第三个", "第四个"})
+	if len(ex) != 3 || ex[0] != "自动生成周报" {
+		t.Fatalf("示例清洗不符：%#v", ex)
 	}
 }

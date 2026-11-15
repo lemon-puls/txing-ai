@@ -102,24 +102,31 @@ func (BlogHotspotRun) TableName() string { return "blog_hotspot_runs" }
 // BlogHotspotItem 热点条目（url_hash 唯一；往期重复出现只更新热度与最近发现时间）
 type BlogHotspotItem struct {
 	BaseModel
-	UrlHash     string     `gorm:"column:url_hash;type:varchar(40);not null;uniqueIndex;comment:URL 规范化后 SHA1" json:"-"`
-	Url         string     `gorm:"column:url;type:varchar(1024);not null;comment:原文链接" json:"url"`
-	Title       string     `gorm:"column:title;type:varchar(300);not null;comment:标题" json:"title"`
-	SiteName    string     `gorm:"column:site_name;type:varchar(128);comment:站点名" json:"siteName"`
-	SiteIcon    string     `gorm:"column:site_icon;type:varchar(512);comment:站点图标" json:"siteIcon"`
-	PublishedAt *time.Time `gorm:"column:published_at;comment:原文发布时间" json:"publishedAt"`
-	Summary     string     `gorm:"column:summary;type:varchar(1000);comment:AI 介绍(150-250字)" json:"summary"`
-	Snippet     string     `gorm:"column:snippet;type:varchar(1000);comment:原文短摘要" json:"snippet"`
-	RerankScore float64    `gorm:"column:rerank_score;type:double;not null;default:0;comment:检索相关性 0-3" json:"rerankScore"`
-	Authority   int        `gorm:"column:authority;type:int;not null;default:0;comment:站点权威度 0-4(-1未知按0)" json:"authority"`
-	Heat        int        `gorm:"column:heat;type:int;not null;default:0;comment:热度 0-100" json:"heat"`
-	Domain      string     `gorm:"column:domain;type:varchar(32);not null;default:'';comment:领域 key" json:"domain"`
-	Kind        string     `gorm:"column:kind;type:varchar(16);not null;default:'news';comment:news/project" json:"kind"`
-	ArticleId   int64      `gorm:"column:article_id;type:bigint;not null;default:0;index;comment:归属日报文章ID" json:"articleId"`
-	Anchor      string     `gorm:"column:anchor;type:varchar(64);comment:文章内锚点 hotspot-<id>" json:"anchor"`
-	FirstSeenAt time.Time  `gorm:"column:first_seen_at;comment:首次发现时间" json:"firstSeenAt"`
-	LastSeenAt  time.Time  `gorm:"column:last_seen_at;comment:最近发现时间" json:"lastSeenAt"`
-	Status      string     `gorm:"column:status;type:varchar(16);not null;default:'active';comment:active/archived" json:"status"`
+	UrlHash       string     `gorm:"column:url_hash;type:varchar(40);not null;uniqueIndex;comment:URL 规范化后 SHA1" json:"-"`
+	Url           string     `gorm:"column:url;type:varchar(1024);not null;comment:原文链接" json:"url"`
+	Title         string     `gorm:"column:title;type:varchar(300);not null;comment:标题" json:"title"`
+	CnName        string     `gorm:"column:cn_name;type:varchar(120);comment:AI 生成的中文名称（项目类）" json:"cnName"`
+	Tags          string     `gorm:"column:tags;type:varchar(255);comment:项目分类/标签 JSON 数组" json:"tags"`
+	Examples      string     `gorm:"column:examples;type:varchar(1000);comment:项目能做什么的通俗示例 JSON 数组" json:"examples"`
+	Stars         int        `gorm:"column:stars;type:int;not null;default:0;comment:GitHub 总 star" json:"stars"`
+	StarsToday    int        `gorm:"column:stars_today;type:int;not null;default:0;comment:今日新增 star" json:"starsToday"`
+	RepoCreatedAt *time.Time `gorm:"column:repo_created_at;comment:仓库创建时间" json:"repoCreatedAt"`
+	Language      string     `gorm:"column:language;type:varchar(64);comment:主要语言" json:"language"`
+	SiteName      string     `gorm:"column:site_name;type:varchar(128);comment:站点名" json:"siteName"`
+	SiteIcon      string     `gorm:"column:site_icon;type:varchar(512);comment:站点图标" json:"siteIcon"`
+	PublishedAt   *time.Time `gorm:"column:published_at;comment:原文发布时间" json:"publishedAt"`
+	Summary       string     `gorm:"column:summary;type:varchar(1000);comment:AI 介绍(150-250字)" json:"summary"`
+	Snippet       string     `gorm:"column:snippet;type:varchar(1000);comment:原文短摘要" json:"snippet"`
+	RerankScore   float64    `gorm:"column:rerank_score;type:double;not null;default:0;comment:检索相关性 0-3" json:"rerankScore"`
+	Authority     int        `gorm:"column:authority;type:int;not null;default:0;comment:站点权威度 0-4(-1未知按0)" json:"authority"`
+	Heat          int        `gorm:"column:heat;type:int;not null;default:0;comment:热度 0-100" json:"heat"`
+	Domain        string     `gorm:"column:domain;type:varchar(32);not null;default:'';comment:领域 key" json:"domain"`
+	Kind          string     `gorm:"column:kind;type:varchar(16);not null;default:'news';comment:news/project" json:"kind"`
+	ArticleId     int64      `gorm:"column:article_id;type:bigint;not null;default:0;index;comment:归属日报文章ID" json:"articleId"`
+	Anchor        string     `gorm:"column:anchor;type:varchar(64);comment:文章内锚点 hotspot-<id>" json:"anchor"`
+	FirstSeenAt   time.Time  `gorm:"column:first_seen_at;comment:首次发现时间" json:"firstSeenAt"`
+	LastSeenAt    time.Time  `gorm:"column:last_seen_at;comment:最近发现时间" json:"lastSeenAt"`
+	Status        string     `gorm:"column:status;type:varchar(16);not null;default:'active';comment:active/archived" json:"status"`
 }
 
 func (BlogHotspotItem) TableName() string { return "blog_hotspot_items" }

@@ -195,3 +195,11 @@ listHotspotRuns, listHotspotItems, getHotspotStatus。
 - 同一 URL 与搜索候选合并时以榜单信号为准（标题更干净、热度更高）。
 - 同日重跑：重新入选的归档条目恢复 active；未入选的当日条目归档，正文与列表始终一致。
 - 写作阶段失败（402/限流）降级用检索摘要成文，运行状态 partial 并记录错误；采集 JSON 被截断时逐对象抢救。
+
+### 10.3 开源项目信息增强（2026-11-15 老板需求）
+- 条目新增字段：`cn_name`（AI 中文名）、`tags`（JSON 分类标签）、`examples`（JSON 通俗示例）、`stars`、`stars_today`、`repo_created_at`、`language`。
+- GitHub Trending 抓取后用 GitHub API `GET /repos/{owner}/{repo}` 补齐创建时间/总 star/语言（未鉴权 60 次/小时，10 条/天足够；失败静默隐藏缺失字段）。
+- 项目元信息用**独立的一次轻量 LLM 调用**生成（中文名 4-12 字、1-3 个分类标签、2-3 条 ≤40 字通俗示例），不与长 intro 混在一个 JSON 里，避免漏字段/截断；覆盖本次入选的全部项目（含同日已有）。
+- 前台卡片：标题显示「中文名 · owner/repo」，并展示「★ 总 star · 今日 +N · 创建于 YYYY-MM · 语言」与分类标签；开源 Tab 增加分类 chips（meta 返回 `projectTags`）。
+- 文章详情：H3 使用中文名+仓库名，元信息行含 stars/增速/创建时间/语言，正文后附「能做什么：」示例列表。
+- 公开列表接口新增 `tag` 过滤（`JSON_VALID(tags) AND JSON_CONTAINS`）。

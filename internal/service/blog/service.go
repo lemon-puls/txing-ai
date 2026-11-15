@@ -61,6 +61,8 @@ type Service struct {
 	hotspotSettingsOverride *domain.BlogHotspotSettings
 	// hotspotTrendingFn GitHub Trending 抓取（测试注入空实现，避免依赖外网）
 	hotspotTrendingFn func(ctx context.Context) ([]GitHubTrendingRepo, error)
+	// hotspotProjectMetaFn 项目元信息写作（测试注入空实现，避免真实 LLM）
+	hotspotProjectMetaFn func(ctx context.Context, settings *domain.BlogHotspotSettings, projects []hotspotCandidate) (*HotspotWriteResult, error)
 }
 
 // NewService 构造 Service；cosClient 可选，未提供时封面按存库值原样返回

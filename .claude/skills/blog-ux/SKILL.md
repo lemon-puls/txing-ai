@@ -344,3 +344,9 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 详情锚点：等 Markdown 渲染完成后再 `scrollIntoView`，否则锚点还不存在；AI 日报显示「AI 生成 · 每日热点」与作者「AI 助手」。
 - 后台热点管理单页三分区（设置 / 运行记录 / 条目），菜单红点由 `GET /api/admin/blog/hotspot/status` 的 today/last failed/partial 驱动。
 - 设置保存时 API Key 用 password 输入且留空表示保持不变，页面只显示「已配置」，绝不回显明文。
+
+### 热点开源项目卡片
+- 标题格式：`中文名 · owner/repo`（无中文名时退回 owner/repo），截断必须有 title。
+- 指标行：`★ 6.6k · 今日 +1220 · 创建于 2026-01 · TypeScript`，缺字段自动省略。
+- 分类标签展示在卡片 tag 行；仅「热点开源项目」Tab 显示分类 chips，切换 Tab 时清空分类筛选。
+- 文章详情里项目介绍后跟「能做什么：」示例列表，Markdown 渲染即可，不要塞进卡片。

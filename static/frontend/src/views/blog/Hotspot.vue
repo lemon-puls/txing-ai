@@ -53,6 +53,37 @@
       </section>
 
       <!-- 领域 chips：单选，再点一次或点「全部」清空（不选 = 全部领域） -->
+      <!-- 项目分类 chips：仅「热点开源项目」Tab 展示（AI 自动打标签） -->
+      <transition name="hs-collapse">
+        <div
+          v-if="activeTab === 'project' && projectTags.length"
+          class="filter-panel project-tag-panel"
+          role="group"
+          aria-label="按项目分类筛选"
+        >
+          <button
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': !activeTag }"
+            :aria-pressed="!activeTag ? 'true' : 'false'"
+            @click="setTag('')"
+          >
+            <span class="chip-name">全部分类</span>
+          </button>
+          <button
+            v-for="tg in projectTags"
+            :key="tg"
+            type="button"
+            class="filter-chip"
+            :class="{ 'is-active': activeTag === tg }"
+            :aria-pressed="activeTag === tg ? 'true' : 'false'"
+            @click="setTag(tg)"
+          >
+            <span class="chip-name">{{ tg }}</span>
+          </button>
+        </div>
+      </transition>
+
       <transition name="hs-collapse">
         <div v-if="domains.length" class="filter-panel" role="group" aria-label="按领域筛选">
           <button
@@ -100,12 +131,17 @@
               <article v-for="item in group.list" :key="item.id" class="hs-card">
                 <div class="hs-tags">
                   <span v-if="domainName(item)" class="hs-tag hs-tag-domain">{{ domainName(item) }}</span>
+                  <span v-for="tg in item.tags || []" :key="tg" class="hs-tag hs-tag-cat">{{ tg }}</span>
                   <span class="hs-tag hs-tag-ai">AI 生成</span>
                   <span v-if="item.recurring" class="hs-tag hs-tag-recurring">持续关注</span>
                   <span class="hs-heat">热度 {{ item.heat }}</span>
                 </div>
 
-                <h3 class="hs-title" :title="item.title">{{ item.title }}</h3>
+                <h3 class="hs-title" :title="displayTitle(item)">{{ displayTitle(item) }}</h3>
+
+                <!-- GitHub 仓库关键信息：一眼看清体量、增速、创建时间与语言 -->
+                <div v-if="repoMeta(item)" class="hs-repo-meta">{{ repoMeta(item) }}</div>
+
                 <p v-if="item.summary" class="hs-summary" :title="item.summary">{{ item.summary }}</p>
 
                 <div class="hs-foot">
@@ -190,6 +226,8 @@ const PAGE_SIZE = 20
 
 const activeTab = ref('news')
 const activeDomain = ref('')
+const activeTag = ref('')
+const projectTags = ref([])
 const keyword = ref('')
 const appliedKeyword = ref('')
 const domains = ref([])
@@ -208,7 +246,9 @@ let observer = null
 let observedSentinel = null
 let fetchSeq = 0
 
-const hasFilter = computed(() => Boolean(activeDomain.value || appliedKeyword.value.trim()))
+const hasFilter = computed(() =>
+  Boolean(activeDomain.value || activeTag.value || appliedKeyword.value.trim())
+)
 
 const announceText = computed(() => {
   if (loading.value) return ''
@@ -265,10 +305,33 @@ const groups = computed(() => {
   return [...map.values()]
 })
 
+// 项目类：中文名 · owner/repo；新闻保持原标题
+function displayTitle(item) {
+  if (item.cnName && item.kind === 'project') return `${item.cnName} · ${item.title}`
+  return item.title
+}
+
+function formatStars(n) {
+  if (!n) return ''
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n)
+}
+
+// 仓库指标：stars · 今日增速 · 创建时间 · 语言
+function repoMeta(item) {
+  if (item.kind !== 'project') return ''
+  const parts = []
+  if (item.stars) parts.push(`★ ${formatStars(item.stars)}`)
+  if (item.starsToday) parts.push(`今日 +${item.starsToday}`)
+  if (item.repoCreatedAt) parts.push(`创建于 ${String(item.repoCreatedAt).slice(0, 7)}`)
+  if (item.language) parts.push(item.language)
+  return parts.join(' · ')
+}
+
 function listParams() {
   return {
     tab: activeTab.value,
     domain: activeDomain.value || undefined,
+    tag: activeTag.value || undefined,
     keyword: appliedKeyword.value.trim() || undefined,
     cursor: cursor.value || undefined,
     limit: PAGE_SIZE
@@ -357,6 +420,14 @@ function resetAndReload() {
 function setTab(key) {
   if (activeTab.value === key) return
   activeTab.value = key
+  activeTag.value = ''
+  resetAndReload()
+}
+
+function setTag(tag) {
+  const next = activeTag.value === tag ? '' : tag
+  if (next === activeTag.value) return
+  activeTag.value = next
   resetAndReload()
 }
 
@@ -393,7 +464,10 @@ function goDetail(item) {
 async function loadMeta() {
   try {
     const res = await blogApi.getHotspotMeta({ silent: true })
-    if (res.code === 0) domains.value = res.data?.domains || []
+    if (res.code === 0) {
+      domains.value = res.data?.domains || []
+      projectTags.value = res.data?.projectTags || []
+    }
   } catch (e) {
     // 领域 chips 属增强筛选：失败静默隐藏，不阻塞列表
     console.error('[blog-hotspot] load meta failed', e)
@@ -520,6 +594,10 @@ onBeforeUnmount(() => {
 }
 
 /* --- 领域 chips --- */
+.project-tag-panel {
+  padding-top: var(--bp-space-2);
+}
+
 .filter-panel {
   display: flex;
   flex-wrap: wrap;
@@ -658,6 +736,19 @@ onBeforeUnmount(() => {
   border: 1px solid var(--bp-line);
   color: var(--bp-text-secondary);
   background: var(--bp-surface-soft);
+}
+
+.hs-tag-cat {
+  border: 1px solid var(--bp-line-strong, var(--bp-line));
+  background: transparent;
+  color: var(--bp-text-secondary);
+}
+
+.hs-repo-meta {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--bp-text-muted);
+  letter-spacing: 0.01em;
 }
 
 .hs-tag-ai {
