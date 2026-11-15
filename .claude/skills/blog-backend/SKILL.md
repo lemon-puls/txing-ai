@@ -102,3 +102,11 @@ go test ./...
 - LLM 输出 URL 常与搜索返回不一致：用标题归一化做观测兜底；观测缺失（rerank=0）的候选热度极低，会被阈值过滤，这是反编造的安全网。
 - `news/project` 任一类型为空时补入该类型 heat 最高且 rerank>0 的真实候选，保证两栏不空。
 - 同日重跑正文必须覆盖**当天全部 active 条目**，否则列表里旧条目锚点丢失。
+
+### 热点：GitHub Trending 直连（2026-11-15）
+- 官方没有 Trending API，直接抓 `https://github.com/trending?since=daily`（`article.Box-row`：h2 a、p.col-9、span[itemprop=programmingLanguage]、a[href$=/stargazers]、span.float-sm-right）。
+- 该抓取必须与 LLM 采集**并行**（LLM 通常几十秒）；客户端 30s 超时 + 重试一次，主流程最多等 5s，失败只用搜索候选。
+- 榜单候选：title 只保留 `owner/repo`（描述放 SummaryHint），domain=opensource/kind=project，rerank=3、authority=4、sources=2，heat 可达 86–94，稳定进日报。
+- 同日重跑：上一轮被归档的当日条目本轮重新入选时必须把 `status` 设回 active（否则正文有条目、列表看不到）；未入选的当日条目归档，避免正文与列表漂移。
+- 写作阶段 402/限流时降级：用候选的 SummaryHint/Snippet 当介绍继续发布，运行状态标 partial 并记录原因。
+- 采集输出可能被 token 截断：JSON 整体解析失败时按对象逐个抢救（字符串感知的括号扫描）。

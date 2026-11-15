@@ -59,6 +59,8 @@ type Service struct {
 	hotspotPublishFn HotspotPublishFn
 	// hotspotSettingsOverride 仅测试注入：绕过数据库读取设置（DryRun DB 无法返回行）
 	hotspotSettingsOverride *domain.BlogHotspotSettings
+	// hotspotTrendingFn GitHub Trending 抓取（测试注入空实现，避免依赖外网）
+	hotspotTrendingFn func(ctx context.Context) ([]GitHubTrendingRepo, error)
 }
 
 // NewService 构造 Service；cosClient 可选，未提供时封面按存库值原样返回

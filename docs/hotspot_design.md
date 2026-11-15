@@ -188,3 +188,10 @@ listHotspotRuns, listHotspotItems, getHotspotStatus。
 - **观测兜底**：候选 URL 被 LLM 改写时，用标题归一化匹配搜索结果，避免 rerank/authority 归零误杀。
 - **类型覆盖保障**：news/project 任一类型被阈值清空时，补入该类型 heat 最高且 rerank>0 的真实候选，保证两栏不空。
 - **同日重跑正文**：覆盖当天全部 active 条目（不只本次入选），否则公开列表里的旧条目点「详情」找不到锚点。
+
+### 10.2 GitHub Trending 直连（2026-11-15 增补）
+- 官方无 Trending API，后端直接抓 `github.com/trending?since=daily`（goquery 解析 `article.Box-row`），与 LLM 采集并行；30s 超时 + 1 次重试，失败降级为仅搜索候选。
+- 榜单候选：domain=opensource / kind=project，title=`owner/repo`，描述进 SummaryHint；rerank=3、authority=4、sources=2，热度稳定在 86–94，优先进入日报。
+- 同一 URL 与搜索候选合并时以榜单信号为准（标题更干净、热度更高）。
+- 同日重跑：重新入选的归档条目恢复 active；未入选的当日条目归档，正文与列表始终一致。
+- 写作阶段失败（402/限流）降级用检索摘要成文，运行状态 partial 并记录错误；采集 JSON 被截断时逐对象抢救。

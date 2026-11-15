@@ -158,6 +158,7 @@ type BlogHotspotSettingsView struct {
 
 // initHotspotDefaults 注入默认阶段实现（NewService 调用）
 func (s *Service) initHotspotDefaults() {
+	s.hotspotTrendingFn = FetchGitHubTrending
 	s.hotspotCollectFn = s.hotspotCollectWithLLM
 	s.hotspotWriteFn = s.hotspotWriteWithLLM
 	s.hotspotPublishFn = s.hotspotPublishArticle
@@ -754,7 +755,7 @@ func (s *Service) hotspotCollectWithLLM(ctx context.Context, req *HotspotCollect
 		AllTools:      tools,
 		ToolNames:     []string{hotspot.SearchToolName, hotspot.FetchToolName},
 		MaxToolRounds: hotspotCollectMaxToolRounds,
-		MaxTokens:     8192,
+		MaxTokens:     16384,
 		Temperature:   0.3,
 		Stream:        false,
 	}, input, nil)
@@ -772,7 +773,8 @@ func (s *Service) hotspotCollectWithLLM(ctx context.Context, req *HotspotCollect
 		outcome.Limited = true
 	}
 
-	for _, raw := range parseHotspotCandidates(out) {
+	parsedCandidates := parseHotspotCandidates(out)
+	for _, raw := range parsedCandidates {
 		norm, normErr := NormalizeHotspotURL(raw.URL)
 		if normErr != nil || strings.TrimSpace(raw.Title) == "" {
 			continue
@@ -832,15 +834,61 @@ func parseHotspotCandidates(raw string) []hotspotCandidateRaw {
 		text = strings.TrimSuffix(strings.TrimSpace(text), "```")
 	}
 	start := strings.Index(text, "[")
-	end := strings.LastIndex(text, "]")
-	if start < 0 || end <= start {
+	if start < 0 {
 		return nil
+	}
+	end := strings.LastIndex(text, "]")
+	if end <= start {
+		// 输出被截断（没有闭合的 ]）：直接抢救已完整输出的对象
+		return salvageHotspotCandidates(strings.TrimSuffix(text[start:], "```"))
 	}
 	var items []hotspotCandidateRaw
-	if err := json.Unmarshal([]byte(text[start:end+1]), &items); err != nil {
-		return nil
+	if err := json.Unmarshal([]byte(text[start:end+1]), &items); err == nil {
+		return items
 	}
-	return items
+	// 模型输出可能被 token 上限截断：整体解析失败时，扫描并逐条解析完整的顶层对象，
+	// 抢救已输出的候选，避免整次采集候选归零。
+	return salvageHotspotCandidates(text[start : end+1])
+}
+
+// salvageHotspotCandidates 从可能截断的 JSON 数组中提取完整对象（字符串感知的括号扫描）
+func salvageHotspotCandidates(text string) []hotspotCandidateRaw {
+	var out []hotspotCandidateRaw
+	depth, objStart := 0, -1
+	inString, escaped := false, false
+	for i, r := range text {
+		if inString {
+			if escaped {
+				escaped = false
+			} else if r == '\\' {
+				escaped = true
+			} else if r == '"' {
+				inString = false
+			}
+			continue
+		}
+		switch r {
+		case '"':
+			inString = true
+		case '{':
+			if depth == 0 {
+				objStart = i
+			}
+			depth++
+		case '}':
+			if depth > 0 {
+				depth--
+				if depth == 0 && objStart >= 0 {
+					var item hotspotCandidateRaw
+					if json.Unmarshal([]byte(text[objStart:i+1]), &item) == nil && item.URL != "" {
+						out = append(out, item)
+					}
+					objStart = -1
+				}
+			}
+		}
+	}
+	return out
 }
 
 func normalizeHotspotKind(kind string) string {
@@ -1192,6 +1240,24 @@ func (s *Service) executeHotspotRun(ctx context.Context, run *domain.BlogHotspot
 	runDate := run.RunDate
 	lookback := hotspotLookbackDate(runDate, loc, hotspotLookbackDays)
 
+	// GitHub Trending 与 LLM 采集并行抓取（搜索通常耗时几十秒，足够覆盖抓取时间）
+	type ghFetchResult struct {
+		repos []GitHubTrendingRepo
+		err   error
+	}
+	var ghCh chan ghFetchResult
+	if hotspotDomainEnabled(view.Domains, "opensource") {
+		ghCh = make(chan ghFetchResult, 1)
+		fetchTrending := s.hotspotTrendingFn
+		if fetchTrending == nil {
+			fetchTrending = FetchGitHubTrending
+		}
+		go func() {
+			repos, gerr := fetchTrending(ctx)
+			ghCh <- ghFetchResult{repos: repos, err: gerr}
+		}()
+	}
+
 	// 2. 阶段一：采集
 	collectOut, err := s.hotspotCollectFn(ctx, &HotspotCollectRequest{
 		Settings: row, Provider: provider,
@@ -1201,6 +1267,21 @@ func (s *Service) executeHotspotRun(ctx context.Context, run *domain.BlogHotspot
 	if err != nil {
 		s.markHotspotRunFailedWithStats(ctx, run, "采集阶段失败: "+err.Error(), collectOut)
 		return
+	}
+
+	// 2.5 GitHub Trending 直连兜底：搜索覆盖榜单不稳定，开源领域启用时直接抓当日榜单
+	if ghCh != nil {
+		select {
+		case r := <-ghCh:
+			if r.err != nil {
+				log.Warn("抓取 GitHub Trending 失败，本次仅使用搜索候选", zap.Error(r.err))
+			} else {
+				collectOut.Candidates = MergeGitHubTrending(collectOut.Candidates,
+					BuildGitHubTrendingCandidates(r.repos, time.Now().In(loc)))
+			}
+		case <-time.After(5 * time.Second):
+			log.Warn("抓取 GitHub Trending 超时，本次仅使用搜索候选")
+		}
 	}
 
 	// 3. 去重 / 热度 / 配额过滤（纯函数）
@@ -1234,13 +1315,28 @@ func (s *Service) executeHotspotRun(ctx context.Context, run *domain.BlogHotspot
 	// 5. 阶段二：写作
 	newsCands, projectCands := splitCandidatesByKind(fresh)
 	recurringEntries := s.buildRecurringEntries(recurringRows, runDate)
+	writeFailed := false
 	writeOut, err := s.hotspotWriteFn(ctx, &HotspotWriteRequest{
 		Settings: row, RunDate: runDate,
 		News: newsCands, Projects: projectCands, Recurring: recurringEntries,
 	})
 	if err != nil {
-		s.markHotspotRunFailedWithStats(ctx, run, "写作阶段失败: "+err.Error(), collectOut)
-		return
+		// 降级：写作模型不可用（如余额不足/限流）时，用采集阶段的检索摘要生成日报，
+		// 条目与锚点照常落库，运行状态标 partial 并记录原因，避免当天热点完全缺失。
+		log.Warn("热点写作阶段失败，使用检索摘要降级生成", zap.Error(err))
+		writeFailed = true
+		notes = append(notes, "写作阶段失败，已用检索摘要降级："+err.Error())
+		intros := make(map[string]string, len(fresh))
+		for _, c := range fresh {
+			text := strings.TrimSpace(firstNonEmpty(c.SummaryHint, c.Snippet, c.Title))
+			intros[c.URL] = truncateRunes(text, hotspotIntroMaxRunes)
+		}
+		lines := make(map[string]string, len(recurringRows))
+		for _, r := range recurringRows {
+			line := strings.TrimSpace(firstNonEmpty(r.Summary, r.Snippet, r.Title))
+			lines[r.Url] = truncateRunes(line, hotspotLineMaxRunes)
+		}
+		writeOut = &HotspotWriteResult{Intros: intros, RecurringLines: lines}
 	}
 
 	// 6. 新条目落库（insert 拿 id → anchor=hotspot-<id>）
@@ -1255,15 +1351,12 @@ func (s *Service) executeHotspotRun(ctx context.Context, run *domain.BlogHotspot
 	}
 
 	// 7. 拼装正文并发布日报（Create+Publish 后自拼 HTML 覆盖 content_html）
-	// 当日条目取「当天首次出现的全部 active 条目」：同日重跑时旧条目仍在公开列表里，
-	// 正文必须覆盖它们，否则列表点「详情」会跳不到锚点。往期条目只进「持续关注」。
+	// 当日条目 = 本次入选（新建 + 同日已有）；同日重跑以本次结果为准，
+	// 当天未入选的旧条目归档，保证公开列表每条都能在正文找到锚点且不会无限累积。
 	dayRows := append(append([]domain.BlogHotspotItem{}, itemRows...), todayRows...)
 	if start, end, terr := hotspotDayRange(runDate, loc); terr == nil {
-		var all []domain.BlogHotspotItem
-		if qerr := s.db.WithContext(ctx).
-			Where("status = ? AND first_seen_at >= ? AND first_seen_at < ?", domain.HotspotItemActive, start, end).
-			Order("heat DESC, id ASC").Find(&all).Error; qerr == nil && len(all) > 0 {
-			dayRows = all
+		if err := s.archiveHotspotItemsOutside(ctx, start, end, dayRows); err != nil {
+			log.Warn("归档未入选的当日热点失败", zap.Error(err))
 		}
 	}
 	newsRows, projectRows := splitItemsByKind(dayRows)
@@ -1294,7 +1387,7 @@ func (s *Service) executeHotspotRun(ctx context.Context, run *domain.BlogHotspot
 
 	// 8. 统计落库：工具/token 超限 → partial，否则 success
 	status := domain.HotspotRunSuccess
-	if collectOut.Limited || writeOut.Tokens > row.MaxModelTokens {
+	if collectOut.Limited || writeFailed || writeOut.Tokens > row.MaxModelTokens {
 		status = domain.HotspotRunPartial
 	}
 	s.finishHotspotRun(ctx, run, finishStats{
@@ -1359,7 +1452,14 @@ func (s *Service) splitHotspotCandidates(ctx context.Context, selected []hotspot
 		if row, ok := existingMap[c.UrlHash]; ok {
 			// 更新本次观测到的热度，落库时写回
 			row.Heat = ComputeHeat(c.RerankScore, c.Authority, c.Sources, c.AiScore)
+			// 榜单来源会给出更干净的 owner/repo 标题，替换掉早期“名称：长描述”形式
+			if c.Kind == domain.HotspotKindProject && strings.Contains(row.Title, "：") &&
+				!strings.Contains(c.Title, "：") && len([]rune(c.Title)) < len([]rune(row.Title)) {
+				row.Title = c.Title
+			}
 			if row.FirstSeenAt.Format("2006-01-02") == runDate {
+				// 上一轮未入选被归档的当日条目，本轮重新入选要恢复展示
+				row.Status = domain.HotspotItemActive
 				today = append(today, row)
 			} else {
 				recurring = append(recurring, row)
@@ -1446,7 +1546,7 @@ func (s *Service) touchHotspotRecurring(ctx context.Context, rows []domain.BlogH
 	for _, r := range rows {
 		if err := s.db.WithContext(ctx).Model(&domain.BlogHotspotItem{}).
 			Where("id = ?", r.Id).
-			Updates(map[string]any{"heat": r.Heat, "last_seen_at": now}).Error; err != nil {
+			Updates(map[string]any{"heat": r.Heat, "last_seen_at": now, "title": r.Title, "status": r.Status}).Error; err != nil {
 			return err
 		}
 	}
@@ -1850,4 +1950,28 @@ func hotspotLookbackDate(runDate string, loc *time.Location, days int) string {
 		return time.Now().In(loc).AddDate(0, 0, -days).Format("2006-01-02")
 	}
 	return t.AddDate(0, 0, -days).Format("2006-01-02")
+}
+
+// hotspotDomainEnabled 判断某领域是否启用
+func hotspotDomainEnabled(domains []domain.HotspotDomain, key string) bool {
+	for _, d := range domains {
+		if d.Key == key {
+			return d.Enabled
+		}
+	}
+	return false
+}
+
+// archiveHotspotItemsOutside 归档当天未进入本次日报的 active 条目
+func (s *Service) archiveHotspotItemsOutside(ctx context.Context, start, end time.Time, keep []domain.BlogHotspotItem) error {
+	ids := make([]int64, 0, len(keep))
+	for _, r := range keep {
+		ids = append(ids, r.Id)
+	}
+	q := s.db.WithContext(ctx).Model(&domain.BlogHotspotItem{}).
+		Where("status = ? AND first_seen_at >= ? AND first_seen_at < ?", domain.HotspotItemActive, start, end)
+	if len(ids) > 0 {
+		q = q.Where("id NOT IN ?", ids)
+	}
+	return q.Update("status", domain.HotspotItemArchived).Error
 }

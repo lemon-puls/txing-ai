@@ -444,6 +444,7 @@ func TestRunHotspotCollectionFullChain(t *testing.T) {
 	db, writes, _ := newDryRunDB(t)
 	s := NewService(db)
 	s.hotspotSettingsOverride = hotspotTestSettings()
+	s.hotspotTrendingFn = func(context.Context) ([]GitHubTrendingRepo, error) { return nil, nil }
 	const runDate = "2026-11-15"
 
 	// 假采集：2 条入选（1 新闻 + 1 项目，含重复 URL 合并多源）、1 条低热度被过滤、1 条坏 URL
@@ -601,6 +602,7 @@ func TestRunHotspotCollectionConcurrentClaim(t *testing.T) {
 	db, _, _ := newDryRunDB(t)
 	s := NewService(db)
 	s.hotspotSettingsOverride = hotspotTestSettings()
+	s.hotspotTrendingFn = func(context.Context) ([]GitHubTrendingRepo, error) { return nil, nil }
 	var entered atomic.Int32
 	release := make(chan struct{})
 	s.hotspotCollectFn = func(ctx context.Context, req *HotspotCollectRequest) (*HotspotCollectOutcome, error) {
@@ -730,6 +732,7 @@ func TestHotspotFullChainIntegration(t *testing.T) {
 	}
 	s := NewService(db)
 	s.hotspotSettingsOverride = hotspotTestSettings()
+	s.hotspotTrendingFn = func(context.Context) ([]GitHubTrendingRepo, error) { return nil, nil }
 	ctx := context.Background()
 	runDate := time.Now().Format("2006-01-02")
 	slug := hotspotArticleSlug(runDate)
@@ -971,5 +974,19 @@ func TestEnsureHotspotKindCoverage(t *testing.T) {
 	// 已达上限时不补
 	if got := ensureHotspotKindCoverage(selected, all, 1); len(got) != 1 {
 		t.Fatalf("达到条数上限时不应补入，实际 %d", len(got))
+	}
+}
+
+func TestSalvageHotspotCandidates(t *testing.T) {
+	// 模拟被 token 上限截断的输出
+	raw := "[{\"url\":\"https://example.com/a\",\"title\":\"A\",\"kind\":\"news\"}," +
+		"{\"url\":\"https://example.com/b\",\"title\":\"B\",\"kind\":\"project\"}," +
+		"{\"url\":\"https://example.com/c\",\"tit"
+	got := parseHotspotCandidates(raw)
+	if len(got) != 2 {
+		t.Fatalf("应从截断输出中抢救 2 条，实际 %d", len(got))
+	}
+	if got[0].URL != "https://example.com/a" || got[1].Title != "B" {
+		t.Fatalf("抢救结果不符：%+v", got)
 	}
 }

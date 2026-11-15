@@ -5,6 +5,14 @@
 
 ## 进行中
 
+### P1 — 热点开源项目改为 GitHub Trending 直连 + 稳定性修复 · `done`（2026-11-15；真实运行 10 项目全部命中当日榜单）
+- 老板反馈：开源项目没有一个是 GitHub 当日热门榜的，问是否实现有问题/应直连。
+- 根因：此前只依赖 DeepSeek 搜索，覆盖 Trending 不稳定；且多次运行出现「只有项目没有新闻」「正文有条目列表却看不到」。
+- 修复：① 新增 GitHub Trending 直连采集（无官方 API，抓 HTML，goquery 解析；与 LLM 采集并行、30s 超时+重试；title=owner/repo，描述进 SummaryHint，rerank=3/authority=4）；② 同日重跑：重新入选的归档条目恢复 active，未入选的当日条目归档，正文与列表一致；③ 写作 402/限流降级为检索摘要，状态 partial；④ 采集输出截断时逐对象抢救候选；⑤ 采集 MaxTokens 8192→16384。
+- 验收：真实运行 15 条（5 新闻 + 10 项目），项目与 GitHub Trending 当日榜前五完全一致（modern-web-guidance、plannotator、chrome-devtools-mcp、open-code-review、claude-trading-skills）；日报两节 + 15 个锚点；前台两 Tab 分别 5/10 条。
+- 证据：`hotspot-final-projects.png`。
+
+
 ### P1 — 热点采集条数偏少 / 开源项目缺失修复 · `done`（2026-11-15；真实 DeepSeek 验收 12 条含 4 个项目）
 - 现象（老板反馈）：真实运行只生成 3 条、没有热点开源项目。
 - 根因：① `min_heat=60` 在真实 rerank 分布下过严；② 检索窗口只有昨天，周末候选少；③ 采集提示词没有覆盖/类型要求，LLM 候选集中在 AI 新闻；④ 部分 LLM 候选 URL 与搜索结果不一致，观测缺失导致 heat≈0 被过滤；⑤ 同日重跑正文只含本次入选，旧条目锚点丢失。
