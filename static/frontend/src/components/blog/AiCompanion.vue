@@ -295,7 +295,56 @@ async function probePublicKb() {
   }
 }
 
+const HISTORY_LIMIT = 30
+const HISTORY_PREFIX = 'blog-ai-history:v1:'
+
+function historyKeyFor(mode, slug) {
+  return HISTORY_PREFIX + (mode === 'global' ? 'global' : `article:${slug || 'unknown'}`)
+}
+
+function currentHistoryKey() {
+  return historyKeyFor(props.mode, props.slug)
+}
+
+function loadHistory() {
+  messages.value = []
+  sessionId.value = ''
+  try {
+    const raw = localStorage.getItem(currentHistoryKey())
+    if (!raw) return
+    const data = JSON.parse(raw)
+    if (data && typeof data.sessionId === 'string') sessionId.value = data.sessionId
+    if (Array.isArray(data?.messages)) {
+      messages.value = data.messages
+        .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && String(m.content || '').trim())
+        .slice(-HISTORY_LIMIT)
+        .map((m) => ({ role: m.role, content: String(m.content), pending: false, tools: [] }))
+      // 历史从 assistant 开头时去掉，保证以用户提问开始
+      while (messages.value.length && messages.value[0].role === 'assistant') messages.value.shift()
+    }
+  } catch (e) {
+    console.warn('[blog-ai] load history failed', e)
+  }
+}
+
+function persistHistory(key = currentHistoryKey()) {
+  try {
+    const history = messages.value
+      .filter((m) => String(m.content || '').trim())
+      .slice(-HISTORY_LIMIT)
+      .map((m) => ({ role: m.role, content: m.content }))
+    if (!history.length && !sessionId.value) {
+      localStorage.removeItem(key)
+      return
+    }
+    localStorage.setItem(key, JSON.stringify({ sessionId: sessionId.value, messages: history }))
+  } catch (e) {
+    console.warn('[blog-ai] persist history failed', e)
+  }
+}
+
 function initSession() {
+  if (sessionId.value) return
   try {
     sessionId.value = crypto.randomUUID()
   } catch {
@@ -342,6 +391,7 @@ async function send() {
   streaming.value = true
   scrollToBottom()
 
+  persistHistory()
   const payload = { sessionId: sessionId.value, question: context + question, history }
   // 流式揭示：网络块往往一次到几百字，直接渲染会“唰”地全出；
   // 用队列匀速揭示（积压越多步长越大），既平滑又能快速追上进度。
@@ -358,6 +408,7 @@ async function send() {
     toolStatus.value = ''
     controller = null
     if (!assistant.content) assistant.content = '抱歉，本次没有生成回答，请重试。'
+    persistHistory()
     scrollToBottom(true)
   }
 
@@ -404,6 +455,7 @@ async function send() {
       const idx = messages.value.indexOf(assistant)
       if (idx >= 0) messages.value.splice(idx, 1)
     }
+    persistHistory()
   }
 
   const handlers = {
@@ -459,6 +511,7 @@ function stop() {
   toolStatus.value = ''
   const last = messages.value[messages.value.length - 1]
   if (last) last.pending = false
+  persistHistory()
   if (last?.pending) {
     last.pending = false
     if (!last.content) last.content = '（已停止）'
@@ -608,6 +661,16 @@ function openWithQuote(text) {
 
 defineExpose({ openWithQuote })
 
+// 同一组件在文章间切换时：先保存上一篇，再加载新文章的历史
+watch(
+  () => [props.mode, props.slug],
+  ([mode, slug], [oldMode, oldSlug]) => {
+    persistHistory(historyKeyFor(oldMode, oldSlug))
+    loadHistory()
+    initSession()
+  }
+)
+
 watch(open, (value) => {
   if (!value) quote.value = ''
   if (value) {
@@ -620,6 +683,7 @@ watch(open, (value) => {
 })
 
 onMounted(() => {
+  loadHistory()
   initSession()
   syncDrawerSize()
   fabLastY = window.scrollY
@@ -628,6 +692,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  persistHistory()
   endResize()
   window.removeEventListener('resize', syncDrawerSize)
   window.removeEventListener('scroll', onFabAvoidScroll)
