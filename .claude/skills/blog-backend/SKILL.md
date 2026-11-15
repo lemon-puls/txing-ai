@@ -94,3 +94,11 @@ go test ./...
 - 逻辑模型名需在**渠道设置的 models + mappings** 中存在，否则 `ChannelModelResolver.Resolve` 失败，`ExecuteLLM` 会**静默回退默认 OpenAI 配置**（错误表现为 api.openai.com），不会明确报“模型未配置”——改完必须真实调用一次验证。
 - DeepSeek 2026-11 官方只保留 `deepseek-flash`（V4.1-Flash-1017 等）与 `deepseek-v4-pro`；`deepseek-chat`/`deepseek-reasoner`/`deepseek-v4-flash` 是旧名（更新日志称 2026-07-24 停用，实测仍可用但随时下线）。`deepseek-v3` 已从官方文档移除。
 - 排查实际模型：在 resolver 临时打日志（channelId/Name + mappedModel），真实调用后回滚；或看渠道映射推断。
+
+### 热点采集质量调优（真实 DeepSeek 实测）
+- 热度阈值不要拍脑袋：DeepSeek rerank 常见 1–2.5，`min_heat=60` 会把大量合格条目挡掉（实测一次只剩 3 条）；默认 45 更合理，后台可调。
+- 检索窗口用最近 3 天（`after:{date}`），只查昨天在周末/低频领域候选太少。
+- 提示词必须写覆盖要求（每个启用领域、news/project 都有、12–25 条候选、禁止重复查询），并明确禁止编造仓库/链接。
+- LLM 输出 URL 常与搜索返回不一致：用标题归一化做观测兜底；观测缺失（rerank=0）的候选热度极低，会被阈值过滤，这是反编造的安全网。
+- `news/project` 任一类型为空时补入该类型 heat 最高且 rerank>0 的真实候选，保证两栏不空。
+- 同日重跑正文必须覆盖**当天全部 active 条目**，否则列表里旧条目锚点丢失。

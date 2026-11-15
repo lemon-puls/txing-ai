@@ -953,3 +953,23 @@ func mustNormalize(t *testing.T, raw string) string {
 	}
 	return norm
 }
+
+func TestEnsureHotspotKindCoverage(t *testing.T) {
+	all := []hotspotCandidate{
+		{Title: "新闻", Kind: domain.HotspotKindNews, Heat: 70, RerankScore: 2},
+		{Title: "项目A", Kind: domain.HotspotKindProject, Heat: 40, RerankScore: 1.5},
+		{Title: "项目B(无检索信号)", Kind: domain.HotspotKindProject, Heat: 90, RerankScore: 0},
+	}
+	selected := []hotspotCandidate{all[0]}
+	got := ensureHotspotKindCoverage(selected, all, 15)
+	if len(got) != 2 {
+		t.Fatalf("应补入 1 条项目候选，实际 %d", len(got))
+	}
+	if got[1].Title != "项目A" {
+		t.Fatalf("应补入有检索信号的项目，实际 %q", got[1].Title)
+	}
+	// 已达上限时不补
+	if got := ensureHotspotKindCoverage(selected, all, 1); len(got) != 1 {
+		t.Fatalf("达到条数上限时不应补入，实际 %d", len(got))
+	}
+}

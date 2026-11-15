@@ -5,6 +5,14 @@
 
 ## 进行中
 
+### P1 — 热点采集条数偏少 / 开源项目缺失修复 · `done`（2026-11-15；真实 DeepSeek 验收 12 条含 4 个项目）
+- 现象（老板反馈）：真实运行只生成 3 条、没有热点开源项目。
+- 根因：① `min_heat=60` 在真实 rerank 分布下过严；② 检索窗口只有昨天，周末候选少；③ 采集提示词没有覆盖/类型要求，LLM 候选集中在 AI 新闻；④ 部分 LLM 候选 URL 与搜索结果不一致，观测缺失导致 heat≈0 被过滤；⑤ 同日重跑正文只含本次入选，旧条目锚点丢失。
+- 修复：热度默认降至 45；检索回看 3 天；提示词增加每领域/双类型覆盖、12–25 条候选、禁止重复查询与编造；标题归一化兜底观测；news/project 类型覆盖保障（仅补 rerank>0 真实候选）；同日正文覆盖当天全部 active 条目；默认开源查询改为 `site:github.com` / HN。
+- 验收：最终真实运行 12 条（8 新闻 + 4 项目），status success，Search 12 / ¥0.06；`/hotspot` 两 Tab 分别 8/4 条，日报两类小节与 12 个锚点齐全；单测通过。
+- 证据：`hotspot-public-real.png`、`hotspot-projects-real.png`。生产库若已有旧设置，需要在「热点管理」把最低热度改为 45（或重建 settings 行）。
+
+
 ### P1 — 博客 AI 写作模型从 deepseek-v3 切到 deepseek-flash · `done`（2026-11-15；真实改写验收）
 - 现象：编辑器 AI 改写实际请求 `deepseek-v3`（默认值），6/6 命中 Eino DeepSeek 渠道并映射为 `deepseek-chat`（已过官方停用日期的兼容别名）；DeepSeek 官方现仅推荐 `deepseek-flash` / `deepseek-v4-pro`。
 - 修改：① `defaultAIModel` 改为 `deepseek-flash`；② `config.yaml.sample` 的 `blog.qa_model` 默认写 `deepseek-flash`；③ 本机 runtime 配置新增 `blog.enabled/qa_model`；④ 渠道「Eino DeepSeek」models 与 mappings 增加 `deepseek-flash → deepseek-flash`。
