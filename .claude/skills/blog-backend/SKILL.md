@@ -129,3 +129,8 @@ go test ./...
 - 修复模式：写作输入覆盖**全部本次入选条目**（含同日已有），回填时同时更新 `summary`；降级写作同样覆盖全部入选。
 - 提示词加硬规则：引用 star/增速/创建时间必须原样使用输入值，禁止估算、四舍五入或换口径。
 - 验收脚本：逐条比对 `stars_today` 与 intro 里的「今日 +N」，应为 0 处不一致。
+
+### 阅读伴侣 SSE：工具事件必须透传
+- ExecuteLLM 会产生 ToolCallId/ShowMsg 的 Chunk；controller 的 callback 若只转发 content/show_msg，前端永远看不到工具过程。
+- AskCompanion 与 AskBlog 使用同一套 SSE 帧：tool_call（toolCallId/toolName/toolParams/status=运行）与 tool_result（toolResult/status=completed|failed），之后再转发 content 与 end。
+- 验证：真实提问后日志出现 `LLM 节点工具调用 nodeId=blog-companion`，SSE 里能看到 tool_call/tool_result 帧，最后才是 content 增量。

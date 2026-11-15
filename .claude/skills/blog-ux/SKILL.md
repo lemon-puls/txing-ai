@@ -355,3 +355,8 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 ### 独立前台页的布局与浮动组件
 - 新增公开页（如 /hotspot）必须像 /blog、/wiki 一样把路由包在 `HeaderLayout` 下，否则会丢失全站顶部导航；路由 path 保持一级（`/hotspot`），用 `children: [{path:''}]` 承载页面。
 - 博客首页的 `AiCompanion`（问博客 FAB）是页面级组件，复制页面时不要一起带过来；热点/知识库等独立页默认不显示。
+
+### AI 阅读伴侣：工具过程与抽屉拖拽
+- SSE 工具事件（tool_call/tool_result）要在回答气泡里渲染成步骤行（联网搜索 / 抓取网页 / 检索博客…），运行中脉冲、完成变绿、失败变红；底部 hint 同步显示「正在…」，不要让用户只看到长时间空白。
+- 抽屉左侧拖拽调宽：手柄 10px，pointerdown + window pointermove/up，宽度 clamp 320–min(900, 视口-80)，持久化 localStorage；双击恢复默认 420；移动端隐藏手柄并 100% 宽。
+- Element Plus drawer 的宽度有过渡动画，拖拽后立即测量仍是旧值，验证时等 transition 结束或读取 inline style。

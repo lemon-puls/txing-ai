@@ -23,6 +23,15 @@
       @opened="focusComposer"
     >
       <div class="panel">
+        <div
+          v-if="!isNarrow"
+          class="drawer-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="拖动调整抽屉宽度，双击恢复默认"
+          @pointerdown="startResize"
+          @dblclick="resetWidth"
+        ></div>
         <header class="panel-header">
           <div class="panel-title">
             <span class="ai-dot"></span>
@@ -49,6 +58,19 @@
             </template>
             <template v-else>
               <div class="assistant-block">
+                <div v-if="msg.tools && msg.tools.length" class="tool-steps">
+                  <div
+                    v-for="step in msg.tools"
+                    :key="step.id"
+                    class="tool-step"
+                    :class="`is-${step.status}`"
+                    :title="step.detail || ''"
+                  >
+                    <span class="tool-step-dot" aria-hidden="true"></span>
+                    <span class="tool-step-name">{{ toolLabel(step.name) }}</span>
+                    <span class="tool-step-status">{{ toolStepStatus(step.status) }}</span>
+                  </div>
+                </div>
                 <MarkdownViewer :content="msg.content || (msg.pending ? '…' : '')" theme="minimal" />
                 <span v-if="msg.pending" class="cursor"></span>
               </div>
@@ -112,7 +134,11 @@ const errorText = ref('')
 const bodyRef = ref(null)
 const inputRef = ref(null)
 const sessionId = ref('')
-const drawerSize = ref('420px')
+const DEFAULT_DRAWER_WIDTH = 420
+const DRAWER_WIDTH_KEY = 'blog-ai-drawer-width'
+const isNarrow = ref(window.innerWidth <= 720)
+const drawerWidth = ref(readDrawerWidth())
+const drawerSize = computed(() => (isNarrow.value ? '100%' : `${drawerWidth.value}px`))
 const toolStatus = ref('')
 let controller = null
 
@@ -303,7 +329,7 @@ async function send() {
   const context = quote.value ? `关于这段内容：\n> ${quote.value}\n\n` : ''
   messages.value.push({ role: 'user', content: question })
   quote.value = ''
-  const assistant = { role: 'assistant', content: '', pending: true }
+  const assistant = { role: 'assistant', content: '', pending: true, tools: [] }
   messages.value.push(assistant)
   input.value = ''
   streaming.value = true
@@ -313,11 +339,23 @@ async function send() {
   const handlers = {
     onMessage: (frame) => {
       if (frame.type === 'tool_call' && frame.status === 'running') {
-        toolStatus.value = '正在检索博客与知识库…'
+        toolStatus.value = toolRunningText(frame.toolName)
+        upsertToolStep(assistant, {
+          id: frame.toolCallId || frame.toolName,
+          name: frame.toolName,
+          status: 'running',
+          detail: frame.showMsg || frame.toolParams || ''
+        })
         return
       }
       if (frame.type === 'tool_result') {
         toolStatus.value = ''
+        upsertToolStep(assistant, {
+          id: frame.toolCallId || frame.toolName,
+          name: frame.toolName,
+          status: frame.status === 'failed' ? 'failed' : 'completed',
+          detail: frame.showMsg || ''
+        })
         return
       }
       if (frame.type === 'content') {
@@ -359,9 +397,92 @@ function stop() {
 }
 
 function syncDrawerSize() {
-  drawerSize.value = window.innerWidth <= 720 ? '100%' : '420px'
+  isNarrow.value = window.innerWidth <= 720
   // 视口变化后重判遮挡：宽屏下不再相交时恢复显示
   if (isGlobal.value) setFabHidden(fabOverlapsContent())
+}
+
+function readDrawerWidth() {
+  try {
+    const saved = Number(localStorage.getItem(DRAWER_WIDTH_KEY))
+    if (Number.isFinite(saved) && saved >= 320) return Math.min(saved, 900)
+  } catch {
+    // localStorage 不可用时用默认宽度
+  }
+  return DEFAULT_DRAWER_WIDTH
+}
+
+function persistDrawerWidth() {
+  try {
+    localStorage.setItem(DRAWER_WIDTH_KEY, String(drawerWidth.value))
+  } catch {
+    // 忽略持久化失败
+  }
+}
+
+let resizeState = null
+
+function startResize(e) {
+  if (isNarrow.value) return
+  resizeState = { startX: e.clientX, startWidth: drawerWidth.value }
+  document.body.classList.add('companion-resizing')
+  window.addEventListener('pointermove', onResizeMove)
+  window.addEventListener('pointerup', endResize, { once: true })
+  e.preventDefault()
+}
+
+function onResizeMove(e) {
+  if (!resizeState) return
+  const max = Math.min(900, window.innerWidth - 80)
+  const next = resizeState.startWidth + (resizeState.startX - e.clientX)
+  drawerWidth.value = Math.round(Math.max(320, Math.min(max, next)))
+}
+
+function endResize() {
+  if (!resizeState) return
+  resizeState = null
+  document.body.classList.remove('companion-resizing')
+  window.removeEventListener('pointermove', onResizeMove)
+  persistDrawerWidth()
+}
+
+function resetWidth() {
+  drawerWidth.value = DEFAULT_DRAWER_WIDTH
+  persistDrawerWidth()
+}
+
+const TOOL_LABELS = {
+  hotspot_search: '联网搜索',
+  web_search_tool: '联网搜索',
+  hotspot_fetch: '抓取网页',
+  blog_search_articles: '检索博客',
+  blog_read_article: '读取文章',
+  wiki_search_pages: '检索知识库',
+  wiki_read_page: '读取知识库页面'
+}
+
+function toolLabel(name) {
+  return TOOL_LABELS[name] || name || '工具调用'
+}
+
+function toolRunningText(name) {
+  return `正在${toolLabel(name)}…`
+}
+
+function toolStepStatus(status) {
+  if (status === 'running') return '进行中…'
+  if (status === 'failed') return '失败'
+  return '已完成'
+}
+
+function upsertToolStep(message, step) {
+  if (!message.tools) message.tools = []
+  const found = message.tools.find((s) => s.id === step.id)
+  if (found) {
+    Object.assign(found, step)
+  } else {
+    message.tools.push({ ...step })
+  }
 }
 
 // 抽屉完成展开后再聚焦：Element Plus 会先把焦点放到自己的 sr-focus 锚点
@@ -398,6 +519,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  endResize()
   window.removeEventListener('resize', syncDrawerSize)
   window.removeEventListener('scroll', onFabAvoidScroll)
   if (fabIdleTimer) clearTimeout(fabIdleTimer)
@@ -501,10 +623,91 @@ onBeforeUnmount(() => {
 }
 
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
   background: var(--el-bg-color);
+}
+
+/* 左侧拖拽调宽 */
+.drawer-resizer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  z-index: 6;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.drawer-resizer::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 52px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.drawer-resizer:hover::after,
+.drawer-resizer:active::after {
+  background: var(--el-border-color-darker, var(--el-border-color));
+}
+
+:global(body.companion-resizing) {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* 工具调用步骤 */
+.tool-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.tool-step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.tool-step-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.tool-step.is-running .tool-step-dot {
+  animation: tool-pulse 1s ease-in-out infinite;
+}
+
+.tool-step.is-completed .tool-step-dot {
+  background: var(--el-color-success);
+}
+
+.tool-step.is-failed .tool-step-dot {
+  background: var(--el-color-danger);
+}
+
+.tool-step-status {
+  color: var(--el-text-color-placeholder);
+}
+
+@keyframes tool-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
 .panel-header {

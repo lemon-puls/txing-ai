@@ -5,6 +5,13 @@
 
 ## 进行中
 
+### P1 — AI 阅读伴侣流式工具过程 + 抽屉拖拽调宽 · `done`（2026-11-15；浏览器验收）
+- 老板需求：阅读伴侣要流式输出并展示工具调用信息；抽屉支持左右拖动调宽。
+- 实现：AskCompanion 的 SSE 回调补齐 tool_call/tool_result（与 AskBlog 一致）；前端在每个回答气泡内渲染工具步骤（联网搜索/抓取网页，运行中脉冲、完成/失败状态），底部 hint 同步「正在…」；抽屉左侧 10px 拖拽手柄，宽度 clamp 320–min(900,视口-80)，localStorage 持久化，双击恢复 420，移动端隐藏并 100% 宽。
+- 验收：真实提问 plannotator，SSE 先出现「联网搜索进行中」「抓取网页进行中」→ 完成 → 正文逐字流式输出；拖拽后 drawer inline width 640px 且 localStorage 记录，刷新后保持。
+- 证据：`companion-stream-tools2.png`、`companion-resized.png`。
+
+
 ### P1 — 热点卡片与正文数字口径冲突 · `done`（2026-11-15；全量比对 0 不一致）
 - 现象（老板反馈）：univer 条目头部「今日 +1041」，正文写「今日新增约 495」。
 - 根因：同日重跑会刷新 stars_today，但写作只处理新条目，同日已有条目沿用旧 intro。

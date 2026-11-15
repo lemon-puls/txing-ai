@@ -358,6 +358,21 @@ func AskCompanion(ctx *gin.Context) {
 	_ = writeFrame(map[string]interface{}{"type": "start"})
 
 	callback := func(chunk *global.Chunk) error {
+		// 工具调用事件（联网搜索/抓取等）：透传给前端展示调用过程
+		if chunk.ToolCallId != "" {
+			if chunk.ToolStatus == "running" {
+				return writeFrame(map[string]interface{}{
+					"type": "tool_call", "toolCallId": chunk.ToolCallId,
+					"toolName": chunk.ToolName, "toolParams": chunk.ToolParams,
+					"status": "running", "showMsg": chunk.ShowMsg,
+				})
+			}
+			return writeFrame(map[string]interface{}{
+				"type": "tool_result", "toolCallId": chunk.ToolCallId,
+				"toolName": chunk.ToolName, "toolResult": chunk.ToolResult,
+				"status": chunk.ToolStatus, "showMsg": chunk.ShowMsg,
+			})
+		}
 		if chunk.Content != "" || chunk.ReasoningContent != "" {
 			return writeFrame(map[string]interface{}{
 				"type":             "content",
