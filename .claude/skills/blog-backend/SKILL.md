@@ -146,3 +146,9 @@ go test ./...
 - 修复：控制器里检测「带 Authorization 但 userId 不存在」→ 返回 **401 JSON**「登录已过期」，让前端走刷新重试；匿名（无 Authorization）才真正走限流。
 - 前端 SSE 客户端必须处理 401：调 `authService.handle401Error` 刷新 token 后重试一次（payload 加 `__retried` 标记防死循环）。
 - 不要只依赖 localStorage 里 token 的有效期判断，后端也可能因时钟/重启失效，必须以 401 响应驱动刷新。
+
+### 热点领域模型（2026-11-16 重整）
+- Tab（kind=news/project）= 内容形态；domain = 技术分类（ai/fullstack/itnews/cloudnative/other）。**opensource 不是领域**，只是开源项目采集源 key（设置里保留其查询）。
+- 项目领域归类：项目元信息 LLM 输出 `domain` 字段回填；GitHub Trending 候选先占位 other；存量 opensource 条目由调度器启动时关键词迁移（幂等）。
+- meta chips：启用领域（排除 opensource）+ other；两个 Tab 共用领域 chips，分类 tags chips 仅项目 Tab。
+- 新增领域 key 时必须同步 `normalizeHotspotDomain` 的白名单，否则会被归为 other。

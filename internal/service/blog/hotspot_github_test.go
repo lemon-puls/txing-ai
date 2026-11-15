@@ -55,7 +55,8 @@ func TestBuildAndMergeGitHubTrending(t *testing.T) {
 	if len(gh) != 2 {
 		t.Fatalf("应生成 2 条候选，实际 %d", len(gh))
 	}
-	if gh[0].Kind != domain.HotspotKindProject || gh[0].Domain != "opensource" || gh[0].RerankScore != 3 {
+	// opensource 不再是领域：榜单候选先占位 other，元信息 LLM 再归类
+	if gh[0].Kind != domain.HotspotKindProject || gh[0].Domain != "other" || gh[0].RerankScore != 3 {
 		t.Fatalf("候选字段不符：%+v", gh[0])
 	}
 	if heat := ComputeHeat(gh[0].RerankScore, gh[0].Authority, gh[0].Sources, gh[0].AiScore); heat < 60 {

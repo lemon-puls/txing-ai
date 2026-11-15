@@ -216,3 +216,9 @@ listHotspotRuns, listHotspotItems, getHotspotStatus。
 - 修复：写作阶段改为覆盖**本次入选的全部条目**（含同日已有，使用最新 stars/增速输入）；回填时同时更新已有条目的 `summary`；降级写作也覆盖全部入选条目。
 - 提示词增加硬性口径规则：引用 star/增速/创建时间必须原样使用输入数值，不得估算、四舍五入或换口径。
 - 验收：全部 active 项目「卡片 stars_today」与正文「今日 +N」逐条比对 0 处不一致。
+
+### 10.6 领域模型重整（2026-11-16）
+- 问题：「开源项目」既是 Tab（内容形态）又是领域 chip（分类），新闻 Tab 下出现「开源项目」领域，语义混乱；云原生/全栈下也混有项目。
+- 新模型：**Tab = 内容形态**（技术新闻 / 热点开源项目）；**领域 = 技术分类**（ai、fullstack、itnews、cloudnative、other），`opensource` 不再是领域，仅作为**开源项目采集源**的标识（其查询配置保留在设置里，名称改为「开源项目（采集源）」）。
+- 归类：news 按内容领域；project 由项目元信息 LLM 输出 `domain`（meta 调用新增字段）归类；GitHub Trending 候选先占位 `other`，元信息阶段升级为技术领域；存量 `domain=opensource` 条目在调度器启动时按关键词一次性迁移（新闻→itnews；项目→cloudnative/ai/fullstack/other），幂等。
+- 领域 chips：meta 接口返回启用领域（排除 opensource）+ `other`，两个 Tab 共用同一组领域 chips；分类 tags chips 仅项目 Tab。

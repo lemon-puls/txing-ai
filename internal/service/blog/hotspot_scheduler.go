@@ -32,6 +32,8 @@ func StartHotspotScheduler(db *gorm.DB) {
 	go func() {
 		time.Sleep(hotspotStartDelay)
 		svc := NewService(db)
+		// 一次性迁移：opensource 不再作为领域（幂等）
+		svc.migrateHotspotOpensourceDomain(context.Background())
 		for {
 			func() {
 				defer func() {

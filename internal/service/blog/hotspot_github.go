@@ -194,7 +194,8 @@ func BuildGitHubTrendingCandidates(repos []GitHubTrendingRepo, now time.Time) []
 			Title: title, SiteName: "GitHub",
 			SiteIcon:    "https://github.githubassets.com/favicons/favicon.svg",
 			PublishedAt: &published,
-			Domain:      "opensource", Kind: domain.HotspotKindProject,
+			// 先占位 other：项目元信息 LLM 会按技术领域归类
+			Domain: "other", Kind: domain.HotspotKindProject,
 			AiScore:     70 + min(25, repo.StarsToday/40), // 今日热度映射到 70–95
 			SummaryHint: hint,
 			Sources:     2,

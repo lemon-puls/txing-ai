@@ -5,6 +5,12 @@
 
 ## 进行中
 
+### P1 — 热点领域重整：opensource 退化为采集源，项目按技术领域归类 · `done`（2026-11-16；真实运行验收）
+- 老板反馈：开源项目已有独立 Tab，新闻 Tab 下还有「开源项目」领域，混乱。
+- 新模型：Tab=内容形态（news/project），domain=技术分类（ai/fullstack/itnews/cloudnative/other）；opensource 仅作为采集源标识（设置名改为「开源项目（采集源）」）。
+- 实现：采集提示词区分「领域分类」与「查询清单」，项目按技术领域归类；GitHub Trending 候选占位 other；项目元信息 LLM 新增 domain 输出并回填（含同日已有条目）；调度器启动时一次性迁移存量（20 条：新闻→itnews，项目按关键词→cloudnative/ai/fullstack/other）；meta chips 排除 opensource 并追加「其他」。
+- 验收：真实运行 15 条（8 新闻 ai/itnews + 9 项目 ai + 1 项目 cloudnative），无 opensource 领域残留；两个 Tab 领域 chips 一致（AI/全栈/IT新闻/云原生/其他）；分类 tags chips 仅项目 Tab；迁移日志确认 20 条完成。
+
 ### P2 — 热点开源项目收藏 + 左侧悬浮入口 · `done`（2026-11-15；浏览器验收）
 - 需求：热点开源项目支持收藏，左侧悬浮入口查看。
 - 实现：`utils/hotspotStarred.js`（localStorage，上限 100，事件广播）；`HotspotStarredDock.vue` 左侧 dock + 抽屉面板（中文名/star/语言/标签/发现日期 + 日报锚点/原文/移除/清空）；项目卡片「☆ 收藏/★ 已收藏」按钮（仅 kind=project）。
