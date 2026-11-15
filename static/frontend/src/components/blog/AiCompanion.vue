@@ -141,6 +141,7 @@ const drawerWidth = ref(readDrawerWidth())
 const drawerSize = computed(() => (isNarrow.value ? '100%' : `${drawerWidth.value}px`))
 const toolStatus = ref('')
 let controller = null
+let abortReveal = null
 
 // 公开知识库探测：首次打开抽屉时请求一次，组件生命周期内缓存。
 // 未知（null）按「有知识库」处理，失败静默，不影响问答主流程。
@@ -307,7 +308,12 @@ function useSuggestion(text) {
   send()
 }
 
-function scrollToBottom() {
+function scrollToBottom(force = false) {
+  const el = bodyRef.value
+  if (!el) return
+  // 用户向上翻阅历史时不要强行拉回底部
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 120
+  if (!force && !nearBottom) return
   nextTick(() => {
     if (bodyRef.value) bodyRef.value.scrollTop = bodyRef.value.scrollHeight
   })
@@ -329,13 +335,62 @@ async function send() {
   const context = quote.value ? `关于这段内容：\n> ${quote.value}\n\n` : ''
   messages.value.push({ role: 'user', content: question })
   quote.value = ''
-  const assistant = { role: 'assistant', content: '', pending: true, tools: [] }
-  messages.value.push(assistant)
+  // 必须使用 push 后数组返回的响应式代理，直接改原始对象不会触发 Vue 更新
+  messages.value.push({ role: 'assistant', content: '', pending: true, tools: [] })
+  const assistant = messages.value[messages.value.length - 1]
   input.value = ''
   streaming.value = true
   scrollToBottom()
 
   const payload = { sessionId: sessionId.value, question: context + question, history }
+  // 流式揭示：网络块往往一次到几百字，直接渲染会“唰”地全出；
+  // 用队列匀速揭示（积压越多步长越大），既平滑又能快速追上进度。
+  let queue = ''
+  let revealTimer = null
+  let revealDone = false
+  let cancelled = false
+
+  const finish = () => {
+    if (cancelled) return
+    abortReveal = null
+    assistant.pending = false
+    streaming.value = false
+    toolStatus.value = ''
+    controller = null
+    if (!assistant.content) assistant.content = '抱歉，本次没有生成回答，请重试。'
+    scrollToBottom(true)
+  }
+
+  const pumpReveal = () => {
+    revealTimer = null
+    if (cancelled) return
+    if (queue) {
+      const step = queue.length > 240 ? Math.ceil(queue.length / 10)
+        : queue.length > 60 ? Math.ceil(queue.length / 20)
+          : 1
+      assistant.content += queue.slice(0, step)
+      queue = queue.slice(step)
+      scrollToBottom()
+    }
+    if (queue) {
+      revealTimer = setTimeout(pumpReveal, 30)
+    } else if (revealDone) {
+      finish()
+    }
+  }
+
+  const scheduleReveal = () => {
+    if (!revealTimer) revealTimer = setTimeout(pumpReveal, 20)
+  }
+
+  abortReveal = () => {
+    cancelled = true
+    if (revealTimer) clearTimeout(revealTimer)
+    revealTimer = null
+    queue = ''
+    revealDone = true
+  }
+
   const handlers = {
     onMessage: (frame) => {
       if (frame.type === 'tool_call' && frame.status === 'running') {
@@ -360,8 +415,8 @@ async function send() {
       }
       if (frame.type === 'content') {
         toolStatus.value = ''
-        assistant.content += frame.content || ''
-        scrollToBottom()
+        queue += frame.content || ''
+        scheduleReveal()
       } else if (frame.type === 'error') {
         errorText.value = frame.error || '回答失败'
       }
@@ -370,12 +425,8 @@ async function send() {
       errorText.value = e?.message || '网络异常，请稍后重试'
     },
     onComplete: () => {
-      assistant.pending = false
-      streaming.value = false
-      toolStatus.value = ''
-      controller = null
-      if (!assistant.content) assistant.content = '抱歉，本次没有生成回答，请重试。'
-      scrollToBottom()
+      revealDone = true
+      if (!queue && !revealTimer) finish()
     }
   }
 
@@ -385,11 +436,14 @@ async function send() {
 }
 
 function stop() {
+  abortReveal?.()
+  abortReveal = null
   controller?.abort()
   controller = null
   streaming.value = false
   toolStatus.value = ''
   const last = messages.value[messages.value.length - 1]
+  if (last) last.pending = false
   if (last?.pending) {
     last.pending = false
     if (!last.content) last.content = '（已停止）'
@@ -398,6 +452,7 @@ function stop() {
 
 function syncDrawerSize() {
   isNarrow.value = window.innerWidth <= 720
+  applyDrawerWidth()
   // 视口变化后重判遮挡：宽屏下不再相交时恢复显示
   if (isGlobal.value) setFabHidden(fabOverlapsContent())
 }
@@ -421,11 +476,31 @@ function persistDrawerWidth() {
 }
 
 let resizeState = null
+let resizeRaf = 0
+
+function drawerElRef() {
+  return document.querySelector('.companion-drawer.el-drawer')
+}
+
+// 拖拽期间直接改 DOM 宽度（不走 Vue 响应式），避免整棵消息树每帧重渲染
+function applyDrawerWidth() {
+  const el = drawerElRef()
+  if (!el) return
+  el.style.width = isNarrow.value ? '100%' : `${drawerWidth.value}px`
+}
 
 function startResize(e) {
   if (isNarrow.value) return
-  resizeState = { startX: e.clientX, startWidth: drawerWidth.value }
+  const el = e.currentTarget?.closest('.el-drawer') || drawerElRef()
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  resizeState = { startX: e.clientX, startWidth: rect.width, el, lastWidth: rect.width }
   document.body.classList.add('companion-resizing')
+  try {
+    e.currentTarget?.setPointerCapture?.(e.pointerId)
+  } catch {
+    // 合成事件/无效 pointerId 时忽略，仍然通过 window 监听拖动
+  }
   window.addEventListener('pointermove', onResizeMove)
   window.addEventListener('pointerup', endResize, { once: true })
   e.preventDefault()
@@ -433,22 +508,38 @@ function startResize(e) {
 
 function onResizeMove(e) {
   if (!resizeState) return
-  const max = Math.min(900, window.innerWidth - 80)
-  const next = resizeState.startWidth + (resizeState.startX - e.clientX)
-  drawerWidth.value = Math.round(Math.max(320, Math.min(max, next)))
+  resizeState.lastX = e.clientX
+  if (resizeRaf) return
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = 0
+    if (!resizeState) return
+    const max = Math.min(900, window.innerWidth - 80)
+    const next = Math.round(
+      Math.max(320, Math.min(max, resizeState.startWidth + resizeState.startX - resizeState.lastX))
+    )
+    resizeState.lastWidth = next
+    resizeState.el.style.width = `${next}px`
+  })
 }
 
 function endResize() {
   if (!resizeState) return
+  if (resizeRaf) {
+    cancelAnimationFrame(resizeRaf)
+    resizeRaf = 0
+  }
+  const final = resizeState.lastWidth
   resizeState = null
   document.body.classList.remove('companion-resizing')
   window.removeEventListener('pointermove', onResizeMove)
+  drawerWidth.value = final
   persistDrawerWidth()
 }
 
 function resetWidth() {
   drawerWidth.value = DEFAULT_DRAWER_WIDTH
   persistDrawerWidth()
+  applyDrawerWidth()
 }
 
 const TOOL_LABELS = {
@@ -663,6 +754,10 @@ onBeforeUnmount(() => {
 :global(body.companion-resizing) {
   cursor: col-resize;
   user-select: none;
+}
+
+:global(body.companion-resizing .companion-drawer.el-drawer) {
+  transition: none !important;
 }
 
 /* 工具调用步骤 */

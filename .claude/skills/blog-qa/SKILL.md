@@ -95,3 +95,8 @@ curl -s 'http://host:port/api/wiki/pages?page=1&pageSize=100' \
 - 分发边界：博客列表/精选/推荐/标签/系列/归档、RSS、sitemap 均不出现 `hotspot-*`；`GET /api/blog/articles/<slug>` 响应头含 `X-Robots-Tag`。
 - 翻页：`limit=1` 逐页拉取，确认同日多条不丢；运行中第二次触发应返回「已有热点采集任务在运行」。
 - 清理：`DELETE FROM blog_hotspot_items; DELETE FROM blog_hotspot_runs; DELETE FROM blog_articles WHERE slug LIKE 'hotspot-%';`（软删除行占唯一索引，测试清理用 Unscoped/硬删）。
+
+### 流式/拖拽验收
+- 流式：在页面内用 rAF 记录最后一个 assistant 气泡的 innerText 长度，正常应出现几十个递增档位；只有 1→全文 说明响应式或渲染批处理有问题。
+- 拖拽：pointermove 过程中读 drawer inline width 应连续变化；pointerup 后宽度与 localStorage 一致；移动端无手柄、宽度 100%。
+- 前端改动后若验证 `/dash`（go:embed 构建产物），必须 `pnpm build` → `go build` → 重启，否则仍是旧前端。

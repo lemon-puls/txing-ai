@@ -5,6 +5,12 @@
 
 ## 进行中
 
+### P1 — 阅读伴侣流式不生效 & 抽屉拖拽卡顿 · `done`（2026-11-15）
+- 现象：回答一次性出现；拖拽调宽卡顿。
+- 根因：① 流式内容写在 push 前的原始对象上，Vue 未追踪，只在结束时整体渲染；② SSE 网络块一次 300+ 字，即使响应式正常也会成段跳；③ 拖拽每个 pointermove 都改 Vue ref，整棵消息树重渲染，且 EP drawer width 有 transition。
+- 修复：改用数组返回的响应式代理；增加 30ms 揭示队列（积压自适应步长）；滚动仅在接近底部时执行；拖拽改为 rAF 节流直接改 DOM width，拖动期间禁用 transition，pointerup 再同步 ref/localStorage，setPointerCapture 容错。
+- 验收：rAF 采样出现 162 个递增档位（修复前 3 个）；拖拽过程中 inline width 连续变化（640→800px），结束后宽度与 localStorage 一致；`/dash` 重新 build+embed+重启后同样生效（本地 QA 限流已恢复默认）。
+
 ### P1 — AI 阅读伴侣流式工具过程 + 抽屉拖拽调宽 · `done`（2026-11-15；浏览器验收）
 - 老板需求：阅读伴侣要流式输出并展示工具调用信息；抽屉支持左右拖动调宽。
 - 实现：AskCompanion 的 SSE 回调补齐 tool_call/tool_result（与 AskBlog 一致）；前端在每个回答气泡内渲染工具步骤（联网搜索/抓取网页，运行中脉冲、完成/失败状态），底部 hint 同步「正在…」；抽屉左侧 10px 拖拽手柄，宽度 clamp 320–min(900,视口-80)，localStorage 持久化，双击恢复 420，移动端隐藏并 100% 宽。

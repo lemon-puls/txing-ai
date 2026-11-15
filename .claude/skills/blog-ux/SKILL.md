@@ -360,3 +360,10 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - SSE 工具事件（tool_call/tool_result）要在回答气泡里渲染成步骤行（联网搜索 / 抓取网页 / 检索博客…），运行中脉冲、完成变绿、失败变红；底部 hint 同步显示「正在…」，不要让用户只看到长时间空白。
 - 抽屉左侧拖拽调宽：手柄 10px，pointerdown + window pointermove/up，宽度 clamp 320–min(900, 视口-80)，持久化 localStorage；双击恢复默认 420；移动端隐藏手柄并 100% 宽。
 - Element Plus drawer 的宽度有过渡动画，拖拽后立即测量仍是旧值，验证时等 transition 结束或读取 inline style。
+
+### AI 对话流式渲染与抽屉拖拽（2026-11-15 修复）
+- **Vue 响应式陷阱**：`messages.push(assistant)` 后若继续改原始 `assistant` 对象，Vue 不会更新；必须使用 `messages.value[messages.value.length-1]` 返回的响应式代理，否则内容只在结束时（streaming 等 ref 变化）整体渲染一次，看起来“没有流式”。
+- 网络 SSE 块常一次 300+ 字，直接渲染会一段段跳；用揭示队列匀速吐出（积压越多步长越大，30ms/步），视觉上才是连续打字机。
+- 自动滚动只在用户接近底部时执行，用户上翻历史时不要抢滚动。
+- 抽屉拖拽：pointermove 里**只直接改 drawer DOM 的 width**（requestAnimationFrame 节流），不要每帧改 Vue ref；拖动时给 body 加 class 禁用抽屉 width transition；pointerup 后再同步一次 ref/localStorage；setPointerCapture 用 try/catch。
+- Element Plus drawer 宽度有过渡，拖拽后立即测宽度会读到旧值；验证时等约 300ms 或读 inline style。
