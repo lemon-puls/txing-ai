@@ -91,6 +91,7 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 公开页作者入口：`userStore.isAdmin`（`user-info` 已由 pinia persistedstate 持久化到 `user-store`）为真才 `v-if` 渲染；验收时断言匿名 DOM 的 `outerHTML` 不含 `/admin/`。
 - 文章详情「相关文章/知识页」为空：读者不渲染任何提示，仅管理员显示小号提示；文案必须与实现一致（关联只来自正文 `[[wiki:slug]]`，不能写“汇入后自动出现”）。
 - 公共空态样式只用 EP 语义变量（`--el-bg-color`、`--el-text-color-*`、`--el-border-color-lighter`、`--el-color-primary`），移动端 `≤720px` 按钮纵向全宽且 `min-height:40px`；卡片式空态（细边框 + 18px 圆角）比默认 `el-empty` 插画更贴合博客列表。
+- 知识图谱页（`views/wiki/Graph.vue`）：echarts 画布内读不到 CSS 变量，亮/暗配色按 `themeStore.isDark` 写死两套并在其 watch 里 `setOption` 重绘；图例只留 echarts 内置一份（页面再加 HTML 图例会重复，实测踩过）；`<768px` 用 `matchMedia` 降级为按引用数排序的列表（`v-if` 切换销毁画布，避免 0 尺寸 init），操作提示文案按 `isMobile` 显隐；`v-for` 的 HTML 图例 `v-if` 删除时要连 CSS 一起删，防孤立样式块（Vite 会报 CSS 语法错，见 Hotspot.vue 教训）。
 
 ## AI 面板按知识库状态自适应
 
