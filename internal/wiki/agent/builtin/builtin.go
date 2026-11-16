@@ -151,6 +151,54 @@ func (e *Engine) Lint(ctx context.Context, scope *wikiagent.LintScope) (*wikiage
 	return nil, wikiagent.ErrNotImplemented
 }
 
+// --- Prune（来源移除修剪） ---
+
+func (e *Engine) Prune(ctx context.Context, task *wikiagent.PruneTask) (*wikiagent.PruneResult, error) {
+	collector := &wiki.DraftCollector{}
+	tools := wiki.ProvidePruneTools(wiki.IngestToolDeps{Collector: collector})
+
+	notes, err := workflow.ExecuteLLM(ctx, &workflow.LLMExecConfig{
+		NodeID:        fmt.Sprintf("wiki-prune-%d", task.TaskID),
+		NodeLabel:     "Wiki 来源修剪",
+		NodeType:      "agent",
+		ModelResolver: resolver.NewChannelModelResolver(e.DB),
+		ModelName:     e.modelFor(e.IngestModel),
+		SystemPrompt:  buildPrunePrompt(task),
+		AllTools:      tools,
+		ToolNames:     []string{wiki.ProposePageToolName, wiki.DropPageToolName},
+		MaxToolRounds: e.maxRounds(),
+		// 非流式：修剪在后台执行，无人消费回调；最终文本作为修剪说明返回
+		Stream:           false,
+		EmitFinalContent: false,
+	}, buildPruneInput(task), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	drafts := collector.All()
+	result := &wikiagent.PruneResult{
+		Drafts:       make([]wikiagent.PageDraft, 0, len(drafts)),
+		DroppedSlugs: make([]string, 0),
+	}
+	for _, d := range drafts {
+		result.Drafts = append(result.Drafts, wikiagent.PageDraft{
+			Slug:       d.Slug,
+			Title:      d.Title,
+			PageType:   d.PageType,
+			Aliases:    d.Aliases,
+			Summary:    d.Summary,
+			Content:    d.Content,
+			Changes:    d.Changes,
+			TargetSlug: d.TargetSlug,
+		})
+	}
+	for _, d := range collector.AllDrops() {
+		result.DroppedSlugs = append(result.DroppedSlugs, d.Slug)
+	}
+	result.Notes = strings.TrimSpace(notes)
+	return result, nil
+}
+
 // --- QA（面试官问答） ---
 
 func (e *Engine) Answer(ctx context.Context, req *wikiagent.QARequest, callback func(chunk *global.Chunk) error) (string, error) {
@@ -196,6 +244,41 @@ func buildIngestInput(task *wikiagent.IngestTask, chunk string, idx, total int) 
 	}
 	b.WriteString("\n---\n\n")
 	b.WriteString(chunk)
+	return b.String()
+}
+
+// buildPruneInput 修剪任务输入：被移除源全文 + 受影响页当前正文
+func buildPruneInput(task *wikiagent.PruneTask) string {
+	var b strings.Builder
+	b.WriteString("## 被移除的来源（其贡献需要从页面中清除）/ Removed source\n\n")
+	b.WriteString("标题: " + task.SourceTitle + "\n\n---\n\n")
+	b.WriteString(task.SourceContent)
+	b.WriteString("\n\n## 受影响的页面（当前已发布全文）/ Affected pages\n")
+	for _, p := range task.Affected {
+		b.WriteString("\n### " + p.Slug + " — " + p.Title + "\n\n---\n\n")
+		b.WriteString(p.Content)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// buildPrunePrompt 修剪提示词（反向编译：只做减法，保守保留）
+func buildPrunePrompt(task *wikiagent.PruneTask) string {
+	var b strings.Builder
+	b.WriteString(`You are the wiki pruner of an LLM Wiki knowledge base. One raw source document is being REMOVED from the knowledge base. Your job: edit the affected wiki pages so that content which ONLY that source supported is removed, while everything still supported by other sources (or common knowledge already standing in the page) is preserved.
+
+## Core rule: SUBTRACTION ONLY, CONSERVATIVE
+- Remove: statements, numbers, examples, sections that trace back to the removed source and are NOT covered by any other source.
+- Keep: everything else — structure, other sources' content, links to pages that survive, and anything you cannot confidently attribute to the removed source. When unsure whether something came from the removed source, KEEP it.
+- NEVER invent replacement content. You may lightly re-stitch the remaining text (transitions, headings) so the page still reads coherently.
+- If a page's [[links]] point to a page you dropped via wiki_drop_page in this task, remove those links from revised pages too.
+
+## Procedure
+For EACH affected page listed below, decide:
+1. If nearly all of its content came from the removed source and nothing meaningful survives → call wiki_drop_page with its slug (do NOT propose a revision for it).
+2. Otherwise call wiki_propose_page with the FULL revised markdown: slug = the page's slug (unchanged), title/page_type/summary kept unless the removal makes them wrong, content = revised full markdown.
+Submit AT MOST TWO tool calls per round; wait for each tool result before the next call. When every affected page has been handled (revised or dropped), finish with a short plaintext report (2-4 sentences): what you removed, what you kept and why.
+`)
 	return b.String()
 }
 

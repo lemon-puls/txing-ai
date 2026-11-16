@@ -1,0 +1,265 @@
+package wiki
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"go.uber.org/zap"
+	"gorm.io/gorm"
+
+	"txing-ai/internal/domain"
+	"txing-ai/internal/global/logging/log"
+	"txing-ai/internal/iface/wikiagent"
+)
+
+// 来源移除联动（博客文章删除 → 知识库修剪）
+//
+// 文章软删后其编译来源（wiki_sources, source_type=blog）失去意义，联动分两类：
+//  1. 唯一来源是该文章的已发布页 → 直接下线（archived），避免「无源之水」继续公开
+//  2. 多来源页 → AI 修剪：移除该文章单独贡献的内容，产出修订草稿走既有审核流
+//     （确认后 published.SourceRefs 自动移除该来源；AI 产物不直接上线，与 ingest 同闸门）
+//
+// 契约遵循 D14：引擎只返回草稿/下线建议，DB 写入全部在本层。
+
+// pruneTimeout 修剪任务超时（含 LLM 多轮工具调用）
+const pruneTimeout = 30 * time.Minute
+
+// HandleArticleDeleted 博客文章软删后的知识库联动入口。
+// 同步完成来源/受影响页分类（失败向上返回，供删除方记日志），AI 修剪在后台执行。
+func (s *Service) HandleArticleDeleted(ctx context.Context, articleID int64) error {
+	kbID, err := ResolveKBID(ctx, s.db, BlogKBKey())
+	if err != nil {
+		return fmt.Errorf("解析博客知识库失败: %w", err)
+	}
+	// 该文章的全部有效来源（历史重复汇入会产生多条，全部纳入移除集合）
+	var sources []domain.WikiSource
+	if err := s.db.WithContext(ctx).
+		Where("kb_id = ? AND source_type = ? AND source_ref_id = ?", kbID, domain.WikiSourceTypeBlog, articleID).
+		Find(&sources).Error; err != nil {
+		return err
+	}
+	if len(sources) == 0 {
+		return nil // 文章从未汇入过，无联动
+	}
+	sourceIDSet := make(map[int64]struct{}, len(sources))
+	sourceIDs := make([]int64, 0, len(sources))
+	for _, src := range sources {
+		sourceIDSet[src.Id] = struct{}{}
+		sourceIDs = append(sourceIDs, src.Id)
+	}
+
+	// 受影响已发布页：source_refs 含任一来源（原始 JSON 取回 + Go 内过滤，
+	// 避免多条件 JSON_CONTAINS 拼 OR；不嵌模型结构体，防同列双字段扫描冲突）
+	var rows []struct {
+		Id         int64
+		Slug       string
+		Title      string
+		Content    string
+		SourceRefs *string `gorm:"column:source_refs"`
+	}
+	if err := s.db.WithContext(ctx).
+		Model(&domain.WikiPage{}).
+		Select("id, slug, title, content, source_refs").
+		Where("kb_id = ? AND status = ?", kbID, domain.WikiPageStatusPublished).
+		Scan(&rows).Error; err != nil {
+		return err
+	}
+
+	job := &pruneJob{articleID: articleID, kbID: kbID, sourceIDs: sourceIDs}
+	for _, row := range rows {
+		if row.SourceRefs == nil || *row.SourceRefs == "" || *row.SourceRefs == "null" {
+			continue
+		}
+		var refs []domain.WikiSourceRef
+		if err := json.Unmarshal([]byte(*row.SourceRefs), &refs); err != nil {
+			log.Warn("[wiki-prune] 页面 source_refs 解析失败，跳过", zap.String("slug", row.Slug))
+			continue
+		}
+		if len(refs) == 0 {
+			continue
+		}
+		remaining := make([]domain.WikiSourceRef, 0, len(refs))
+		sole := true
+		for _, ref := range refs {
+			if _, hit := sourceIDSet[ref.SourceId]; hit {
+				continue
+			}
+			sole = false
+			remaining = append(remaining, ref)
+		}
+		if sole {
+			job.dropSlugs = append(job.dropSlugs, row.Slug)
+		} else {
+			job.pages = append(job.pages, prunePage{
+				Slug: row.Slug, Title: row.Title, Content: row.Content, pruneRefs: remaining,
+			})
+		}
+	}
+	if len(job.pages) == 0 && len(job.dropSlugs) == 0 {
+		return nil
+	}
+	go s.runPrune(job)
+	return nil
+}
+
+// prunePage 修剪任务里的多来源页（pruneRefs = 移除被删来源后的剩余引用，随草稿落库）
+type prunePage struct {
+	Slug      string
+	Title     string
+	Content   string
+	pruneRefs []domain.WikiSourceRef
+}
+
+// pruneJob 一次文章删除联动的完整工作集
+type pruneJob struct {
+	articleID int64
+	kbID      int64
+	sourceIDs []int64
+	pages     []prunePage // 需 AI 修剪的多来源页
+	dropSlugs []string    // 直接下线的唯一来源页 slug
+}
+
+// runPrune 后台执行：先下线唯一来源页，再 AI 修剪多来源页（失败只记日志，不重试——
+// 来源已删，页面保持原样属保守降级，管理员可在后台手动处理）
+func (s *Service) runPrune(task *pruneJob) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Error("wiki prune panic", zap.Int64("articleId", task.articleID), zap.Any("panic", r))
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), pruneTimeout)
+	defer cancel()
+
+	// 1. 唯一来源页直接下线（与 OfflinePage 同语义）
+	offline := make([]string, 0, len(task.dropSlugs))
+	for _, slug := range task.dropSlugs {
+		res := s.scoped(ctx).Model(&domain.WikiPage{}).
+			Where("slug = ? AND status = ?", slug, domain.WikiPageStatusPublished).
+			Update("status", domain.WikiPageStatusArchived)
+		if res.Error != nil {
+			log.Error("[wiki-prune] 下线唯一来源页失败", zap.String("slug", slug), zap.Error(res.Error))
+			continue
+		}
+		if res.RowsAffected > 0 {
+			offline = append(offline, slug)
+		}
+	}
+	if len(offline) > 0 {
+		log.Info("[wiki-prune] 唯一来源页已下线", zap.Int64("articleId", task.articleID), zap.Strings("slugs", offline))
+	}
+
+	if len(task.pages) == 0 {
+		if len(offline) > 0 {
+			s.refreshIndexQuiet(ctx)
+		}
+		return
+	}
+
+	// 2. 取被删文章正文（软删后数据仍在，Unscoped 读取供引擎判定贡献范围）
+	var article domain.BlogArticle
+	if err := s.db.Unscoped().First(&article, task.articleID).Error; err != nil {
+		log.Error("[wiki-prune] 读取被删文章正文失败，修剪终止", zap.Int64("articleId", task.articleID), zap.Error(err))
+		return
+	}
+
+	// 3. 引擎修剪（只返回草稿/下线建议，不落库）
+	affected := make([]wikiagent.PrunePageInput, 0, len(task.pages))
+	for _, p := range task.pages {
+		affected = append(affected, wikiagent.PrunePageInput{Slug: p.Slug, Title: p.Title, Content: p.Content})
+	}
+	result, err := s.engine.Prune(ctx, &wikiagent.PruneTask{
+		TaskID:        task.sourceIDs[0], // 日志贯穿：用最新一条 source id
+		SourceTitle:   article.Title,
+		SourceContent: article.ContentMD,
+		Affected:      affected,
+	})
+	if err != nil {
+		log.Error("[wiki-prune] AI 修剪失败，受影响页保持原样", zap.Int64("articleId", task.articleID), zap.Error(err))
+		return
+	}
+
+	// 4. 引擎建议下线的页（多来源页中内容几乎全来自被删源）→ archived
+	dropped := make(map[string]bool, len(result.DroppedSlugs))
+	for _, slug := range result.DroppedSlugs {
+		dropped[slug] = true
+		res := s.scoped(ctx).Model(&domain.WikiPage{}).
+			Where("slug = ? AND status = ?", slug, domain.WikiPageStatusPublished).
+			Update("status", domain.WikiPageStatusArchived)
+		if res.Error == nil && res.RowsAffected > 0 {
+			log.Info("[wiki-prune] 页面内容几乎全部来自被删来源，已下线", zap.String("slug", slug))
+		}
+	}
+
+	// 5. 修订草稿落库（走既有审核流；同 slug 已有草稿时覆盖——草稿本就是未审核内容）
+	pruneRefsBySlug := make(map[string][]domain.WikiSourceRef, len(task.pages))
+	for _, p := range task.pages {
+		pruneRefsBySlug[p.Slug] = p.pruneRefs
+	}
+	for _, d := range result.Drafts {
+		if dropped[d.Slug] || (d.TargetSlug != "" && d.TargetSlug != d.Slug) {
+			// 已建议下线的页不再落修订稿；TargetSlug 必须是自身 slug（修剪是原位修订）
+			continue
+		}
+		if err := s.upsertPruneDraft(ctx, d, pruneRefsBySlug[d.Slug]); err != nil {
+			log.Error("[wiki-prune] 修剪草稿落库失败", zap.String("slug", d.Slug), zap.Error(err))
+		}
+	}
+	if len(offline) > 0 || len(result.DroppedSlugs) > 0 {
+		s.refreshIndexQuiet(ctx)
+	}
+	log.Info("[wiki-prune] 来源移除联动完成",
+		zap.Int64("articleId", task.articleID),
+		zap.Int("revised", len(result.Drafts)),
+		zap.Strings("dropped", result.DroppedSlugs),
+		zap.String("notes", result.Notes))
+}
+
+func (s *Service) refreshIndexQuiet(ctx context.Context) {
+	if err := s.RefreshIndex(ctx); err != nil {
+		log.Warn("[wiki-prune] 刷新 index 失败", zap.Error(err))
+	}
+}
+
+// upsertPruneDraft 修剪修订稿落库：同 slug 草稿覆盖（与 runIngest 同模式），
+// SourceRefs 写入「移除被删来源后」的剩余引用——确认时覆盖 published.SourceRefs
+func (s *Service) upsertPruneDraft(ctx context.Context, d wikiagent.PageDraft, refs []domain.WikiSourceRef) error {
+	if refs == nil {
+		refs = []domain.WikiSourceRef{}
+	}
+	var existing domain.WikiPage
+	err := s.scoped(ctx).Where("slug = ? AND status = ?", d.Slug, domain.WikiPageStatusDraft).First(&existing).Error
+	if err == nil {
+		existing.Title = d.Title
+		existing.PageType = normalizePageType(d.PageType)
+		existing.Aliases = d.Aliases
+		existing.Summary = d.Summary
+		existing.Content = d.Content
+		existing.SourceRefs = refs
+		return s.db.WithContext(ctx).Save(&existing).Error
+	}
+	if err != gorm.ErrRecordNotFound {
+		return err
+	}
+	// 新草稿：挂到已发布目标页（P2 diff 审核）
+	var published domain.WikiPage
+	targetID := int64(0)
+	if err := s.scoped(ctx).Select("id").Where("slug = ? AND status = ?", d.Slug, domain.WikiPageStatusPublished).
+		First(&published).Error; err == nil {
+		targetID = published.Id
+	}
+	draft := domain.WikiPage{
+		KBID:         s.kbID,
+		Slug:         d.Slug,
+		Title:        d.Title,
+		PageType:     normalizePageType(d.PageType),
+		Aliases:      d.Aliases,
+		Summary:      d.Summary,
+		Content:      d.Content,
+		Status:       domain.WikiPageStatusDraft,
+		SourceRefs:   refs,
+		TargetPageId: targetID,
+	}
+	return s.db.WithContext(ctx).Create(&draft).Error
+}

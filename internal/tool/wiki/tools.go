@@ -28,6 +28,7 @@ const (
 	ReadPageToolName    = "wiki_read_page"
 	SearchPagesToolName = "wiki_search_pages"
 	ProposePageToolName = "wiki_propose_page"
+	DropPageToolName    = "wiki_drop_page"
 )
 
 // readPageMaxRunes read_page 单次返回正文的字符预算（WeKnora ④：输出预算防上下文膨胀）
@@ -284,10 +285,11 @@ func hitSnippet(content, keyword string) string {
 
 // --- Ingest 工具（内存暂存，不落库） ---
 
-// DraftCollector ingest 草稿收集器（一次任务一个，闭包注入工具）
-// 只累积结构化草稿；由 service 层在 Port.Ingest 返回后统一落库（D14）
+// DraftCollector ingest/修剪草稿收集器（一次任务一个，闭包注入工具）
+// 只累积结构化草稿/下线建议；由 service 层在 Port.Ingest/Prune 返回后统一落库（D14）
 type DraftCollector struct {
 	drafts []PageDraft
+	drops  []DropPage
 }
 
 // PageDraft 工具层草稿结构（与 iface/wikiagent.PageDraft 字段一致，由 service 层转换拷贝）
@@ -302,11 +304,32 @@ type PageDraft struct {
 	TargetSlug string   `json:"targetSlug,omitempty"`
 }
 
+// DropPage 修剪任务的下线建议（整页内容均来自被移除源，保留无意义）
+type DropPage struct {
+	Slug   string `json:"slug"`
+	Reason string `json:"reason,omitempty"`
+}
+
 // Len 已收集草稿数
 func (c *DraftCollector) Len() int { return len(c.drafts) }
 
 // All 全部草稿
 func (c *DraftCollector) All() []PageDraft { return c.drafts }
+
+// AllDrops 全部下线建议（同 slug 去重，保留最后一条 reason）
+func (c *DraftCollector) AllDrops() []DropPage {
+	seen := make(map[string]int, len(c.drops))
+	out := make([]DropPage, 0, len(c.drops))
+	for _, d := range c.drops {
+		if i, ok := seen[d.Slug]; ok {
+			out[i] = d
+			continue
+		}
+		seen[d.Slug] = len(out)
+		out = append(out, d)
+	}
+	return out
+}
 
 // IngestToolDeps ingest 工具依赖
 type IngestToolDeps struct {
@@ -327,6 +350,29 @@ func ProvideIngestTools(deps IngestToolDeps) []tool.BaseTool {
 		panic(err)
 	}
 	return mytool.WrapSafeTools([]tool.BaseTool{proposePage})
+}
+
+// ProvidePruneTools 构建修剪任务工具集：propose_page（重排受影响页）+ drop_page（建议整页下线）
+func ProvidePruneTools(deps IngestToolDeps) []tool.BaseTool {
+	proposePage, err := toolutils.InferTool(
+		ProposePageToolName,
+		"Submit a revised wiki page draft with the removed source's contributions edited out. "+
+			"Required: slug (the affected page's slug), title, page_type, summary (one sentence), "+
+			"content (full revised markdown; use [[slug|text]] to link pages). "+
+			"Resubmit with the same slug to replace a previous revision in this task.",
+		deps.proposePage)
+	if err != nil {
+		panic(err)
+	}
+	dropPage, err := toolutils.InferTool(
+		DropPageToolName,
+		"Recommend taking a whole page offline because nearly all of its content came from the removed "+
+			"source and nothing meaningful survives without it. Required: slug; optional reason.",
+		deps.dropPage)
+	if err != nil {
+		panic(err)
+	}
+	return mytool.WrapSafeTools([]tool.BaseTool{proposePage, dropPage})
 }
 
 // proposePageParams propose_page 入参
@@ -394,4 +440,24 @@ func (d *IngestToolDeps) proposePage(_ context.Context, p *proposePageParams) (p
 		TotalDrafts: len(d.Collector.drafts),
 		Notice:      notice,
 	}, nil
+}
+
+// dropPageParams drop_page 入参
+type dropPageParams struct {
+	Slug   string `json:"slug" binding:"required"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// dropPageResult drop_page 出参
+type dropPageResult struct {
+	Status string `json:"status"` // accepted
+	Slug   string `json:"slug"`
+}
+
+func (d *IngestToolDeps) dropPage(_ context.Context, p *dropPageParams) (dropPageResult, error) {
+	if !domain.IsValidWikiSlug(p.Slug) {
+		return dropPageResult{}, fmt.Errorf("invalid slug %q: only lowercase letters, digits and hyphens allowed", p.Slug)
+	}
+	d.Collector.drops = append(d.Collector.drops, DropPage{Slug: p.Slug, Reason: strings.TrimSpace(p.Reason)})
+	return dropPageResult{Status: "accepted", Slug: p.Slug}, nil
 }

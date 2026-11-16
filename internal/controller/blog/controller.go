@@ -12,10 +12,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 
 	"txing-ai/internal/dto"
 	"txing-ai/internal/global"
+	"txing-ai/internal/global/logging/log"
 	blogsvc "txing-ai/internal/service/blog"
 	wikisvc "txing-ai/internal/service/wiki"
 	"txing-ai/internal/utils"
@@ -779,6 +781,16 @@ func AdminDelete(ctx *gin.Context) {
 	if err := newService(ctx).Delete(ctx, id); err != nil {
 		fail(ctx, err)
 		return
+	}
+	// 知识库来源移除联动：唯一来源页自动下线，多来源页 AI 修剪出审核草稿（异步执行）。
+	// 触发失败只记日志，不影响删除本身（文章从未汇入时是 no-op）
+	db := utils.GetDBFromContext[*gorm.DB](ctx)
+	if wikiSvc, werr := wikisvc.NewService(db, utils.GetCosClientFromContext[*utils.COSClient](ctx)); werr == nil {
+		if terr := wikiSvc.HandleArticleDeleted(ctx, id); terr != nil {
+			log.Warn("[blog] 知识库来源移除联动触发失败", zap.Int64("articleId", id), zap.Error(terr))
+		}
+	} else {
+		log.Warn("[blog] 知识库服务构造失败，跳过来源移除联动", zap.Int64("articleId", id), zap.Error(werr))
 	}
 	utils.OkWithData(ctx, gin.H{"ok": true})
 }

@@ -12,12 +12,14 @@ import (
 	"txing-ai/internal/global"
 )
 
-// Port 维护类 agent 接口（Ingest / Lint）
+// Port 维护类 agent 接口（Ingest / Lint / Prune）
 type Port interface {
 	// Ingest 将一个 Raw 源编译为 wiki 页面草稿集（只返回草稿，不落库）
 	Ingest(ctx context.Context, task *IngestTask) (*IngestResult, error)
 	// Lint 知识库体检，产出问题清单（P1 实现）
 	Lint(ctx context.Context, scope *LintScope) (*LintReport, error)
+	// Prune 来源移除修剪：一个源正被移除，重排受影响页（只返回草稿/下线建议，不落库）
+	Prune(ctx context.Context, task *PruneTask) (*PruneResult, error)
 }
 
 // QAEngine 问答引擎接口（面试官问答，agentic retrieval：index 导航 + 读页/搜索工具）
@@ -65,6 +67,30 @@ type PageDraft struct {
 type IngestResult struct {
 	Drafts []PageDraft `json:"drafts"`
 	Notes  string      `json:"notes,omitempty"` // 引擎对本次编译的补充说明（如放弃的分支及原因）
+}
+
+// --- 来源移除修剪契约 ---
+
+// PrunePageInput 受影响页输入（当前已发布全文，供引擎重排）
+type PrunePageInput struct {
+	Slug    string `json:"slug"`
+	Title   string `json:"title"`
+	Content string `json:"content"`
+}
+
+// PruneTask 一次来源移除修剪任务
+type PruneTask struct {
+	TaskID        int64            `json:"taskId"`        // 关联 wiki_sources.id（日志贯穿）
+	SourceTitle   string           `json:"sourceTitle"`   // 被移除源标题
+	SourceContent string           `json:"sourceContent"` // 被移除源正文（软删文章内容仍在，供引擎判断贡献范围）
+	Affected      []PrunePageInput `json:"affected"`      // source_refs 含该源的已发布页
+}
+
+// PruneResult 修剪产物：修订草稿 + 下线建议（均不落库，service 层处理）
+type PruneResult struct {
+	Drafts       []PageDraft `json:"drafts"`       // TargetSlug 指向受影响页的修订稿
+	DroppedSlugs []string    `json:"droppedSlugs"` // 整页内容均来自被移除源、建议下线的页
+	Notes        string      `json:"notes,omitempty"`
 }
 
 // LintScope 体检范围
