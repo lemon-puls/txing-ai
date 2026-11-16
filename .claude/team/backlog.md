@@ -81,7 +81,7 @@
 - 实现：条目表新增 `cn_name/tags/examples/stars/stars_today/repo_created_at/language`；GitHub API 补创建时间；独立的项目元信息 LLM 调用（中文名 4-12 字、1-3 标签、2-3 条 ≤40 字示例，覆盖全部入选项目）；卡片标题「中文名 · owner/repo」+ 指标行 + 分类标签；开源 Tab 增加分类 chips；文章 H3 用中文名、元信息行、正文后「能做什么：」列表；公开接口支持 `tag` 过滤 + meta 返回 `projectTags`；后台条目表增加分类/仓库列。
 - 验收：真实运行 15 条（5 新闻 + 10 项目）；项目中文名/标签/star/今日增速/创建时间/语言/示例全部落库；`tag=AI Agent` 过滤 6 条；文章展示中文名、仓库指标与示例列表；前台卡片与分类 chips 正常；1250 无横向滚动。
 - 证据：`hotspot-project-rich.png`、`admin-hotspot-rich.png`。
-- 补修：/hotspot 路由未套 HeaderLayout 导致顶部导航缺失；复制博客首页时误带「问博客」FAB。已改为 HeaderLayout 包裹并移除 FAB（2026-11-15）。
+- 补修：/hotspot 路由未套 HeaderLayout 导致顶部导航缺失；复制博客首页时误带「问博客」FAB。已改为 HeaderLayout 包裹并移除 FAB（2026-11-15）。页头右侧「归档 / 知识库」链接同样为复制残留，已移除，仅保留「← 博客」返回（2026-11-16）。
 
 
 ### P1 — 热点开源项目改为 GitHub Trending 直连 + 稳定性修复 · `done`（2026-11-15；真实运行 10 项目全部命中当日榜单）

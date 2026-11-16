@@ -13,8 +13,6 @@
             <router-link to="/blog" class="header-link">
               <ArrowIcon direction="left" :size="12" /> 博客
             </router-link>
-            <router-link to="/blog/archive" class="header-link">归档</router-link>
-            <router-link to="/wiki" class="header-link">知识库</router-link>
           </div>
         </template>
       </BlogPageHeader>
