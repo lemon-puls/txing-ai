@@ -69,7 +69,10 @@ type PageDraft struct {
 // IngestResult 一次任务的产物
 type IngestResult struct {
 	Drafts []PageDraft `json:"drafts"`
-	Notes  string      `json:"notes,omitempty"` // 引擎对本次编译的补充说明（如放弃的分支及原因）
+	// DroppedSlugs 更新编译场景：PrevAffected 中「支撑内容已被新版本整体移除」的页，
+	// 引擎建议下线。service 层校验（仅限本文章来源独占的页）后执行 archived。
+	DroppedSlugs []string `json:"droppedSlugs"`
+	Notes        string   `json:"notes,omitempty"` // 引擎对本次编译的补充说明（如放弃的分支及原因）
 }
 
 // --- 来源移除修剪契约 ---

@@ -336,7 +336,8 @@ type IngestToolDeps struct {
 	Collector *DraftCollector
 }
 
-// ProvideIngestTools 构建 ingest 工具集（草稿只进内存收集器）
+// ProvideIngestTools 构建编译工具集（草稿只进内存收集器）。
+// drop_page 供更新编译使用：某受影响页的支撑内容已被来源新版本整体移除时建议下线。
 func ProvideIngestTools(deps IngestToolDeps) []tool.BaseTool {
 	proposePage, err := toolutils.InferTool(
 		ProposePageToolName,
@@ -349,7 +350,16 @@ func ProvideIngestTools(deps IngestToolDeps) []tool.BaseTool {
 	if err != nil {
 		panic(err)
 	}
-	return mytool.WrapSafeTools([]tool.BaseTool{proposePage})
+	dropPage, err := toolutils.InferTool(
+		DropPageToolName,
+		"Recommend taking a whole previously derived page offline because the new source version no longer "+
+			"contains the material the page was compiled from, leaving nothing meaningful to keep. "+
+			"Required: slug; optional reason.",
+		deps.dropPage)
+	if err != nil {
+		panic(err)
+	}
+	return mytool.WrapSafeTools([]tool.BaseTool{proposePage, dropPage})
 }
 
 // ProvidePruneTools 构建修剪任务工具集：propose_page（重排受影响页）+ drop_page（建议整页下线）

@@ -244,13 +244,21 @@ func (s *Service) runIngest(src domain.WikiSource) {
 	// 2.5 更新编译：该来源旧版本曾编译出的已发布页（全文）交给引擎做外科手术式修订。
 	// 博客来源按文章历史 source 关联；首次汇入无旧来源，保持原行为。
 	var prevAffected []wikiagent.PrunePageInput
+	var prevSourceIDs []int64
 	if src.SourceType == domain.WikiSourceTypeBlog {
-		pages, perr := s.publishedPagesFromPrevArticleSources(ctx, src.KBID, src.SourceRefId, src.Id)
+		ids, perr := s.prevArticleSourceIDs(ctx, src.KBID, src.SourceRefId, src.Id)
 		if perr != nil {
-			log.Warn("查询上一版本受影响页失败，按首次编译处理", zap.Int64("sourceId", src.Id), zap.Error(perr))
+			log.Warn("查询历史来源失败，按首次编译处理", zap.Int64("sourceId", src.Id), zap.Error(perr))
 		}
-		for _, p := range pages {
-			prevAffected = append(prevAffected, wikiagent.PrunePageInput{Slug: p.Slug, Title: p.Title, Content: p.Content})
+		prevSourceIDs = ids
+		if len(ids) > 0 {
+			pages, perr2 := s.publishedPagesBySourceIDs(ctx, src.KBID, ids)
+			if perr2 != nil {
+				log.Warn("查询上一版本受影响页失败，按首次编译处理", zap.Int64("sourceId", src.Id), zap.Error(perr2))
+			}
+			for _, p := range pages {
+				prevAffected = append(prevAffected, wikiagent.PrunePageInput{Slug: p.Slug, Title: p.Title, Content: p.Content})
+			}
 		}
 	}
 
@@ -268,17 +276,21 @@ func (s *Service) runIngest(src domain.WikiSource) {
 		fail("编译失败", err)
 		return
 	}
-	if len(result.Drafts) == 0 {
+	if len(result.Drafts) == 0 && len(result.DroppedSlugs) == 0 {
 		fail("编译未产出任何草稿", fmt.Errorf("empty drafts, notes: %s", result.Notes))
 		return
 	}
+
+	// 4a. 更新编译的下线建议：受影响页的支撑内容已被新版本整体移除 → archived
+	//     （与删除联动同款安全围栏：仅限本次 affected 范围 + 本文章来源独占的页）
+	droppedSlugs := s.archiveIngestDrops(ctx, &src, prevSourceIDs, prevAffected, result.DroppedSlugs)
 
 	// 4. 草稿落库（service 层持有全部写权限）
 	//    同一 slug 的草稿按 upsert 处理，避免重复编译产生重复草稿
 	now := time.Now()
 	seenSlugs := make(map[string]bool)
 	for _, d := range result.Drafts {
-		if d.Slug == "" || seenSlugs[d.Slug] {
+		if d.Slug == "" || seenSlugs[d.Slug] || droppedSlugs[d.Slug] {
 			continue
 		}
 		seenSlugs[d.Slug] = true
@@ -344,7 +356,11 @@ func (s *Service) runIngest(src domain.WikiSource) {
 		}).Error; err != nil {
 		log.Error("wiki ingest 状态更新失败", zap.Int64("sourceId", src.Id), zap.Error(err))
 	}
+	if len(droppedSlugs) > 0 {
+		s.refreshIndexQuiet(ctx)
+	}
 	log.Info("wiki ingest 完成", zap.Int64("sourceId", src.Id), zap.Int("drafts", len(result.Drafts)),
+		zap.Strings("dropped", result.DroppedSlugs),
 		zap.String("notes", result.Notes))
 }
 

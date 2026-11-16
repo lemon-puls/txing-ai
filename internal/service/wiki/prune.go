@@ -240,9 +240,8 @@ func (s *Service) refreshIndexQuiet(ctx context.Context) {
 	}
 }
 
-// publishedPagesFromPrevArticleSources 查询该文章的历史来源（不含本次新登记的来源）曾编译出的
-// 已发布页全文，供更新编译（IngestTask.PrevAffected）做外科手术式修订。首次汇入返回空。
-func (s *Service) publishedPagesFromPrevArticleSources(ctx context.Context, kbID, articleID, excludeSourceID int64) ([]domain.WikiPage, error) {
+// prevArticleSourceIDs 查询该文章的历史 ingested 博客来源（不含本次新登记的来源）
+func (s *Service) prevArticleSourceIDs(ctx context.Context, kbID, articleID, excludeSourceID int64) ([]int64, error) {
 	var prevIDs []int64
 	if err := s.db.WithContext(ctx).Model(&domain.WikiSource{}).
 		Where("kb_id = ? AND source_type = ? AND source_ref_id = ? AND id <> ? AND status = ?",
@@ -250,12 +249,18 @@ func (s *Service) publishedPagesFromPrevArticleSources(ctx context.Context, kbID
 		Pluck("id", &prevIDs).Error; err != nil {
 		return nil, err
 	}
-	if len(prevIDs) == 0 {
+	return prevIDs, nil
+}
+
+// publishedPagesBySourceIDs 查询 source_refs 命中任一给定来源的已发布页全文
+// （原始 JSON 取回 + Go 内过滤，理由见 links.go 同款注释）
+func (s *Service) publishedPagesBySourceIDs(ctx context.Context, kbID int64, sourceIDs []int64) ([]domain.WikiPage, error) {
+	if len(sourceIDs) == 0 {
 		return nil, nil
 	}
-	prevSet := make(map[int64]struct{}, len(prevIDs))
-	for _, id := range prevIDs {
-		prevSet[id] = struct{}{}
+	sourceSet := make(map[int64]struct{}, len(sourceIDs))
+	for _, id := range sourceIDs {
+		sourceSet[id] = struct{}{}
 	}
 	var rows []struct {
 		Id         int64
@@ -282,7 +287,7 @@ func (s *Service) publishedPagesFromPrevArticleSources(ctx context.Context, kbID
 			continue
 		}
 		for _, ref := range refs {
-			if _, hit := prevSet[ref.SourceId]; hit {
+			if _, hit := sourceSet[ref.SourceId]; hit {
 				seen[r.Slug] = true
 				out = append(out, domain.WikiPage{
 					BaseModel: domain.BaseModel{Id: r.Id},
@@ -293,6 +298,65 @@ func (s *Service) publishedPagesFromPrevArticleSources(ctx context.Context, kbID
 		}
 	}
 	return out, nil
+}
+
+// archiveIngestDrops 更新编译的下线建议落地：引擎报告「某受影响页的支撑内容已被新版本
+// 整体移除」时，仅当 1) slug 在本次 affected 范围内 且 2) 页面 source_refs 全部属于本文章
+// （历史来源 + 本次来源）时才执行 archived——页面还有其他文章贡献时必须走修订而非下线。
+// 返回实际下线的 slug 集合。
+func (s *Service) archiveIngestDrops(ctx context.Context, src *domain.WikiSource, prevSourceIDs []int64, prevAffected []wikiagent.PrunePageInput, suggestions []string) map[string]bool {
+	if len(suggestions) == 0 {
+		return map[string]bool{}
+	}
+	affectedSlugs := make(map[string]bool, len(prevAffected))
+	for _, p := range prevAffected {
+		affectedSlugs[p.Slug] = true
+	}
+	articleSourceIDs := make(map[int64]struct{}, len(prevSourceIDs)+1)
+	for _, id := range prevSourceIDs {
+		articleSourceIDs[id] = struct{}{}
+	}
+	articleSourceIDs[src.Id] = struct{}{}
+
+	archived := make(map[string]bool, len(suggestions))
+	for _, slug := range suggestions {
+		if !affectedSlugs[slug] {
+			log.Warn("[wiki-ingest] 下线建议越界（不在本次 affected 范围），忽略", zap.String("slug", slug))
+			continue
+		}
+		var page domain.WikiPage
+		if err := s.scoped(ctx).Select("id", "slug", "source_refs").
+			Where("slug = ? AND status = ?", slug, domain.WikiPageStatusPublished).
+			First(&page).Error; err != nil {
+			continue // 页面不存在或已下线，无需处理
+		}
+		// SourceRefs 经 GORM serializer:json 已反序列化为切片
+		refs := page.SourceRefs
+		sole := len(refs) > 0
+		for _, ref := range refs {
+			if _, own := articleSourceIDs[ref.SourceId]; !own {
+				sole = false
+				break
+			}
+		}
+		if !sole {
+			log.Warn("[wiki-ingest] 页面含其他文章贡献，下线建议降级为忽略（应由修订稿处理）",
+				zap.String("slug", slug))
+			continue
+		}
+		res := s.scoped(ctx).Model(&domain.WikiPage{}).
+			Where("id = ? AND status = ?", page.Id, domain.WikiPageStatusPublished).
+			Update("status", domain.WikiPageStatusArchived)
+		if res.Error != nil {
+			log.Error("[wiki-ingest] 下线受影响页失败", zap.String("slug", slug), zap.Error(res.Error))
+			continue
+		}
+		if res.RowsAffected > 0 {
+			archived[slug] = true
+			log.Info("[wiki-ingest] 页面支撑内容已被来源新版本移除，已下线", zap.String("slug", slug))
+		}
+	}
+	return archived
 }
 
 // upsertPruneDraft 修剪修订稿落库：同 slug 草稿覆盖（与 runIngest 同模式），
