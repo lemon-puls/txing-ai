@@ -43,12 +43,15 @@ type PageBrief struct {
 
 // IngestTask 一次源编译任务
 type IngestTask struct {
-	TaskID    int64  `json:"taskId"`    // wiki_sources.id，贯穿日志与产物
-	Title     string `json:"title"`     // 源标题
-	Kind      string `json:"kind"`      // md / url（domain.WikiSourceType*）
-	URL       string `json:"url,omitempty"`
-	Content   string `json:"content"` // 源正文（service 层已从 COS/抓取取回）
-	Existing  []PageBrief `json:"existing,omitempty"` // 现有已发布页概览，供决定新建/更新
+	TaskID   int64       `json:"taskId"` // wiki_sources.id，贯穿日志与产物
+	Title    string      `json:"title"`  // 源标题
+	Kind     string      `json:"kind"`   // md / url（domain.WikiSourceType*）
+	URL      string      `json:"url,omitempty"`
+	Content  string      `json:"content"`            // 源正文（service 层已从 COS/抓取取回）
+	Existing []PageBrief `json:"existing,omitempty"` // 现有已发布页概览，供决定新建/更新
+	// PrevAffected 非空表示本次是「更新编译」：该来源的旧版本曾编译出这些已发布页（当前全文）。
+	// 引擎对它们做外科手术式修订（只应用新旧版本差异、保留其余内容与人工润色），而非整页重写。
+	PrevAffected []PrunePageInput `json:"prevAffected,omitempty"`
 }
 
 // PageDraft 引擎产出的结构化草稿（审核流的唯一输入形状）
@@ -58,8 +61,8 @@ type PageDraft struct {
 	PageType   string   `json:"pageType"`
 	Aliases    []string `json:"aliases,omitempty"`
 	Summary    string   `json:"summary"`
-	Content    string   `json:"content"` // markdown，可含 [[slug|文字]] 引用
-	Changes    string   `json:"changes,omitempty"` // 变更摘要（审核列表展示）
+	Content    string   `json:"content"`              // markdown，可含 [[slug|文字]] 引用
+	Changes    string   `json:"changes,omitempty"`    // 变更摘要（审核列表展示）
 	TargetSlug string   `json:"targetSlug,omitempty"` // 非空表示更新已有页
 }
 

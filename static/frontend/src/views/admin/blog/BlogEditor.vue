@@ -1658,6 +1658,32 @@ function openPublicPage() {
 }
 
 // 发布成功提示带「前往查看」动作：既告知结果，也提供一步到用户端的入口
+// 发布成功后询问是否立即汇入知识库编译（公开 + 开启汇入的文章才询问；不 await，不阻塞平台同步）
+async function askIngestAfterPublish(id) {
+  if (!id || !form.allowIngest || form.visibility !== 'public') return
+  try {
+    await ElMessageBox.confirm(
+      '是否立即把本文汇入博客知识库？AI 会编译出知识页草稿，完成后需要你审核发布。',
+      '立即汇入知识库？',
+      { confirmButtonText: '立即汇入', cancelButtonText: '暂不', type: 'info' }
+    )
+  } catch {
+    return
+  }
+  try {
+    const res = await blogApi.ingestWiki(id)
+    if (res.code === 0) {
+      if (res.data?.skipped) ElMessage.info(res.data?.message || '内容未变化，知识库已是最新')
+      else ElMessage.success('已提交知识库编译，完成后到知识库后台审核草稿')
+    } else {
+      ElMessage.warning(res.msg || '汇入失败')
+    }
+  } catch (e) {
+    console.error('[blog-editor] ingest after publish failed', e)
+    ElMessage.error('汇入失败')
+  }
+}
+
 function notifyPublished() {
   if (!publicViewable.value) {
     ElMessage.success('已保存并发布')
@@ -1737,6 +1763,7 @@ async function save(publish) {
     }
     if (publish) {
       notifyPublished()
+      askIngestAfterPublish(id)
     } else {
       ElMessage.success('已保存')
     }

@@ -244,10 +244,19 @@ func buildIngestInput(task *wikiagent.IngestTask, chunk string, idx, total int) 
 	}
 	b.WriteString("\n---\n\n")
 	b.WriteString(chunk)
+	// 更新编译：附上一版本受影响页的当前全文（prompt 里的外科手术式修订以这些文本为底稿）
+	if len(task.PrevAffected) > 0 {
+		b.WriteString("\n\n## 上一版本已编译出的页面（当前全文）/ Pages previously derived from the old version\n")
+		for _, p := range task.PrevAffected {
+			b.WriteString("\n### " + p.Slug + " — " + p.Title + "\n\n---\n\n")
+			b.WriteString(p.Content)
+			b.WriteString("\n")
+		}
+	}
 	return b.String()
 }
 
-// buildPruneInput 修剪任务输入：被移除源全文 + 受影响页当前正文
+// buildIngestInput 修剪任务输入：被移除源全文 + 受影响页当前正文
 func buildPruneInput(task *wikiagent.PruneTask) string {
 	var b strings.Builder
 	b.WriteString("## 被移除的来源（其贡献需要从页面中清除）/ Removed source\n\n")
@@ -313,6 +322,22 @@ Every statement in every page must be traceable to the source material. You reor
 		}
 		b.WriteString(`
 When a source overlaps an existing page, submit a draft with target_slug set to that page's slug (keep its slug): merge new facts in, preserve correct existing content, keep the page's voice.`)
+	}
+
+	// 更新编译：列出上一版本已编译出的页面（含全文），让引擎做外科手术式修订而非整页重写
+	if len(task.PrevAffected) > 0 {
+		b.WriteString("\n\n## Updated source: pages previously derived from the OLD version of this source\n")
+		for _, p := range task.PrevAffected {
+			b.WriteString(fmt.Sprintf("- [[%s|%s]]\n", p.Slug, p.Title))
+		}
+		b.WriteString(`
+This source is a NEWER VERSION of one you (or another engine) already compiled. For each page listed above, submit a revision draft (target_slug = its slug) that applies ONLY the difference between the old and new source version:
+- ADD facts/sections that are new in the new version.
+- EDIT statements the new version contradicts or supersedes.
+- REMOVE content that the new version no longer supports.
+- KEEP every surviving statement VERBATIM where possible — the current page text may contain human refinements made after compilation; do not undo them.
+- Do NOT rewrite unaffected sections wholesale. If a page is entirely unaffected by the change, do not resubmit it.
+You may still propose NEW pages for genuinely new topics introduced by the new version (same rules as first-time compilation).`)
 	}
 
 	// 分片编译：列出本任务已提交的草稿，让后片续接而非重复建页

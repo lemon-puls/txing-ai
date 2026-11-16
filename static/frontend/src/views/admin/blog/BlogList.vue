@@ -865,11 +865,37 @@ async function onPublish(row) {
     if (res.code === 0) {
       ElMessage.success('已发布')
       loadList()
+      askIngestAfterPublish(row)
     } else {
       ElMessage.error(res.msg || '发布失败')
     }
   } catch (e) {
     ElMessage.error('发布失败')
+  }
+}
+
+// 发布成功后询问是否立即汇入知识库编译（公开 + 开启汇入的文章才询问）
+async function askIngestAfterPublish(row) {
+  if (!row.allowIngest || row.visibility !== 'public') return
+  try {
+    await ElMessageBox.confirm(
+      '是否立即把《' + row.title + '》汇入博客知识库？AI 会编译出知识页草稿，完成后需要你审核发布。',
+      '立即汇入知识库？',
+      { confirmButtonText: '立即汇入', cancelButtonText: '暂不', type: 'info' }
+    )
+  } catch {
+    return
+  }
+  try {
+    const res = await blogApi.ingestWiki(row.id)
+    if (res.code === 0) {
+      if (res.data?.skipped) ElMessage.info(res.data?.message || '内容未变化，知识库已是最新')
+      else ElMessage.success('已提交知识库编译，完成后到知识库后台审核草稿')
+    } else {
+      ElMessage.warning(res.msg || '汇入失败')
+    }
+  } catch {
+    ElMessage.error('汇入失败')
   }
 }
 

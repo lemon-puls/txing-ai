@@ -241,14 +241,28 @@ func (s *Service) runIngest(src domain.WikiSource) {
 		return
 	}
 
+	// 2.5 更新编译：该来源旧版本曾编译出的已发布页（全文）交给引擎做外科手术式修订。
+	// 博客来源按文章历史 source 关联；首次汇入无旧来源，保持原行为。
+	var prevAffected []wikiagent.PrunePageInput
+	if src.SourceType == domain.WikiSourceTypeBlog {
+		pages, perr := s.publishedPagesFromPrevArticleSources(ctx, src.KBID, src.SourceRefId, src.Id)
+		if perr != nil {
+			log.Warn("查询上一版本受影响页失败，按首次编译处理", zap.Int64("sourceId", src.Id), zap.Error(perr))
+		}
+		for _, p := range pages {
+			prevAffected = append(prevAffected, wikiagent.PrunePageInput{Slug: p.Slug, Title: p.Title, Content: p.Content})
+		}
+	}
+
 	// 3. 引擎编译（D14：只产出结构化草稿）
 	result, err := s.engine.Ingest(ctx, &wikiagent.IngestTask{
-		TaskID:   src.Id,
-		Title:    src.Title,
-		Kind:     src.SourceType,
-		URL:      src.URL,
-		Content:  content,
-		Existing: briefs,
+		TaskID:       src.Id,
+		Title:        src.Title,
+		Kind:         src.SourceType,
+		URL:          src.URL,
+		Content:      content,
+		Existing:     briefs,
+		PrevAffected: prevAffected,
 	})
 	if err != nil {
 		fail("编译失败", err)

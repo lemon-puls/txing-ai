@@ -68,7 +68,7 @@ func TestSplitMarkdownChunks_HardSplit(t *testing.T) {
 // "C#1" 之类不是标题，不能作为分节边界
 func TestIsMarkdownHeading(t *testing.T) {
 	cases := map[string]bool{
-		"# 标题":      true,
+		"# 标题":       true,
 		"##  Sub":    true, // 多空格也算
 		"###### h6":  true,
 		"####### h7": false, // 7 个 # 不是合法标题

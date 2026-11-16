@@ -80,16 +80,21 @@ func (s *Service) HandleArticleDeleted(ctx context.Context, articleID int64) err
 		if len(refs) == 0 {
 			continue
 		}
+		// 只处理「至少引用了被删文章一个来源」的页面。其余页面与本次删除毫无关系，
+		// 绝不能因「剩余引用非空」而混进修剪任务——否则引擎面对不相关页面可能误判并下线它们。
+		hitCount := 0
 		remaining := make([]domain.WikiSourceRef, 0, len(refs))
-		sole := true
 		for _, ref := range refs {
-			if _, hit := sourceIDSet[ref.SourceId]; hit {
+			if _, isHit := sourceIDSet[ref.SourceId]; isHit {
+				hitCount++
 				continue
 			}
-			sole = false
 			remaining = append(remaining, ref)
 		}
-		if sole {
+		if hitCount == 0 {
+			continue
+		}
+		if len(remaining) == 0 {
 			job.dropSlugs = append(job.dropSlugs, row.Slug)
 		} else {
 			job.pages = append(job.pages, prunePage{
@@ -180,9 +185,18 @@ func (s *Service) runPrune(task *pruneJob) {
 		return
 	}
 
-	// 4. 引擎建议下线的页（多来源页中内容几乎全来自被删源）→ archived
+	// 4. 引擎建议下线的页（多来源页中内容几乎全来自被删源）→ archived。
+	//    防线：只接受本任务 affected 列表内的 slug，引擎越界建议一律忽略
+	affectedSlugs := make(map[string]bool, len(task.pages))
+	for _, p := range task.pages {
+		affectedSlugs[p.Slug] = true
+	}
 	dropped := make(map[string]bool, len(result.DroppedSlugs))
 	for _, slug := range result.DroppedSlugs {
+		if !affectedSlugs[slug] {
+			log.Warn("[wiki-prune] 引擎下线建议越界，忽略", zap.String("slug", slug))
+			continue
+		}
 		dropped[slug] = true
 		res := s.scoped(ctx).Model(&domain.WikiPage{}).
 			Where("slug = ? AND status = ?", slug, domain.WikiPageStatusPublished).
@@ -198,6 +212,10 @@ func (s *Service) runPrune(task *pruneJob) {
 		pruneRefsBySlug[p.Slug] = p.pruneRefs
 	}
 	for _, d := range result.Drafts {
+		if !affectedSlugs[d.Slug] {
+			log.Warn("[wiki-prune] 引擎修订草稿越界，忽略", zap.String("slug", d.Slug))
+			continue
+		}
 		if dropped[d.Slug] || (d.TargetSlug != "" && d.TargetSlug != d.Slug) {
 			// 已建议下线的页不再落修订稿；TargetSlug 必须是自身 slug（修剪是原位修订）
 			continue
@@ -220,6 +238,61 @@ func (s *Service) refreshIndexQuiet(ctx context.Context) {
 	if err := s.RefreshIndex(ctx); err != nil {
 		log.Warn("[wiki-prune] 刷新 index 失败", zap.Error(err))
 	}
+}
+
+// publishedPagesFromPrevArticleSources 查询该文章的历史来源（不含本次新登记的来源）曾编译出的
+// 已发布页全文，供更新编译（IngestTask.PrevAffected）做外科手术式修订。首次汇入返回空。
+func (s *Service) publishedPagesFromPrevArticleSources(ctx context.Context, kbID, articleID, excludeSourceID int64) ([]domain.WikiPage, error) {
+	var prevIDs []int64
+	if err := s.db.WithContext(ctx).Model(&domain.WikiSource{}).
+		Where("kb_id = ? AND source_type = ? AND source_ref_id = ? AND id <> ? AND status = ?",
+			kbID, domain.WikiSourceTypeBlog, articleID, excludeSourceID, domain.WikiSourceStatusIngested).
+		Pluck("id", &prevIDs).Error; err != nil {
+		return nil, err
+	}
+	if len(prevIDs) == 0 {
+		return nil, nil
+	}
+	prevSet := make(map[int64]struct{}, len(prevIDs))
+	for _, id := range prevIDs {
+		prevSet[id] = struct{}{}
+	}
+	var rows []struct {
+		Id         int64
+		Slug       string
+		Title      string
+		Content    string
+		SourceRefs *string `gorm:"column:source_refs"`
+	}
+	if err := s.db.WithContext(ctx).
+		Model(&domain.WikiPage{}).
+		Select("id, slug, title, content, source_refs").
+		Where("kb_id = ? AND status = ?", kbID, domain.WikiPageStatusPublished).
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]domain.WikiPage, 0, len(rows))
+	seen := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		if r.SourceRefs == nil || *r.SourceRefs == "" || *r.SourceRefs == "null" || seen[r.Slug] {
+			continue
+		}
+		var refs []domain.WikiSourceRef
+		if err := json.Unmarshal([]byte(*r.SourceRefs), &refs); err != nil {
+			continue
+		}
+		for _, ref := range refs {
+			if _, hit := prevSet[ref.SourceId]; hit {
+				seen[r.Slug] = true
+				out = append(out, domain.WikiPage{
+					BaseModel: domain.BaseModel{Id: r.Id},
+					Slug:      r.Slug, Title: r.Title, Content: r.Content,
+				})
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 // upsertPruneDraft 修剪修订稿落库：同 slug 草稿覆盖（与 runIngest 同模式），
