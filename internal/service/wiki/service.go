@@ -289,6 +289,7 @@ func (s *Service) runIngest(src domain.WikiSource) {
 	//    同一 slug 的草稿按 upsert 处理，避免重复编译产生重复草稿
 	now := time.Now()
 	seenSlugs := make(map[string]bool)
+	var touchedDraftIDs []int64 // 本次编译落库/更新的草稿（编译期间文章可能被删，需可整体丢弃）
 	for _, d := range result.Drafts {
 		if d.Slug == "" || seenSlugs[d.Slug] || droppedSlugs[d.Slug] {
 			continue
@@ -322,6 +323,7 @@ func (s *Service) runIngest(src domain.WikiSource) {
 				fail("草稿更新失败", err)
 				return
 			}
+			touchedDraftIDs = append(touchedDraftIDs, existing.Id)
 			continue
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -346,6 +348,7 @@ func (s *Service) runIngest(src domain.WikiSource) {
 			fail("草稿落库失败", err)
 			return
 		}
+		touchedDraftIDs = append(touchedDraftIDs, page.Id)
 	}
 
 	if err := s.scoped(ctx).Model(&domain.WikiSource{}).Where("id = ?", src.Id).
@@ -356,6 +359,23 @@ func (s *Service) runIngest(src domain.WikiSource) {
 		}).Error; err != nil {
 		log.Error("wiki ingest 状态更新失败", zap.Int64("sourceId", src.Id), zap.Error(err))
 	}
+
+	// 孤儿草稿防护：编译期间（LLM 可能持续数十秒）文章被删除时，删除联动只清理了删除时刻
+	// 已存在的草稿；本次编译刚落库的草稿指向已无主体的来源，确认后会「复活」出无源页面，
+	// 这里整体丢弃。文章已恢复（取消删除）则保留。
+	if src.SourceType == domain.WikiSourceTypeBlog && len(touchedDraftIDs) > 0 {
+		var cnt int64
+		if err := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).
+			Where("id = ?", src.SourceRefId).Count(&cnt).Error; err == nil && cnt == 0 {
+			if err := s.db.WithContext(ctx).Delete(&domain.WikiPage{}, touchedDraftIDs).Error; err != nil {
+				log.Warn("丢弃孤儿编译草稿失败", zap.Int64("sourceId", src.Id), zap.Error(err))
+			} else {
+				log.Warn("[wiki-ingest] 文章在编译期间被删除，已丢弃本次编译草稿",
+					zap.Int64("sourceId", src.Id), zap.Int("drafts", len(touchedDraftIDs)))
+			}
+		}
+	}
+
 	if len(droppedSlugs) > 0 {
 		s.refreshIndexQuiet(ctx)
 	}

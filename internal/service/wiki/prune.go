@@ -105,8 +105,56 @@ func (s *Service) HandleArticleDeleted(ctx context.Context, articleID int64) err
 	if len(job.pages) == 0 && len(job.dropSlugs) == 0 {
 		return nil
 	}
+	// 清理仅由本文章来源支撑的待审草稿：文章已删，这类草稿若被确认会以已删来源为据
+	// 「复活」出新页面（ConfirmDraft 在同 slug 已发布页缺失时直接发布草稿）。
+	// 修剪产生的修订草稿（refs 已剥离本文章来源）与含其他文章贡献的混合草稿不受影响。
+	s.removeStaleArticleDrafts(ctx, kbID, sourceIDSet)
 	go s.runPrune(job)
 	return nil
+}
+
+// removeStaleArticleDrafts 软删除 source_refs 全部命中被删文章来源的待审草稿
+func (s *Service) removeStaleArticleDrafts(ctx context.Context, kbID int64, sourceIDSet map[int64]struct{}) {
+	var rows []struct {
+		Id         int64
+		Slug       string
+		SourceRefs *string `gorm:"column:source_refs"`
+	}
+	if err := s.db.WithContext(ctx).Model(&domain.WikiPage{}).
+		Select("id, slug, source_refs").
+		Where("kb_id = ? AND status = ?", kbID, domain.WikiPageStatusDraft).
+		Scan(&rows).Error; err != nil {
+		log.Warn("[wiki-prune] 查询待清理草稿失败", zap.Error(err))
+		return
+	}
+	ids := make([]int64, 0, 4)
+	for _, r := range rows {
+		if r.SourceRefs == nil || *r.SourceRefs == "" || *r.SourceRefs == "null" {
+			continue
+		}
+		var refs []domain.WikiSourceRef
+		if err := json.Unmarshal([]byte(*r.SourceRefs), &refs); err != nil || len(refs) == 0 {
+			continue
+		}
+		pure := true
+		for _, ref := range refs {
+			if _, own := sourceIDSet[ref.SourceId]; !own {
+				pure = false
+				break
+			}
+		}
+		if pure {
+			ids = append(ids, r.Id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	if err := s.db.WithContext(ctx).Delete(&domain.WikiPage{}, ids).Error; err != nil {
+		log.Warn("[wiki-prune] 清理失效草稿失败", zap.Error(err))
+		return
+	}
+	log.Info("[wiki-prune] 已清理仅由被删文章支撑的待审草稿", zap.Int("count", len(ids)))
 }
 
 // prunePage 修剪任务里的多来源页（pruneRefs = 移除被删来源后的剩余引用，随草稿落库）
