@@ -59,6 +59,7 @@ go test ./...
 - 汇入状态推导只读现有表（`blog_articles.status/visibility/allow_ingest` + `wiki_sources.status/content_hash/error_msg` + `wiki_pages` 草稿），不新增表列；状态常量与原因码放在 service 层，VO 用 `omitempty` 只在管理端填充，公开列表保持 nil。
 - 公开图谱（`GET /api/wiki/graph`→`ListPublicGraph`）：handler 必须走 `newPublicService`（校验 `visibility=public`，kb 隔离硬前提——个人知识库有简历/雇主信息）；悬空节点（被链但无已发布页）对读者是负面信号，公开版过滤并按保留边重算度数，管理版保留用于补链提示。相关页推荐（`ListRelatedPublished`）：出链+反链都 JOIN 限定已发布、同 slug 方向合并（both>out>back），查询失败降级空数组不阻断正文。
 - 查 `wiki_links` 不要给它起 SQL 别名（GORM 按模型表名注入软删除条件），JOIN 的对侧页表用别名（如 `wiki_pages p`）并显式带上 `kb_id`/`status`/`delete_time` 条件——`ListGraph`/`ListRelatedPublished` 均如此。
+- 博客↔知识页关联展示（`links.go`）：人工双链（`blog_links`，正文 `[[wiki:slug]]`）优先，自动溯源（`wiki_pages.source_refs`）补充，合并去重限 8。反查 source_refs 用 `*string` 接原始 JSON + Go 内 `json.Unmarshal` 过滤（页面量级小），不要对数组对象拼多条件 `JSON_CONTAINS OR`；溯源查询失败静默降级，不阻断人工双链。排障注意：软删除测试文章会留下孤儿 `blog_links` 行（links 不随文章软删），按 slug 查不到人工关联时先查文章 `delete_time`。
 - 服务层测试：状态机是纯函数（`buildIngestStatus`），可零依赖单测；涉及 JSON_CONTAINS 的路径用本地 MySQL 跑一次性 smoke（构造 kb 隔离草稿后 `Unscoped().Delete` 清理），不要留下测试数据。
 - 需要真实 DB 的只读服务 smoke：用临时程序 `tx := db.Begin(); defer tx.Rollback()`，`blogsvc.NewService(tx)` 传入事务 DB，造数或复用后断言，最后删掉临时目录并用 SQL 确认无残留。注意 `Service` 内部都用 `s.db.WithContext`，事务连接可用。
 - 新增接口后验证 Swagger：`make gen` 后 `grep "versions/{versionId}" docs/swagger.yaml`，并确认 definitions 里有对应 VO。
