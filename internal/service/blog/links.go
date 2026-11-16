@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"regexp"
 	"strings"
@@ -102,11 +103,16 @@ func (s *Service) loadBacklinks(ctx context.Context, slug string, articleID int6
 	return out
 }
 
-// loadRelated 加载文章关联的知识页与博客文章
+// loadRelated 加载文章关联的知识页与博客文章。
+// 知识页关联 = 人工双链（正文 [[wiki:slug]]，表达"引用"语义，优先展示）
+// ∪ 自动溯源（source_refs 含本文来源的已发布知识页，表达"由本文编译而来"）。
 func (s *Service) loadRelated(ctx context.Context, articleID int64) ([]vo.BlogRelatedWikiVO, []vo.BlogRelatedPostVO) {
+	relatedWiki := make([]vo.BlogRelatedWikiVO, 0, 8)
+	linkedSlugs := make(map[string]bool)
+
 	var links []domain.BlogLink
-	if err := s.db.WithContext(ctx).Where("article_id = ?", articleID).Find(&links).Error; err != nil || len(links) == 0 {
-		return nil, nil
+	if err := s.db.WithContext(ctx).Where("article_id = ?", articleID).Find(&links).Error; err != nil {
+		links = nil // 双链查询失败不阻断溯源关联
 	}
 	wikiSlugs := make([]string, 0)
 	postSlugs := make([]string, 0)
@@ -119,7 +125,6 @@ func (s *Service) loadRelated(ctx context.Context, articleID int64) ([]vo.BlogRe
 		}
 	}
 
-	var relatedWiki []vo.BlogRelatedWikiVO
 	if len(wikiSlugs) > 0 {
 		kbID, _ := wikisvc.ResolveKBID(ctx, s.db, wikisvc.BlogKBKey())
 		var pages []domain.WikiPage
@@ -128,11 +133,27 @@ func (s *Service) loadRelated(ctx context.Context, articleID int64) ([]vo.BlogRe
 			Limit(8).
 			Find(&pages).Error; err == nil {
 			for _, page := range pages {
+				linkedSlugs[page.Slug] = true
 				relatedWiki = append(relatedWiki, vo.BlogRelatedWikiVO{
 					Slug: page.Slug, Title: page.Title, Summary: page.Summary,
 				})
 			}
 		}
+	}
+
+	// 自动溯源补充（查得失败/为空都静默，人工双链仍可用）
+	if autoPages, err := s.publishedWikisDerivedFromArticle(ctx, articleID); err == nil && len(autoPages) > 0 {
+		for _, page := range autoPages {
+			if linkedSlugs[page.Slug] {
+				continue
+			}
+			relatedWiki = append(relatedWiki, vo.BlogRelatedWikiVO{
+				Slug: page.Slug, Title: page.Title, Summary: page.Summary,
+			})
+		}
+	}
+	if len(relatedWiki) > 8 {
+		relatedWiki = relatedWiki[:8]
 	}
 
 	var relatedPosts []vo.BlogRelatedPostVO
@@ -151,8 +172,69 @@ func (s *Service) loadRelated(ctx context.Context, articleID int64) ([]vo.BlogRe
 	return relatedWiki, relatedPosts
 }
 
-// ArticlesByWikiSlug 反向查询引用了某个知识页的文章（wiki 后台展示用）
+// publishedWikisDerivedFromArticle 自动溯源反查：本文登记为 blog 来源后，
+// 公开博客知识库中哪些已发布知识页的 source_refs 包含该来源（即由本文编译/更新而来）。
+// source_refs 是 JSON 数组，页面量级小，全量取回后在 Go 内过滤，避免多条件 JSON_CONTAINS 拼 OR。
+func (s *Service) publishedWikisDerivedFromArticle(ctx context.Context, articleID int64) ([]domain.WikiPage, error) {
+	kbID, err := wikisvc.ResolveKBID(ctx, s.db, wikisvc.BlogKBKey())
+	if err != nil || kbID <= 0 {
+		return nil, err
+	}
+	var srcIDs []int64
+	if err := s.db.WithContext(ctx).Model(&domain.WikiSource{}).
+		Where("kb_id = ? AND source_type = ? AND source_ref_id = ?", kbID, domain.WikiSourceTypeBlog, articleID).
+		Pluck("id", &srcIDs).Error; err != nil {
+		return nil, err
+	}
+	if len(srcIDs) == 0 {
+		return nil, nil
+	}
+	var rows []struct {
+		Id         int64
+		Slug       string
+		Title      string
+		PageType   string
+		Summary    string
+		SourceRefs *string `gorm:"column:source_refs"`
+	}
+	if err := s.db.WithContext(ctx).Model(&domain.WikiPage{}).
+		Select("id, slug, title, page_type, summary, source_refs").
+		Where("kb_id = ? AND status = ?", kbID, domain.WikiPageStatusPublished).
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	wanted := make(map[int64]struct{}, len(srcIDs))
+	for _, id := range srcIDs {
+		wanted[id] = struct{}{}
+	}
+	out := make([]domain.WikiPage, 0, len(rows))
+	seen := make(map[string]bool, len(rows))
+	for _, r := range rows {
+		if r.SourceRefs == nil || *r.SourceRefs == "" || *r.SourceRefs == "null" || seen[r.Slug] {
+			continue
+		}
+		var refs []domain.WikiSourceRef
+		if err := json.Unmarshal([]byte(*r.SourceRefs), &refs); err != nil {
+			continue // 单条脏数据跳过，不拖垮整页
+		}
+		for _, ref := range refs {
+			if _, ok := wanted[ref.SourceId]; ok {
+				seen[r.Slug] = true
+				out = append(out, domain.WikiPage{
+					BaseModel: domain.BaseModel{Id: r.Id},
+					Slug:      r.Slug, Title: r.Title, PageType: r.PageType, Summary: r.Summary,
+				})
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// ArticlesByWikiSlug 反向查询与某个知识页相关的文章（公开 wiki 详情与后台共用）。
+// 关联 = 人工双链（文章正文 [[wiki:slug]] 引用了本页，优先）∪ 自动溯源（本页由哪些文章编译而来）。
 func (s *Service) ArticlesByWikiSlug(ctx context.Context, slug string) ([]vo.BlogArticleBriefVO, error) {
+	linkedIDs := make([]int64, 0, 8)
 	var links []domain.BlogLink
 	if err := s.db.WithContext(ctx).
 		Where("target_type = ? AND target_slug = ?", domain.BlogLinkTargetWiki, slug).
@@ -160,25 +242,71 @@ func (s *Service) ArticlesByWikiSlug(ctx context.Context, slug string) ([]vo.Blo
 		Find(&links).Error; err != nil {
 		return nil, err
 	}
-	if len(links) == 0 {
-		return []vo.BlogArticleBriefVO{}, nil
-	}
-	ids := make([]int64, 0, len(links))
-	seen := make(map[int64]bool)
+	seen := make(map[int64]bool, len(links))
 	for _, link := range links {
 		if !seen[link.ArticleId] {
 			seen[link.ArticleId] = true
-			ids = append(ids, link.ArticleId)
+			linkedIDs = append(linkedIDs, link.ArticleId)
 		}
+	}
+
+	// 自动溯源：知识页 source_refs → blog 来源 → 文章（人工双链优先，合并去重）
+	if sourceArticleIDs, err := s.articleIDsDerivedFromWikiPage(ctx, slug); err == nil {
+		for _, id := range sourceArticleIDs {
+			if !seen[id] {
+				seen[id] = true
+				linkedIDs = append(linkedIDs, id)
+			}
+		}
+	}
+	if len(linkedIDs) == 0 {
+		return []vo.BlogArticleBriefVO{}, nil
 	}
 	var articles []domain.BlogArticle
 	if err := s.db.WithContext(ctx).
-		Where("id IN ? AND status = ? AND visibility = ?", ids, domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+		Where("id IN ? AND status = ? AND visibility = ?", linkedIDs, domain.BlogStatusPublished, domain.BlogVisibilityPublic).
 		Order("published_at DESC").
 		Find(&articles).Error; err != nil {
 		return nil, err
 	}
 	return s.toBriefList(articles, false), nil
+}
+
+// articleIDsDerivedFromWikiPage 自动溯源：读取知识页（公开博客知识库）的 source_refs，
+// 解析其中的 blog 来源并返回对应文章 ID。解析失败返回空（调用方静默降级为纯人工双链）。
+func (s *Service) articleIDsDerivedFromWikiPage(ctx context.Context, slug string) ([]int64, error) {
+	kbID, err := wikisvc.ResolveKBID(ctx, s.db, wikisvc.BlogKBKey())
+	if err != nil || kbID <= 0 {
+		return nil, err
+	}
+	var refRow struct {
+		SourceRefs *string `gorm:"column:source_refs"`
+	}
+	if err := s.db.WithContext(ctx).Model(&domain.WikiPage{}).
+		Select("source_refs").
+		Where("kb_id = ? AND slug = ? AND status = ?", kbID, slug, domain.WikiPageStatusPublished).
+		Scan(&refRow).Error; err != nil {
+		return nil, err
+	}
+	if refRow.SourceRefs == nil || *refRow.SourceRefs == "" || *refRow.SourceRefs == "null" {
+		return nil, nil
+	}
+	var refs []domain.WikiSourceRef
+	if err := json.Unmarshal([]byte(*refRow.SourceRefs), &refs); err != nil || len(refs) == 0 {
+		return nil, nil
+	}
+	sourceIDs := make([]int64, 0, len(refs))
+	for _, ref := range refs {
+		sourceIDs = append(sourceIDs, ref.SourceId)
+	}
+	var articleIDs []int64
+	if err := s.db.WithContext(ctx).Model(&domain.WikiSource{}).
+		Where("id IN ? AND source_type = ?", sourceIDs, domain.WikiSourceTypeBlog).
+		Distinct().
+		Pluck("source_ref_id", &articleIDs).Error; err != nil {
+		return nil, err
+	}
+	return articleIDs, nil
 }
 
 // CreateWikiSourceForArticle 创建博客来源登记；skipped=true 表示内容未变化无需重复汇入
