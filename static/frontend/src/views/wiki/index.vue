@@ -19,6 +19,9 @@
         >
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
+        <router-link to="/wiki/graph" class="toolbar-link">
+          <el-icon :size="13"><Connection /></el-icon> 知识图谱
+        </router-link>
         <router-link to="/blog" class="toolbar-link"><ArrowIcon direction="left" :size="12" /> 返回博客</router-link>
       </div>
 
@@ -93,7 +96,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Search } from '@element-plus/icons-vue'
+import { Connection, Search } from '@element-plus/icons-vue'
 import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import wikiApi from '@/api/wiki'
 import { formatDate } from '@/utils/blogFormat'
@@ -285,6 +288,11 @@ onBeforeUnmount(clearSeo)
 
 .toolbar-link:hover {
   color: var(--el-color-primary);
+}
+
+/* 多条右侧链接时只由第一条推到右边，其余紧随其后 */
+.toolbar-link + .toolbar-link {
+  margin-left: 0;
 }
 
 .toolbar-link:hover .arrow-icon {

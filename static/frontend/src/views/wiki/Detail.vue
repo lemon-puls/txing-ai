@@ -36,10 +36,21 @@
           </section>
 
           <section v-if="relatedPages.length" class="related-section">
-            <h3>相关知识页</h3>
+            <div class="related-head">
+              <h3>相关知识页</h3>
+              <router-link to="/wiki/graph" class="related-graph-link">
+                <el-icon :size="12"><Connection /></el-icon> 在知识图谱中查看
+              </router-link>
+            </div>
             <div class="related-chips">
-              <router-link v-for="item in relatedPages" :key="item.slug" :to="`/wiki/${item.slug}`" class="related-chip">
-                {{ item.label }}
+              <router-link
+                v-for="item in relatedPages"
+                :key="item.slug"
+                :to="`/wiki/${item.slug}`"
+                class="related-chip"
+                :title="chipTitle(item)"
+              >
+                {{ item.title || item.label }}<span v-if="item.direction === 'both'" class="chip-both" aria-hidden="true">⇄</span>
               </router-link>
             </div>
           </section>
@@ -71,6 +82,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { Connection } from '@element-plus/icons-vue'
 import wikiApi from '@/api/wiki'
 import blogApi from '@/api/blog'
 import { formatDate } from '@/utils/blogFormat'
@@ -118,6 +130,16 @@ function parseWikiLinks(content, titleMap) {
   return result
 }
 
+// 相关页 chip 的悬浮提示：摘要 + 关系方向（服务端 related 优先，兜底数据无这些字段）
+const DIR_LABELS = { both: '互链', out: '本文引用', back: '引用本文' }
+function chipTitle(item) {
+  const parts = []
+  if (item.summary) parts.push(item.summary)
+  const dir = DIR_LABELS[item.direction]
+  if (dir) parts.push(dir)
+  return parts.join(' · ') || item.title || item.label || item.slug
+}
+
 async function load() {
   loading.value = true
   error.value = ''
@@ -148,18 +170,24 @@ async function load() {
       })
     })
 
+    // 服务端 related（出链+反链、已发布过滤）优先；旧响应无该字段时退回正文解析
+    const serverRelated = Array.isArray(res.data?.related) ? res.data.related : null
     const [articlesRes, listRes] = await Promise.allSettled([
       blogApi.byWiki(route.params.slug),
-      wikiApi.publicList(1, 200)
+      serverRelated ? Promise.resolve(null) : wikiApi.publicList(1, 200)
     ])
     if (articlesRes.status === 'fulfilled' && articlesRes.value.code === 0) {
       relatedArticles.value = articlesRes.value.data || []
     }
-    const titleMap = new Map()
-    if (listRes.status === 'fulfilled' && listRes.value.code === 0) {
-      for (const item of listRes.value.data?.list || []) titleMap.set(item.slug, item.title)
+    if (serverRelated) {
+      relatedPages.value = serverRelated
+    } else {
+      const titleMap = new Map()
+      if (listRes.status === 'fulfilled' && listRes.value?.code === 0) {
+        for (const item of listRes.value.data?.list || []) titleMap.set(item.slug, item.title)
+      }
+      relatedPages.value = parseWikiLinks(page.value.content, titleMap)
     }
-    relatedPages.value = parseWikiLinks(page.value.content, titleMap)
   } catch (e) {
     console.error('[wiki] load page failed', e)
     error.value = '加载页面失败，请稍后重试'
@@ -271,12 +299,33 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
+.related-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
 .related-section h3 {
-  margin: 0 0 14px;
+  margin: 0;
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--el-text-color-placeholder);
+}
+
+.related-graph-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--el-text-color-secondary);
+  text-decoration: none;
+}
+
+.related-graph-link:hover {
+  color: var(--el-color-primary);
 }
 
 .related-posts {
@@ -315,6 +364,9 @@ onBeforeUnmount(() => {
 }
 
 .related-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 13px;
@@ -322,6 +374,12 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, transparent);
   text-decoration: none;
+}
+
+/* 互链标记：双向引用是相关性最强的关系 */
+.chip-both {
+  font-size: 11px;
+  opacity: 0.75;
 }
 
 .related-chip:hover {

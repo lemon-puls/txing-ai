@@ -548,15 +548,16 @@ func UpdateKB(ctx *gin.Context) {
 
 // PublicPageVO 公开知识页详情（不暴露内部溯源等字段）
 type PublicPageVO struct {
-	Id         int64     `json:"id"`
-	Slug       string    `json:"slug"`
-	Title      string    `json:"title"`
-	PageType   string    `json:"pageType"`
-	Aliases    []string  `json:"aliases,omitempty"`
-	Summary    string    `json:"summary"`
-	Content    string    `json:"content"`
-	Version    int       `json:"version"`
-	UpdateTime time.Time `json:"updateTime"`
+	Id         int64                    `json:"id"`
+	Slug       string                   `json:"slug"`
+	Title      string                   `json:"title"`
+	PageType   string                   `json:"pageType"`
+	Aliases    []string                 `json:"aliases,omitempty"`
+	Summary    string                   `json:"summary"`
+	Content    string                   `json:"content"`
+	Version    int                      `json:"version"`
+	UpdateTime time.Time                `json:"updateTime"`
+	Related    []wikisvc.RelatedPage    `json:"related"` // 相关知识页（出链+反链，已发布）；无则空数组
 }
 
 // PublicListPages 公开知识页列表
@@ -599,10 +600,17 @@ func PublicGetPage(ctx *gin.Context) {
 		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
 		return
 	}
-	page, err := svc.GetPublishedBySlug(ctx, ctx.Param("slug"))
+	slug := ctx.Param("slug")
+	page, err := svc.GetPublishedBySlug(ctx, slug)
 	if err != nil {
 		utils.ErrorWithMsg(ctx, "页面不存在", err)
 		return
+	}
+	// 相关页查询失败不阻断正文展示（推荐属增强信息）
+	related, relErr := svc.ListRelatedPublished(ctx, slug, 6)
+	if relErr != nil {
+		log.Warn("[wiki] 查询相关页失败", zap.String("slug", slug), zap.Error(relErr))
+		related = []wikisvc.RelatedPage{}
 	}
 	utils.OkWithData(ctx, PublicPageVO{
 		Id:         page.Id,
@@ -614,7 +622,29 @@ func PublicGetPage(ctx *gin.Context) {
 		Content:    page.Content,
 		Version:    page.Version,
 		UpdateTime: page.UpdateTime,
+		Related:    related,
 	})
+}
+
+// PublicGraph 公开知识图谱（仅公开知识库，过滤悬空节点）
+// @Summary 公开知识图谱
+// @Description 节点为公开知识库已发布页，边为互链；不返回悬空节点与个人知识库数据
+// @Tags 知识库
+// @Produce json
+// @Success 200 {object} utils.Response{data=wikisvc.GraphData}
+// @Router /api/wiki/graph [get]
+func PublicGraph(ctx *gin.Context) {
+	svc, err := newPublicService(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "服务初始化失败", err)
+		return
+	}
+	data, err := svc.ListPublicGraph(ctx)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "查询知识图谱失败", err)
+		return
+	}
+	utils.OkWithData(ctx, data)
 }
 
 // --- 已发布页管理 ---

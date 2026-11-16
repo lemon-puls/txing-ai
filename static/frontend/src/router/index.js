@@ -165,6 +165,12 @@ const router = createRouter({
               meta: { title: '知识库' }
             },
             {
+              path: 'graph',
+              name: 'WikiGraph',
+              component: () => import('@/views/wiki/Graph.vue'),
+              meta: { title: '知识图谱' }
+            },
+            {
               path: ':slug',
               name: 'WikiPage',
               component: () => import('@/views/wiki/Detail.vue'),

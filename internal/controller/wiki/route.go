@@ -16,6 +16,9 @@ func Register(router gin.IRouter) {
 	router.GET("/wiki/pages", PublicListPages)
 	router.GET("/wiki/pages/:slug", PublicGetPage)
 
+	// 公开知识图谱（仅公开知识库；悬空节点已过滤）
+	router.GET("/wiki/graph", PublicGraph)
+
 	// 管理端路由
 	adminRouter := router.Group("/admin", middleware.AuthMiddleware())
 	{

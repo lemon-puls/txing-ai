@@ -35,6 +35,9 @@ export default {
   publicGet: (slug) =>
     call(`/api/wiki/pages/${encodeURIComponent(slug)}`, 'GET'),
 
+  // 公开知识图谱（服务端限定公开知识库，悬空节点已过滤）
+  publicGraph: () => call('/api/wiki/graph', 'GET'),
+
   // --- 源管理 ---
   createMDSource: (title, content, kbId) =>
     call('/api/admin/wiki/sources/md', 'POST', { query: kbQuery(kbId), body: { title, content } }),
