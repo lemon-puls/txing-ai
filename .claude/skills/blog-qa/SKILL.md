@@ -109,3 +109,5 @@ curl -s 'http://host:port/api/wiki/pages?page=1&pageSize=100' \
 - 停止：发 `{type:'stop'}` 后应收到 `imageStatus=failed,content=已停止生成`，且会话详情不新增 assistant 消息。
 - 额度：普通用户 token（role=0）调用 `/api/chat/image/quota` 应为 3；没有 redis-cli 时用 Python 裸 RESP 连 Redis（AUTH/SELECT db）写 `message_limit:user:<uid>:image:<date>`，验证第 4 次被拒后 `DEL` 恢复。
 - 清理：删除测试 `conversation` 行后，从 `message` JSON 提取 `generated_images[].key`，用临时 Go 程序（`utils.NewCOSClient(global.LoadConfig().CosConfig)`）批量 `DeleteObject`；最后 `ListObjects("chat/images/")` 断言 count=0。临时程序用完即删，别提交。
+- 隐藏标签页截图会残留 CSS transition 的旧气泡（`.message-leave-active`），且 `loading="lazy"` 图片不加载；截图前移除 leave 元素、把图片改 eager 并重新赋 src，断言 `naturalWidth>0` 再截。
+- 用 DOM 合成点击打开的 EP popover，原生 ESC/外部点击常常不收起；验证收起状态用组件 `v-model` ref 或 `getComputedStyle(popover).display`。

@@ -117,7 +117,7 @@
     </div>
 
     <!-- 右侧聊天区域 -->
-    <div class="chat-main">
+    <div class="chat-main" :class="{ 'is-image-mode': isImageMode }">
       <!-- 添加展开按钮 -->
       <div
         class="sidebar-expand"
@@ -133,7 +133,11 @@
         <!-- 聊天头部 -->
         <div class="chat-header">
           <div class="chat-title">
-            <span>{{ currentChat.name }}</span>
+            <span class="chat-title-text" :title="currentChat.name">{{ currentChat.name }}</span>
+            <span v-if="isImageMode" class="chat-mode-pill">
+              <el-icon><MagicStick/></el-icon>
+              AI 绘图
+            </span>
             <!--            <el-tag size="small" effect="plain" class="ml-2 model-tag">{{ currentChat.model }}</el-tag>-->
           </div>
           <div class="chat-settings">
@@ -217,25 +221,36 @@
                       class="image-generating-card"
                       :style="imageCardStyle(message.imageRatio)"
                       role="status"
+                      aria-live="polite"
                     >
+                      <div class="image-aurora" aria-hidden="true">
+                        <span class="aurora-blob blob-a"></span>
+                        <span class="aurora-blob blob-b"></span>
+                        <span class="aurora-blob blob-c"></span>
+                      </div>
                       <div class="image-skeleton" aria-hidden="true">
                         <span class="image-skeleton-shimmer"></span>
                       </div>
                       <div class="image-generating-overlay">
-                        <span class="image-generating-title">正在生成图片…</span>
-                        <span class="image-generating-meta" aria-hidden="true">
+                        <span class="image-generating-orb">
+                          <el-icon><MagicStick/></el-icon>
+                        </span>
+                        <span class="image-generating-title">
+                          正在绘制
+                          <span class="generating-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                        </span>
+                        <span class="image-generating-meta">
                           用时 {{ imageElapsedSeconds(message) }} 秒
                         </span>
-                        <el-button
+                        <button
                           v-if="isTyping"
-                          size="small"
-                          text
+                          type="button"
                           class="image-stop-btn"
                           @click="stopGeneration"
                         >
-                          <el-icon><CircleClose /></el-icon>
-                          停止生成
-                        </el-button>
+                          <el-icon><CircleClose/></el-icon>
+                          停止
+                        </button>
                       </div>
                     </div>
 
@@ -243,22 +258,22 @@
                       v-else-if="imageStatusOf(message) === 'failed'"
                       class="image-failed-card"
                     >
+                      <div class="image-failed-glow" aria-hidden="true"></div>
                       <div class="image-failed-icon">
-                        <el-icon><CircleClose /></el-icon>
+                        <el-icon><CircleClose/></el-icon>
                       </div>
                       <div class="image-failed-text" :title="message.content || '图片生成失败，请重试'">
                         {{ message.content || '图片生成失败，请重试' }}
                       </div>
-                      <el-button
-                        size="small"
-                        type="primary"
-                        plain
+                      <button
+                        type="button"
                         class="image-retry-btn"
                         :disabled="isTyping"
                         @click="retryImageGeneration(message)"
                       >
+                        <el-icon><RefreshRight/></el-icon>
                         重试
-                      </el-button>
+                      </button>
                     </div>
 
                     <template v-else>
@@ -267,61 +282,83 @@
                         :key="img.key || img.url || idx"
                         class="generated-image-item"
                       >
-                      <div
-                        class="generated-image-card"
-                        :style="imageCardStyle(img.ratio || message.imageRatio)"
-                      >
-                        <button
-                          v-if="img.url"
-                          type="button"
-                          class="generated-image-button"
-                          :aria-label="`查看大图：${img.prompt || '生成图片'}`"
-                          @click="previewGeneratedImage(message, idx)"
+                        <div
+                          class="generated-image-card"
+                          :style="imageCardStyle(img.ratio || message.imageRatio)"
                         >
-                          <img
-                            :src="img.url"
-                            :alt="img.prompt || 'AI 生成的图片'"
-                            loading="lazy"
-                          />
-                        </button>
-                        <div v-else class="generated-image-missing" title="图片地址已失效">
-                          图片地址已失效
+                          <button
+                            v-if="img.url"
+                            type="button"
+                            class="generated-image-button"
+                            :aria-label="`查看大图：${img.prompt || '生成图片'}`"
+                            @click="previewGeneratedImage(message, idx)"
+                          >
+                            <img
+                              :src="img.url"
+                              :alt="img.prompt || 'AI 生成的图片'"
+                              loading="lazy"
+                              @load="onGeneratedImageLoad"
+                            />
+                            <span class="image-card-overlay" aria-hidden="true">
+                              <span class="image-card-hint">
+                                <el-icon><ZoomIn/></el-icon>
+                                查看大图
+                              </span>
+                              <span class="image-card-ratio">{{ img.ratio || message.imageRatio || '1:1' }}</span>
+                            </span>
+                          </button>
+                          <div v-else class="generated-image-missing" title="图片地址已失效">
+                            图片地址已失效
+                          </div>
                         </div>
-                      </div>
-                      <div class="generated-image-actions">
-                        <el-button
-                          text
-                          size="small"
-                          :disabled="!img.url"
-                          @click="previewGeneratedImage(message, idx)"
-                        >
-                          <el-icon><ZoomIn /></el-icon>查看大图
-                        </el-button>
-                        <el-button
-                          text
-                          size="small"
-                          :disabled="!img.url"
-                          :loading="isDownloadingImage(img)"
-                          @click="downloadGeneratedImage(img)"
-                        >
-                          <el-icon><Download /></el-icon>下载
-                        </el-button>
-                        <el-button
-                          text
-                          size="small"
-                          :disabled="isTyping"
-                          @click="regenerateImage(message, img)"
-                        >
-                          <el-icon><RefreshRight /></el-icon>再生成一张
-                        </el-button>
-                        <el-button
-                          text
-                          size="small"
-                          @click="copyGeneratedPrompt(message, img)"
-                        >
-                          <el-icon><CopyDocument /></el-icon>复制提示词
-                        </el-button>
-                      </div>
+                        <div class="generated-image-meta">
+                          <span class="image-meta-chip image-meta-model">
+                            <el-icon><MagicStick/></el-icon>
+                            {{ imageModelLabel(img.model) }}
+                          </span>
+                          <span v-if="img.size" class="image-meta-chip">{{ formatImageSize(img.size) }}</span>
+                          <span v-if="img.prompt" class="image-meta-prompt" :title="img.prompt">
+                            {{ img.prompt }}
+                          </span>
+                        </div>
+                        <div class="generated-image-actions">
+                          <button
+                            type="button"
+                            class="image-action-btn"
+                            :disabled="!img.url"
+                            @click="previewGeneratedImage(message, idx)"
+                          >
+                            <el-icon><ZoomIn/></el-icon>
+                            <span>查看大图</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="image-action-btn"
+                            :disabled="!img.url"
+                            @click="downloadGeneratedImage(img)"
+                          >
+                            <el-icon v-if="isDownloadingImage(img)" class="is-spinning"><Loading/></el-icon>
+                            <el-icon v-else><Download/></el-icon>
+                            <span>下载</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="image-action-btn image-action-primary"
+                            :disabled="isTyping"
+                            @click="regenerateImage(message, img)"
+                          >
+                            <el-icon><RefreshRight/></el-icon>
+                            <span>再生成一张</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="image-action-btn image-action-ghost"
+                            @click="copyGeneratedPrompt(message, img)"
+                          >
+                            <el-icon><CopyDocument/></el-icon>
+                            <span>复制提示词</span>
+                          </button>
+                        </div>
                       </div>
                     </template>
                   </div>
@@ -375,6 +412,34 @@
             </div>
           </TransitionGroup>
 
+          <!-- 生图空状态：灵感提示（仅新会话、尚未提问时显示） -->
+          <div v-if="showImageHero" class="image-hero">
+            <div class="image-hero-orb">
+              <span class="image-hero-orb-ring"></span>
+              <el-icon><MagicStick/></el-icon>
+            </div>
+            <h2 class="image-hero-title">把想象变成画面</h2>
+            <p class="image-hero-subtitle">描述场景、光线与风格，AI 为你绘制</p>
+            <div class="image-idea-grid">
+              <button
+                v-for="idea in imageIdeas"
+                :key="idea.title"
+                type="button"
+                class="image-idea-card"
+                :class="`tone-${idea.tone}`"
+                @click="applyImageIdea(idea)"
+              >
+                <span class="image-idea-icon">
+                  <el-icon><component :is="idea.icon"/></el-icon>
+                </span>
+                <span class="image-idea-info">
+                  <span class="image-idea-title">{{ idea.title }}</span>
+                  <span class="image-idea-text">{{ idea.prompt }}</span>
+                </span>
+              </button>
+            </div>
+          </div>
+
           <!-- 点点加载动画，紧贴下一个 assistant 消息顶部左侧 -->
           <div v-if="currentChat && messageLoadingMap.get(currentChat.id) && !isImageMode" class="dot-loading-indicator">
             <div class="dot-typing">
@@ -393,24 +458,25 @@
         </div>
 
         <!-- 聊天输入区域 -->
-        <div class="chat-input">
+        <div class="chat-input" :class="{ 'is-image-mode': isImageMode }">
           <div class="resize-handle" @mousedown="startResize"></div>
           <div class="quick-settings">
             <div class="model-selector">
               <el-popover
+                v-model:visible="modelPopoverVisible"
                 placement="top"
-                :width="300"
+                :width="320"
                 trigger="click"
                 popper-class="model-popover"
               >
                 <template #reference>
-                  <div class="current-model">
+                  <div class="current-model" :class="{ 'is-image': isImageMode }">
                     <div class="model-icon">
                       <el-avatar :size="24" :src="currentModel?.avatar">
-                        {{ currentModel?.name?.charAt(0) }}
+                        {{ modelDisplayName(currentModel).charAt(0) }}
                       </el-avatar>
                     </div>
-                    <span class="model-name" :title="currentModel?.name" v-text="currentModel?.name"></span>
+                    <span class="model-name" :title="currentModel?.name" v-text="modelDisplayName(currentModel)"></span>
                     <span v-if="isImageMode" class="model-mode-badge">生图</span>
                     <el-icon class="arrow-icon">
                       <ArrowDown/>
@@ -421,29 +487,60 @@
                   <el-empty v-if="availableModels.length === 0 && !loadingModels" description="暂无可用模型"/>
                   <el-skeleton v-else-if="loadingModels" :rows="3" animated/>
                   <template v-else>
-                    <div
-                      v-for="model in availableModels"
-                      :key="model.name"
-                      class="model-item"
-                      :class="{ active: currentChat.model === model.name }"
-                      @click="selectModel(model)"
-                    >
-                      <div class="model-item-icon" :class="model.tag">
-                        <el-avatar :size="24" :src="model.avatar">
-                          {{ model.name.charAt(0) }}
-                        </el-avatar>
+                    <template v-if="imageModelOptions.length > 0">
+                      <div class="model-section-label">
+                        <el-icon><MagicStick/></el-icon>
+                        图像生成
                       </div>
-                      <div class="model-item-info">
-                        <div class="model-item-name">
-                          <span :title="model.name">{{ model.name }}</span>
-                          <span v-if="model.capability === 'image'" class="model-mode-badge">生图</span>
+                      <div
+                        v-for="model in imageModelOptions"
+                        :key="model.name"
+                        class="model-item model-item-image"
+                        :class="{ active: currentChat.model === model.name }"
+                        @click="selectModel(model)"
+                      >
+                        <div class="model-item-icon image-icon" :class="model.tag">
+                          <el-avatar :size="24" :src="model.avatar">
+                            {{ modelDisplayName(model).charAt(0) }}
+                          </el-avatar>
                         </div>
-                        <div class="model-item-desc" :title="model.description">{{ model.description }}</div>
+                        <div class="model-item-info">
+                          <div class="model-item-name">
+                            <span :title="model.name">{{ modelDisplayName(model) }}</span>
+                            <span class="model-mode-badge">生图</span>
+                          </div>
+                          <div class="model-item-desc" :title="model.description">{{ model.description }}</div>
+                        </div>
+                        <el-icon v-if="currentChat.model === model.name">
+                          <Check/>
+                        </el-icon>
                       </div>
-                      <el-icon v-if="currentChat.model === model.name">
-                        <Check/>
-                      </el-icon>
-                    </div>
+                    </template>
+                    <template v-if="textModelOptions.length > 0">
+                      <div class="model-section-label">对话模型</div>
+                      <div
+                        v-for="model in textModelOptions"
+                        :key="model.name"
+                        class="model-item"
+                        :class="{ active: currentChat.model === model.name }"
+                        @click="selectModel(model)"
+                      >
+                        <div class="model-item-icon" :class="model.tag">
+                          <el-avatar :size="24" :src="model.avatar">
+                            {{ model.name.charAt(0) }}
+                          </el-avatar>
+                        </div>
+                        <div class="model-item-info">
+                          <div class="model-item-name">
+                            <span :title="model.name">{{ model.name }}</span>
+                          </div>
+                          <div class="model-item-desc" :title="model.description">{{ model.description }}</div>
+                        </div>
+                        <el-icon v-if="currentChat.model === model.name">
+                          <Check/>
+                        </el-icon>
+                      </div>
+                    </template>
                   </template>
                 </div>
               </el-popover>
@@ -470,14 +567,27 @@
           <!-- 生图模式工具栏：比例 / 提示词优化 / 今日额度 -->
           <div v-if="isImageMode" class="image-toolbar">
             <div class="image-toolbar-main">
-              <span class="image-ratio-label">比例</span>
-              <el-segmented
-                v-model="imageRatio"
-                :options="imageRatioOptions"
-                size="small"
-                class="ratio-segmented"
-                aria-label="图片比例"
-              />
+              <span class="image-ratio-label">画幅</span>
+              <div class="ratio-picker" role="radiogroup" aria-label="图片比例">
+                <button
+                  v-for="option in imageRatioOptions"
+                  :key="option.value"
+                  type="button"
+                  role="radio"
+                  class="ratio-chip"
+                  :class="{ active: imageRatio === option.value }"
+                  :aria-checked="imageRatio === option.value"
+                  :title="`${option.label} 画幅`"
+                  @click="imageRatio = option.value"
+                >
+                  <span
+                    class="ratio-glyph"
+                    :style="{ aspectRatio: ratioAspect(option.value) }"
+                    aria-hidden="true"
+                  ></span>
+                  <span class="ratio-text">{{ option.label }}</span>
+                </button>
+              </div>
             </div>
             <div class="image-toolbar-actions">
               <el-button
@@ -777,7 +887,9 @@ import {
   Download,
   HomeFilled,
   InfoFilled,
+  Loading,
   MagicStick,
+  Moon,
   Paperclip,
   Picture,
   Plus,
@@ -788,6 +900,7 @@ import {
   More,
   Close,
   Share,
+  Sunrise,
   Upload,
   ZoomIn,
 } from '@element-plus/icons-vue'
@@ -980,8 +1093,13 @@ const userAvatar = userStore.avatar
 // 可用模型列表
 const availableModels = ref([])
 const loadingModels = ref(false)
+// 模型下拉分组：生图模型置顶，避免与一长串文本模型混在一起
+const imageModelOptions = computed(() => availableModels.value.filter(model => model.capability === 'image'))
+const textModelOptions = computed(() => availableModels.value.filter(model => model.capability !== 'image'))
 // 当前选中模型
 const currentModel = ref(null)
+// 模型下拉显隐：选中后立即收起，避免浮层遮住对话
+const modelPopoverVisible = ref(false)
 
 // ---- 生图模式状态 ----
 // 由当前模型的 capability 驱动，不新增独立开关
@@ -993,6 +1111,63 @@ const imageRatioOptions = [
   {label: '16:9', value: '16:9'},
   {label: '9:16', value: '9:16'}
 ]
+
+// 生图空状态灵感：点击直接填入提示词（不自动发送，允许用户再改）
+const imageIdeas = [
+  {
+    icon: Moon,
+    tone: 'violet',
+    title: '霓虹都市',
+    prompt: '雨夜的赛博朋克城市，霓虹灯牌倒映在积水路面，电影感广角，蓝紫冷色调'
+  },
+  {
+    icon: Sunrise,
+    tone: 'amber',
+    title: '治愈插画',
+    prompt: '一只橘猫在洒满阳光的窗台上打盹，旁边有一盆绿植，水彩插画，柔和光线'
+  },
+  {
+    icon: Picture,
+    tone: 'cyan',
+    title: '电影风景',
+    prompt: '雪山之巅的孤独灯塔，极光夜空，竖版电影海报，冷冽空气感'
+  },
+  {
+    icon: MagicStick,
+    tone: 'pink',
+    title: '极简海报',
+    prompt: '极简 3D 科技产品海报，蓝紫渐变背景，柔和体积光，留白构图'
+  }
+]
+
+// 生图模型显示名：完整模型名太长，chip 与下拉使用友好短名
+const imageModelLabel = (name) => {
+  const value = String(name || '')
+  if (!value) return 'AI 绘图'
+  if (/seedream-5-0/i.test(value)) return 'Seedream 5.0'
+  if (/mock-image/i.test(value)) return 'Mock 生图'
+  return value.replace(/^doubao-/i, '')
+}
+
+const modelDisplayName = (model) => {
+  if (!model) return ''
+  if (model.capability === 'image') return imageModelLabel(model.name)
+  return model.name
+}
+
+// 比例 → CSS aspect-ratio（自定义比例控件的小方框）
+const ratioAspect = (ratio) => {
+  const map = {
+    '1:1': '1 / 1',
+    '4:3': '4 / 3',
+    '3:4': '3 / 4',
+    '16:9': '16 / 9',
+    '9:16': '9 / 16'
+  }
+  return map[ratio] || '1 / 1'
+}
+
+const formatImageSize = (size) => String(size || '').replace(/x/i, ' × ')
 const imageRatio = ref('1:1')
 const imageQuota = ref(null)
 const imageQuotaLoading = ref(false)
@@ -2417,10 +2592,38 @@ const shouldRenderMessageItem = (message) => {
   )
 }
 
+// 生图空状态：只在生图模式、尚未提问、且没有生成任务时显示
+const hasUserPrompt = computed(() => {
+  return (currentChat.value?.messages || []).some(message => message.role === 'user')
+})
+const showImageHero = computed(() => {
+  return isImageMode.value && !hasUserPrompt.value && !isTyping.value
+})
+
+const hideWelcomeForImageHero = (message) => {
+  if (!showImageHero.value) return false
+  if (message?.role !== 'assistant') return false
+  if (generatedImagesOf(message).length > 0 || message.imageStatus || getMessageWorkflow(message)) return false
+  return /^你好！我是/.test(String(message.content || ''))
+}
+
 const visibleMessages = computed(() => {
   const messages = currentChat.value?.messages || []
-  return messages.filter(shouldRenderMessageItem)
+  return messages.filter(message => {
+    if (hideWelcomeForImageHero(message)) return false
+    return shouldRenderMessageItem(message)
+  })
 })
+
+// 点击灵感卡片：填入提示词并聚焦，不自动发送
+const applyImageIdea = (idea) => {
+  if (!idea?.prompt) return
+  messageInput.value = idea.prompt
+  syncEditorText(idea.prompt)
+  optimizedActive.value = false
+  optimizedSource.value = ''
+  nextTick(() => editorRef.value?.focus())
+}
 
 const imageCardStyle = (ratio) => {
   const key = IMAGE_RATIO_CSS[ratio] ? ratio : '1:1'
@@ -2526,6 +2729,11 @@ const previewGeneratedImage = (message, index) => {
   const urls = generatedImagesOf(message).map(img => img.url).filter(Boolean)
   if (urls.length === 0) return
   previewMessageImage(urls, Math.max(0, Math.min(index, urls.length - 1)))
+}
+
+// 图片解码完成后再淡入，避免占位区突然“跳”出图片
+const onGeneratedImageLoad = (event) => {
+  event?.target?.classList?.add('is-loaded')
 }
 
 const copyTextWithFallback = async (text) => {
@@ -3083,8 +3291,9 @@ const selectModel = (model) => {
 
     currentChat.value.avatar = model?.avatar;
   }
-  // 设置当前选中模型
+  // 设置当前选中模型，并收起模型下拉
   currentModel.value = model;
+  modelPopoverVisible.value = false;
 
   // 生图模型：按会话恢复比例，并确保额度已加载（重复选中同一模型时 watch 不会再次触发）
   if (model?.capability === 'image') {
@@ -3681,11 +3890,11 @@ const batchDelete = async () => {
     border: none;
     height: 30px;
     width: 30px;
-    box-shadow: 0 2px 12px rgba(var(--el-color-primary-rgb), 0.2);
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
 
     &:hover {
       transform: translateY(-2px);
-      box-shadow: 0 4px 16px rgba(var(--el-color-primary-rgb), 0.3);
+      box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--el-color-primary) 85%, transparent);
     }
 
     .icon-bounce {
@@ -4750,7 +4959,7 @@ const batchDelete = async () => {
       left: 0;
       right: 0;
       bottom: 0;
-      background: rgba(var(--el-color-primary-rgb), 0.1);
+      background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
       border: 2px dashed var(--el-color-primary);
       border-radius: 8px;
       display: flex;
@@ -5643,5 +5852,1318 @@ html.dark .image-skeleton-shimmer,
       padding: 0 7px;
     }
   }
+}
+
+/* ==================================================================
+   生图视觉升级（2026-11-18）
+   设计语言：柔和渐变 + 玻璃质感 + 轻量微动效
+   ================================================================== */
+$ai-gradient: linear-gradient(135deg, var(--el-color-primary) 0%, #7c5cff 58%, #22d3ee 120%);
+$ai-gradient-soft: linear-gradient(135deg,
+  color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color)) 0%,
+  color-mix(in srgb, #7c5cff 10%, var(--el-bg-color)) 100%);
+
+.chat-main.is-image-mode {
+  background:
+    radial-gradient(900px 460px at 86% -14%, color-mix(in srgb, var(--el-color-primary) 10%, transparent), transparent 64%),
+    radial-gradient(680px 420px at -10% 110%, color-mix(in srgb, #7c5cff 8%, transparent), transparent 66%),
+    var(--bg-primary, var(--el-bg-color));
+}
+
+/* ---------- 头部模式标识 ---------- */
+.chat-header .chat-title {
+  min-width: 0;
+  gap: 10px;
+}
+
+.chat-title-text {
+  min-width: 0;
+  max-width: min(64ch, 66vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: #fff;
+  background: $ai-gradient;
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+
+  .el-icon {
+    font-size: 12px;
+  }
+}
+
+/* ---------- 模型选择器 ---------- */
+.model-selector .current-model {
+  padding: 5px 12px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 14%, var(--el-border-color-light));
+  background: color-mix(in srgb, var(--el-bg-color) 86%, transparent);
+  box-shadow: 0 6px 18px -14px rgba(15, 23, 42, .45);
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+    background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color));
+  }
+
+  &.is-image {
+    border-color: color-mix(in srgb, var(--el-color-primary) 34%, transparent);
+    background: $ai-gradient-soft;
+    box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--el-color-primary) 60%, transparent);
+  }
+
+  .model-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: $ai-gradient;
+    box-shadow: 0 4px 10px -6px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+
+    .el-avatar {
+      border-radius: 50% !important;
+      font-weight: 600;
+    }
+  }
+
+  .model-name {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .model-mode-badge {
+    margin-left: 0;
+    color: #fff;
+    background: $ai-gradient;
+    border-color: transparent;
+    box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+  }
+}
+
+.model-list {
+  padding: 10px 8px;
+}
+
+.model-section-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  color: var(--el-text-color-secondary);
+
+  .el-icon {
+    font-size: 12px;
+    color: var(--el-color-primary);
+  }
+}
+
+.model-item {
+  border-radius: 12px;
+  padding: 10px;
+
+  &.model-item-image {
+    background: linear-gradient(135deg,
+      color-mix(in srgb, var(--el-color-primary) 7%, transparent),
+      transparent 72%);
+
+    &:hover {
+      background: linear-gradient(135deg,
+        color-mix(in srgb, var(--el-color-primary) 12%, transparent),
+        color-mix(in srgb, #7c5cff 7%, transparent));
+    }
+
+    &.active {
+      background: linear-gradient(135deg,
+        color-mix(in srgb, var(--el-color-primary) 16%, transparent),
+        color-mix(in srgb, #7c5cff 10%, transparent));
+    }
+  }
+
+  .model-item-icon.image-icon .el-avatar {
+    background: $ai-gradient;
+    box-shadow: 0 5px 12px -6px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+  }
+
+  .model-mode-badge {
+    color: #fff;
+    background: $ai-gradient;
+    border-color: transparent;
+    box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+  }
+}
+
+/* ---------- 生图工具栏 ---------- */
+.chat-input.is-image-mode {
+  background:
+    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--el-color-primary) 3%, var(--el-bg-color)) 46%),
+    var(--el-bg-color);
+
+  .quick-settings {
+    padding: 6px 16px 4px;
+  }
+}
+
+.chat-input.is-image-mode .image-toolbar {
+  margin: 0 16px 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 12%, var(--el-border-color-lighter));
+  background: color-mix(in srgb, var(--el-bg-color) 74%, transparent);
+  box-shadow: 0 12px 32px -26px color-mix(in srgb, var(--el-color-primary) 55%, rgba(15, 23, 42, .35));
+}
+
+.ratio-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ratio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 12%, var(--el-border-color-lighter));
+  background: color-mix(in srgb, var(--el-bg-color) 82%, transparent);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+
+  .ratio-glyph {
+    display: block;
+    width: auto;
+    height: 12px;
+    border: 1.5px solid currentColor;
+    border-radius: 3px;
+    opacity: .72;
+    transition: opacity .18s ease, border-color .18s ease;
+  }
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--el-color-primary) 42%, transparent);
+    color: var(--el-color-primary);
+  }
+
+  &.active {
+    color: #fff;
+    border-color: transparent;
+    background: $ai-gradient;
+    box-shadow: 0 7px 18px -10px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
+
+    .ratio-glyph {
+      opacity: 1;
+      border-color: #fff;
+    }
+  }
+}
+
+.image-toolbar .optimize-btn.el-button {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 26%, transparent);
+  background: $ai-gradient-soft;
+  color: color-mix(in srgb, var(--el-color-primary) 76%, var(--el-text-color-primary));
+  font-weight: 600;
+  box-shadow: 0 6px 16px -12px color-mix(in srgb, var(--el-color-primary) 60%, transparent);
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+
+  .el-icon {
+    color: var(--el-color-primary);
+    transition: transform .3s ease;
+  }
+
+  &:hover:not(.is-disabled) {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--el-color-primary) 48%, transparent);
+    box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
+
+    .el-icon {
+      transform: rotate(-12deg) scale(1.08);
+    }
+  }
+}
+
+.image-toolbar .image-quota {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 14%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 7%, transparent);
+  color: color-mix(in srgb, var(--el-color-primary) 72%, var(--el-text-color-regular));
+  font-size: 11.5px;
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  }
+}
+
+/* ---------- 输入区（生图模式） ---------- */
+.chat-input.is-image-mode .textarea-wrapper {
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, var(--el-border-color-light));
+  background: color-mix(in srgb, var(--el-bg-color) 88%, transparent);
+  box-shadow:
+    0 18px 44px -32px color-mix(in srgb, var(--el-color-primary) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .45);
+  transition: border-color .2s ease, box-shadow .2s ease;
+
+  &:focus-within {
+    border-color: color-mix(in srgb, var(--el-color-primary) 46%, transparent);
+    box-shadow:
+      0 20px 48px -30px color-mix(in srgb, var(--el-color-primary) 80%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, .5);
+  }
+}
+
+.chat-input.is-image-mode .editor-div {
+  min-height: 52px;
+  font-size: 15px;
+}
+
+.chat-input.is-image-mode .send-button.el-button {
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: $ai-gradient;
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
+  transition: transform .18s ease, box-shadow .18s ease;
+
+  &:hover {
+    transform: translateY(-1px) scale(1.04);
+    box-shadow: 0 14px 28px -12px color-mix(in srgb, var(--el-color-primary) 95%, transparent);
+  }
+}
+
+/* ---------- 生图空状态 / 灵感 ---------- */
+.image-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: clamp(32px, 11vh, 110px) 12px 24px;
+  text-align: center;
+  animation: image-hero-in .45s ease both;
+}
+
+.image-hero-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  color: #fff;
+  font-size: 25px;
+  background: $ai-gradient;
+  box-shadow: 0 20px 44px -18px color-mix(in srgb, var(--el-color-primary) 85%, transparent);
+
+  .el-icon {
+    position: relative;
+    z-index: 1;
+    animation: image-orb-float 4.5s ease-in-out infinite;
+  }
+}
+
+.image-hero-orb-ring {
+  position: absolute;
+  inset: -8px;
+  border-radius: 26px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 28%, transparent);
+  animation: image-ring-breathe 4s ease-in-out infinite;
+}
+
+.image-hero-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  background: $ai-gradient;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.image-hero-subtitle {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.image-idea-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(100%, 560px);
+}
+
+.image-idea-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 10%, var(--el-border-color-lighter));
+  background: color-mix(in srgb, var(--el-bg-color) 80%, transparent);
+  cursor: pointer;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, background .2s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--el-color-primary) 34%, transparent);
+    background: color-mix(in srgb, var(--el-color-primary) 5%, var(--el-bg-color));
+    box-shadow: 0 16px 34px -24px color-mix(in srgb, var(--el-color-primary) 60%, rgba(15, 23, 42, .3));
+  }
+}
+
+.image-idea-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #fff;
+  font-size: 16px;
+  box-shadow: 0 6px 14px -8px rgba(15, 23, 42, .45);
+}
+
+.image-idea-card.tone-violet .image-idea-icon {
+  background: linear-gradient(135deg, #6366f1, #a855f7);
+}
+
+.image-idea-card.tone-amber .image-idea-icon {
+  background: linear-gradient(135deg, #f59e0b, #f472b6);
+}
+
+.image-idea-card.tone-cyan .image-idea-icon {
+  background: linear-gradient(135deg, #0891b2, #22d3ee);
+}
+
+.image-idea-card.tone-pink .image-idea-icon {
+  background: linear-gradient(135deg, #db2777, #f97316);
+}
+
+.image-idea-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.image-idea-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.image-idea-text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--el-text-color-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ---------- 生成中占位卡 ---------- */
+.image-generating-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 22%, transparent);
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color)) 0%,
+    color-mix(in srgb, #7c5cff 10%, var(--el-bg-color)) 52%,
+    var(--el-bg-color) 100%);
+  box-shadow:
+    0 26px 64px -36px color-mix(in srgb, var(--el-color-primary) 75%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+.image-aurora {
+  position: absolute;
+  inset: -22%;
+  filter: blur(38px);
+  opacity: .55;
+  pointer-events: none;
+}
+
+.aurora-blob {
+  position: absolute;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--el-color-primary) 62%, transparent), transparent 70%);
+  animation: image-aurora-drift 9s ease-in-out infinite alternate;
+}
+
+.aurora-blob.blob-a {
+  top: -6%;
+  left: -8%;
+}
+
+.aurora-blob.blob-b {
+  right: -6%;
+  bottom: -12%;
+  background: radial-gradient(circle, color-mix(in srgb, #7c5cff 52%, transparent), transparent 70%);
+  animation-delay: -3s;
+}
+
+.aurora-blob.blob-c {
+  top: 30%;
+  right: 18%;
+  width: 34%;
+  background: radial-gradient(circle, color-mix(in srgb, #22d3ee 42%, transparent), transparent 70%);
+  animation-delay: -6s;
+}
+
+.image-generating-card .image-skeleton {
+  background: color-mix(in srgb, var(--el-bg-color) 34%, transparent);
+}
+
+.image-generating-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+}
+
+.image-generating-orb {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
+  color: #fff;
+  font-size: 21px;
+  background: $ai-gradient;
+  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
+  animation: image-orb-pulse 2.6s ease-in-out infinite;
+}
+
+.image-generating-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: var(--el-text-color-primary);
+}
+
+.generating-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 2px;
+
+  i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .5;
+    animation: image-dot-bounce 1.2s ease-in-out infinite;
+
+    &:nth-child(2) {
+      animation-delay: .15s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: .3s;
+    }
+  }
+}
+
+.image-generating-meta {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  background: color-mix(in srgb, var(--el-bg-color) 58%, transparent);
+  color: var(--el-text-color-secondary);
+  font-size: 11.5px;
+}
+
+.image-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  margin-top: 2px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 22%, transparent);
+  background: color-mix(in srgb, var(--el-bg-color) 72%, transparent);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background .18s ease;
+
+  &:hover {
+    color: var(--el-color-danger);
+    border-color: color-mix(in srgb, var(--el-color-danger) 38%, transparent);
+    background: color-mix(in srgb, var(--el-color-danger) 7%, var(--el-bg-color));
+  }
+}
+
+/* ---------- 失败卡 ---------- */
+.image-failed-card {
+  position: relative;
+  overflow: hidden;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--el-color-danger) 24%, transparent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--el-color-danger) 6%, var(--el-bg-color)),
+    var(--el-bg-color));
+  box-shadow: 0 16px 36px -30px rgba(15, 23, 42, .4);
+}
+
+.image-failed-glow {
+  position: absolute;
+  top: -60px;
+  right: -40px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--el-color-danger) 20%, transparent), transparent 70%);
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+.image-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 8%, var(--el-bg-color));
+  color: var(--el-color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--el-color-primary) 13%, var(--el-bg-color));
+    box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
+  }
+
+  &:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+  }
+}
+
+/* ---------- 生成结果卡 ---------- */
+.message-main.has-image-result .message-content {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+
+  &:hover {
+    box-shadow: none;
+  }
+}
+
+.generated-image-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.generated-image-item {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.generated-image-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 12%, var(--el-border-color-lighter));
+  background: var(--el-fill-color-light);
+  box-shadow:
+    0 18px 44px -28px rgba(15, 23, 42, .45),
+    0 2px 8px -2px rgba(15, 23, 42, .10);
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+    box-shadow: 0 30px 64px -34px color-mix(in srgb, var(--el-color-primary) 45%, rgba(15, 23, 42, .35));
+  }
+}
+
+.generated-image-button {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.generated-image-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.03);
+  filter: blur(6px);
+  transition:
+    opacity .45s ease,
+    transform .65s cubic-bezier(.2, .7, .2, 1),
+    filter .45s ease;
+
+  &.is-loaded {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.image-card-overlay {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(180deg,
+    rgba(8, 12, 24, .12) 0%,
+    transparent 34%,
+    rgba(8, 12, 24, .52) 100%);
+  transition: opacity .22s ease;
+}
+
+.generated-image-button:hover .image-card-overlay,
+.generated-image-button:focus-visible .image-card-overlay {
+  opacity: 1;
+}
+
+.image-card-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: rgba(15, 23, 42, .52);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  transform: translate(-50%, -46%);
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.generated-image-button:hover .image-card-hint,
+.generated-image-button:focus-visible .image-card-hint {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+.image-card-ratio {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(15, 23, 42, .46);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+}
+
+.generated-image-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.image-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: color-mix(in srgb, var(--el-bg-color) 72%, transparent);
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+
+  .el-icon {
+    font-size: 12px;
+  }
+}
+
+.image-meta-model {
+  border-color: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 7%, transparent);
+  color: color-mix(in srgb, var(--el-color-primary) 72%, var(--el-text-color-primary));
+}
+
+.image-meta-prompt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.generated-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.image-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 10%, var(--el-border-color-lighter));
+  background: color-mix(in srgb, var(--el-bg-color) 78%, transparent);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  cursor: pointer;
+  transition: transform .18s ease, color .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+
+  .el-icon {
+    font-size: 13px;
+  }
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    color: var(--el-color-primary);
+    border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+    background: color-mix(in srgb, var(--el-color-primary) 8%, var(--el-bg-color));
+  }
+
+  &:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+}
+
+.image-action-primary {
+  color: #fff;
+  border-color: transparent;
+  background: $ai-gradient;
+  box-shadow: 0 9px 20px -12px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
+
+  &:hover:not(:disabled) {
+    color: #fff;
+    border-color: transparent;
+    background: $ai-gradient;
+    box-shadow: 0 14px 26px -12px color-mix(in srgb, var(--el-color-primary) 95%, transparent);
+  }
+}
+
+.image-action-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+
+  &:hover:not(:disabled) {
+    background: var(--el-fill-color-light);
+    border-color: transparent;
+    color: var(--el-color-primary);
+  }
+}
+
+.is-spinning {
+  animation: image-spin 1s linear infinite;
+}
+
+/* 用户气泡上的比例标签 */
+.message-ratio-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 20%, transparent);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  color: color-mix(in srgb, var(--el-color-primary) 74%, var(--el-text-color-primary));
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+/* ---------- 暗色适配 ---------- */
+html.dark .chat-main.is-image-mode,
+.dark-theme .chat-main.is-image-mode {
+  background:
+    radial-gradient(900px 460px at 86% -14%, color-mix(in srgb, var(--el-color-primary) 16%, transparent), transparent 64%),
+    radial-gradient(680px 420px at -10% 110%, color-mix(in srgb, #7c5cff 14%, transparent), transparent 66%),
+    var(--bg-primary, var(--el-bg-color));
+}
+
+html.dark .chat-input.is-image-mode .image-toolbar,
+.dark-theme .chat-input.is-image-mode .image-toolbar {
+  background: color-mix(in srgb, var(--el-bg-color) 78%, transparent);
+  border-color: color-mix(in srgb, var(--el-color-primary) 20%, transparent);
+}
+
+html.dark .chat-input.is-image-mode .textarea-wrapper,
+.dark-theme .chat-input.is-image-mode .textarea-wrapper {
+  background: color-mix(in srgb, var(--el-bg-color) 92%, transparent);
+  border-color: color-mix(in srgb, var(--el-color-primary) 24%, transparent);
+  box-shadow:
+    0 20px 50px -30px rgba(0, 0, 0, .8),
+    inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+html.dark .ratio-chip:not(.active),
+.dark-theme .ratio-chip:not(.active) {
+  background: color-mix(in srgb, var(--el-bg-color) 70%, transparent);
+}
+
+html.dark .image-idea-card,
+.dark-theme .image-idea-card {
+  background: color-mix(in srgb, var(--el-bg-color) 76%, transparent);
+}
+
+html.dark .image-failed-card,
+.dark-theme .image-failed-card {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--el-color-danger) 12%, var(--el-bg-color)),
+    var(--el-bg-color));
+}
+
+html.dark .generated-image-card,
+.dark-theme .generated-image-card {
+  border-color: color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+  box-shadow:
+    0 22px 52px -30px rgba(0, 0, 0, .85),
+    0 2px 10px -2px rgba(0, 0, 0, .5);
+}
+
+html.dark .image-meta-chip:not(.image-meta-model),
+.dark-theme .image-meta-chip:not(.image-meta-model) {
+  background: color-mix(in srgb, var(--el-bg-color) 82%, transparent);
+  border-color: color-mix(in srgb, var(--el-text-color-primary) 12%, transparent);
+}
+
+html.dark .image-action-btn:not(.image-action-primary):not(.image-action-ghost),
+.dark-theme .image-action-btn:not(.image-action-primary):not(.image-action-ghost) {
+  background: color-mix(in srgb, var(--el-bg-color) 84%, transparent);
+}
+
+html.dark .image-generating-card,
+.dark-theme .image-generating-card {
+  border-color: color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+}
+
+/* ---------- 动效 ---------- */
+@keyframes image-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes image-orb-float {
+  0%, 100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(3deg);
+  }
+}
+
+@keyframes image-ring-breathe {
+  0%, 100% {
+    opacity: .35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: .75;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes image-aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, -4%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-5%, 5%, 0) scale(.96);
+  }
+}
+
+@keyframes image-orb-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 18px 38px -14px color-mix(in srgb, var(--el-color-primary) 100%, transparent);
+  }
+}
+
+@keyframes image-dot-bounce {
+  0%, 60%, 100% {
+    opacity: .35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes image-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-hero,
+  .image-hero-orb .el-icon,
+  .image-hero-orb-ring,
+  .aurora-blob,
+  .image-generating-orb,
+  .generating-dots i,
+  .is-spinning {
+    animation: none !important;
+  }
+
+  .generated-image-card img {
+    transition: none;
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.page-hidden {
+  .aurora-blob,
+  .image-generating-orb,
+  .generating-dots i,
+  .image-hero-orb .el-icon,
+  .image-hero-orb-ring {
+    animation-play-state: paused;
+  }
+}
+
+/* ---------- 移动端 ---------- */
+@media screen and (max-width: 768px) {
+  .chat-header .chat-title {
+    gap: 8px;
+  }
+
+  .chat-title-text {
+    max-width: 48vw;
+  }
+
+  .model-selector .current-model .model-name {
+    max-width: 36vw;
+  }
+
+  .chat-input.is-image-mode .image-toolbar {
+    margin: 0 12px 8px;
+    padding: 8px 10px;
+  }
+
+  .image-toolbar .image-toolbar-actions {
+    width: 100%;
+    justify-content: space-between;
+    margin-left: 0;
+  }
+
+  .image-hero {
+    padding: 14px 4px 26px;
+  }
+
+  .image-hero-title {
+    font-size: 21px;
+  }
+
+  .image-idea-grid {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .generated-image-meta .image-meta-prompt {
+    flex-basis: 100%;
+  }
+
+  .image-action-btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+
+  .image-card-ratio {
+    left: 9px;
+    bottom: 9px;
+  }
+}
+
+@media screen and (max-width: 430px) {
+  .image-toolbar-main {
+    gap: 6px;
+  }
+
+  .image-ratio-label {
+    font-size: 11px;
+  }
+
+  .ratio-picker {
+    gap: 3px;
+  }
+
+  .ratio-chip {
+    height: 28px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .ratio-chip .ratio-glyph {
+    height: 10px;
+  }
+
+  .image-toolbar .image-toolbar-actions {
+    gap: 6px;
+  }
+}
+
+/* ==================================================================
+   会话外壳统一美化（2026-11-18）
+   目标：侧栏 / 气泡 / 输入框与生图区同一套柔和、轻盈的视觉语言
+   ================================================================== */
+.chat-main {
+  background:
+    radial-gradient(1200px 620px at 84% -12%, color-mix(in srgb, var(--el-color-primary) 4%, transparent), transparent 62%),
+    var(--bg-primary);
+}
+
+.sidebar {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color)) 0%,
+      var(--el-bg-color) 30%),
+    var(--el-bg-color);
+}
+
+.action-buttons {
+  border-bottom-color: color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
+}
+
+.chat-list {
+  padding: 10px 8px;
+}
+
+.chat-item {
+  position: relative;
+  padding: 10px 12px;
+  margin-bottom: 3px;
+  border-radius: 12px;
+  border-color: transparent;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+
+  &:hover {
+    transform: translateX(2px);
+    background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color));
+    border-color: transparent;
+  }
+
+  &.active {
+    background: linear-gradient(135deg,
+      color-mix(in srgb, var(--el-color-primary) 11%, var(--el-bg-color)),
+      color-mix(in srgb, #7c5cff 6%, var(--el-bg-color)));
+    border-color: color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+    box-shadow: 0 10px 24px -20px color-mix(in srgb, var(--el-color-primary) 60%, transparent);
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 22%;
+      bottom: 22%;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: $ai-gradient;
+    }
+
+    .chat-title {
+      color: color-mix(in srgb, var(--el-color-primary) 78%, var(--el-text-color-primary));
+    }
+  }
+
+  .chat-icon-wrapper .el-avatar {
+    background: linear-gradient(135deg,
+      color-mix(in srgb, var(--el-color-primary) 70%, #fff),
+      color-mix(in srgb, #7c5cff 55%, var(--el-color-primary)));
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .chat-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+  }
+}
+
+.message-item.user .message-content {
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+  border-radius: 18px 6px 18px 18px;
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--el-color-primary) 13%, var(--el-bg-color)),
+    color-mix(in srgb, var(--el-color-primary) 7%, var(--el-bg-color)));
+  box-shadow: 0 10px 26px -22px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
+}
+
+.message-item.assistant .message-content {
+  border: 1px solid color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
+  border-radius: 6px 18px 18px 18px;
+  background: color-mix(in srgb, var(--el-bg-color) 95%, var(--el-color-primary) 2%);
+  box-shadow: 0 12px 28px -26px rgba(15, 23, 42, .4);
+}
+
+/* 生图结果不套气泡，让图片自己成为卡片 */
+.message-item.assistant .message-main.has-image-result .message-content {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 输入框：文本 / 生图统一圆角与聚焦光晕 */
+.chat-input .textarea-wrapper {
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 12%, var(--el-border-color-light));
+  background: color-mix(in srgb, var(--el-bg-color) 90%, transparent);
+  box-shadow:
+    0 16px 38px -32px rgba(15, 23, 42, .4),
+    inset 0 1px 0 rgba(255, 255, 255, .35);
+  transition: border-color .2s ease, box-shadow .2s ease;
+
+  &:focus-within {
+    border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+    box-shadow:
+      0 18px 42px -30px color-mix(in srgb, var(--el-color-primary) 40%, rgba(15, 23, 42, .3)),
+      inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+}
+
+.chat-input .send-button.el-button {
+  border: none;
+  background: $ai-gradient;
+  box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--el-color-primary) 85%, transparent);
+  transition: transform .18s ease, box-shadow .18s ease;
+
+  &:hover {
+    transform: translateY(-1px) scale(1.03);
+    box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--el-color-primary) 95%, transparent);
+  }
+}
+
+/* 暗色外壳 */
+html.dark .sidebar,
+.dark-theme .sidebar {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color)) 0%,
+      var(--el-bg-color) 30%),
+    var(--el-bg-color);
+}
+
+html.dark .message-item.user .message-content,
+.dark-theme .message-item.user .message-content {
+  border-color: color-mix(in srgb, var(--el-color-primary) 26%, transparent);
+}
+
+html.dark .message-item.assistant .message-content,
+.dark-theme .message-item.assistant .message-content {
+  background: color-mix(in srgb, var(--el-bg-color) 92%, #fff 2%);
+  border-color: color-mix(in srgb, var(--el-text-color-primary) 12%, transparent);
+  box-shadow: 0 14px 30px -28px rgba(0, 0, 0, .9);
+}
+
+html.dark .message-item.assistant .message-main.has-image-result .message-content,
+.dark-theme .message-item.assistant .message-main.has-image-result .message-content {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 </style>

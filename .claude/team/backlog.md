@@ -5,6 +5,11 @@
 
 ## 进行中
 
+### P1 — 生图与聊天界面视觉升级 · `done`（2026-11-18；光/暗/1250/390 浏览器验收）
+- 老板反馈：「样式上需要全面美化，现在太古板了」。
+- 做法：新增生图空状态 Hero + 灵感卡；模型下拉分组与友好短名、选中自动收起；自定义画幅控件；生成中极光/发光动效；结果图去气泡成独立圆角卡（hover 玻璃操作、元信息、胶囊操作）；侧栏/气泡/输入框/发送按钮统一柔和渐变与圆角；修正失效的 `--el-color-primary-rgb` 阴影。
+- 验收：`chat-image-redesign-*`、`chat-shell-*` 证据；1250 无裁切、390 无横向溢出、暗色正常；`pnpm build` / `go build` 通过。
+
 ### P1 — AI 对话支持生图（模型内置 + 比例 + 提示词优化） · `done`（2026-11-18；真实 Seedream 端到端 + 浏览器验收）
 - 需求：/chat 支持生图，交互参考豆包/ChatGPT/即梦；老板拍板模型选择器内置生图模型、首版文生图+比例选择+提示词智能优化、普通用户 3 张/天（管理员不限）。
 - 实现：共享 `internal/service/imagegen`（provider 解析/mock/image-openai/尺寸映射/字节探测/重试，博客配图改为薄封装）；WS 新增 `image` 类型与 `images/imageStatus`，复用 StreamSession 支持 stop/resume；生图结果存 COS `chat/images/{userId}/{convId}/`，落库只存 key、详情现签；新增 `GET /api/chat/image/quota`、`POST /api/chat/image/optimize`；前端生图模式（徽标/比例/优化/额度/占位卡/图片卡/预览/下载/再生成/重试）、暗色与 390 适配；生图会话切文本模型时把生图消息换成文本占位，避免空 assistant 进入 LLM 上下文。

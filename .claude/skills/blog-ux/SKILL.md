@@ -401,3 +401,11 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 失败/停止卡片保留「重试」；重试复用同一消息占位（`reuseMessage`），不要追加重复气泡；「再生成一张」发送 `regenerate:true`，不新增用户气泡。
 - 历史图片只存 COS key，URL 由会话详情现签；渲染空 content 的 assistant 要过滤空气泡，但保留有 `generatedImages`/`imageStatus` 的图片消息。
 - 下载用 fetch→blob→a[download] 强制文件名，CDN 未开 CORS 时回退 `window.open`；比例标签、图片卡在 390px 必须换行且无横向溢出。
+
+### 生图/聊天视觉升级（2026-11-18）
+- 统一视觉令牌：`$ai-gradient: linear-gradient(135deg, var(--el-color-primary), #7c5cff 58%, #22d3ee 120%)` + `color-mix` 派生软背景/边框/阴影；不要用 `--el-color-primary-rgb`（坏值）拼 rgba。
+- 生图空状态 Hero + 灵感卡只在「生图模式 + 没有用户消息 + 不在生成」显示；新会话通用欢迎语在这时隐藏，避免和 Hero 重复。
+- 模型下拉按 capability 分组（图像生成 / 对话模型），生图模型用短名 + 渐变徽标；用 `v-model:visible` 控制 popover，`selectModel` 里立即收起。
+- 生成结果卡不要套 assistant 气泡：`.message-main.has-image-result .message-content` 透明无边框，图片独立圆角卡 + hover 玻璃操作 + 元信息 + 胶囊按钮。
+- 暗色覆盖要排除主操作/选中态：`html.dark .image-action-btn:not(.image-action-primary):not(.image-action-ghost)`、`html.dark .ratio-chip:not(.active)`，否则渐变会被通用暗色背景盖掉。
+- 圆角输入框/渐变发送按钮等外壳样式加在 `.chat-input .textarea-wrapper` 级别，生图模式的更高优先级规则继续覆盖；不要只作用于生图模式，否则文本会话仍显古板。

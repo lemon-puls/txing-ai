@@ -59,3 +59,22 @@
 2. 生成中切换模型并立即发送新消息会替换旧流（与文本链路一致），旧占位可能停留到刷新；普通使用不会触发。
 3. 登录用户会话比例不落库，刷新后从最近一张生成图推断；用户气泡历史比例标签同样由后续图片推断。
 4. 博客 AI 配图未再次真实调用（避免消耗额度/产生记录）；共享 `imagegen` 包已由对话真实生图验证，博客侧为薄封装且单测/配额接口通过。
+
+## 6. 视觉升级验收（2026-11-18）
+
+- 生图空状态：Hero「把想象变成画面」+ 4 张灵感卡；点击卡片填入提示词并聚焦；新会话不再显示通用欢迎气泡。
+- 模型下拉：图像生成 / 对话模型分组；Seedream 5.0 / Mock 生图短名与渐变徽标；选中后自动收起（`display:none`）。
+- 比例控件：5 个画幅 chip 在 1250 与 390 均单行显示（390 收紧 padding，实测 top 坐标一致）；选中渐变。
+- 生成中：极光渐变占位卡 + 发光魔杖 + “正在绘制”+ 用时胶囊 + 停止胶囊。
+- 生成结果：去外层气泡的独立圆角图片卡；hover 玻璃「查看大图」与比例角标；加载淡入；模型/尺寸/提示词元信息；胶囊操作（再生成一张为主操作）。
+- 全局外壳：侧栏活跃项渐变 + 左侧渐变条；用户气泡渐变；assistant 气泡柔和描边；输入框 18px 圆角 + 聚焦光晕 + 渐变发送按钮。
+- 暗色：生图卡/工具栏/侧栏/气泡/按钮均有暗色表面；修正暗色下主操作/选中比例被通用背景覆盖的问题。
+- 修正：`.new-chat-button` 等 3 处 `rgba(var(--el-color-primary-rgb), …)` 失效阴影改为 `color-mix`。
+- 证据：`chat-image-redesign-hero-final.png`、`chat-image-redesign-generating.png`、`chat-image-redesign-generated.png`、`chat-image-redesign-light3.png`、`chat-image-redesign-dark3.png`、`chat-image-redesign-mobile.png`、`chat-image-redesign-mobile-hero-final.png`（390 空状态与单行比例）、`chat-shell-light2.png`、`chat-shell-text-light.png`、`chat-shell-text-dark.png`。
+- 构建：`pnpm build` 32.84s 通过；后端嵌入产物重新构建。
+- 清理：视觉验收会话 352 与 COS 对象已删除，`chat/images/` count=0。
+
+### 隐藏标签页截图注意事项
+- 后台标签页会暂停 CSS transition，`message-leave-active` 旧气泡会残留；截图前移除 `.message-leave-active`。
+- `loading="lazy"` 图片在隐藏标签页可能不加载；截图前把 `img.loading='eager'` 并重新赋 `src`，再断言 `naturalWidth>0`。
+- 模型 popover 通过 DOM 合成点击打开后，原生点击/ESC 可能不收起；截图前将 `.model-popover` `display:none`，或用 `v-model:visible` 状态确认已关闭。
