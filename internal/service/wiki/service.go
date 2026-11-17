@@ -296,13 +296,26 @@ func (s *Service) runIngest(src domain.WikiSource) {
 		}
 		seenSlugs[d.Slug] = true
 
+		// 目标页解析（更新语义）：先已发布，其次 archived（曾被来源联动下线，确认时复活）。
+		// 同时继承目标页既有溯源——确认草稿会整体覆盖 published.SourceRefs，
+		// 不继承就会丢失其他文章的来源记录。
 		var targetID int64
-		if d.TargetSlug != "" {
-			// 更新语义：挂到同 slug 的已发布页（P2 的 diff 审核用）
+		var targetRefs []domain.WikiSourceRef
+		targetSlug := d.TargetSlug
+		if targetSlug == "" {
+			targetSlug = d.Slug // slug 相同即按更新处理（ConfirmDraft 也按 slug 匹配）
+		}
+		if targetSlug != "" {
 			var target domain.WikiPage
-			if err := s.scoped(ctx).Where("slug = ? AND status = ?", d.TargetSlug, domain.WikiPageStatusPublished).
-				First(&target).Error; err == nil {
+			err := s.scoped(ctx).Where("slug = ? AND status = ?", targetSlug, domain.WikiPageStatusPublished).
+				First(&target).Error
+			if err != nil {
+				err = s.scoped(ctx).Where("slug = ? AND status = ?", targetSlug, domain.WikiPageStatusArchived).
+					Order("id DESC").First(&target).Error
+			}
+			if err == nil {
 				targetID = target.Id
+				targetRefs = target.SourceRefs
 			}
 		}
 
@@ -315,7 +328,7 @@ func (s *Service) runIngest(src domain.WikiSource) {
 			existing.Aliases = d.Aliases
 			existing.Summary = d.Summary
 			existing.Content = d.Content
-			existing.SourceRefs = mergeSourceRefs(existing.SourceRefs, src.Id, d.Changes)
+			existing.SourceRefs = mergeRefsUnion(mergeSourceRefs(existing.SourceRefs, src.Id, d.Changes), targetRefs)
 			if targetID > 0 {
 				existing.TargetPageId = targetID
 			}
@@ -341,7 +354,7 @@ func (s *Service) runIngest(src domain.WikiSource) {
 			Content:      d.Content,
 			Status:       domain.WikiPageStatusDraft,
 			Version:      1,
-			SourceRefs:   []domain.WikiSourceRef{{SourceId: src.Id, Note: d.Changes}},
+			SourceRefs:   mergeRefsUnion([]domain.WikiSourceRef{{SourceId: src.Id, Note: d.Changes}}, targetRefs),
 			TargetPageId: targetID,
 		}
 		if err := s.db.WithContext(ctx).Create(page).Error; err != nil {
@@ -538,41 +551,54 @@ func (s *Service) UpdateDraft(ctx context.Context, id int64, req *dto.WikiUpdate
 	return s.db.Model(&draft).Updates(updates).Error
 }
 
-// ConfirmDraft 确认草稿：按 slug upsert 到已发布（同 slug 即更新，version+1），重建出入链与 index
+// ConfirmDraft 确认草稿：按 slug upsert 到已发布（同 slug 即更新，version+1），重建出入链与 index。
+// 同 slug 只存在已下线（archived）页时复活该行而不是新建——避免库里出现两条同 slug 记录
+// （旧 archived 行会干扰恢复补偿的「已有已发布行」判断，且页面 id 变化会断开引用）。
 func (s *Service) ConfirmDraft(ctx context.Context, id int64) error {
 	var draft domain.WikiPage
 	if err := s.scoped(ctx).Where("id = ? AND status = ?", id, domain.WikiPageStatusDraft).First(&draft).Error; err != nil {
 		return fmt.Errorf("草稿不存在")
 	}
 
-	var published domain.WikiPage
-	err := s.scoped(ctx).Where("slug = ? AND status = ?", draft.Slug, domain.WikiPageStatusPublished).First(&published).Error
-	isUpdate := err == nil
-
-	target := &draft
-	if isUpdate {
-		published.Title = draft.Title
-		published.PageType = normalizePageType(draft.PageType)
-		published.Aliases = draft.Aliases
-		published.Summary = draft.Summary
-		published.Content = draft.Content
-		published.SourceRefs = draft.SourceRefs
-		published.Version++
-		target = &published
-	} else {
-		draft.Status = domain.WikiPageStatusPublished
+	var target domain.WikiPage
+	mergeIntoExisting := false
+	revive := false
+	if err := s.scoped(ctx).Where("slug = ? AND status = ?", draft.Slug, domain.WikiPageStatusPublished).
+		First(&target).Error; err == nil {
+		mergeIntoExisting = true
+	} else if err := s.scoped(ctx).Where("slug = ? AND status = ?", draft.Slug, domain.WikiPageStatusArchived).
+		Order("id DESC").First(&target).Error; err == nil {
+		mergeIntoExisting = true
+		revive = true
 	}
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(target).Error; err != nil {
+	if mergeIntoExisting {
+		target.Title = draft.Title
+		target.PageType = normalizePageType(draft.PageType)
+		target.Aliases = draft.Aliases
+		target.Summary = draft.Summary
+		target.Content = draft.Content
+		target.SourceRefs = draft.SourceRefs
+		target.Version++
+		if revive {
+			target.Status = domain.WikiPageStatusPublished
+			target.ArchiveReason = ""
+		}
+	} else {
+		draft.Status = domain.WikiPageStatusPublished
+		target = draft
+	}
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&target).Error; err != nil {
 			return err
 		}
-		if isUpdate {
+		if mergeIntoExisting {
 			if err := tx.Delete(&draft).Error; err != nil { // 更新语义：草稿已合并，删除
 				return err
 			}
 		}
-		return rebuildLinks(tx, target)
+		return rebuildLinks(tx, &target)
 	})
 	if err != nil {
 		return err
@@ -995,6 +1021,32 @@ func mergeSourceRefs(refs []domain.WikiSourceRef, sourceID int64, note string) [
 		}
 	}
 	return append(refs, domain.WikiSourceRef{SourceId: sourceID, Note: note})
+}
+
+// mergeRefsUnion 按 sourceId 取并集：base 顺序优先，extra 中不存在的来源追加。
+// 用途：更新编译的草稿必须继承目标页既有溯源，否则确认时会覆盖丢失其他文章的来源
+// （导致自动溯源展示断层、删除联动漏判）。base 内部重复也会去重。
+func mergeRefsUnion(base, extra []domain.WikiSourceRef) []domain.WikiSourceRef {
+	if len(base) == 0 && len(extra) == 0 {
+		return nil
+	}
+	seen := make(map[int64]struct{}, len(base)+len(extra))
+	out := make([]domain.WikiSourceRef, 0, len(base)+len(extra))
+	for _, r := range base {
+		if _, dup := seen[r.SourceId]; dup {
+			continue
+		}
+		seen[r.SourceId] = struct{}{}
+		out = append(out, r)
+	}
+	for _, r := range extra {
+		if _, dup := seen[r.SourceId]; dup {
+			continue
+		}
+		seen[r.SourceId] = struct{}{}
+		out = append(out, r)
+	}
+	return out
 }
 
 func truncateStr(s string, n int) string {
