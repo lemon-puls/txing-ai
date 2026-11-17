@@ -6262,6 +6262,117 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chat/image/optimize": {
+            "post": {
+                "description": "用默认文本模型把用户描述扩写为 80-160 字中文生图提示词（不占用生图额度）",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "聊天生图"
+                ],
+                "summary": "优化生图提示词",
+                "parameters": [
+                    {
+                        "description": "提示词与比例",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ImageOptimizeReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.ImageOptimizeVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "请求参数错误",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "未授权",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "服务器内部错误",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chat/image/quota": {
+            "get": {
+                "description": "返回普通用户今日已用/剩余生图张数与生图模型是否已配置；管理员 unlimited=true",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "聊天生图"
+                ],
+                "summary": "获取今日生图额度",
+                "responses": {
+                    "200": {
+                        "description": "成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.ImageQuotaVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "未授权",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "服务器内部错误",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chat/ws": {
             "get": {
                 "description": "建立用于实时聊天的 WebSocket 连接，支持发送聊天消息和停止生成。连接建立后，客户端可以发送聊天消息和停止指令，服务器会以流式响应的方式返回 AI 回复",
@@ -6319,6 +6430,39 @@ const docTemplate = `{
                 "x-message-error": {
                     "message": "错误信息",
                     "type": "error"
+                },
+                "x-message-image-completed": {
+                    "conversationId": 123,
+                    "end": true,
+                    "imageStatus": "completed",
+                    "images": [
+                        {
+                            "key": "chat/images/1/123/a.png",
+                            "model": "doubao-seedream-5-0-flash-260915",
+                            "prompt": "赛博朋克城市夜景",
+                            "ratio": "16:9",
+                            "size": "1536x864",
+                            "url": "https://..."
+                        }
+                    ]
+                },
+                "x-message-image-failed": {
+                    "content": "图片生成失败，请稍后重试",
+                    "conversationId": 123,
+                    "end": true,
+                    "imageStatus": "failed"
+                },
+                "x-message-image-request": {
+                    "content": "赛博朋克城市夜景",
+                    "imageRatio": "16:9",
+                    "model": "doubao-seedream-5-0-flash-260915",
+                    "regenerate": false,
+                    "type": "image"
+                },
+                "x-message-image-response": {
+                    "conversationId": 123,
+                    "end": false,
+                    "imageStatus": "generating"
                 },
                 "x-message-request": {
                     "content": "聊天内容",
@@ -7252,6 +7396,38 @@ const docTemplate = `{
                         "description": "SSE stream",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/wiki/graph": {
+            "get": {
+                "description": "节点为公开知识库已发布页，边为互链；不返回悬空节点与个人知识库数据",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "知识库"
+                ],
+                "summary": "公开知识图谱",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/wiki.GraphData"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -8381,6 +8557,10 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "archiveReason": {
+                    "description": "下线原因：空=人工下线（OfflinePage，不参与自动恢复）；source_withdrawn=来源删除/下线联动\n自动下线（文章重新发布时 RestoreArchivedPagesForArticle 可自动恢复）",
+                    "type": "string"
+                },
                 "content": {
                     "type": "string"
                 },
@@ -9430,6 +9610,22 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.ImageOptimizeReq": {
+            "type": "object",
+            "required": [
+                "prompt"
+            ],
+            "properties": {
+                "prompt": {
+                    "description": "用户原始提示词（服务端截断 1000 字）",
+                    "type": "string"
+                },
+                "ratio": {
+                    "description": "画面比例（可选，用于构图提示）",
+                    "type": "string"
+                }
+            }
+        },
         "dto.LoginReq": {
             "type": "object",
             "required": [
@@ -10388,6 +10584,35 @@ const docTemplate = `{
                 },
                 "fileUrl": {
                     "description": "文件下载URL",
+                    "type": "string"
+                }
+            }
+        },
+        "global.GeneratedImage": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "description": "COS 对象 key（持久化用）",
+                    "type": "string"
+                },
+                "model": {
+                    "description": "实际生图模型名",
+                    "type": "string"
+                },
+                "prompt": {
+                    "description": "实际使用的提示词",
+                    "type": "string"
+                },
+                "ratio": {
+                    "description": "1:1/4:3/3:4/16:9/9:16",
+                    "type": "string"
+                },
+                "size": {
+                    "description": "1024x1024 等",
+                    "type": "string"
+                },
+                "url": {
+                    "description": "现签 URL（仅响应/回显，落库前清空）",
                     "type": "string"
                 }
             }
@@ -11985,6 +12210,13 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/vo.HotspotDomainBriefVO"
                     }
+                },
+                "projectTags": {
+                    "description": "ProjectTags 开源项目分类标签（按出现次数排序，前台筛选 chips）",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -11998,12 +12230,21 @@ const docTemplate = `{
                     "description": "点击「详情」跳 /blog/{slug}#anchor",
                     "type": "string"
                 },
+                "cnName": {
+                    "type": "string"
+                },
                 "date": {
                     "description": "first_seen 日期 YYYY-MM-DD（分组展示用）",
                     "type": "string"
                 },
                 "domain": {
                     "type": "string"
+                },
+                "examples": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "heat": {
                     "type": "integer"
@@ -12014,6 +12255,9 @@ const docTemplate = `{
                 "kind": {
                     "type": "string"
                 },
+                "language": {
+                    "type": "string"
+                },
                 "publishedAt": {
                     "type": "string"
                 },
@@ -12021,14 +12265,29 @@ const docTemplate = `{
                     "description": "Recurring 该条目曾被再次收录（持续关注），前台可加小标",
                     "type": "boolean"
                 },
+                "repoCreatedAt": {
+                    "type": "string"
+                },
                 "siteIcon": {
                     "type": "string"
                 },
                 "siteName": {
                     "type": "string"
                 },
+                "stars": {
+                    "type": "integer"
+                },
+                "starsToday": {
+                    "type": "integer"
+                },
                 "summary": {
                     "type": "string"
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "title": {
                     "type": "string"
@@ -12127,6 +12386,40 @@ const docTemplate = `{
                 "todayStatus": {
                     "description": "今日运行状态，未运行为空",
                     "type": "string"
+                }
+            }
+        },
+        "vo.ImageOptimizeVO": {
+            "type": "object",
+            "properties": {
+                "prompt": {
+                    "description": "优化后的提示词",
+                    "type": "string"
+                }
+            }
+        },
+        "vo.ImageQuotaVO": {
+            "type": "object",
+            "properties": {
+                "configured": {
+                    "description": "是否已配置可用的生图模型",
+                    "type": "boolean"
+                },
+                "limit": {
+                    "description": "每日限制",
+                    "type": "integer"
+                },
+                "remaining": {
+                    "description": "剩余张数（管理员 -1 表示不限）",
+                    "type": "integer"
+                },
+                "unlimited": {
+                    "description": "是否不限（管理员）",
+                    "type": "boolean"
+                },
+                "used": {
+                    "description": "今日已用张数",
+                    "type": "integer"
                 }
             }
         },
@@ -12230,6 +12523,13 @@ const docTemplate = `{
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "generatedImages": {
+                    "description": "生图相关字段（assistant 消息；读取时按 Key 现签 URL）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/global.GeneratedImage"
                     }
                 },
                 "images": {
@@ -13029,6 +13329,13 @@ const docTemplate = `{
                 "pageType": {
                     "type": "string"
                 },
+                "related": {
+                    "description": "相关知识页（出链+反链，已发布）；无则空数组",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/wiki.RelatedPage"
+                    }
+                },
                 "slug": {
                     "type": "string"
                 },
@@ -13043,6 +13350,30 @@ const docTemplate = `{
                 },
                 "version": {
                     "type": "integer"
+                }
+            }
+        },
+        "wiki.RelatedPage": {
+            "type": "object",
+            "properties": {
+                "direction": {
+                    "description": "out=本文引用它 back=它引用本文 both=互链",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "pageType": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
                 }
             }
         },

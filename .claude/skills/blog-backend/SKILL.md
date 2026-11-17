@@ -47,6 +47,15 @@ go test ./...
 - limit 归一：`<=0 → 3`，`>10 → 10`；候选为空返回 `[]vo.BlogArticleBriefVO{}`（非 nil）。
 - 冒烟要覆盖：`featured=1` 只含公开精选、草稿/私密 featured=true 不泄露、推荐排除当前、共享标签/同系列补位、limit 上限、exclude 不存在。测试文章用 SQL 硬删（连同 `blog_article_tags`/`blog_links`/`blog_article_versions`），不要留软删残影。
 
+## AI 对话生图（共享 imagegen + StreamSession 通用 producer）
+
+- 生图能力统一在 `internal/service/imagegen`：`ResolveProvider`（capability=image + 渠道 models 匹配 + priority）、`ResolveProviderForModel`（指定模型，仍要求 capability=image）、`NormalizeRatio/SizeForRatio`（1:1/4:3/3:4/16:9/9:16，非法回退 1:1）、`Generate/GenerateWithRetry`、`DetectImageMeta`。博客 `blog/imagegen.go` 只保留薄封装，行为不变；新增生图入口一律复用共享包，不要再复制 provider 解析。
+- `StreamSession` 用 `StartWithProducer(db, conv, imageMode, producer)` 承载非文本任务；文本 `Start` 只是把 LLM chunk 包成 `streamEvent`。`streamEvent{Chunk, Content, Images, ImageStatus}` 会写入 `ChatRespBuffer` 并广播；`Attach` 快照与终态 End 帧都带 `images/imageStatus`。生图终态：completed 带 images；failed/停止带 `imageStatus=failed` + 文案；空内容判定必须包含 images（`ChatRespBuffer.IsEmpty` 已处理），否则成功图片会被默认错误文案覆盖。
+- 额度：`utils.BusinessTypeImage`（3 张/天）+ `MessageLimiter.Refund`（管理员 noop，count>0 才减）。provider/存储未配置时先回补；生图完成前失败或用户 stop 也在 `<-session.Done()` 后按 snapshot 无图片回补。
+- 落库：assistant 消息只存 `global.GeneratedImage.Key`，`URL` 清空；会话详情读取时按 Key 现签。WS 字段是 `images`，历史 VO 字段是 `generatedImages`。
+- `regenerate=true` 不保存用户消息、不改会话名；未带 prompt/ratio 时从历史最后一条 user 文本与最近生成图片回退。模型能力校验放在保存用户消息之前，避免非生图模型留下半条会话。
+- 测试生图链路用 mock provider 或 producer 注入，禁止触发真实 Seedream/方舟额度。
+
 ## 坑
 
 - `(kb_id, slug)` 不能做唯一索引：草稿与已发布页可并存；用应用层 upsert。

@@ -1,6 +1,7 @@
 <template>
   <div class="chat-container" :class="[
     { 'dark-theme': isDarkTheme },
+    { 'page-hidden': pageHidden },
     `bg-pattern-${currentBgPattern}`
   ]">
     <!-- 左侧会话列表 -->
@@ -52,7 +53,9 @@
                 </el-avatar>
               </div>
               <div class="chat-info">
-                <div class="chat-title">{{ chat.name || chat.messages?.[0]?.content }}</div>
+                <div class="chat-title" :title="chat.name || chat.messages?.[0]?.content || ''">
+                  {{ chat.name || chat.messages?.[0]?.content }}
+                </div>
               </div>
             </div>
             <div class="chat-actions">
@@ -134,7 +137,7 @@
             <!--            <el-tag size="small" effect="plain" class="ml-2 model-tag">{{ currentChat.model }}</el-tag>-->
           </div>
           <div class="chat-settings">
-            <el-tooltip content="模型设置" placement="bottom">
+            <el-tooltip v-if="!isImageMode" content="模型设置" placement="bottom">
               <el-button circle @click="showSettings = true">
                 <el-icon>
                   <Setting/>
@@ -149,7 +152,7 @@
         <div class="chat-messages custom-scrollbar" ref="messagesContainer">
           <TransitionGroup name="message">
             <div
-              v-for="message in currentChat.messages"
+              v-for="message in visibleMessages"
               :key="message.id"
               class="message-item"
               :class="message.role"
@@ -162,13 +165,22 @@
                   {{ message.role === 'user' ? 'U' : (currentChat.preset?.name?.charAt(0) || 'AI') }}
                 </el-avatar>
               </div>
-              <div class="message-main" :class="{ 'has-workflow': getMessageWorkflow(message) }">
+              <div class="message-main" :class="{
+                'has-workflow': getMessageWorkflow(message),
+                'has-image-result': isImageResultMessage(message)
+              }">
                 <div class="message-content" :class="{ 'has-workflow': getMessageWorkflow(message) }">
                   <!-- 应用标签 -->
                   <div v-if="message.appName" class="message-app-tag">
                     <el-icon><Share /></el-icon>
                     <span>{{ message.appName }}</span>
                   </div>
+                  <!-- 生图请求的比例标签（历史消息按后续图片推断） -->
+                  <div
+                    v-if="message.role === 'user' && userMessageRatio(message)"
+                    class="message-ratio-tag"
+                    :title="`图片比例 ${userMessageRatio(message)}`"
+                  >{{ userMessageRatio(message) }}</div>
                   <!-- 多模态图片显示 -->
                   <div v-if="message.images && message.images.length > 0" class="message-images">
                     <div v-for="(imgUrl, idx) in message.images" :key="idx" class="image-item" @click="previewMessageImage(message.images, idx)">
@@ -198,6 +210,121 @@
                       <span>{{ fileName }}</span>
                     </div>
                   </div>
+                  <!-- 生图结果：生成中占位卡 / 失败重试卡 / 图片卡 -->
+                  <div v-if="isImageResultMessage(message)" class="generated-image-block">
+                    <div
+                      v-if="imageStatusOf(message) === 'generating'"
+                      class="image-generating-card"
+                      :style="imageCardStyle(message.imageRatio)"
+                      role="status"
+                    >
+                      <div class="image-skeleton" aria-hidden="true">
+                        <span class="image-skeleton-shimmer"></span>
+                      </div>
+                      <div class="image-generating-overlay">
+                        <span class="image-generating-title">正在生成图片…</span>
+                        <span class="image-generating-meta" aria-hidden="true">
+                          用时 {{ imageElapsedSeconds(message) }} 秒
+                        </span>
+                        <el-button
+                          v-if="isTyping"
+                          size="small"
+                          text
+                          class="image-stop-btn"
+                          @click="stopGeneration"
+                        >
+                          <el-icon><CircleClose /></el-icon>
+                          停止生成
+                        </el-button>
+                      </div>
+                    </div>
+
+                    <div
+                      v-else-if="imageStatusOf(message) === 'failed'"
+                      class="image-failed-card"
+                    >
+                      <div class="image-failed-icon">
+                        <el-icon><CircleClose /></el-icon>
+                      </div>
+                      <div class="image-failed-text" :title="message.content || '图片生成失败，请重试'">
+                        {{ message.content || '图片生成失败，请重试' }}
+                      </div>
+                      <el-button
+                        size="small"
+                        type="primary"
+                        plain
+                        class="image-retry-btn"
+                        :disabled="isTyping"
+                        @click="retryImageGeneration(message)"
+                      >
+                        重试
+                      </el-button>
+                    </div>
+
+                    <template v-else>
+                      <div
+                        v-for="(img, idx) in generatedImagesOf(message)"
+                        :key="img.key || img.url || idx"
+                        class="generated-image-item"
+                      >
+                      <div
+                        class="generated-image-card"
+                        :style="imageCardStyle(img.ratio || message.imageRatio)"
+                      >
+                        <button
+                          v-if="img.url"
+                          type="button"
+                          class="generated-image-button"
+                          :aria-label="`查看大图：${img.prompt || '生成图片'}`"
+                          @click="previewGeneratedImage(message, idx)"
+                        >
+                          <img
+                            :src="img.url"
+                            :alt="img.prompt || 'AI 生成的图片'"
+                            loading="lazy"
+                          />
+                        </button>
+                        <div v-else class="generated-image-missing" title="图片地址已失效">
+                          图片地址已失效
+                        </div>
+                      </div>
+                      <div class="generated-image-actions">
+                        <el-button
+                          text
+                          size="small"
+                          :disabled="!img.url"
+                          @click="previewGeneratedImage(message, idx)"
+                        >
+                          <el-icon><ZoomIn /></el-icon>查看大图
+                        </el-button>
+                        <el-button
+                          text
+                          size="small"
+                          :disabled="!img.url"
+                          :loading="isDownloadingImage(img)"
+                          @click="downloadGeneratedImage(img)"
+                        >
+                          <el-icon><Download /></el-icon>下载
+                        </el-button>
+                        <el-button
+                          text
+                          size="small"
+                          :disabled="isTyping"
+                          @click="regenerateImage(message, img)"
+                        >
+                          <el-icon><RefreshRight /></el-icon>再生成一张
+                        </el-button>
+                        <el-button
+                          text
+                          size="small"
+                          @click="copyGeneratedPrompt(message, img)"
+                        >
+                          <el-icon><CopyDocument /></el-icon>复制提示词
+                        </el-button>
+                      </div>
+                      </div>
+                    </template>
+                  </div>
                   <!-- 添加思考过程组件 -->
                   <div v-if="message.reasoningContent" class="thought-process">
                     <div class="thought-header" @click="toggleThought(message)">
@@ -223,9 +350,13 @@
                     :artifacts="parseJsonField(message.artifacts)"
                     :node-logs="parseJsonField(message.executionLogs)"
                   />
-                  <div class="message-text" v-html="renderMessage(message.content)"></div>
+                  <div
+                    v-if="shouldRenderMessageText(message)"
+                    class="message-text"
+                    v-html="renderMessage(message.content)"
+                  ></div>
                 </div>
-                <div class="message-actions">
+                <div v-if="!isImageResultMessage(message)" class="message-actions">
                   <el-button text size="small" @click="copyMessage(message)">
                     <template #icon>
                       <CopyDocument/>
@@ -245,7 +376,7 @@
           </TransitionGroup>
 
           <!-- 点点加载动画，紧贴下一个 assistant 消息顶部左侧 -->
-          <div v-if="currentChat && messageLoadingMap.get(currentChat.id)" class="dot-loading-indicator">
+          <div v-if="currentChat && messageLoadingMap.get(currentChat.id) && !isImageMode" class="dot-loading-indicator">
             <div class="dot-typing">
               <span class="dot"></span>
               <span class="dot"></span>
@@ -254,7 +385,7 @@
           </div>
 
           <!-- 输入提示 -->
-          <div v-if="isTyping" class="typing-indicator">
+          <div v-if="isTyping && !isImageMode" class="typing-indicator">
             <div class="typing-dot"></div>
             <div class="typing-dot"></div>
             <div class="typing-dot"></div>
@@ -279,7 +410,8 @@
                         {{ currentModel?.name?.charAt(0) }}
                       </el-avatar>
                     </div>
-                    <span class="model-name" v-text="currentModel?.name"></span>
+                    <span class="model-name" :title="currentModel?.name" v-text="currentModel?.name"></span>
+                    <span v-if="isImageMode" class="model-mode-badge">生图</span>
                     <el-icon class="arrow-icon">
                       <ArrowDown/>
                     </el-icon>
@@ -302,8 +434,11 @@
                         </el-avatar>
                       </div>
                       <div class="model-item-info">
-                        <div class="model-item-name">{{ model.name }}</div>
-                        <div class="model-item-desc">{{ model.description }}</div>
+                        <div class="model-item-name">
+                          <span :title="model.name">{{ model.name }}</span>
+                          <span v-if="model.capability === 'image'" class="model-mode-badge">生图</span>
+                        </div>
+                        <div class="model-item-desc" :title="model.description">{{ model.description }}</div>
                       </div>
                       <el-icon v-if="currentChat.model === model.name">
                         <Check/>
@@ -319,7 +454,7 @@
                   <SvgIcon icon="ai" size="30" hover click/>
                 </div>
               </el-tooltip>
-              <div class="feature-toggles" v-if="currentModel?.tag?.includes('联网搜索')">
+              <div class="feature-toggles" v-if="!isImageMode && currentModel?.tag?.includes('联网搜索')">
                 <el-tooltip content="联网搜索" placement="top">
                   <div
                     class="feature-toggle"
@@ -332,16 +467,46 @@
               </div>
             </div>
           </div>
+          <!-- 生图模式工具栏：比例 / 提示词优化 / 今日额度 -->
+          <div v-if="isImageMode" class="image-toolbar">
+            <div class="image-toolbar-main">
+              <span class="image-ratio-label">比例</span>
+              <el-segmented
+                v-model="imageRatio"
+                :options="imageRatioOptions"
+                size="small"
+                class="ratio-segmented"
+                aria-label="图片比例"
+              />
+            </div>
+            <div class="image-toolbar-actions">
+              <el-button
+                class="optimize-btn"
+                size="small"
+                :loading="optimizeLoading"
+                :disabled="optimizeLoading || isTyping || !messageInput.trim()"
+                :title="isTyping ? '图片生成中，暂不能优化提示词' : '用 AI 润色当前提示词'"
+                @click="optimizePrompt"
+              >
+                <el-icon v-if="!optimizeLoading"><MagicStick /></el-icon>
+                优化提示词
+              </el-button>
+              <el-tooltip :content="imageQuotaTip" placement="top">
+                <span class="image-quota">{{ imageQuotaText }}</span>
+              </el-tooltip>
+            </div>
+          </div>
           <div class="input-wrapper" style="position: relative;">
-            <!-- @ 应用选择浮层 -->
+            <!-- @ 应用选择浮层（生图模式关闭） -->
             <AppMentionPopup
+              v-if="!isImageMode"
               ref="appMentionPopup"
               :visible="showAppMention"
               @select="handleAppSelect"
               @close="showAppMention = false"
             />
             <!-- 应用文件上传区域 -->
-            <div v-if="selectedApp && hasFileField" class="app-file-upload">
+            <div v-if="!isImageMode && selectedApp && hasFileField" class="app-file-upload">
               <div v-for="field in fileFields" :key="field.name" class="file-field">
                 <div v-if="appUploadedFiles[field.name]" class="uploaded-file">
                   <el-icon class="file-icon"><Document /></el-icon>
@@ -356,23 +521,36 @@
                 </div>
               </div>
             </div>
+            <!-- 提示词优化结果 chip -->
+            <div v-if="isImageMode && optimizedActive" class="optimize-chip-row">
+              <button
+                type="button"
+                class="optimize-chip"
+                title="恢复优化前的提示词"
+                @click="restoreOriginalPrompt"
+              >
+                <el-icon><MagicStick /></el-icon>
+                已优化 · 恢复原文
+              </button>
+            </div>
             <!-- 多模态文件预览 -->
             <ChatFileUpload
+              v-if="!isImageMode"
               :files="chatFiles"
               @remove="removeChatFile"
             />
-            <!-- 拖拽上传区域 -->
+            <!-- 拖拽上传区域（生图模式禁用） -->
             <div
               ref="textareaWrapperRef"
               class="textarea-wrapper"
-              :class="{ 'is-dragging': isDragging }"
+              :class="{ 'is-dragging': !isImageMode && isDragging }"
               @drop="handleDrop"
               @dragover.prevent
               @dragenter="handleDragEnter"
               @dragleave="handleDragLeave"
             >
-              <!-- 文件上传按钮 -->
-              <div class="multimodal-actions">
+              <!-- 文件上传按钮（生图模式隐藏） -->
+              <div v-if="!isImageMode" class="multimodal-actions">
                 <el-tooltip v-if="isMultimodalModel" content="上传图片" placement="top">
                   <div class="upload-btn" @click="triggerFileInput('image')">
                     <el-icon><Picture /></el-icon>
@@ -397,7 +575,7 @@
                 ></div>
               </div>
               <!-- 拖拽提示 -->
-              <div v-if="isDragging" class="drag-overlay">
+              <div v-if="!isImageMode && isDragging" class="drag-overlay">
                 <el-icon class="drag-icon"><Upload /></el-icon>
                 <span>拖拽文件到此处上传</span>
               </div>
@@ -599,6 +777,7 @@ import {
   Download,
   HomeFilled,
   InfoFilled,
+  MagicStick,
   Paperclip,
   Picture,
   Plus,
@@ -645,7 +824,7 @@ import UserAvatar from '@/components/common/UserAvatar.vue'
 import ThemeDrawer from '@/components/common/ThemeDrawer.vue'
 import SvgIcon from "@/components/common/SvgIcon.vue";
 import wsManager from '@/utils/websocket/manager'
-import {createChatMessage, createStopMessage} from '@/utils/websocket/types'
+import {createChatMessage, createImageMessage, createStopMessage} from '@/utils/websocket/types'
 import {defaultApi} from '@/api'
 import {getAuthHeaders} from '@/api/auth'
 import aiAvatar from '@/assets/images/ai_avatar.png'
@@ -804,14 +983,82 @@ const loadingModels = ref(false)
 // 当前选中模型
 const currentModel = ref(null)
 
+// ---- 生图模式状态 ----
+// 由当前模型的 capability 驱动，不新增独立开关
+const isImageMode = computed(() => currentModel.value?.capability === 'image')
+const imageRatioOptions = [
+  {label: '1:1', value: '1:1'},
+  {label: '4:3', value: '4:3'},
+  {label: '3:4', value: '3:4'},
+  {label: '16:9', value: '16:9'},
+  {label: '9:16', value: '9:16'}
+]
+const imageRatio = ref('1:1')
+const imageQuota = ref(null)
+const imageQuotaLoading = ref(false)
+let imageQuotaSeq = 0
+const optimizeLoading = ref(false)
+const optimizedActive = ref(false)
+const optimizedSource = ref('')
+const downloadingImageKeys = ref(new Set())
+
+// 生成中用时秒数：按 imageStartedAt 与当前时钟差计算，后台标签页节流也不影响真实用时
+const nowTick = ref(Date.now())
+let imageClockTimer = null
+
+// 页面隐藏时暂停骨架微光动画（避免后台标签页持续动画）
+const pageHidden = ref(document.visibilityState === 'hidden')
+const handleVisibilityChange = () => {
+  pageHidden.value = document.visibilityState === 'hidden'
+}
+
+const imageQuotaText = computed(() => {
+  if (imageQuota.value?.configured === false) return '生图服务未配置'
+  if (imageQuota.value?.unlimited) return '管理员不限'
+  if (imageQuota.value && typeof imageQuota.value.remaining === 'number') {
+    return `今日剩余 ${imageQuota.value.remaining} 张`
+  }
+  return imageQuotaLoading.value ? '额度加载中…' : '额度暂不可用'
+})
+
+const imageQuotaTip = computed(() => {
+  const quota = imageQuota.value
+  if (!quota) {
+    return imageQuotaLoading.value ? '正在查询今日生图额度' : '生图额度信息暂时不可用'
+  }
+  if (quota.configured === false) return '后台尚未配置生图渠道'
+  if (quota.unlimited) return '管理员账号不限制生图次数'
+  const used = typeof quota.used === 'number' ? quota.used : 0
+  const limit = typeof quota.limit === 'number' ? quota.limit : 0
+  return `今日已用 ${used} 张，每日上限 ${limit} 张`
+})
+
 // 切换/删除会话后同步头部模型显示（只更新展示 ref，不修改会话的 model 字段）
 watch(
   () => currentChat.value?.id,
   () => {
-    if (!currentChat.value) return
+    if (!currentChat.value) {
+      imageRatio.value = '1:1'
+      optimizedActive.value = false
+      optimizedSource.value = ''
+      return
+    }
     currentModel.value = availableModels.value.find(m => m.name === currentChat.value.model) || null
+    // 生图比例按会话恢复：优先本地记忆，其次最近一张生成图，最后 1:1
+    imageRatio.value = currentChat.value.imageRatio || lastGeneratedRatioForChat() || '1:1'
+    optimizedActive.value = false
+    optimizedSource.value = ''
   }
 )
+
+// 比例按会话记忆（游客写入本地存储；登录用户在当前会话生命周期内保留）
+watch(imageRatio, (ratio) => {
+  if (!currentChat.value) return
+  currentChat.value.imageRatio = ratio
+  if (!userStore.isLoggedIn) {
+    conversationStore.saveToLocalStorage()
+  }
+})
 
 // 加载模型列表
 const loadModels = async () => {
@@ -951,6 +1198,7 @@ const handleFileSelect = (event) => {
 const handleDrop = (event) => {
   event.preventDefault()
   isDragging.value = false
+  if (isImageMode.value) return
   const files = Array.from(event.dataTransfer.files)
   processFiles(files)
 }
@@ -958,6 +1206,7 @@ const handleDrop = (event) => {
 // 处理拖拽进入
 const handleDragEnter = (event) => {
   event.preventDefault()
+  if (isImageMode.value) return
   isDragging.value = true
 }
 
@@ -969,6 +1218,7 @@ const handleDragLeave = (event) => {
 
 // 处理粘贴事件
 const handlePaste = (event) => {
+  if (isImageMode.value) return
   const items = Array.from(event.clipboardData.items)
   const files = items
     .filter(item => item.kind === 'file')
@@ -1185,12 +1435,17 @@ const uploadFilesToCOS = async () => {
 
 // 发送消息
 const sendMessage = async () => {
-  // 应用列表弹出中，Enter 用于选中应用而非发送
-  if (showAppMention.value) return
+  // 应用列表弹出中，Enter 用于选中应用而非发送（生图模式不使用 @ 应用）
+  if (showAppMention.value && !isImageMode.value) return
   // 同步编辑器内容（processInput 用了 rAF 节流，快速输入时可能还没同步）
   const el = editorRef.value
   if (el) {
     messageInput.value = el.innerText || ''
+  }
+  // 生图模式走独立链路：不处理 @ 应用、附件与文本参数
+  if (isImageMode.value) {
+    await sendImageMessage()
+    return
   }
   if ((!messageInput.value.trim() && chatFiles.value.length === 0) || !currentChat.value) return
 
@@ -1467,6 +1722,11 @@ const handleWebSocketMessage = (chatId, data) => {
     // 完整的消息响应
     conversationStore.setTypingStatus(chatId, false)
 
+    // 生图终态：images/imageStatus 仅在生图链路出现
+    const incomingImages = Array.isArray(data.data.images) ? data.data.images : null
+    const incomingImageStatus = data.data.imageStatus || ''
+    const isImagePayload = !!incomingImageStatus || !!(incomingImages && incomingImages.length > 0)
+
     // 流已结束：先冲刷待刷新的流式状态，再清空。
     // 节点/工具的最终状态 chunk 与结束消息几乎同时到达，若仍停留在节流窗口内
     // 会被清空丢弃，导致工具调用一直显示转圈；先 applyStreamState 让其落地
@@ -1474,11 +1734,35 @@ const handleWebSocketMessage = (chatId, data) => {
     clearPendingStreamUpdate()
 
     // 如果存在流式消息，则更新它而不是创建新消息
-    const currentStreamingMessage = conversationStore.getStreamingMessage(chatId)
+    let currentStreamingMessage = conversationStore.getStreamingMessage(chatId)
+    if (!currentStreamingMessage && isImagePayload) {
+      // 兜底：流式映射丢失但末尾仍是生图占位卡时复用它，避免追加重复气泡
+      const targetChat = currentChat.value && currentChat.value.id === chatId
+        ? currentChat.value
+        : chatList.value.find(c => c.id === chatId)
+      const trailing = targetChat?.messages?.[targetChat.messages.length - 1]
+      if (isReusableImagePlaceholder(trailing)) {
+        currentStreamingMessage = trailing
+        conversationStore.setStreamingMessage(chatId, trailing)
+      }
+    }
     if (currentStreamingMessage) {
       // 工作流消息的最终正文以终态消息的 content 为准（正文可能经 resume
       // 快照/实时增量分片到达，累积拼接会重复）；普通消息用累积内容
-      currentStreamingMessage.content = data.data.workflow ? data.data.content : data.data.partialContent
+      if (isImagePayload) {
+        // 成功时 content 为空，失败时 content 是错误文案
+        currentStreamingMessage.content = data.data.content || ''
+        currentStreamingMessage.imageStatus = incomingImageStatus ||
+          (incomingImages && incomingImages.length > 0 ? 'completed' : currentStreamingMessage.imageStatus)
+        if (incomingImages) currentStreamingMessage.generatedImages = incomingImages
+        if (!currentStreamingMessage.imagePrompt) {
+          currentStreamingMessage.imagePrompt = incomingImages?.[0]?.prompt || lastUserPromptForChat()
+        }
+        if (incomingImages?.[0]?.ratio) currentStreamingMessage.imageRatio = incomingImages[0].ratio
+        if (incomingImages?.[0]?.model) currentStreamingMessage.imageModel = incomingImages[0].model
+      } else {
+        currentStreamingMessage.content = data.data.workflow ? data.data.content : data.data.partialContent
+      }
       currentStreamingMessage.reasoningContent = data.data.partialReasoning
       // 更新工作流最终状态和产物
       if (data.data.workflow) {
@@ -1511,15 +1795,43 @@ const handleWebSocketMessage = (chatId, data) => {
         workflow: data.data.workflow || null,
         artifacts: data.data.artifacts || null
       }
+      if (isImagePayload) {
+        message.imageStatus = incomingImageStatus ||
+          (incomingImages && incomingImages.length > 0 ? 'completed' : 'failed')
+        message.generatedImages = incomingImages || []
+        message.imagePrompt = incomingImages?.[0]?.prompt || lastUserPromptForChat()
+        message.imageRatio = incomingImages?.[0]?.ratio || lastUserImageRatioForChat() || '1:1'
+        message.imageModel = incomingImages?.[0]?.model || ''
+      }
       conversationStore.addMessage(message)
     }
 
-    // 更新最后一条消息预览
-    conversationStore.updateLastMessage(chatId, data.data.content)
+    // 更新最后一条消息预览（生图消息不改会话列表预览，避免被空 content 清空）
+    if (!isImagePayload) {
+      conversationStore.updateLastMessage(chatId, data.data.content)
+    } else {
+      // 生图结束后刷新今日剩余额度（失败时后端会回补）
+      loadImageQuota()
+    }
     scrollToBottom()
   } else if (data.type === 'stream') {
     // 流式响应更新
+    const streamImages = Array.isArray(data.data.images) ? data.data.images : null
+    const streamImageStatus = data.data.imageStatus || ''
+    const isImageStream = !!streamImageStatus || !!(streamImages && streamImages.length > 0)
+
     let currentStreamingMessage = conversationStore.getStreamingMessage(chatId)
+    if (!currentStreamingMessage && isImageStream) {
+      // 兜底：流式映射丢失时复用末尾仍为生成中的生图气泡
+      const targetChat = currentChat.value && currentChat.value.id === chatId
+        ? currentChat.value
+        : chatList.value.find(c => c.id === chatId)
+      const trailing = targetChat?.messages?.[targetChat.messages.length - 1]
+      if (isReusableImagePlaceholder(trailing)) {
+        currentStreamingMessage = trailing
+        conversationStore.setStreamingMessage(chatId, trailing)
+      }
+    }
     if (!currentStreamingMessage) {
       // 创建新的流式消息
       currentStreamingMessage = {
@@ -1530,6 +1842,14 @@ const handleWebSocketMessage = (chatId, data) => {
         showThought: true,
         workflow: null,
         artifacts: null
+      }
+      if (isImageStream) {
+        currentStreamingMessage.imageStatus = streamImageStatus || 'generating'
+        currentStreamingMessage.generatedImages = streamImages || []
+        currentStreamingMessage.imagePrompt = streamImages?.[0]?.prompt || lastUserPromptForChat()
+        currentStreamingMessage.imageRatio = streamImages?.[0]?.ratio || lastUserImageRatioForChat() || '1:1'
+        currentStreamingMessage.imageModel = streamImages?.[0]?.model || ''
+        currentStreamingMessage.imageStartedAt = Date.now()
       }
       // 记录思考开始时间
       if (!messageThoughtTimes.value.has(currentStreamingMessage.id)) {
@@ -1554,22 +1874,40 @@ const handleWebSocketMessage = (chatId, data) => {
       // 设置会话的流式消息
       conversationStore.setStreamingMessage(chatId, currentStreamingMessage)
 
-      // 将正在进行中的消息保存到 lastMessageMap 中（仅限登录用户）
+      // 将正在进行中的消息保存到 lastMessageMap 中（仅限登录用户，生图消息不进预览）
       const userStore = useUserStore()
-      if (userStore.isLoggedIn) {
+      if (userStore.isLoggedIn && !isImageStream) {
         conversationStore.setLastMessage(chatId, currentStreamingMessage)
       }
     }
 
-    // 工作流进度（节点/工具状态）立即落地，不参与内容节流：
-    // 工具完成/失败状态若延迟合并，会被紧随其后的"继续思考"等标记 chunk 覆盖，
-    // 导致工具行一直显示执行中；状态更新本身很小且低频，直接替换对象即可
-    if (data.data.workflow) {
-      currentStreamingMessage.workflow = data.data.workflow
-    }
+    if (isImageStream) {
+      // 生图字段立即落地（低频），正文保持为空以避免占位卡被节流内容覆盖
+      if (streamImageStatus) {
+        currentStreamingMessage.imageStatus = streamImageStatus
+      } else if (!currentStreamingMessage.imageStatus) {
+        currentStreamingMessage.imageStatus = 'generating'
+      }
+      if (streamImages) currentStreamingMessage.generatedImages = streamImages
+      if (!currentStreamingMessage.imagePrompt) {
+        currentStreamingMessage.imagePrompt = streamImages?.[0]?.prompt || lastUserPromptForChat()
+      }
+      if (!currentStreamingMessage.imageStartedAt) {
+        currentStreamingMessage.imageStartedAt = Date.now()
+      }
+      if (streamImages?.[0]?.ratio) currentStreamingMessage.imageRatio = streamImages[0].ratio
+      if (streamImages?.[0]?.model) currentStreamingMessage.imageModel = streamImages[0].model
+    } else {
+      // 工作流进度（节点/工具状态）立即落地，不参与内容节流：
+      // 工具完成/失败状态若延迟合并，会被紧随其后的"继续思考"等标记 chunk 覆盖，
+      // 导致工具行一直显示执行中；状态更新本身很小且低频，直接替换对象即可
+      if (data.data.workflow) {
+        currentStreamingMessage.workflow = data.data.workflow
+      }
 
-    // 节流更新流式消息内容：合并高频 chunk，避免整条消息 markdown 全量重渲染导致抖动
-    scheduleStreamUpdate(chatId, currentStreamingMessage, data.data)
+      // 节流更新流式消息内容：合并高频 chunk，避免整条消息 markdown 全量重渲染导致抖动
+      scheduleStreamUpdate(chatId, currentStreamingMessage, data.data)
+    }
   } else if (data.type === 'resume') {
     // 续流应答：复用历史最后一条助手消息作为续流消息
     const rd = data.data
@@ -1577,13 +1915,42 @@ const handleWebSocketMessage = (chatId, data) => {
     if (!chat) chat = chatList.value.find(c => c.id === chatId)
     if (!chat || !chat.messages) return
 
+    const rdImages = Array.isArray(rd.images) ? rd.images : []
+    const rdImageStatus = rd.imageStatus || ''
+    const isImageSnapshot = !!rdImageStatus || rdImages.length > 0
+    const applySnapshotImages = (target) => {
+      if (!target) return
+      if (rdImageStatus) {
+        target.imageStatus = rdImageStatus
+      } else if (rdImages.length > 0) {
+        target.imageStatus = 'completed'
+      }
+      if (rdImages.length > 0) target.generatedImages = rdImages
+      if (target.imageStatus === 'completed') {
+        target.content = ''
+      } else if (rd.content) {
+        target.content = rd.content
+      }
+      if (!target.imagePrompt) {
+        target.imagePrompt = rdImages[0]?.prompt || lastUserPromptForChat()
+      }
+      if (rdImages[0]?.ratio) {
+        target.imageRatio = rdImages[0].ratio
+      } else if (!target.imageRatio) {
+        target.imageRatio = lastUserImageRatioForChat() || '1:1'
+      }
+      if (rdImages[0]?.model) target.imageModel = rdImages[0].model
+    }
+
     // 流已结束：用最终内容更新最后一条助手消息（内容可能比数据库更新）
     if (!rd.active) {
       // 若仍残留流式消息（如终态消息因网络等原因未送达），用服务端快照收尾，
       // 避免界面停留在"生成中"；同时清空打字状态
       const streamingMsg = conversationStore.getStreamingMessage(chatId)
       if (streamingMsg) {
-        if (rd.content && (rd.content.length > (streamingMsg.content || '').length)) {
+        if (isImageSnapshot) {
+          applySnapshotImages(streamingMsg)
+        } else if (rd.content && (rd.content.length > (streamingMsg.content || '').length)) {
           streamingMsg.content = rd.content
           streamingMsg.reasoningContent = rd.reasoningContent || streamingMsg.reasoningContent
         }
@@ -1591,6 +1958,51 @@ const handleWebSocketMessage = (chatId, data) => {
         conversationStore.removeLastMessage(chatId)
       }
       conversationStore.setTypingStatus(chatId, false)
+
+      if (isImageSnapshot) {
+        // 快照里没有对应气泡时补一条，避免刷新后完成态图片丢失
+        let target = streamingMsg || null
+        if (!target) {
+          const last = chat.messages[chat.messages.length - 1]
+          if (last && last.role === 'assistant' &&
+              (last.imageStatus || generatedImagesOf(last).length > 0 || isReusableImagePlaceholder(last))) {
+            target = last
+          }
+        }
+        if (!target && rdImageStatus === 'completed' && rdImages.length > 0) {
+          target = {
+            id: Date.now(),
+            role: 'assistant',
+            content: '',
+            showThought: true,
+            imageStatus: 'completed',
+            generatedImages: rdImages,
+            imagePrompt: rdImages[0]?.prompt || lastUserPromptForChat(),
+            imageRatio: rdImages[0]?.ratio || lastUserImageRatioForChat() || '1:1',
+            imageModel: rdImages[0]?.model || ''
+          }
+          chat.messages.push(target)
+        } else if (!target && rdImageStatus === 'failed' && rd.content) {
+          target = {
+            id: Date.now() + 1,
+            role: 'assistant',
+            content: rd.content,
+            showThought: true,
+            imageStatus: 'failed',
+            generatedImages: [],
+            imagePrompt: lastUserPromptForChat(),
+            imageRatio: lastUserImageRatioForChat() || '1:1',
+            imageModel: ''
+          }
+          chat.messages.push(target)
+        }
+        applySnapshotImages(target)
+        if (rdImageStatus === 'completed' || rdImageStatus === 'failed') {
+          loadImageQuota()
+        }
+        return
+      }
+
       if (rd.content || rd.reasoningContent) {
         const last = chat.messages[chat.messages.length - 1]
         if (last && last.role === 'assistant' && (rd.content || '').startsWith(last.content || '')) {
@@ -1606,6 +2018,49 @@ const handleWebSocketMessage = (chatId, data) => {
     const last = msgs[msgs.length - 1]
     const currentStreaming = conversationStore.getStreamingMessage(chatId)
     let msg = null
+
+    if (isImageSnapshot) {
+      // 只复用真正的生图占位/进行中气泡；上一轮的已完成图片不能复用
+      const canReuseLast = last && last.role === 'assistant' &&
+        ((currentStreaming && currentStreaming.id === last.id) ||
+          (!currentStreaming && isReusableImagePlaceholder(last)))
+      if (canReuseLast) {
+        msg = last
+      } else {
+        msg = {
+          id: Date.now(),
+          role: 'assistant',
+          content: '',
+          showThought: true,
+          imageStatus: rdImageStatus || 'generating',
+          generatedImages: rdImages,
+          imagePrompt: rdImages[0]?.prompt || lastUserPromptForChat(),
+          imageRatio: rdImages[0]?.ratio || lastUserImageRatioForChat() || '1:1',
+          imageModel: rdImages[0]?.model || '',
+          imageStartedAt: Date.now()
+        }
+        msgs.push(msg)
+      }
+      applySnapshotImages(msg)
+      if (!msg.imageStartedAt) msg.imageStartedAt = Date.now()
+      if (!msg.imageRatio) msg.imageRatio = rdImages[0]?.ratio || lastUserImageRatioForChat() || '1:1'
+
+      if (msg.imageStatus === 'generating') {
+        conversationStore.setStreamingMessage(chatId, msg)
+        conversationStore.setTypingStatus(chatId, true)
+      } else {
+        conversationStore.setStreamingMessage(chatId, null)
+        conversationStore.setTypingStatus(chatId, false)
+        conversationStore.removeLastMessage(chatId)
+        loadImageQuota()
+      }
+
+      if (currentChat.value && currentChat.value.id === chatId) {
+        scrollToBottom()
+      }
+      return
+    }
+
     if (last && last.role === 'assistant' &&
         ((currentStreaming && currentStreaming.id === last.id) || (rd.content || '').startsWith(last.content || ''))) {
       // 最后一条正是进行中的流式消息（切换会话切回后恢复的那条），直接复用
@@ -1661,6 +2116,11 @@ const stopGeneration = () => {
   const streamingMsg = conversationStore.getStreamingMessage(chatId)
   if (streamingMsg && streamingMsg.workflow) {
     streamingMsg.workflow = { status: 'interrupted' }
+  }
+  // 生图占位卡：立即切换为失败态（可重试），后端终态消息到达后会覆盖为权威文案
+  if (streamingMsg && streamingMsg.imageStatus === 'generating') {
+    streamingMsg.imageStatus = 'failed'
+    streamingMsg.content = '已停止生成'
   }
 }
 
@@ -1751,6 +2211,25 @@ async function NewChatConnectionIfNeed(newChat, userId, presetId) {
         // 更新会话ID
         conversationStore.updateConversationId(oldId, newChat.id)
 
+        // 迁移以临时 id 登记的进行中状态，否则首条生图占位卡会与真实会话脱钩
+        const pendingStreaming = conversationStore.getStreamingMessage(oldId)
+        if (pendingStreaming) {
+          conversationStore.setStreamingMessage(newChat.id, pendingStreaming)
+          conversationStore.setStreamingMessage(oldId, null)
+        }
+        if (conversationStore.getTypingStatus(oldId)) {
+          conversationStore.setTypingStatus(newChat.id, true)
+          conversationStore.setTypingStatus(oldId, false)
+        }
+        if (conversationStore.lastMessageMap[oldId]) {
+          conversationStore.setLastMessage(newChat.id, conversationStore.lastMessageMap[oldId])
+          conversationStore.removeLastMessage(oldId)
+        }
+        if (messageLoadingMap.value.has(oldId)) {
+          messageLoadingMap.value.set(newChat.id, true)
+          messageLoadingMap.value.delete(oldId)
+        }
+
         // 更新连接映射
         wsManager.updateConnectionId(oldId, actualChatId)
 
@@ -1839,6 +2318,9 @@ const parseJsonField = (value) => {
 
 // 获取输入框占位文本
 const getInputPlaceholder = () => {
+  if (isImageMode.value) {
+    return '描述你想生成的画面，越具体越好…'
+  }
   if (selectedApp.value) {
     return `向 ${selectedApp.value.name} 提问...`
   }
@@ -1861,6 +2343,554 @@ const previewMessageImage = (images, index) => {
   imagePreviewIndex.value = index
   imagePreviewVisible.value = true
 }
+
+// ---- 生图结果展示与操作 ----
+const IMAGE_RATIO_CSS = {
+  '1:1': '1 / 1',
+  '4:3': '4 / 3',
+  '3:4': '3 / 4',
+  '16:9': '16 / 9',
+  '9:16': '9 / 16'
+}
+// 占位卡与图片卡共用同一比例盒，生成完成时不产生布局跳动
+const IMAGE_CARD_WIDTH = {
+  '1:1': 440,
+  '4:3': 586,
+  '3:4': 330,
+  '16:9': 782,
+  '9:16': 247
+}
+
+const generatedImagesOf = (message) => {
+  const list = message?.generatedImages || message?.generated_images
+  return Array.isArray(list) ? list : []
+}
+
+// 最近一张已生成图片的比例（登录用户会话不落库比例，刷新后据此恢复）
+const lastGeneratedRatioForChat = () => {
+  const msgs = currentChat.value?.messages || []
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const images = generatedImagesOf(msgs[i])
+    if (images.length > 0 && images[0]?.ratio) return images[0].ratio
+  }
+  return ''
+}
+
+const imageStatusOf = (message) => {
+  if (!message) return ''
+  if (message.imageStatus) return message.imageStatus
+  return generatedImagesOf(message).length > 0 ? 'completed' : ''
+}
+
+const isImageResultMessage = (message) => {
+  return message?.role === 'assistant' &&
+    (!!message.imageStatus || generatedImagesOf(message).length > 0)
+}
+
+// 末尾的可复用生图气泡：生成中，或无正文/图片的空 assistant（后端历史占位）
+const isReusableImagePlaceholder = (message) => {
+  if (!message || message.role !== 'assistant') return false
+  if (message.imageStatus === 'generating') return true
+  return !String(message.content || '').trim() && generatedImagesOf(message).length === 0
+}
+
+const shouldRenderMessageText = (message) => {
+  if (!message?.content || !String(message.content).trim()) return false
+  // 生图消息的正文要么为空（成功），要么是错误文案（失败卡内展示）
+  return !isImageResultMessage(message)
+}
+
+// 隐藏没有任何可展示内容的 assistant 空气泡（后端历史/占位消息可能出现 content 为空）
+const shouldRenderMessageItem = (message) => {
+  if (!message) return false
+  if (message.role !== 'assistant') return true
+  if (message.content && String(message.content).trim()) return true
+  return !!(
+    (message.images && message.images.length) ||
+    (message.attachments && message.attachments.length) ||
+    (message.files && message.files.length) ||
+    message.appName ||
+    message.reasoningContent ||
+    getMessageWorkflow(message) ||
+    generatedImagesOf(message).length > 0 ||
+    message.imageStatus
+  )
+}
+
+const visibleMessages = computed(() => {
+  const messages = currentChat.value?.messages || []
+  return messages.filter(shouldRenderMessageItem)
+})
+
+const imageCardStyle = (ratio) => {
+  const key = IMAGE_RATIO_CSS[ratio] ? ratio : '1:1'
+  return {
+    width: `min(100%, ${IMAGE_CARD_WIDTH[key]}px)`,
+    aspectRatio: IMAGE_RATIO_CSS[key]
+  }
+}
+
+const imageElapsedSeconds = (message) => {
+  const start = Number(message?.imageStartedAt || 0)
+  if (!start) return 0
+  return Math.max(0, Math.floor((nowTick.value - start) / 1000))
+}
+
+const generatedImageDownloadKey = (img) => img?.key || img?.url || ''
+const isDownloadingImage = (img) => downloadingImageKeys.value.has(generatedImageDownloadKey(img))
+
+const lastUserPromptForChat = () => {
+  const msgs = currentChat.value?.messages || []
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const item = msgs[i]
+    if (item.role === 'user' && item.content && String(item.content).trim()) {
+      return String(item.content).trim()
+    }
+  }
+  return ''
+}
+
+// 服务端 resume 快照不保证带比例，生成中的占位卡需要从最近一条生图用户消息推断
+// 历史用户消息不落库比例：先从后续图片卡推断，再回退到本地发送记录
+const IMAGE_RATIO_HISTORY_KEY = 'chat-image-ratio-history'
+
+const hashImagePrompt = (prompt) => {
+  const text = String(prompt || '')
+  let hash = 0
+  for (let i = 0; i < text.length; i++) {
+    hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0
+  }
+  return String(hash)
+}
+
+const readImageRatioHistory = () => {
+  try {
+    const list = JSON.parse(localStorage.getItem(IMAGE_RATIO_HISTORY_KEY) || '[]')
+    return Array.isArray(list) ? list : []
+  } catch {
+    return []
+  }
+}
+
+// 只存提示词哈希与比例，不落原始提示词
+const rememberImageRequest = ({prompt, ratio}) => {
+  if (!prompt || !ratio) return
+  const h = hashImagePrompt(prompt)
+  const list = readImageRatioHistory().filter(item => item && item.h !== h)
+  list.unshift({h, ratio})
+  try {
+    localStorage.setItem(IMAGE_RATIO_HISTORY_KEY, JSON.stringify(list.slice(0, 20)))
+  } catch {
+    // 隐私模式/配额满时忽略，比例推断退回 1:1
+  }
+}
+
+const recallImageRatio = (prompt) => {
+  if (!prompt) return ''
+  const h = hashImagePrompt(prompt)
+  return readImageRatioHistory().find(item => item && item.h === h)?.ratio || ''
+}
+
+const lastUserImageRatioForChat = () => {
+  const msgs = currentChat.value?.messages || []
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const item = msgs[i]
+    if (item.role === 'user' && item.imageRatio) return item.imageRatio
+  }
+  return recallImageRatio(lastUserPromptForChat())
+}
+
+// 历史会话的用户气泡没有持久化比例：从紧随其后的生图消息推断
+const userMessageRatio = (message) => {
+  if (!message || message.role !== 'user') return ''
+  if (message.imageRatio) return message.imageRatio
+  const msgs = currentChat.value?.messages || []
+  const start = msgs.indexOf(message)
+  if (start < 0) return ''
+  for (let i = start + 1; i < msgs.length; i++) {
+    const next = msgs[i]
+    if (next.role === 'user') break
+    if (next.role !== 'assistant') continue
+    const images = generatedImagesOf(next)
+    if (images.length > 0) {
+      return images[0]?.ratio || next.imageRatio || recallImageRatio(message.content) || ''
+    }
+    if (next.imageStatus) {
+      return next.imageRatio || recallImageRatio(message.content) || ''
+    }
+  }
+  return ''
+}
+
+const previewGeneratedImage = (message, index) => {
+  const urls = generatedImagesOf(message).map(img => img.url).filter(Boolean)
+  if (urls.length === 0) return
+  previewMessageImage(urls, Math.max(0, Math.min(index, urls.length - 1)))
+}
+
+const copyTextWithFallback = async (text) => {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return
+    } catch {
+      // fall through to execCommand fallback
+    }
+  }
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  textarea.style.pointerEvents = 'none'
+  document.body.appendChild(textarea)
+  textarea.select()
+  try {
+    if (!document.execCommand('copy')) throw new Error('execCommand copy failed')
+  } finally {
+    textarea.remove()
+  }
+}
+
+const copyGeneratedPrompt = async (message, img) => {
+  const prompt = img?.prompt || message?.imagePrompt || lastUserPromptForChat()
+  if (!prompt) {
+    ElMessage.warning('没有可复制的提示词')
+    return
+  }
+  try {
+    await copyTextWithFallback(prompt)
+    ElMessage.success('提示词已复制')
+  } catch (e) {
+    console.warn('Copy prompt failed:', e)
+    ElMessage.error('复制失败')
+  }
+}
+
+const downloadGeneratedImage = async (img) => {
+  const url = img?.url
+  if (!url) return
+  const key = generatedImageDownloadKey(img)
+  downloadingImageKeys.value = new Set([...downloadingImageKeys.value, key])
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const blob = await response.blob()
+    const type = (blob.type || '').toLowerCase()
+    let ext = ''
+    if (type.includes('jpeg')) ext = 'jpg'
+    else if (type.includes('png')) ext = 'png'
+    else if (type.includes('webp')) ext = 'webp'
+    else if (type.includes('gif')) ext = 'gif'
+    if (!ext) {
+      try {
+        ext = new URL(url, window.location.href).pathname.split('.').pop().toLowerCase()
+      } catch {
+        ext = ''
+      }
+      if (!/^(png|jpe?g|webp|gif)$/.test(ext || '')) ext = 'png'
+      if (ext === 'jpeg') ext = 'jpg'
+    }
+    const objectUrl = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = objectUrl
+    anchor.download = `txing-${Date.now()}.${ext}`
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 2000)
+    ElMessage.success('已开始下载')
+  } catch (e) {
+    // CDN 未开放 CORS 时 fetch 会失败，回退到新窗口打开
+    console.warn('Download generated image failed, fallback to open:', e)
+    window.open(url, '_blank', 'noopener')
+  } finally {
+    const next = new Set(downloadingImageKeys.value)
+    next.delete(key)
+    downloadingImageKeys.value = next
+  }
+}
+
+// ---- 生图配额 / 提示词优化 ----
+const loadImageQuota = async () => {
+  if (!isImageMode.value) return
+  const seq = ++imageQuotaSeq
+  imageQuotaLoading.value = true
+  try {
+    const response = await fetch('/api/chat/image/quota', {
+      headers: getAuthHeaders()
+    })
+    const payload = await response.json().catch(() => null)
+    if (seq !== imageQuotaSeq) return
+    if (!response.ok || !payload || (payload.code !== undefined && payload.code !== 0)) {
+      throw new Error(payload?.msg || `HTTP ${response.status}`)
+    }
+    imageQuota.value = payload.data || null
+  } catch (e) {
+    if (seq !== imageQuotaSeq) return
+    // 未登录/接口未就绪时不打扰用户，仅降级展示「额度暂不可用」
+    console.warn('Load image quota failed:', e)
+    imageQuota.value = null
+  } finally {
+    if (seq === imageQuotaSeq) imageQuotaLoading.value = false
+  }
+}
+
+const isImageQuotaExhausted = () => {
+  const quota = imageQuota.value
+  return !!quota && quota.unlimited !== true && typeof quota.remaining === 'number' && quota.remaining <= 0
+}
+
+const syncEditorText = (text) => {
+  const el = editorRef.value
+  if (!el) return
+  el.innerText = text
+  el.style.height = 'auto'
+  autoResizeEditor()
+}
+
+const optimizePrompt = async () => {
+  if (!isImageMode.value || optimizeLoading.value || isTyping.value) return
+  if (editorRef.value) {
+    messageInput.value = editorRef.value.innerText || ''
+  }
+  const original = (messageInput.value || '').trim()
+  if (!original) return
+  optimizeLoading.value = true
+  try {
+    const response = await fetch('/api/chat/image/optimize', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...getAuthHeaders()
+      },
+      body: JSON.stringify({
+        // 提交前截断到 1000 字，避免超长提示词浪费额度
+        prompt: original.slice(0, 1000),
+        ratio: imageRatio.value
+      })
+    })
+    const payload = await response.json().catch(() => null)
+    if (!response.ok || !payload || (payload.code !== undefined && payload.code !== 0)) {
+      throw new Error(payload?.msg || '提示词优化失败，请稍后重试')
+    }
+    const optimized = payload.data?.prompt || payload.prompt
+    if (typeof optimized !== 'string' || !optimized.trim()) {
+      throw new Error('提示词优化失败，请稍后重试')
+    }
+    optimizedSource.value = original
+    optimizedActive.value = true
+    messageInput.value = optimized
+    syncEditorText(optimized)
+    nextTick(() => editorRef.value?.focus())
+    ElMessage.success('提示词已优化')
+  } catch (e) {
+    console.warn('Optimize prompt failed:', e)
+    const message = e?.message && !/Failed to fetch|NetworkError|Load failed/i.test(e.message)
+      ? e.message
+      : '提示词优化失败，请稍后重试'
+    ElMessage.error(message)
+  } finally {
+    optimizeLoading.value = false
+  }
+}
+
+const restoreOriginalPrompt = () => {
+  if (!optimizedActive.value) return
+  messageInput.value = optimizedSource.value
+  syncEditorText(optimizedSource.value)
+  optimizedActive.value = false
+  optimizedSource.value = ''
+  nextTick(() => editorRef.value?.focus())
+}
+
+// ---- 生图请求 ----
+const createImagePlaceholder = ({prompt, ratio, model}) => ({
+  id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  role: 'assistant',
+  content: '',
+  showThought: true,
+  imageStatus: 'generating',
+  generatedImages: [],
+  imagePrompt: prompt,
+  imageRatio: ratio,
+  imageModel: model,
+  imageStartedAt: Date.now()
+})
+
+const startImageRequest = async ({prompt, ratio, model, regenerate = false, reuseMessage = null}) => {
+  const chat = currentChat.value
+  if (!chat || !prompt) return false
+  if (isImageQuotaExhausted()) {
+    ElMessage.warning('今日生图额度已用完，请明天再试')
+    return false
+  }
+  if (isTyping.value && !reuseMessage) {
+    ElMessage.warning('当前图片仍在生成，请稍候或先停止生成')
+    return false
+  }
+
+  const chatId = chat.id
+  let target = reuseMessage
+  try {
+    await NewChatConnectionIfNeed(chat, userStore.userId || '0', chat.presetId || '')
+    const connected = await wsManager.hasConnection(chat.id)
+    if (!connected) throw new Error('WebSocket connection not ready')
+
+    if (target) {
+      target.imageStatus = 'generating'
+      target.imageStartedAt = Date.now()
+      target.generatedImages = []
+      target.content = ''
+      target.imagePrompt = prompt
+      target.imageRatio = ratio
+      target.imageModel = model
+    } else {
+      target = createImagePlaceholder({prompt, ratio, model})
+      chat.messages.push(target)
+    }
+
+    conversationStore.setStreamingMessage(chatId, target)
+    conversationStore.setTypingStatus(chatId, true)
+    await scrollToBottom()
+
+    // 记录比例供刷新后 resume 还原占位卡（后端快照不保证带比例）
+    rememberImageRequest({prompt, ratio})
+
+    wsManager.sendMessage(
+      chatId.toString(),
+      createImageMessage(prompt, {model, imageRatio: ratio, regenerate})
+    )
+    return true
+  } catch (e) {
+    console.error('Failed to send image message:', e)
+    if (target) {
+      target.imageStatus = 'failed'
+      target.content = '发送失败，请重试'
+    }
+    conversationStore.setTypingStatus(chatId, false)
+    conversationStore.setStreamingMessage(chatId, null)
+    ElMessage.error('发送生图请求失败，请重试')
+    return false
+  }
+}
+
+const sendImageMessage = async () => {
+  const chat = currentChat.value
+  if (!chat) return
+  if (editorRef.value) {
+    messageInput.value = editorRef.value.innerText || ''
+  }
+  const prompt = (messageInput.value || '').trim()
+  if (!prompt) return
+  if (optimizeLoading.value) {
+    ElMessage.warning('提示词优化中，请稍候')
+    return
+  }
+  if (isTyping.value) {
+    ElMessage.warning('当前图片仍在生成，请稍候或先停止生成')
+    return
+  }
+  if (isImageQuotaExhausted()) {
+    ElMessage.warning('今日生图额度已用完，请明天再试')
+    return
+  }
+
+  const ratio = imageRatio.value || '1:1'
+  const model = chat.model
+
+  // 首条消息用提示词作为会话名（与文本链路一致）
+  conversationStore.updateCurrentChatName(prompt)
+  chat.messages.push({
+    id: `img-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    role: 'user',
+    content: prompt,
+    imageRatio: ratio
+  })
+
+  messageInput.value = ''
+  if (editorRef.value) {
+    editorRef.value.innerText = ''
+    editorRef.value.style.height = 'auto'
+  }
+  chatFiles.value.forEach(revokeFilePreview)
+  chatFiles.value = []
+  showAppMention.value = false
+  optimizedActive.value = false
+  optimizedSource.value = ''
+
+  await startImageRequest({prompt, ratio, model, regenerate: false})
+  await scrollToBottom()
+}
+
+const regenerateImage = async (message, img) => {
+  if (isTyping.value) return
+  const prompt = img?.prompt || message?.imagePrompt || lastUserPromptForChat()
+  if (!prompt) {
+    ElMessage.warning('缺少原始提示词，无法再生成')
+    return
+  }
+  const ratio = img?.ratio || message?.imageRatio || '1:1'
+  const model = img?.model || message?.imageModel || currentChat.value?.model
+  await startImageRequest({prompt, ratio, model, regenerate: true})
+}
+
+const retryImageGeneration = async (message) => {
+  if (!message || isTyping.value) return
+  const prompt = message.imagePrompt || generatedImagesOf(message)[0]?.prompt || lastUserPromptForChat()
+  if (!prompt) {
+    ElMessage.warning('原提示词已丢失，请重新输入')
+    return
+  }
+  const ratio = message.imageRatio || '1:1'
+  const model = message.imageModel || currentChat.value?.model
+  await startImageRequest({
+    prompt,
+    ratio,
+    model,
+    regenerate: true,
+    reuseMessage: message
+  })
+}
+
+// 生成中才跑时钟；后台标签页里 setInterval 被节流，但用时按时间戳差值计算仍然准确
+const hasGeneratingImage = computed(() => {
+  const messages = currentChat.value?.messages || []
+  return messages.some(message => message.imageStatus === 'generating')
+})
+
+const syncImageClock = () => {
+  if (isImageMode.value && hasGeneratingImage.value) {
+    if (!imageClockTimer) {
+      imageClockTimer = setInterval(() => {
+        nowTick.value = Date.now()
+      }, 1000)
+    }
+  } else if (imageClockTimer) {
+    clearInterval(imageClockTimer)
+    imageClockTimer = null
+  }
+}
+
+watch([isImageMode, hasGeneratingImage], syncImageClock, {immediate: true})
+
+// 切入生图模式时清理不适用的文本输入状态并刷新额度
+watch(isImageMode, (imageMode) => {
+  if (imageMode) {
+    showAppMention.value = false
+    selectedApp.value = null
+    appInputSchema.value = []
+    appUploadedFiles.value = {}
+    chatFiles.value.forEach(revokeFilePreview)
+    chatFiles.value = []
+    isDragging.value = false
+    loadImageQuota()
+  } else {
+    optimizedActive.value = false
+    optimizedSource.value = ''
+  }
+})
+
 
 // 下载附件
 const downloadAttachment = (attachment) => {
@@ -2056,6 +3086,16 @@ const selectModel = (model) => {
   // 设置当前选中模型
   currentModel.value = model;
 
+  // 生图模型：按会话恢复比例，并确保额度已加载（重复选中同一模型时 watch 不会再次触发）
+  if (model?.capability === 'image') {
+    if (!currentChat.value.imageRatio) {
+      imageRatio.value = lastGeneratedRatioForChat() || imageRatio.value || '1:1'
+    }
+    if (!imageQuota.value && !imageQuotaLoading.value) {
+      loadImageQuota()
+    }
+  }
+
   // 保存到本地存储
   conversationStore.saveToLocalStorage();
 }
@@ -2095,6 +3135,9 @@ let welcomePromptAutoSend = false
 // 监听系统主题变化
 onMounted(async () => {
   hljs.highlightAll()
+
+  // 后台标签页暂停骨架微光动画
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 
   // 欢迎页带来的预填提示词（必须在下方 router.replace 清空 query 前读取；vue-router 已自动解码，勿再 decodeURIComponent）
   // Prefill prompt handed over from the welcome page (must be read before router.replace clears the query; vue-router already decoded it)
@@ -2272,6 +3315,11 @@ const processInput = () => {
   const text = el.innerText || ''
   messageInput.value = text
   autoResizeEditor()
+  // 生图模式不启用 @ 应用入口
+  if (isImageMode.value) {
+    if (showAppMention.value) showAppMention.value = false
+    return
+  }
   // @ 检测逻辑
   const atIndex = text.lastIndexOf('@')
   // 防止 autoResizeEditor 等副作用触发的递归 input 事件在显示弹窗时错误关闭它
@@ -2405,6 +3453,12 @@ const formatFileSize = (bytes) => {
 
 // 在组件销毁时关闭所有连接
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (imageClockTimer) {
+    clearInterval(imageClockTimer)
+    imageClockTimer = null
+  }
+
   // 重置所有会话的打字状态和流式消息
   conversationStore.resetAllTypingStatus()
   conversationStore.resetAllStreamingMessages()
@@ -2928,6 +3982,11 @@ const batchDelete = async () => {
     &.has-workflow {
       width: 100%;
       max-width: 100%;
+    }
+
+    // 图片卡需要确定宽度，否则 width:min(100%, Npx) 在自动宽度的气泡里会坍缩
+    &.has-image-result {
+      width: 100%;
     }
 
     // 操作按钮不放进气泡内部，悬停消息时在气泡下方展开
@@ -4185,5 +5244,404 @@ const batchDelete = async () => {
   background: var(--el-color-primary-light-9);
   border: 1px solid var(--el-color-primary-light-7);
   border-radius: 999px;
+}
+
+/* ---------- 生图模式 ---------- */
+.model-mode-badge {
+  --model-badge-text: color-mix(in srgb, var(--el-color-primary) 62%, #0a0a0a);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 18px;
+  padding: 0 6px;
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--model-badge-text);
+  background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+  border-radius: 999px;
+
+  html.dark & {
+    --model-badge-text: var(--el-color-primary);
+  }
+
+  .dark-theme & {
+    --model-badge-text: var(--el-color-primary);
+  }
+}
+
+.image-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 4px 16px 8px;
+
+  .image-toolbar-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .image-ratio-label {
+    flex-shrink: 0;
+    font-size: 12px;
+    /* 亮色下 secondary(#909399) 小字号对比度不足，用 regular */
+    color: var(--el-text-color-regular);
+  }
+
+  .ratio-segmented {
+    max-width: 100%;
+  }
+
+  .ratio-segmented :deep(.el-segmented__item-label) {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .image-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+
+  .optimize-btn {
+    border-radius: 999px;
+  }
+
+  .image-quota {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    white-space: nowrap;
+  }
+}
+
+.optimize-chip-row {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.optimize-chip {
+  --optimize-chip-text: color-mix(in srgb, var(--el-color-primary) 62%, #0a0a0a);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--optimize-chip-text);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 28%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+    border-color: color-mix(in srgb, var(--el-color-primary) 46%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 1px;
+  }
+
+  html.dark & {
+    --optimize-chip-text: var(--el-color-primary);
+  }
+
+  .dark-theme & {
+    --optimize-chip-text: var(--el-color-primary);
+  }
+}
+
+.message-ratio-tag {
+  --ratio-tag-text: color-mix(in srgb, var(--el-color-primary) 62%, #0a0a0a);
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  margin-bottom: 8px;
+  padding: 1px 8px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--ratio-tag-text);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 26%, transparent);
+  border-radius: 999px;
+
+  html.dark & {
+    --ratio-tag-text: var(--el-color-primary);
+  }
+
+  .dark-theme & {
+    --ratio-tag-text: var(--el-color-primary);
+  }
+}
+
+.generated-image-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 100%;
+  margin-top: 2px;
+}
+
+.generated-image-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.generated-image-card {
+  position: relative;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 12px;
+}
+
+.generated-image-button {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  cursor: zoom-in;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* 等比完整展示，不裁切 */
+    object-fit: contain;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: -2px;
+  }
+}
+
+.generated-image-missing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  text-align: center;
+}
+
+.generated-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+
+  .el-button {
+    height: 28px;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+
+    &:hover {
+      color: var(--el-color-primary);
+      background: var(--el-fill-color-light);
+    }
+  }
+}
+
+.image-generating-card {
+  position: relative;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 12px;
+}
+
+.image-skeleton {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--el-color-primary) 6%, var(--el-fill-color-light)) 0%,
+      var(--el-fill-color-light) 55%,
+      color-mix(in srgb, var(--el-color-primary) 10%, var(--el-fill-color-light)) 100%);
+}
+
+.image-skeleton-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--el-color-primary) 16%, transparent) 50%,
+    transparent 80%);
+  transform: translateX(-100%);
+  animation: image-shimmer 1.6s ease-in-out infinite;
+}
+
+/* 后台标签页暂停微光动画，避免持续耗电 */
+.page-hidden .image-skeleton-shimmer {
+  animation-play-state: paused;
+}
+
+.image-generating-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 16px;
+  text-align: center;
+}
+
+.image-generating-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--el-text-color-regular);
+}
+
+.image-generating-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.image-stop-btn {
+  margin-top: 2px;
+  color: var(--el-text-color-regular) !important;
+
+  &:hover {
+    color: var(--el-color-primary) !important;
+  }
+}
+
+.image-failed-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--el-color-danger) 7%, var(--el-bg-color));
+  border: 1px solid color-mix(in srgb, var(--el-color-danger) 28%, var(--el-border-color-light));
+  border-radius: 12px;
+}
+
+.image-failed-icon {
+  display: flex;
+  font-size: 18px;
+  color: var(--el-color-danger);
+}
+
+.image-failed-text {
+  display: -webkit-box;
+  width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.image-retry-btn {
+  margin-top: 2px;
+}
+
+html.dark .generated-image-card,
+html.dark .image-generating-card,
+.dark-theme .generated-image-card,
+.dark-theme .image-generating-card {
+  border-color: var(--el-border-color);
+}
+
+html.dark .image-skeleton-shimmer,
+.dark-theme .image-skeleton-shimmer {
+  background: linear-gradient(100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--el-color-primary) 22%, transparent) 50%,
+    transparent 80%);
+}
+
+@keyframes image-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-skeleton-shimmer {
+    animation: none;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .image-toolbar {
+    gap: 8px;
+    padding: 2px 12px 8px;
+
+    .image-toolbar-actions {
+      width: 100%;
+      justify-content: space-between;
+      margin-left: 0;
+    }
+  }
+
+  .generated-image-card,
+  .image-generating-card {
+    border-radius: 10px;
+  }
+
+  .generated-image-actions {
+    gap: 2px;
+
+    .el-button {
+      padding: 2px 6px;
+    }
+  }
+}
+
+@media screen and (max-width: 390px) {
+  .image-toolbar {
+    .image-toolbar-main {
+      width: 100%;
+    }
+
+    .ratio-segmented :deep(.el-segmented__item-label) {
+      padding: 0 7px;
+    }
+  }
 }
 </style>

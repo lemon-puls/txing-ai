@@ -41,8 +41,13 @@ func friendlyChatErrorMessage(err error, model string) string {
 // 通过回调让下层把大模型响应消息块即时传送给会话层处理
 type partialChunk struct {
 	Chunk *global.Chunk
-	End   bool
-	Err   error
+	// Content 一次性终态文本（生图失败/停止提示等）
+	Content string
+	// 生图结果与任务状态
+	Images      []global.GeneratedImage
+	ImageStatus string
+	End         bool
+	Err         error
 	// 工作流 resume 重同步：连接已附加时再次请求快照+进度回放
 	// （切换会话切回场景，由写协程在单写者约束下重发）
 	resync *workflowResyncPayload

@@ -1,9 +1,14 @@
 # 博客模块 Backlog
 
-> 更新时间：2026-11-14
+> 更新时间：2026-11-18
 > 状态：`todo` / `doing` / `review` / `done`
 
 ## 进行中
+
+### P1 — AI 对话支持生图（模型内置 + 比例 + 提示词优化） · `done`（2026-11-18；真实 Seedream 端到端 + 浏览器验收）
+- 需求：/chat 支持生图，交互参考豆包/ChatGPT/即梦；老板拍板模型选择器内置生图模型、首版文生图+比例选择+提示词智能优化、普通用户 3 张/天（管理员不限）。
+- 实现：共享 `internal/service/imagegen`（provider 解析/mock/image-openai/尺寸映射/字节探测/重试，博客配图改为薄封装）；WS 新增 `image` 类型与 `images/imageStatus`，复用 StreamSession 支持 stop/resume；生图结果存 COS `chat/images/{userId}/{convId}/`，落库只存 key、详情现签；新增 `GET /api/chat/image/quota`、`POST /api/chat/image/optimize`；前端生图模式（徽标/比例/优化/额度/占位卡/图片卡/预览/下载/再生成/重试）、暗色与 390 适配；生图会话切文本模型时把生图消息换成文本占位，避免空 assistant 进入 LLM 上下文。
+- 验收：12/12 PASS；报告 `.claude/team/reports/blog-chat-image-qa.md`；测试会话与 COS 对象已清理。
 
 ### P0 — 热点生成失败「assignment to entry in nil map」 · `done`（2026-11-16；重跑成功 15 条）
 - 现象：11-16 生成失败，错误「内部错误: assignment to entry in nil map」。

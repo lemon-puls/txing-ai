@@ -16,12 +16,14 @@ const (
 	// 其他业务类型可以在这里添加，例如：
 	BusinessTypeChat   = "chat"   // 聊天消息
 	BusinessTypeResume = "resume" // 简历优化功能
+	BusinessTypeImage  = "image"  // AI 对话生图
 )
 
 // 业务限制配置
 var BusinessUseLimits = map[string]int{
 	BusinessTypeChat:   5, // 聊天消息每日限制
 	BusinessTypeResume: 2, // 智能代理每日限制
+	BusinessTypeImage:  3, // AI 生图每日限制（普通用户 3 张/天，管理员不限）
 }
 
 const (
@@ -154,4 +156,42 @@ func (m *MessageLimiter) GetRemainingCount(ctx *gin.Context, uid int64, role int
 
 	// 返回剩余次数
 	return limit - count, nil
+}
+
+// Refund 回补一次业务计数（生成失败/用户停止时调用）。
+// 管理员 noop；计数不存在或已为 0 时不减，避免出现负数
+func (m *MessageLimiter) Refund(ctx *gin.Context, uid int64, role int8, businessType string) error {
+	// 管理员不计数，无需回补
+	if role == enum.UserTypeSuper {
+		return nil
+	}
+	if businessType == "" {
+		businessType = BusinessTypeResume
+	}
+
+	key := m.limitKey(ctx, uid, businessType)
+	count, err := m.rdb.Get(ctx, key).Int()
+	if err == redis.Nil {
+		return nil
+	}
+	if err != nil {
+		log.Error("get message count error", zap.Error(err), zap.String("business_type", businessType))
+		return err
+	}
+	if count <= 0 {
+		return nil
+	}
+	if err := m.rdb.Decr(ctx, key).Err(); err != nil {
+		log.Error("refund message count error", zap.Error(err), zap.String("business_type", businessType))
+		return err
+	}
+	return nil
+}
+
+// limitKey 生成业务限制的 Redis key（登录用户按 uid，匿名按 IP）
+func (m *MessageLimiter) limitKey(ctx *gin.Context, uid int64, businessType string) string {
+	if uid > 0 {
+		return fmt.Sprintf("%suser:%d:%s:%s", MessageLimitKeyPrefix, uid, businessType, time.Now().Format("2006-01-02"))
+	}
+	return fmt.Sprintf("%sip:%s:%s:%s", MessageLimitKeyPrefix, ctx.ClientIP(), businessType, time.Now().Format("2006-01-02"))
 }

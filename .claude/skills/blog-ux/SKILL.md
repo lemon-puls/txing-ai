@@ -390,3 +390,14 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 收藏只针对开源项目卡片（kind=project），新闻不显示收藏按钮；存储 `blog_hotspot_starred`，上限 100，模式与 readingList 一致（try/catch + CustomEvent 广播）。
 - 左侧悬浮 dock：有收藏才出现，徽标=数量；面板含中文名、star、语言、标签、发现日期与「日报/原文/移除」操作。
 - 卡片按钮「☆ 收藏 / ★ 已收藏」，已收藏为警示色；toggle 后同步 starredMap，面板删除时通过事件刷新列表按钮。
+
+### AI 对话生图模式（2026-11-18）
+- 入口不新增开关：`currentModel.capability === 'image'` 即生图模式；模型下拉与当前模型 chip 用「生图」徽标区分，切模型即切模式。
+- 输入区：生图 placeholder + 比例分段（1:1/4:3/3:4/16:9/9:16）+「优化提示词」+ 今日额度；生图模式隐藏联网、@ 应用、上传、拖拽、高级参数。
+- 占位卡与图片卡必须共用同一比例盒（`aspect-ratio` + 固定宽度上限），生成完成时不产生布局跳动；图片 `contain`，点击复用页面内 el-image-viewer。
+- WS 生图不是文本流：`images`/`imageStatus` 是完整快照，**有值才覆盖**，不能像 content 一样累加；worker 必须在 stream/chat/resume 三条路径都透传，resume 快照要合并图片字段。
+- 首次消息会从 `tmp-*` 切到真实会话 ID：必须同步迁移 typingMap / streamingMessageMap / lastMessageMap / messageLoadingMap，否则首条生图的停止按钮、占位卡会和真实会话脱钩。
+- 生成中刷新依赖 resume：本地 `localStorage` 只记录「提示词哈希 → 比例」，不要存原始提示词；快照无比例时用它还原。
+- 失败/停止卡片保留「重试」；重试复用同一消息占位（`reuseMessage`），不要追加重复气泡；「再生成一张」发送 `regenerate:true`，不新增用户气泡。
+- 历史图片只存 COS key，URL 由会话详情现签；渲染空 content 的 assistant 要过滤空气泡，但保留有 `generatedImages`/`imageStatus` 的图片消息。
+- 下载用 fetch→blob→a[download] 强制文件名，CDN 未开 CORS 时回退 `window.open`；比例标签、图片卡在 390px 必须换行且无横向溢出。

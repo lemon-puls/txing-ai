@@ -17,8 +17,21 @@ type Message struct {
 	Files          []string `json:"files,omitempty"`           // 用户上传的文件名列表
 	ExecutionLogs  string   `json:"execution_logs,omitempty"`  // 节点执行日志 JSON
 	// 多模态相关字段
-	Images      []string     `json:"images,omitempty"`      // 图片 URL 列表
+	Images      []string     `json:"images,omitempty"`      // 图片 URL 列表（用户上传/引用图）
 	Attachments []Attachment `json:"attachments,omitempty"` // 文件附件列表
+
+	// 生图相关字段（assistant 消息保存，URL 落库前清空，只留 Key）
+	GeneratedImages []GeneratedImage `json:"generated_images,omitempty"`
+}
+
+// GeneratedImage AI 生图结果
+type GeneratedImage struct {
+	Key    string `json:"key,omitempty"`    // COS 对象 key（持久化用）
+	URL    string `json:"url,omitempty"`    // 现签 URL（仅响应/回显，落库前清空）
+	Prompt string `json:"prompt,omitempty"` // 实际使用的提示词
+	Ratio  string `json:"ratio,omitempty"`  // 1:1/4:3/3:4/16:9/9:16
+	Size   string `json:"size,omitempty"`   // 1024x1024 等
+	Model  string `json:"model,omitempty"`  // 实际生图模型名
 }
 
 // Attachment 文件附件信息

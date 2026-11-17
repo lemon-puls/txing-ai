@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"txing-ai/internal/dto"
 	"txing-ai/internal/global"
 	"txing-ai/internal/global/logging/log"
@@ -165,6 +166,27 @@ func (c *Conversation) SaveResponse(db *gorm.DB, content string, reasoningConten
 	c.updateOrCreate(db)
 }
 
+// SaveImageResponse 保存 assistant 生图消息。
+// 落库前清空现签 URL，只保留 COS Key；会话详情读取时再按 Key 现签
+func (c *Conversation) SaveImageResponse(db *gorm.DB, images []global.GeneratedImage) {
+	if len(images) == 0 {
+		log.Error("generated images is empty, skip SaveImageResponse")
+		return
+	}
+
+	sanitized := make([]global.GeneratedImage, len(images))
+	for i, img := range images {
+		img.URL = ""
+		sanitized[i] = img
+	}
+
+	c.addMessage(global.Message{
+		Role:            global.Assistant,
+		GeneratedImages: sanitized,
+	})
+	c.updateOrCreate(db)
+}
+
 // 添加消息到会话消息记录中
 func (c *Conversation) addMessage(msg global.Message) {
 	c.FormattedMessage = append(c.FormattedMessage, msg)
@@ -234,7 +256,41 @@ func (c *Conversation) GetChatMessages() []global.Message {
 	copy(messages, window)
 
 	stripOldImages(messages)
+	replaceGeneratedImagesForLLM(messages)
 	return messages
+}
+
+// replaceGeneratedImagesForLLM 把生图消息转换为文本占位，避免空 assistant 消息
+// 或生图元数据原样发给 LLM（生图会话切回文本模型时会出现）。
+// 只改发送副本，持久化的 GeneratedImages 与前端历史回显不受影响。
+func replaceGeneratedImagesForLLM(messages []global.Message) {
+	for i := range messages {
+		img := &messages[i]
+		if len(img.GeneratedImages) == 0 {
+			continue
+		}
+		prompt := ""
+		for _, item := range img.GeneratedImages {
+			if strings.TrimSpace(item.Prompt) != "" {
+				prompt = strings.TrimSpace(item.Prompt)
+				break
+			}
+		}
+		if prompt == "" {
+			img.Content = "（AI 生成了一张图片）"
+		} else {
+			img.Content = fmt.Sprintf("（AI 根据「%s」生成了一张图片）", truncateRunesForContext(prompt, 120))
+		}
+		img.GeneratedImages = nil
+	}
+}
+
+// truncateRunesForContext 按 rune 截断上下文占位文案
+func truncateRunesForContext(text string, limit int) string {
+	if limit <= 0 || utf8.RuneCountInString(text) <= limit {
+		return text
+	}
+	return string([]rune(text)[:limit]) + "…"
 }
 
 // stripOldImages 剥离早于最近 imageKeepRounds 轮的 user 消息中的图片（含图片类附件），

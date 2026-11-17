@@ -100,3 +100,12 @@ curl -s 'http://host:port/api/wiki/pages?page=1&pageSize=100' \
 - 流式：在页面内用 rAF 记录最后一个 assistant 气泡的 innerText 长度，正常应出现几十个递增档位；只有 1→全文 说明响应式或渲染批处理有问题。
 - 拖拽：pointermove 过程中读 drawer inline width 应连续变化；pointerup 后宽度与 localStorage 一致；移动端无手柄、宽度 100%。
 - 前端改动后若验证 `/dash`（go:embed 构建产物），必须 `pnpm build` → `go build` → 重启，否则仍是旧前端。
+
+### 对话生图验收（2026-11-18）
+- **必须把 Chrome 窗口置前**：Vite + contenteditable 的输入同步走 `requestAnimationFrame`，后台标签页 `document.visibilityState=hidden` 时 rAF 不触发，输入框有字但 Vue `messageInput` 仍为空，按钮一直 disabled。用 Windows `WScript.Shell.AppActivate(<chrome pid>)` 激活后确认 `visibilityState=visible` 再操作。
+- 截图是 1.25× 物理像素（1250 CSS → 1563 PNG），坐标点击一律用 `getBoundingClientRect()` 的 CSS 坐标，不要按截图估。
+- 真实生图用 WS 脚本（Node 22 原生 WebSocket）最稳：`/api/chat/ws?Authorization=Bearer <jwt>&id=-1`，发 `{type:'image',content,model,imageRatio}`；依次断言 `generating` → `completed`（约 9–10s）→ `end`，并下载图片用 `file` 验证 1024×1024 / 1152×864 / 1536×864 / 864×1536。
+- 续流：生成 2s 后关闭 WS，重新连接同一会话发 `{type:'resume'}`，应收到 `active=true,imageStatus=generating` 的快照，随后 completed。
+- 停止：发 `{type:'stop'}` 后应收到 `imageStatus=failed,content=已停止生成`，且会话详情不新增 assistant 消息。
+- 额度：普通用户 token（role=0）调用 `/api/chat/image/quota` 应为 3；没有 redis-cli 时用 Python 裸 RESP 连 Redis（AUTH/SELECT db）写 `message_limit:user:<uid>:image:<date>`，验证第 4 次被拒后 `DEL` 恢复。
+- 清理：删除测试 `conversation` 行后，从 `message` JSON 提取 `generated_images[].key`，用临时 Go 程序（`utils.NewCOSClient(global.LoadConfig().CosConfig)`）批量 `DeleteObject`；最后 `ListObjects("chat/images/")` 断言 count=0。临时程序用完即删，别提交。

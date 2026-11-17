@@ -56,8 +56,22 @@ type StreamSession struct {
 	err          error
 	finished     bool
 	finishedAt   time.Time
-	doneOnce     sync.Once
+	// imageMode 生图任务：终态需要填充 imageStatus 并避免默认文本兜底
+	imageMode bool
+	doneOnce  sync.Once
 }
+
+// streamEvent 通用生产事件：文本增量走 Chunk，生图走 Images/ImageStatus，
+// Content 用于一次性终态文本（例如生图失败/停止提示）
+type streamEvent struct {
+	Chunk       *global.Chunk
+	Content     string
+	Images      []global.GeneratedImage
+	ImageStatus string
+}
+
+// streamProducer 通用生产函数：把增量交给 emit，返回终止错误
+type streamProducer func(ctx context.Context, emit func(streamEvent) error) error
 
 // streamConsumer 单个客户端的写入协程
 type streamConsumer struct {
@@ -89,6 +103,17 @@ func init() {
 // 新流将绑定同一连接，旧写协程必须先退出，避免并发写同一 WebSocket）。
 // 流的生命周期不依赖 WS 连接：连接断开后生成继续，直到完成或被取消
 func (m *StreamManager) Start(db *gorm.DB, conversation *domain.Conversation, config *adaptercommon.ChatConfig) *StreamSession {
+	// 文本链路：把 LLM 流式回调包装成通用生产事件，行为与旧实现一致
+	return m.StartWithProducer(db, conversation, false, func(ctx context.Context, emit func(streamEvent) error) error {
+		return NewChatRequest(ctx, db, config, func(chunk *global.Chunk) error {
+			return emit(streamEvent{Chunk: chunk})
+		})
+	})
+}
+
+// StartWithProducer 启动（或替换）会话的通用生成任务。
+// imageMode=true 时终态会按生图语义补充 imageStatus（生图任务同样支持 resume 与 stop）
+func (m *StreamManager) StartWithProducer(db *gorm.DB, conversation *domain.Conversation, imageMode bool, produce streamProducer) *StreamSession {
 	// 取消并摘除旧会话
 	m.cancelForReplace(conversation.Id)
 
@@ -101,14 +126,15 @@ func (m *StreamManager) Start(db *gorm.DB, conversation *domain.Conversation, co
 		consumers:    make(map[chunkSender]*streamConsumer),
 		done:         make(chan struct{}),
 		cancel:       cancel,
+		imageMode:    imageMode,
 	}
 
 	m.mu.Lock()
 	m.sessions[conversation.Id] = s
 	m.mu.Unlock()
 
-	// 启动生产协程：调用大模型流式生成，写入累积缓冲并广播增量
-	go s.produce(streamCtx, config)
+	// 启动生产协程：调用生产函数，写入累积缓冲并广播增量
+	go s.produce(streamCtx, produce)
 
 	return s
 }
@@ -185,6 +211,14 @@ func (s *StreamSession) Content() (content, reasoningContent string) {
 	return s.buffer.Content, s.buffer.ReasoningContent
 }
 
+// Snapshot 返回当前累积的完整状态（含生图结果与任务状态），供 resume/落库使用
+func (s *StreamSession) Snapshot() (content, reasoningContent string, images []global.GeneratedImage, imageStatus string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	images = append([]global.GeneratedImage(nil), s.buffer.Images...)
+	return s.buffer.Content, s.buffer.ReasoningContent, images, s.buffer.ImageStatus
+}
+
 // Attach 绑定一个客户端：先回放当前累积内容快照，再持续推送实时增量。
 // 若流已结束，仅回放最终快照（active=false），不建立消费者；
 // 若该连接已是消费者（重复 resume），直接返回，避免同一连接多个写协程并发写。
@@ -198,16 +232,20 @@ func (s *StreamSession) Attach(conn chunkSender) error {
 	}
 	content := s.buffer.Content
 	reasoning := s.buffer.ReasoningContent
+	images := append([]global.GeneratedImage(nil), s.buffer.Images...)
+	imageStatus := s.buffer.ImageStatus
 	finished := s.finished
 	s.mu.Unlock()
 
-	if content != "" || reasoning != "" || finished {
+	if content != "" || reasoning != "" || len(images) > 0 || imageStatus != "" || finished {
 		// 先发送快照（保证 wire 顺序：快照 → 实时增量）
 		if err := conn.Send(dto.WsMessageResponse{
 			Type:             MsgTypeResume,
 			Active:           !finished,
 			Content:          content,
 			ReasoningContent: reasoning,
+			Images:           images,
+			ImageStatus:      imageStatus,
 			ConversationId:   s.convId,
 		}); err != nil {
 			return err
@@ -255,8 +293,8 @@ func (s *StreamSession) detachAll() {
 	}
 }
 
-// produce 生产协程：调用大模型流式生成，写入累积缓冲并广播增量
-func (s *StreamSession) produce(ctx context.Context, config *adaptercommon.ChatConfig) {
+// produce 生产协程：执行通用生产函数，写入累积缓冲并广播增量
+func (s *StreamSession) produce(ctx context.Context, produce streamProducer) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Error("chat stream produce panic", zap.Any("err", r))
@@ -264,11 +302,24 @@ func (s *StreamSession) produce(ctx context.Context, config *adaptercommon.ChatC
 		}
 	}()
 
-	err := NewChatRequest(ctx, s.db, config, func(chunk *global.Chunk) error {
+	err := produce(ctx, func(ev streamEvent) error {
 		s.mu.Lock()
-		s.buffer.WriteChunk(chunk)
+		if ev.Chunk != nil {
+			s.buffer.WriteChunk(ev.Chunk)
+		}
+		if ev.Content != "" {
+			s.buffer.Write(ev.Content)
+		}
+		if ev.ImageStatus != "" || len(ev.Images) > 0 {
+			s.buffer.WriteImages(ev.ImageStatus, ev.Images)
+		}
 		s.mu.Unlock()
-		s.broadcast(partialChunk{Chunk: chunk, End: false, Err: nil})
+		s.broadcast(partialChunk{
+			Chunk:       ev.Chunk,
+			Content:     ev.Content,
+			Images:      ev.Images,
+			ImageStatus: ev.ImageStatus,
+		})
 		return nil
 	})
 
@@ -324,38 +375,59 @@ func (c *streamConsumer) writeLoop(s *StreamSession) {
 		select {
 		case p := <-c.ch:
 			if p.End {
+				content, reasoning, images, imageStatus := s.Snapshot()
+				resp := dto.WsMessageResponse{
+					End:            true,
+					ConversationId: s.convId,
+					Images:         images,
+					ImageStatus:    imageStatus,
+				}
 				if p.Err != nil && !errors.Is(p.Err, context.Canceled) {
-					// 流中途出错：发送友好提示（不含模型名时回退通用提示）
-					model := ""
-					if s.conversation != nil {
-						model = s.conversation.Model
+					// 流中途出错：文本与生图分别给友好提示
+					if s.imageMode {
+						resp.Content = imageGenerateFailedMessage
+						resp.Images = nil
+						resp.ImageStatus = global.ImageStatusFailed
+					} else {
+						model := ""
+						if s.conversation != nil {
+							model = s.conversation.Model
+						}
+						resp.Content = friendlyChatErrorMessage(p.Err, model)
 					}
-					_ = c.conn.Send(dto.WsMessageResponse{
-						Content:        friendlyChatErrorMessage(p.Err, model),
-						End:            true,
-						ConversationId: s.convId,
-					})
 				} else {
-					resp := dto.WsMessageResponse{
-						End:            true,
-						ConversationId: s.convId,
-					}
-					// 空响应（正文与思考过程均为空）回退默认提示，避免前端空气泡；
+					// 空响应（正文、思考过程与图片均为空）回退默认提示，避免前端空气泡；
 					// 用户停止生成时则提示"已停止生成"（前端以累积的已生成内容为准）
-					content, reasoning := s.Content()
-					if content == "" && reasoning == "" {
+					if content == "" && reasoning == "" && len(images) == 0 {
 						if p.Err != nil {
-							resp.Content = "已停止生成"
+							resp.Content = imageStoppedMessage
 						} else {
 							resp.Content = defaultRespMessage
 						}
 					}
-					_ = c.conn.Send(resp)
+					// 生图任务没有显式终态（被停止/异常中断）时统一标记 failed
+					if s.imageMode && resp.ImageStatus == global.ImageStatusGenerating {
+						resp.ImageStatus = global.ImageStatusFailed
+						if resp.Content == "" {
+							resp.Content = imageStoppedMessage
+						}
+					}
 				}
+				// 生图失败文案保存在缓冲中：终态消息一并带上，满足 {end:true, imageStatus:failed, content}
+				if s.imageMode && len(images) == 0 && resp.Content == "" {
+					resp.Content = content
+				}
+				_ = c.conn.Send(resp)
 				return
 			}
 
+			content := p.Content
+			reasoning := ""
 			if p.Chunk != nil {
+				content = p.Chunk.Content
+				reasoning = p.Chunk.ReasoningContent
+			}
+			if p.Chunk != nil || content != "" || p.ImageStatus != "" || len(p.Images) > 0 {
 				// 发送前确认自己仍是该会话的消费者：
 				// 会话被新消息替换（supersede）后，残留增量不应再发往连接
 				s.mu.Lock()
@@ -366,8 +438,10 @@ func (c *streamConsumer) writeLoop(s *StreamSession) {
 				}
 
 				if err := c.conn.Send(dto.WsMessageResponse{
-					Content:          p.Chunk.Content,
-					ReasoningContent: p.Chunk.ReasoningContent,
+					Content:          content,
+					ReasoningContent: reasoning,
+					Images:           p.Images,
+					ImageStatus:      p.ImageStatus,
 					End:              false,
 					ConversationId:   s.convId,
 				}); err != nil {

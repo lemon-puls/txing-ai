@@ -2,6 +2,8 @@ package vo
 
 import (
 	"time"
+
+	"txing-ai/internal/global"
 )
 
 // ConversationSimpleVO 会话基本信息
@@ -53,6 +55,9 @@ type MessageVO struct {
 	// 多模态相关字段
 	Images      []string       `json:"images,omitempty"`      // 图片 URL 列表
 	Attachments []AttachmentVO `json:"attachments,omitempty"` // 文件附件列表
+
+	// 生图相关字段（assistant 消息；读取时按 Key 现签 URL）
+	GeneratedImages []global.GeneratedImage `json:"generatedImages,omitempty"`
 }
 
 // AttachmentVO 文件附件信息

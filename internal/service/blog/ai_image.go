@@ -468,14 +468,7 @@ func (s *Service) GenerateAIImage(ctx context.Context, userID int64, isAdmin boo
 		prompt = prompt + "。风格：" + style
 	}
 
-	var data []byte
-	var contentType, ext string
-	for attempt := 0; attempt < 2; attempt++ {
-		data, contentType, ext, err = s.GenerateImage(ctx, provider, prompt, size)
-		if err == nil && len(data) > 0 {
-			break
-		}
-	}
+	data, contentType, ext, err := s.GenerateImageWithRetry(ctx, provider, prompt, size, 2)
 	if err != nil || len(data) == 0 {
 		return nil, fmt.Errorf("生图失败：%v", err)
 	}

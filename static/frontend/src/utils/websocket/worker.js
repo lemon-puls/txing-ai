@@ -90,7 +90,10 @@ async function createConnection(chatId, userId, token, presetId, wsUrl) {
       // 存储可能的部分消息
       partialMessage: {
         content: '',
-        reasoningContent: ''
+        reasoningContent: '',
+        // 生图：服务端下发的是完整快照，直接替换不累加
+        images: [],
+        imageStatus: ''
       }
     });
 
@@ -132,7 +135,9 @@ async function createConnection(chatId, userId, token, presetId, wsUrl) {
             if (data.active) {
               conn.partialMessage = {
                 content: data.content || '',
-                reasoningContent: data.reasoning_content || ''
+                reasoningContent: data.reasoning_content || '',
+                images: Array.isArray(data.images) ? data.images : [],
+                imageStatus: data.imageStatus || ''
               };
             }
             self.postMessage({
@@ -144,7 +149,10 @@ async function createConnection(chatId, userId, token, presetId, wsUrl) {
                   active: !!data.active,
                   content: data.content || '',
                   reasoningContent: data.reasoning_content || '',
-                  conversationId: data.conversationId
+                  conversationId: data.conversationId,
+                  // 生图快照：生成中/完成/失败状态与已产出图片
+                  images: Array.isArray(data.images) ? data.images : [],
+                  imageStatus: data.imageStatus || ''
                 }
               }
             });
@@ -159,6 +167,13 @@ async function createConnection(chatId, userId, token, presetId, wsUrl) {
             // 累加内容
             conn.partialMessage.content += data.content || '';
             conn.partialMessage.reasoningContent += data.reasoning_content || '';
+            // 生图字段为完整快照：有值才覆盖，避免空数组把已有结果清掉
+            if (Array.isArray(data.images)) {
+              conn.partialMessage.images = data.images;
+            }
+            if (data.imageStatus) {
+              conn.partialMessage.imageStatus = data.imageStatus;
+            }
 
             // 如果是最后一条消息，则触发完整消息事件
             if (data.end) {
@@ -170,6 +185,11 @@ async function createConnection(chatId, userId, token, presetId, wsUrl) {
                   partialContent: conn.partialMessage.content,
                   partialReasoning: conn.partialMessage.reasoningContent,
                   conversationId: data.conversationId,
+                  // 生图结果与状态（仅生图链路会带，避免污染文本链路）
+                  ...(conn.partialMessage.images.length > 0 && { images: conn.partialMessage.images }),
+                  ...((data.imageStatus || conn.partialMessage.imageStatus) && {
+                    imageStatus: data.imageStatus || conn.partialMessage.imageStatus
+                  }),
                   // 透传工作流和产物数据
                   ...(data.workflow && { workflow: data.workflow }),
                   ...(data.artifacts && { artifacts: data.artifacts })
@@ -184,7 +204,9 @@ async function createConnection(chatId, userId, token, presetId, wsUrl) {
               // 重置部分消息
               conn.partialMessage = {
                 content: '',
-                reasoningContent: ''
+                reasoningContent: '',
+                images: [],
+                imageStatus: ''
               };
             } else {
               // 非最终消息，触发流式更新事件
@@ -196,6 +218,11 @@ async function createConnection(chatId, userId, token, presetId, wsUrl) {
                   partialContent: conn.partialMessage.content,
                   partialReasoning: conn.partialMessage.reasoningContent,
                   conversationId: data.conversationId,
+                  // 生图结果与状态（仅生图链路会带，避免污染文本链路）
+                  ...(conn.partialMessage.images.length > 0 && { images: conn.partialMessage.images }),
+                  ...((data.imageStatus || conn.partialMessage.imageStatus) && {
+                    imageStatus: data.imageStatus || conn.partialMessage.imageStatus
+                  }),
                   // 透传工作流和产物数据
                   ...(data.workflow && { workflow: data.workflow }),
                   ...(data.artifacts && { artifacts: data.artifacts })
