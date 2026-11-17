@@ -21,6 +21,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"txing-ai/internal/global/logging/log"
+	wikisvc "txing-ai/internal/service/wiki"
 
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
@@ -740,6 +741,7 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 		}
 		return nil, err
 	}
+	wasPublicVisibility := article.Visibility
 
 	visibility, err := normalizeVisibility(req.Visibility)
 	if err != nil {
@@ -793,7 +795,34 @@ func (s *Service) Update(ctx context.Context, id int64, req *dto.BlogSaveReq) (*
 	if err := s.rebuildLinks(ctx, article.Id, article.ContentMD); err != nil {
 		return nil, err
 	}
+	s.notifyWikiVisibilityChange(ctx, article.Id, article.Status == domain.BlogStatusPublished, wasPublicVisibility, visibility)
 	return s.toDetailVO(article, true), nil
+}
+
+// notifyWikiVisibilityChange 文章可见性变化的知识库联动（仅已发布文章）：
+// public → 非 public 触发来源撤下联动（唯一来源页下线、多来源页 AI 修剪）；
+// 非 public → public 触发恢复补偿（找回来源撤下期间自动下线的知识页）。
+// 联动失败只记日志，不影响文章保存。
+func (s *Service) notifyWikiVisibilityChange(ctx context.Context, articleID int64, published bool, oldVisibility, newVisibility string) {
+	if !published || oldVisibility == newVisibility {
+		return
+	}
+	wikiSvc, err := wikisvc.NewService(s.db, s.cos)
+	if err != nil {
+		log.Warn("[blog] 知识库服务构造失败，跳过可见性联动", zap.Int64("articleId", articleID), zap.Error(err))
+		return
+	}
+	if newVisibility != domain.BlogVisibilityPublic {
+		if err := wikiSvc.HandleArticleWithdrawn(ctx, articleID); err != nil {
+			log.Warn("[blog] 可见性撤下联动触发失败", zap.Int64("articleId", articleID), zap.Error(err))
+		}
+		return
+	}
+	if n, err := wikiSvc.RestoreArchivedPagesForArticle(ctx, articleID); err != nil {
+		log.Warn("[blog] 可见性恢复补偿失败", zap.Int64("articleId", articleID), zap.Error(err))
+	} else if n > 0 {
+		log.Info("[blog] 文章恢复公开，已恢复来源撤下期间下线的知识页", zap.Int64("articleId", articleID), zap.Int("count", n))
+	}
 }
 
 // Delete 软删除文章

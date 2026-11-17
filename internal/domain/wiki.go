@@ -93,7 +93,13 @@ type WikiPage struct {
 	SourceRefs []WikiSourceRef `gorm:"type:json;serializer:json;comment:溯源[sourceId,note]" json:"sourceRefs"`
 	// 草稿更新已有页时指向目标页（同一 slug 的 draft 与 published 可并存）
 	TargetPageId int64 `gorm:"type:bigint;default:0;comment:草稿关联的目标页ID(更新场景)" json:"targetPageId"`
+	// 下线原因：空=人工下线（OfflinePage，不参与自动恢复）；source_withdrawn=来源删除/下线联动
+	// 自动下线（文章重新发布时 RestoreArchivedPagesForArticle 可自动恢复）
+	ArchiveReason string `gorm:"type:varchar(32);not null;default:'';comment:下线原因:''=手动 source_withdrawn=来源撤下" json:"archiveReason"`
 }
+
+// WikiArchiveReasonSourceWithdrawn 来源撤下（文章删除/下线/转私密联动）导致的自动下线标记
+const WikiArchiveReasonSourceWithdrawn = "source_withdrawn"
 
 func (WikiPage) TableName() string { return "wiki_pages" }
 

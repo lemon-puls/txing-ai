@@ -736,11 +736,14 @@ func (s *Service) UpdatePublished(ctx context.Context, id int64, req *dto.WikiUp
 	return s.RefreshIndex(ctx)
 }
 
-// OfflinePage 下线已发布页
+// OfflinePage 下线已发布页（人工下线：清空自动下线标记，不参与来源恢复补偿）
 func (s *Service) OfflinePage(ctx context.Context, id int64) error {
 	res := s.scoped(ctx).Model(&domain.WikiPage{}).
 		Where("id = ? AND status = ?", id, domain.WikiPageStatusPublished).
-		Update("status", domain.WikiPageStatusArchived)
+		Updates(map[string]interface{}{
+			"status":         domain.WikiPageStatusArchived,
+			"archive_reason": "",
+		})
 	if res.RowsAffected == 0 {
 		return fmt.Errorf("页面不存在或已下线")
 	}

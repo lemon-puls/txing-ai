@@ -1393,6 +1393,18 @@ func AdminPublish(ctx *gin.Context) {
 		fail(ctx, err)
 		return
 	}
+	// 来源恢复补偿：文章（重新）发布时，恢复此前因来源撤下而自动下线的知识页
+	// （archive_reason=source_withdrawn 且来源独占的页；人工下线的不动）
+	if wikiSvc, werr := wikisvc.NewService(utils.GetDBFromContext[*gorm.DB](ctx),
+		utils.GetCosClientFromContext[*utils.COSClient](ctx)); werr == nil {
+		if n, rerr := wikiSvc.RestoreArchivedPagesForArticle(ctx, id); rerr != nil {
+			log.Warn("[blog] 知识页恢复补偿失败", zap.Int64("articleId", id), zap.Error(rerr))
+		} else if n > 0 {
+			log.Info("[blog] 文章发布，已恢复来源撤下期间下线的知识页", zap.Int64("articleId", id), zap.Int("count", n))
+		}
+	} else {
+		log.Warn("[blog] 知识库服务构造失败，跳过知识页恢复补偿", zap.Int64("articleId", id), zap.Error(werr))
+	}
 	utils.OkWithData(ctx, detail)
 }
 
@@ -1413,6 +1425,16 @@ func AdminUnpublish(ctx *gin.Context) {
 	if err != nil {
 		fail(ctx, err)
 		return
+	}
+	// 与删除同款联动：唯一来源知识页自动下线、多来源页 AI 修剪出修订草稿；
+	// 不清理待审草稿（下线可逆）。重新发布时 RestoreArchivedPagesForArticle 自动恢复。
+	if wikiSvc, werr := wikisvc.NewService(utils.GetDBFromContext[*gorm.DB](ctx),
+		utils.GetCosClientFromContext[*utils.COSClient](ctx)); werr == nil {
+		if terr := wikiSvc.HandleArticleWithdrawn(ctx, id); terr != nil {
+			log.Warn("[blog] 文章下线联动触发失败", zap.Int64("articleId", id), zap.Error(terr))
+		}
+	} else {
+		log.Warn("[blog] 知识库服务构造失败，跳过文章下线联动", zap.Int64("articleId", id), zap.Error(werr))
 	}
 	utils.OkWithData(ctx, detail)
 }

@@ -28,7 +28,18 @@ const pruneTimeout = 30 * time.Minute
 
 // HandleArticleDeleted 博客文章软删后的知识库联动入口。
 // 同步完成来源/受影响页分类（失败向上返回，供删除方记日志），AI 修剪在后台执行。
+// 另会清理仅由该文章支撑的待审草稿（删除是永久的，草稿确认后会复活出无源页面）。
 func (s *Service) HandleArticleDeleted(ctx context.Context, articleID int64) error {
+	return s.handleArticleGone(ctx, articleID, true)
+}
+
+// HandleArticleWithdrawn 博客文章下线/转私密后的联动：与删除相同的来源移除处理
+// （唯一来源页下线、多来源页 AI 修剪），但不清理待审草稿（下线可逆，文章可能回来）。
+func (s *Service) HandleArticleWithdrawn(ctx context.Context, articleID int64) error {
+	return s.handleArticleGone(ctx, articleID, false)
+}
+
+func (s *Service) handleArticleGone(ctx context.Context, articleID int64, cleanupDrafts bool) error {
 	kbID, err := ResolveKBID(ctx, s.db, BlogKBKey())
 	if err != nil {
 		return fmt.Errorf("解析博客知识库失败: %w", err)
@@ -102,13 +113,14 @@ func (s *Service) HandleArticleDeleted(ctx context.Context, articleID int64) err
 			})
 		}
 	}
+	// 草稿清理与「有无已发布页受影响」无关：文章刚汇入、草稿尚未确认就被删的场景下
+	// job.pages/dropSlugs 都是空的，但草稿必须清理，否则确认后会复活出无源页面。
+	if cleanupDrafts {
+		s.removeStaleArticleDrafts(ctx, kbID, sourceIDSet)
+	}
 	if len(job.pages) == 0 && len(job.dropSlugs) == 0 {
 		return nil
 	}
-	// 清理仅由本文章来源支撑的待审草稿：文章已删，这类草稿若被确认会以已删来源为据
-	// 「复活」出新页面（ConfirmDraft 在同 slug 已发布页缺失时直接发布草稿）。
-	// 修剪产生的修订草稿（refs 已剥离本文章来源）与含其他文章贡献的混合草稿不受影响。
-	s.removeStaleArticleDrafts(ctx, kbID, sourceIDSet)
 	go s.runPrune(job)
 	return nil
 }
@@ -174,6 +186,22 @@ type pruneJob struct {
 	dropSlugs []string    // 直接下线的唯一来源页 slug
 }
 
+// archivePageWithReason 来源联动自动下线（标记原因，供来源恢复时补偿）；返回是否真的下线了。
+// kbID 必须显式传入：调用方 service 可能未 WithKB（kbID=0），而 (kb_id, slug) 联合索引
+// 允许跨库同 slug，缺 kb 条件会误下线其他知识库的同名页面。
+func (s *Service) archivePageWithReason(ctx context.Context, kbID int64, slug string) (bool, error) {
+	if kbID <= 0 {
+		return false, fmt.Errorf("archivePageWithReason: 缺少知识库作用域")
+	}
+	res := s.db.WithContext(ctx).Model(&domain.WikiPage{}).
+		Where("kb_id = ? AND slug = ? AND status = ?", kbID, slug, domain.WikiPageStatusPublished).
+		Updates(map[string]interface{}{
+			"status":         domain.WikiPageStatusArchived,
+			"archive_reason": domain.WikiArchiveReasonSourceWithdrawn,
+		})
+	return res.RowsAffected > 0, res.Error
+}
+
 // runPrune 后台执行：先下线唯一来源页，再 AI 修剪多来源页（失败只记日志，不重试——
 // 来源已删，页面保持原样属保守降级，管理员可在后台手动处理）
 func (s *Service) runPrune(task *pruneJob) {
@@ -182,20 +210,21 @@ func (s *Service) runPrune(task *pruneJob) {
 			log.Error("wiki prune panic", zap.Int64("articleId", task.articleID), zap.Any("panic", r))
 		}
 	}()
+	// 调用方 service 可能未 WithKB（kbID=0）；(kb_id, slug) 允许跨库同 slug，
+	// 必须把作用域钉死到本次任务的知识库，否则会误动其他库的同名页面/草稿。
+	s = s.WithKB(task.kbID)
 	ctx, cancel := context.WithTimeout(context.Background(), pruneTimeout)
 	defer cancel()
 
-	// 1. 唯一来源页直接下线（与 OfflinePage 同语义）
+	// 1. 唯一来源页直接下线（与 OfflinePage 同语义，但标记来源撤下原因以便恢复补偿）
 	offline := make([]string, 0, len(task.dropSlugs))
 	for _, slug := range task.dropSlugs {
-		res := s.scoped(ctx).Model(&domain.WikiPage{}).
-			Where("slug = ? AND status = ?", slug, domain.WikiPageStatusPublished).
-			Update("status", domain.WikiPageStatusArchived)
-		if res.Error != nil {
-			log.Error("[wiki-prune] 下线唯一来源页失败", zap.String("slug", slug), zap.Error(res.Error))
+		ok, err := s.archivePageWithReason(ctx, task.kbID, slug)
+		if err != nil {
+			log.Error("[wiki-prune] 下线唯一来源页失败", zap.String("slug", slug), zap.Error(err))
 			continue
 		}
-		if res.RowsAffected > 0 {
+		if ok {
 			offline = append(offline, slug)
 		}
 	}
@@ -245,11 +274,13 @@ func (s *Service) runPrune(task *pruneJob) {
 			log.Warn("[wiki-prune] 引擎下线建议越界，忽略", zap.String("slug", slug))
 			continue
 		}
-		dropped[slug] = true
-		res := s.scoped(ctx).Model(&domain.WikiPage{}).
-			Where("slug = ? AND status = ?", slug, domain.WikiPageStatusPublished).
-			Update("status", domain.WikiPageStatusArchived)
-		if res.Error == nil && res.RowsAffected > 0 {
+		ok, err := s.archivePageWithReason(ctx, task.kbID, slug)
+		if err != nil {
+			log.Error("[wiki-prune] 下线建议落地失败", zap.String("slug", slug), zap.Error(err))
+			continue
+		}
+		if ok {
+			dropped[slug] = true
 			log.Info("[wiki-prune] 页面内容几乎全部来自被删来源，已下线", zap.String("slug", slug))
 		}
 	}
@@ -286,6 +317,94 @@ func (s *Service) refreshIndexQuiet(ctx context.Context) {
 	if err := s.RefreshIndex(ctx); err != nil {
 		log.Warn("[wiki-prune] 刷新 index 失败", zap.Error(err))
 	}
+}
+
+// RestoreArchivedPagesForArticle 文章重新发布/恢复公开时的补偿：把因本文章来源撤下而
+// 自动下线（archive_reason=source_withdrawn 且 source_refs 全部属于本文章来源）的页面
+// 重新发布。人工下线的页面不参与自动恢复。返回恢复页数。
+func (s *Service) RestoreArchivedPagesForArticle(ctx context.Context, articleID int64) (int, error) {
+	// 只有「已发布 + 公开」的文章才允许恢复知识页：私密/密码文章的页面必须保持下线，
+	// 否则会把受限内容重新公开（AdminPublish 不校验 visibility，这里是最后一道闸门）。
+	var article domain.BlogArticle
+	if err := s.db.WithContext(ctx).Select("id", "status", "visibility").First(&article, articleID).Error; err != nil {
+		return 0, nil // 文章不存在（已删）或无权限场景，无需补偿
+	}
+	if article.Status != domain.BlogStatusPublished || article.Visibility != domain.BlogVisibilityPublic {
+		return 0, nil
+	}
+	kbID, err := ResolveKBID(ctx, s.db, BlogKBKey())
+	if err != nil {
+		return 0, err
+	}
+	var sources []domain.WikiSource
+	if err := s.db.WithContext(ctx).
+		Where("kb_id = ? AND source_type = ? AND source_ref_id = ?", kbID, domain.WikiSourceTypeBlog, articleID).
+		Find(&sources).Error; err != nil {
+		return 0, err
+	}
+	if len(sources) == 0 {
+		return 0, nil // 从未汇入过，无补偿
+	}
+	sourceIDSet := make(map[int64]struct{}, len(sources))
+	for _, src := range sources {
+		sourceIDSet[src.Id] = struct{}{}
+	}
+	var pages []domain.WikiPage
+	// kb_id 显式限定：调用方 service 可能未 WithKB，(kb_id, slug) 允许跨库同 slug
+	if err := s.db.WithContext(ctx).
+		Where("kb_id = ? AND status = ? AND archive_reason = ?",
+			kbID, domain.WikiPageStatusArchived, domain.WikiArchiveReasonSourceWithdrawn).
+		Find(&pages).Error; err != nil {
+		return 0, err
+	}
+	restored := 0
+	for _, p := range pages {
+		if len(p.SourceRefs) == 0 {
+			continue
+		}
+		sole := true
+		for _, ref := range p.SourceRefs {
+			if _, own := sourceIDSet[ref.SourceId]; !own {
+				sole = false
+				break
+			}
+		}
+		if !sole {
+			continue
+		}
+		// 防重复：同库同 slug 已有已发布行（例如草稿确认后生成的新行）时，
+		// 直接恢复旧 archived 行会造成同 slug 两条已发布页，跳过并保留其归档态。
+		var liveCount int64
+		if err := s.db.WithContext(ctx).Model(&domain.WikiPage{}).
+			Where("kb_id = ? AND slug = ? AND status = ?", kbID, p.Slug, domain.WikiPageStatusPublished).
+			Count(&liveCount).Error; err != nil {
+			log.Warn("[wiki-restore] 检查同 slug 已发布页失败", zap.String("slug", p.Slug), zap.Error(err))
+			continue
+		}
+		if liveCount > 0 {
+			log.Info("[wiki-restore] 同 slug 已有已发布页，跳过恢复旧归档行", zap.String("slug", p.Slug))
+			continue
+		}
+		res := s.db.WithContext(ctx).Model(&domain.WikiPage{}).
+			Where("id = ? AND status = ?", p.Id, domain.WikiPageStatusArchived).
+			Updates(map[string]interface{}{
+				"status":         domain.WikiPageStatusPublished,
+				"archive_reason": "",
+			})
+		if res.Error != nil {
+			log.Warn("[wiki-restore] 恢复页面失败", zap.String("slug", p.Slug), zap.Error(res.Error))
+			continue
+		}
+		if res.RowsAffected > 0 {
+			restored++
+		}
+	}
+	if restored > 0 {
+		s.WithKB(kbID).refreshIndexQuiet(ctx)
+		log.Info("[wiki-restore] 文章重新发布，已恢复其来源独占的知识页",
+			zap.Int64("articleId", articleID), zap.Int("restored", restored))
+	}
+	return restored, nil
 }
 
 // prevArticleSourceIDs 查询该文章的历史 ingested 博客来源（不含本次新登记的来源）
@@ -392,14 +511,12 @@ func (s *Service) archiveIngestDrops(ctx context.Context, src *domain.WikiSource
 				zap.String("slug", slug))
 			continue
 		}
-		res := s.scoped(ctx).Model(&domain.WikiPage{}).
-			Where("id = ? AND status = ?", page.Id, domain.WikiPageStatusPublished).
-			Update("status", domain.WikiPageStatusArchived)
-		if res.Error != nil {
-			log.Error("[wiki-ingest] 下线受影响页失败", zap.String("slug", slug), zap.Error(res.Error))
+		ok, err := s.archivePageWithReason(ctx, src.KBID, slug)
+		if err != nil {
+			log.Error("[wiki-ingest] 下线受影响页失败", zap.String("slug", slug), zap.Error(err))
 			continue
 		}
-		if res.RowsAffected > 0 {
+		if ok {
 			archived[slug] = true
 			log.Info("[wiki-ingest] 页面支撑内容已被来源新版本移除，已下线", zap.String("slug", slug))
 		}

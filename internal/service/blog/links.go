@@ -309,6 +309,44 @@ func (s *Service) articleIDsDerivedFromWikiPage(ctx context.Context, slug string
 	return articleIDs, nil
 }
 
+// articleHasPublishedWikiPages 本文章的来源是否仍支撑着已发布知识页
+// （文章曾被删除/下线联动后页面全部归档时为 false，重新汇入应触发编译恢复）
+func (s *Service) articleHasPublishedWikiPages(ctx context.Context, kbID, articleID int64) bool {
+	var srcIDs []int64
+	if err := s.db.WithContext(ctx).Model(&domain.WikiSource{}).
+		Where("kb_id = ? AND source_type = ? AND source_ref_id = ?", kbID, domain.WikiSourceTypeBlog, articleID).
+		Pluck("id", &srcIDs).Error; err != nil || len(srcIDs) == 0 {
+		return false
+	}
+	sourceSet := make(map[int64]struct{}, len(srcIDs))
+	for _, id := range srcIDs {
+		sourceSet[id] = struct{}{}
+	}
+	var rows []draftRefRow
+	if err := s.db.WithContext(ctx).
+		Model(&domain.WikiPage{}).
+		Select("source_refs").
+		Where("kb_id = ? AND status = ?", kbID, domain.WikiPageStatusPublished).
+		Scan(&rows).Error; err != nil {
+		return false
+	}
+	for _, row := range rows {
+		if row.SourceRefs == nil || *row.SourceRefs == "" || *row.SourceRefs == "null" {
+			continue
+		}
+		var refs []domain.WikiSourceRef
+		if err := json.Unmarshal([]byte(*row.SourceRefs), &refs); err != nil {
+			continue
+		}
+		for _, ref := range refs {
+			if _, hit := sourceSet[ref.SourceId]; hit {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // CreateWikiSourceForArticle 创建博客来源登记；skipped=true 表示内容未变化无需重复汇入
 func (s *Service) CreateWikiSourceForArticle(ctx context.Context, articleID int64) (*domain.WikiSource, bool, error) {
 	var article domain.BlogArticle
@@ -339,10 +377,12 @@ func (s *Service) CreateWikiSourceForArticle(ctx context.Context, articleID int6
 			kbID, domain.WikiSourceTypeBlog, article.Id, hash, domain.WikiSourceStatusFailed).
 		Order("id DESC").
 		First(&existing).Error
-	if err == nil {
+	if err == nil && s.articleHasPublishedWikiPages(ctx, kbID, article.Id) {
+		// 同 hash 且其来源仍支撑着已发布页 → 内容未变化，跳过。
+		// 页面已全部下线（文章曾被删除/下线后恢复）时不跳过：重新编译以恢复知识页。
 		return &existing, true, nil
 	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, false, err
 	}
 
