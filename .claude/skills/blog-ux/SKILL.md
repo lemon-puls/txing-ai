@@ -402,14 +402,10 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 历史图片只存 COS key，URL 由会话详情现签；渲染空 content 的 assistant 要过滤空气泡，但保留有 `generatedImages`/`imageStatus` 的图片消息。
 - 下载用 fetch→blob→a[download] 强制文件名，CDN 未开 CORS 时回退 `window.open`；比例标签、图片卡在 390px 必须换行且无横向溢出。
 
-### 生图/聊天视觉重构：单色高级感（2026-11-18 最终版）
-- 老板明确否掉蓝紫渐变：「AI 味太浓，要高级简洁」。统一用黑白灰 + 细描边 + 小圆角 + 极轻阴影，主操作做墨色/白色反转（浅色黑底白字、暗色白底黑字）。
-- 设计令牌集中定义在 `.chat-container` 的 `--ui-canvas / --ui-panel / --ui-panel-soft / --ui-ink / --ui-muted / --ui-faint / --ui-line / --ui-line-strong / --ui-hover / --ui-cta / --ui-cta-ink`，暗色用 `&.dark-theme` 与 `html.dark &` 同时挂 `@include ui-dark-tokens`。
-- 不要再引入 `#7c5cff` / `#22d3ee` / 主色渐变 / 彩色发光；主题色最多用于焦点环或链接等极小面积。
-- 生图空状态：中性描边图标 + 大标题 + 01–04 序号灵感卡；欢迎语在生图模式下始终隐藏（发送后也不能重新冒出）。
-- 模型下拉：分组标题用 `--ui-faint` + 字距；生图模型短名 + 中性描边徽标；`v-model:visible` 控制 popover，选中后立即收起。
-- 画幅 chip：细描边 + 小方框 glyph；active 用 `--ui-cta` 反转；≤430px 收紧尺寸保证 5 个比例一行。
-- 生成中：中性面板 + 细圆环 spinner +「正在生成 / N 秒 / 停止」+ 底部 1px 进度线；不要极光/球体/彩色微光。
-- 结果卡：不套 assistant 气泡；图片独立圆角卡 + 中性 hover 蒙层；元信息用 `模型 · 尺寸 · 提示词` 文本行；操作细描边，主操作 `--ui-cta`。
-- 全局外壳：侧栏浅灰面板、活跃项白底/墨色左条、用户气泡 `--ui-panel-soft`、assistant `--ui-panel` + 细描边、输入框 12px 圆角 + 中性聚焦环、墨色发送按钮；快速入口图标用 `filter: grayscale(1)` 降噪。
-- 不要用 `--el-color-primary-rgb` 拼 rgba（坏值），统一 `color-mix` 或设计令牌。
+### 生图/聊天视觉升级（2026-11-18）
+- 统一视觉令牌：`$ai-gradient: linear-gradient(135deg, var(--el-color-primary), #7c5cff 58%, #22d3ee 120%)` + `color-mix` 派生软背景/边框/阴影；不要用 `--el-color-primary-rgb`（坏值）拼 rgba。
+- 生图空状态 Hero + 灵感卡只在「生图模式 + 没有用户消息 + 不在生成」显示；新会话通用欢迎语在这时隐藏，避免和 Hero 重复。
+- 模型下拉按 capability 分组（图像生成 / 对话模型），生图模型用短名 + 渐变徽标；用 `v-model:visible` 控制 popover，`selectModel` 里立即收起。
+- 生成结果卡不要套 assistant 气泡：`.message-main.has-image-result .message-content` 透明无边框，图片独立圆角卡 + hover 玻璃操作 + 元信息 + 胶囊按钮。
+- 暗色覆盖要排除主操作/选中态：`html.dark .image-action-btn:not(.image-action-primary):not(.image-action-ghost)`、`html.dark .ratio-chip:not(.active)`，否则渐变会被通用暗色背景盖掉。
+- 圆角输入框/渐变发送按钮等外壳样式加在 `.chat-input .textarea-wrapper` 级别，生图模式的更高优先级规则继续覆盖；不要只作用于生图模式，否则文本会话仍显古板。

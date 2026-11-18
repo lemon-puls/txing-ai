@@ -60,24 +60,21 @@
 3. 登录用户会话比例不落库，刷新后从最近一张生成图推断；用户气泡历史比例标签同样由后续图片推断。
 4. 博客 AI 配图未再次真实调用（避免消耗额度/产生记录）；共享 `imagegen` 包已由对话真实生图验证，博客侧为薄封装且单测/配额接口通过。
 
-## 6. 视觉重构验收（2026-11-18，最终版）
+## 6. 视觉升级验收（2026-11-18）
 
-老板先反馈「太古板」，后明确「蓝紫配色 AI 味太浓，要高级简洁」。最终改为单色系设计：
-
-- 配色：黑白灰 + 细描边；主操作为墨色/白色反转，不再使用蓝紫青渐变或彩色发光。
-- 空状态：「描述你的画面」+ 01–04 序号灵感卡；新会话隐藏通用欢迎语（发送后也不会再冒出）。
-- 模型下拉：图像/对话分组；Seedream 5.0 短名 + 中性描边「生图」徽标；选中自动收起。
-- 画幅：中性 chip + 画幅小方框；选中墨色反转；1250 与 390 均单行。
-- 生成中：中性面板 + 细圆环 spinner +「正在生成 / N 秒 / 停止」+ 底部 1px 进度线。
-- 结果：图片独立圆角卡；文本元信息 `模型 · 尺寸 · 提示词`；细描边操作按钮；主操作墨色反转。
-- 会话外壳：侧栏浅灰 + 活跃项白底/墨色左条、用户气泡中性灰、assistant 白底细描边、输入框 12px 圆角 + 中性聚焦环、墨色发送按钮；快速入口图标灰度化。
-- 暗色：`--ui-*` 令牌切换（#0b0b0b / #141414 / #262625）；主操作白底黑字。
-- 修正：去除 `--el-color-primary-rgb` 失效 rgba 阴影；浅/暗/1250/390 无横向溢出；`pnpm build` 32.36s 通过。
-- 证据：`chat-neutral-hero.png`、`chat-neutral-generating.png`、`chat-neutral-generated.png`、`chat-neutral-generated-dark.png`、`chat-neutral-text-light.png`、`chat-neutral-text-dark.png`、`chat-neutral-mobile-card.png`。
-- 清理：视觉验收会话 353 与 COS 对象已删除，`chat/images/` count=0。
+- 生图空状态：Hero「把想象变成画面」+ 4 张灵感卡；点击卡片填入提示词并聚焦；新会话不再显示通用欢迎气泡。
+- 模型下拉：图像生成 / 对话模型分组；Seedream 5.0 / Mock 生图短名与渐变徽标；选中后自动收起（`display:none`）。
+- 比例控件：5 个画幅 chip 在 1250 与 390 均单行显示（390 收紧 padding，实测 top 坐标一致）；选中渐变。
+- 生成中：极光渐变占位卡 + 发光魔杖 + “正在绘制”+ 用时胶囊 + 停止胶囊。
+- 生成结果：去外层气泡的独立圆角图片卡；hover 玻璃「查看大图」与比例角标；加载淡入；模型/尺寸/提示词元信息；胶囊操作（再生成一张为主操作）。
+- 全局外壳：侧栏活跃项渐变 + 左侧渐变条；用户气泡渐变；assistant 气泡柔和描边；输入框 18px 圆角 + 聚焦光晕 + 渐变发送按钮。
+- 暗色：生图卡/工具栏/侧栏/气泡/按钮均有暗色表面；修正暗色下主操作/选中比例被通用背景覆盖的问题。
+- 修正：`.new-chat-button` 等 3 处 `rgba(var(--el-color-primary-rgb), …)` 失效阴影改为 `color-mix`。
+- 证据：`chat-image-redesign-hero-final.png`、`chat-image-redesign-generating.png`、`chat-image-redesign-generated.png`、`chat-image-redesign-light3.png`、`chat-image-redesign-dark3.png`、`chat-image-redesign-mobile.png`、`chat-image-redesign-mobile-hero-final.png`（390 空状态与单行比例）、`chat-shell-light2.png`、`chat-shell-text-light.png`、`chat-shell-text-dark.png`。
+- 构建：`pnpm build` 32.84s 通过；后端嵌入产物重新构建。
+- 清理：视觉验收会话 352 与 COS 对象已删除，`chat/images/` count=0。
 
 ### 隐藏标签页截图注意事项
 - 后台标签页会暂停 CSS transition，`message-leave-active` 旧气泡会残留；截图前移除 `.message-leave-active`。
-- `loading="lazy"` 图片在隐藏标签页可能不加载；截图前把 `img.loading='eager'` 并重新赋 `src`，断言 `naturalWidth>0` 再截。
-- 主题切换后隐藏标签页局部图层可能不重绘，出现「侧栏还是亮色」的假象；先读 `--ui-*` 计算值确认，再通过切换 viewport 或 `Page.captureScreenshot(fromSurface=False)` 强制重绘截图。
-- 模型 popover 通过 DOM 合成点击打开后，原生 ESC/外部点击可能不收起；用组件 `v-model` 状态确认。
+- `loading="lazy"` 图片在隐藏标签页可能不加载；截图前把 `img.loading='eager'` 并重新赋 `src`，再断言 `naturalWidth>0`。
+- 模型 popover 通过 DOM 合成点击打开后，原生点击/ESC 可能不收起；截图前将 `.model-popover` `display:none`，或用 `v-model:visible` 状态确认已关闭。
