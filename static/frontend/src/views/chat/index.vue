@@ -134,10 +134,7 @@
         <div class="chat-header">
           <div class="chat-title">
             <span class="chat-title-text" :title="currentChat.name">{{ currentChat.name }}</span>
-            <span v-if="isImageMode" class="chat-mode-pill">
-              <el-icon><MagicStick/></el-icon>
-              AI 绘图
-            </span>
+            <span v-if="isImageMode" class="chat-mode-pill">生图</span>
             <!--            <el-tag size="small" effect="plain" class="ml-2 model-tag">{{ currentChat.model }}</el-tag>-->
           </div>
           <div class="chat-settings">
@@ -223,32 +220,16 @@
                       role="status"
                       aria-live="polite"
                     >
-                      <div class="image-aurora" aria-hidden="true">
-                        <span class="aurora-blob blob-a"></span>
-                        <span class="aurora-blob blob-b"></span>
-                        <span class="aurora-blob blob-c"></span>
-                      </div>
-                      <div class="image-skeleton" aria-hidden="true">
-                        <span class="image-skeleton-shimmer"></span>
-                      </div>
-                      <div class="image-generating-overlay">
-                        <span class="image-generating-orb">
-                          <el-icon><MagicStick/></el-icon>
-                        </span>
-                        <span class="image-generating-title">
-                          正在绘制
-                          <span class="generating-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-                        </span>
-                        <span class="image-generating-meta">
-                          用时 {{ imageElapsedSeconds(message) }} 秒
-                        </span>
+                      <div class="image-generating-surface">
+                        <span class="image-spinner" aria-hidden="true"></span>
+                        <span class="image-generating-title">正在生成</span>
+                        <span class="image-generating-meta">{{ imageElapsedSeconds(message) }} 秒</span>
                         <button
                           v-if="isTyping"
                           type="button"
                           class="image-stop-btn"
                           @click="stopGeneration"
                         >
-                          <el-icon><CircleClose/></el-icon>
                           停止
                         </button>
                       </div>
@@ -258,7 +239,6 @@
                       v-else-if="imageStatusOf(message) === 'failed'"
                       class="image-failed-card"
                     >
-                      <div class="image-failed-glow" aria-hidden="true"></div>
                       <div class="image-failed-icon">
                         <el-icon><CircleClose/></el-icon>
                       </div>
@@ -312,11 +292,11 @@
                           </div>
                         </div>
                         <div class="generated-image-meta">
-                          <span class="image-meta-chip image-meta-model">
-                            <el-icon><MagicStick/></el-icon>
-                            {{ imageModelLabel(img.model) }}
-                          </span>
-                          <span v-if="img.size" class="image-meta-chip">{{ formatImageSize(img.size) }}</span>
+                          <span class="image-meta-text">{{ imageModelLabel(img.model) }}</span>
+                          <template v-if="img.size">
+                            <span class="image-meta-sep">·</span>
+                            <span class="image-meta-text">{{ formatImageSize(img.size) }}</span>
+                          </template>
                           <span v-if="img.prompt" class="image-meta-prompt" :title="img.prompt">
                             {{ img.prompt }}
                           </span>
@@ -414,24 +394,20 @@
 
           <!-- 生图空状态：灵感提示（仅新会话、尚未提问时显示） -->
           <div v-if="showImageHero" class="image-hero">
-            <div class="image-hero-orb">
-              <span class="image-hero-orb-ring"></span>
-              <el-icon><MagicStick/></el-icon>
+            <div class="image-hero-mark" aria-hidden="true">
+              <el-icon><Picture/></el-icon>
             </div>
-            <h2 class="image-hero-title">把想象变成画面</h2>
-            <p class="image-hero-subtitle">描述场景、光线与风格，AI 为你绘制</p>
+            <h2 class="image-hero-title">描述你的画面</h2>
+            <p class="image-hero-subtitle">写一句提示词，选择画幅，生成图片</p>
             <div class="image-idea-grid">
               <button
-                v-for="idea in imageIdeas"
+                v-for="(idea, idx) in imageIdeas"
                 :key="idea.title"
                 type="button"
                 class="image-idea-card"
-                :class="`tone-${idea.tone}`"
                 @click="applyImageIdea(idea)"
               >
-                <span class="image-idea-icon">
-                  <el-icon><component :is="idea.icon"/></el-icon>
-                </span>
+                <span class="image-idea-index">{{ String(idx + 1).padStart(2, '0') }}</span>
                 <span class="image-idea-info">
                   <span class="image-idea-title">{{ idea.title }}</span>
                   <span class="image-idea-text">{{ idea.prompt }}</span>
@@ -488,10 +464,7 @@
                   <el-skeleton v-else-if="loadingModels" :rows="3" animated/>
                   <template v-else>
                     <template v-if="imageModelOptions.length > 0">
-                      <div class="model-section-label">
-                        <el-icon><MagicStick/></el-icon>
-                        图像生成
-                      </div>
+                      <div class="model-section-label">图像生成</div>
                       <div
                         v-for="model in imageModelOptions"
                         :key="model.name"
@@ -598,7 +571,7 @@
                 :title="isTyping ? '图片生成中，暂不能优化提示词' : '用 AI 润色当前提示词'"
                 @click="optimizePrompt"
               >
-                <el-icon v-if="!optimizeLoading"><MagicStick /></el-icon>
+                <el-icon v-if="!optimizeLoading"><EditPen/></el-icon>
                 优化提示词
               </el-button>
               <el-tooltip :content="imageQuotaTip" placement="top">
@@ -639,7 +612,7 @@
                 title="恢复优化前的提示词"
                 @click="restoreOriginalPrompt"
               >
-                <el-icon><MagicStick /></el-icon>
+                <el-icon><EditPen/></el-icon>
                 已优化 · 恢复原文
               </button>
             </div>
@@ -885,11 +858,10 @@ import {
   Delete,
   Document,
   Download,
+  EditPen,
   HomeFilled,
   InfoFilled,
   Loading,
-  MagicStick,
-  Moon,
   Paperclip,
   Picture,
   Plus,
@@ -900,7 +872,6 @@ import {
   More,
   Close,
   Share,
-  Sunrise,
   Upload,
   ZoomIn,
 } from '@element-plus/icons-vue'
@@ -1115,28 +1086,20 @@ const imageRatioOptions = [
 // 生图空状态灵感：点击直接填入提示词（不自动发送，允许用户再改）
 const imageIdeas = [
   {
-    icon: Moon,
-    tone: 'violet',
-    title: '霓虹都市',
-    prompt: '雨夜的赛博朋克城市，霓虹灯牌倒映在积水路面，电影感广角，蓝紫冷色调'
+    title: '城市夜色',
+    prompt: '雨后的城市街道，霓虹灯牌倒映在积水路面，电影感广角'
   },
   {
-    icon: Sunrise,
-    tone: 'amber',
-    title: '治愈插画',
-    prompt: '一只橘猫在洒满阳光的窗台上打盹，旁边有一盆绿植，水彩插画，柔和光线'
+    title: '日常插画',
+    prompt: '一只猫在洒满阳光的窗台上打盹，旁边有一盆绿植，水彩插画，柔和光线'
   },
   {
-    icon: Picture,
-    tone: 'cyan',
-    title: '电影风景',
+    title: '自然风景',
     prompt: '雪山之巅的孤独灯塔，极光夜空，竖版电影海报，冷冽空气感'
   },
   {
-    icon: MagicStick,
-    tone: 'pink',
-    title: '极简海报',
-    prompt: '极简 3D 科技产品海报，蓝紫渐变背景，柔和体积光，留白构图'
+    title: '产品海报',
+    prompt: '极简 3D 产品海报，中性灰背景，柔和体积光，大面积留白'
   }
 ]
 
@@ -2600,8 +2563,9 @@ const showImageHero = computed(() => {
   return isImageMode.value && !hasUserPrompt.value && !isTyping.value
 })
 
-const hideWelcomeForImageHero = (message) => {
-  if (!showImageHero.value) return false
+// 生图模式不展示通用欢迎语（它在发送第一条消息后会重新冒出来）
+const hideWelcomeInImageMode = (message) => {
+  if (!isImageMode.value) return false
   if (message?.role !== 'assistant') return false
   if (generatedImagesOf(message).length > 0 || message.imageStatus || getMessageWorkflow(message)) return false
   return /^你好！我是/.test(String(message.content || ''))
@@ -2610,7 +2574,7 @@ const hideWelcomeForImageHero = (message) => {
 const visibleMessages = computed(() => {
   const messages = currentChat.value?.messages || []
   return messages.filter(message => {
-    if (hideWelcomeForImageHero(message)) return false
+    if (hideWelcomeInImageMode(message)) return false
     return shouldRenderMessageItem(message)
   })
 })
@@ -5853,33 +5817,231 @@ html.dark .image-skeleton-shimmer,
     }
   }
 }
+</style>
 
+
+<style scoped lang="scss">
 /* ==================================================================
-   生图视觉升级（2026-11-18）
-   设计语言：柔和渐变 + 玻璃质感 + 轻量微动效
+   界面重构：单色系 · 细描边 · 留白（2026-11-18）
+   设计原则：
+   - 去掉高饱和渐变 / 发光 / 彩色图标，改用黑白灰与单一强调色
+   - 细描边 + 小圆角 + 轻阴影，靠留白与字重建立层级
+   - 主题色只保留在极少数焦点/链接场景，避免“AI 模板感”
    ================================================================== */
-$ai-gradient: linear-gradient(135deg, var(--el-color-primary) 0%, #7c5cff 58%, #22d3ee 120%);
-$ai-gradient-soft: linear-gradient(135deg,
-  color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color)) 0%,
-  color-mix(in srgb, #7c5cff 10%, var(--el-bg-color)) 100%);
-
-.chat-main.is-image-mode {
-  background:
-    radial-gradient(900px 460px at 86% -14%, color-mix(in srgb, var(--el-color-primary) 10%, transparent), transparent 64%),
-    radial-gradient(680px 420px at -10% 110%, color-mix(in srgb, #7c5cff 8%, transparent), transparent 66%),
-    var(--bg-primary, var(--el-bg-color));
+@mixin ui-dark-tokens {
+  --ui-canvas: #0b0b0b;
+  --ui-panel: #141414;
+  --ui-panel-soft: #101010;
+  --ui-ink: #f2f2f0;
+  --ui-muted: #9c9c99;
+  --ui-faint: #6f6f6c;
+  --ui-line: #262625;
+  --ui-line-strong: #373735;
+  --ui-hover: #1c1c1b;
+  --ui-cta: #f4f4f2;
+  --ui-cta-ink: #111110;
+  --ui-overlay: rgba(0, 0, 0, .55);
+  --ui-shadow-sm: 0 1px 2px rgba(0, 0, 0, .45);
+  --ui-shadow-md: 0 24px 60px -38px rgba(0, 0, 0, .85);
 }
 
-/* ---------- 头部模式标识 ---------- */
-.chat-header .chat-title {
-  min-width: 0;
-  gap: 10px;
+.chat-container {
+  --ui-canvas: #f7f7f5;
+  --ui-panel: #ffffff;
+  --ui-panel-soft: #f2f2f0;
+  --ui-ink: #1a1a18;
+  --ui-muted: #76766f;
+  --ui-faint: #a4a49d;
+  --ui-line: #e7e7e3;
+  --ui-line-strong: #d5d5d0;
+  --ui-hover: #efefec;
+  --ui-cta: #1a1a18;
+  --ui-cta-ink: #ffffff;
+  --ui-overlay: rgba(20, 20, 18, .46);
+  --ui-shadow-sm: 0 1px 2px rgba(20, 20, 18, .04);
+  --ui-shadow-md: 0 18px 48px -34px rgba(20, 20, 18, .26);
+
+  &.dark-theme {
+    @include ui-dark-tokens;
+  }
+
+  html.dark & {
+    @include ui-dark-tokens;
+  }
+}
+
+.chat-container,
+.chat-main,
+.chat-main.is-image-mode {
+  background: var(--ui-canvas);
+}
+
+.chat-container {
+  color: var(--ui-ink);
+}
+
+/* ---------- 侧栏 ---------- */
+.sidebar {
+  background: var(--ui-panel-soft);
+  border-right: 1px solid var(--ui-line);
+
+  &::after {
+    display: none;
+  }
+}
+
+.action-buttons {
+  padding: 16px;
+  border-bottom: 1px solid var(--ui-line);
+  background: transparent;
+}
+
+.action-buttons .home-button {
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  color: var(--ui-muted);
+  box-shadow: none;
+
+  &:hover {
+    background: var(--ui-panel);
+    border-color: var(--ui-line-strong);
+    color: var(--ui-ink);
+    transform: none;
+  }
+}
+
+.action-buttons .new-chat-button {
+  background: var(--ui-cta);
+  color: var(--ui-cta-ink);
+  box-shadow: none;
+
+  &:hover {
+    background: var(--ui-cta);
+    opacity: .88;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .icon-bounce {
+    animation: none;
+  }
+}
+
+.chat-list {
+  padding: 10px;
+}
+
+.chat-item {
+  position: relative;
+  padding: 10px;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
+
+  &:hover {
+    background: var(--ui-hover);
+    border-color: transparent;
+    transform: none;
+  }
+
+  &.active {
+    background: var(--ui-panel);
+    border-color: var(--ui-line);
+    box-shadow: var(--ui-shadow-sm);
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -1px;
+      top: 50%;
+      width: 2px;
+      height: 15px;
+      border-radius: 2px;
+      background: var(--ui-ink);
+      transform: translateY(-50%);
+    }
+
+    .chat-title {
+      color: var(--ui-ink);
+      font-weight: 600;
+    }
+  }
+
+  .chat-icon-wrapper .el-avatar {
+    background: var(--ui-panel-soft);
+    border: 1px solid var(--ui-line);
+    color: var(--ui-muted);
+    font-weight: 600;
+  }
+
+  &.active .chat-icon-wrapper .el-avatar {
+    background: var(--ui-ink);
+    border-color: var(--ui-ink);
+    color: var(--ui-cta-ink);
+  }
+
+  .chat-title {
+    margin-bottom: 0;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -.01em;
+    color: var(--ui-ink);
+  }
+
+  .chat-actions {
+    color: var(--ui-muted);
+  }
+}
+
+.sidebar-footer {
+  border-top: 1px solid var(--ui-line);
+
+  .footer-actions .action-btn {
+    color: var(--ui-muted);
+
+    &:hover {
+      color: var(--ui-ink);
+    }
+  }
+}
+
+/* 工具入口保持中性，避免小面积的彩色 AI 图标破坏整体克制感 */
+.quick-actions .action-btn {
+  filter: grayscale(1);
+  opacity: .55;
+  transition: filter .16s ease, opacity .16s ease;
+
+  &:hover {
+    filter: none;
+    opacity: 1;
+  }
+}
+
+/* ---------- 头部 ---------- */
+.chat-header {
+  padding: 18px 28px;
+  background: var(--ui-canvas);
+  border-bottom: 1px solid var(--ui-line);
+
+  &::after {
+    display: none;
+  }
+
+  .chat-title {
+    min-width: 0;
+    gap: 10px;
+  }
 }
 
 .chat-title-text {
   min-width: 0;
   max-width: min(64ch, 66vw);
   overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--ui-ink);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -5887,53 +6049,214 @@ $ai-gradient-soft: linear-gradient(135deg,
 .chat-mode-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   flex-shrink: 0;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 999px;
-  font-size: 11px;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: .02em;
-  color: #fff;
-  background: $ai-gradient;
-  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+  letter-spacing: .08em;
+}
 
-  .el-icon {
-    font-size: 12px;
+/* ---------- 消息气泡 ---------- */
+.chat-messages {
+  padding: 22px 28px 10px;
+}
+
+.chat-messages.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--ui-line-strong);
+  border-radius: 999px;
+}
+
+.message-item {
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.message-item.user .message-content {
+  border: 1px solid var(--ui-line);
+  border-radius: 14px 4px 14px 14px;
+  background: var(--ui-panel-soft);
+  color: var(--ui-ink);
+  box-shadow: none;
+
+  &:hover {
+    box-shadow: none;
   }
 }
 
-/* ---------- 模型选择器 ---------- */
-.model-selector .current-model {
-  padding: 5px 12px 5px 6px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 14%, var(--el-border-color-light));
-  background: color-mix(in srgb, var(--el-bg-color) 86%, transparent);
-  box-shadow: 0 6px 18px -14px rgba(15, 23, 42, .45);
-  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+.message-item.assistant .message-content {
+  border: 1px solid var(--ui-line);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+  box-shadow: var(--ui-shadow-sm);
 
   &:hover {
-    transform: translateY(-1px);
-    border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
-    background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color));
+    box-shadow: var(--ui-shadow-sm);
+  }
+}
+
+.message-item .message-avatar .el-avatar {
+  box-shadow: none;
+}
+
+.message-item.assistant .message-main.has-image-result .message-content {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.message-main .message-actions .el-button {
+  color: var(--ui-muted);
+
+  &:hover {
+    color: var(--ui-ink);
+    background: var(--ui-hover);
+  }
+}
+
+.message-ratio-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 6px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .02em;
+}
+
+/* ---------- 输入区 ---------- */
+.chat-input {
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--ui-line);
+  background: var(--ui-canvas);
+
+  &::before {
+    display: none;
+  }
+}
+
+.chat-input.is-image-mode {
+  background: var(--ui-canvas);
+}
+
+.quick-settings {
+  padding: 10px 16px 6px;
+}
+
+.chat-input .textarea-wrapper,
+.chat-input.is-image-mode .textarea-wrapper {
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel);
+  box-shadow: none;
+  transition: border-color .16s ease, box-shadow .16s ease;
+
+  &:focus-within {
+    border-color: var(--ui-line-strong);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-ink) 6%, transparent);
+  }
+}
+
+.chat-input .send-button.el-button,
+.chat-input.is-image-mode .send-button.el-button {
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: var(--ui-cta);
+  color: var(--ui-cta-ink);
+  box-shadow: none;
+
+  &:hover {
+    background: var(--ui-cta);
+    opacity: .86;
+    transform: none;
+    box-shadow: none;
+  }
+}
+
+.chat-input.is-image-mode .editor-div {
+  min-height: 48px;
+  font-size: 14.5px;
+}
+
+.multimodal-actions .upload-btn {
+  color: var(--ui-muted);
+  border-radius: 6px;
+
+  &:hover {
+    color: var(--ui-ink);
+    background: var(--ui-hover);
+  }
+}
+
+.optimize-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-panel);
+  color: var(--ui-muted);
+  font-size: 11px;
+
+  &:hover {
+    color: var(--ui-ink);
+    border-color: var(--ui-line-strong);
+    background: var(--ui-panel);
+  }
+}
+
+.optimize-chip-row {
+  margin-bottom: 6px;
+}
+
+/* ---------- 模型选择 ---------- */
+.model-selector .current-model {
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  box-shadow: none;
+  transition: border-color .16s ease, background .16s ease;
+
+  &:hover {
+    background: var(--ui-panel);
+    border-color: var(--ui-line-strong);
+    transform: none;
   }
 
   &.is-image {
-    border-color: color-mix(in srgb, var(--el-color-primary) 34%, transparent);
-    background: $ai-gradient-soft;
-    box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--el-color-primary) 60%, transparent);
+    background: var(--ui-panel);
+    border-color: var(--ui-line);
+    box-shadow: none;
   }
 
   .model-icon {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    background: $ai-gradient;
-    box-shadow: 0 4px 10px -6px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--ui-line);
+    border-radius: 6px;
+    background: var(--ui-panel-soft);
+    color: var(--ui-ink);
+    box-shadow: none;
 
     .el-avatar {
-      border-radius: 50% !important;
+      border-radius: 5px !important;
+      background: transparent;
+      color: var(--ui-ink);
       font-weight: 600;
     }
   }
@@ -5941,98 +6264,119 @@ $ai-gradient-soft: linear-gradient(135deg,
   .model-name {
     max-width: 220px;
     overflow: hidden;
+    color: var(--ui-ink);
+    font-size: 13px;
+    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .model-mode-badge {
-    margin-left: 0;
-    color: #fff;
-    background: $ai-gradient;
-    border-color: transparent;
-    box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+  .arrow-icon {
+    color: var(--ui-faint);
   }
+}
+
+.model-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 17px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .02em;
+  box-shadow: none;
 }
 
 .model-list {
-  padding: 10px 8px;
+  padding: 8px;
 }
 
 .model-section-label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 10px 5px;
-  font-size: 11px;
+  padding: 10px 10px 6px;
+  color: var(--ui-faint);
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: .06em;
-  color: var(--el-text-color-secondary);
-
-  .el-icon {
-    font-size: 12px;
-    color: var(--el-color-primary);
-  }
+  letter-spacing: .08em;
 }
 
 .model-item {
-  border-radius: 12px;
-  padding: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+
+  &:hover {
+    background: var(--ui-hover);
+  }
+
+  &.active,
+  &.model-item-image.active {
+    background: var(--ui-panel-soft);
+  }
 
   &.model-item-image {
-    background: linear-gradient(135deg,
-      color-mix(in srgb, var(--el-color-primary) 7%, transparent),
-      transparent 72%);
+    background: transparent;
 
     &:hover {
-      background: linear-gradient(135deg,
-        color-mix(in srgb, var(--el-color-primary) 12%, transparent),
-        color-mix(in srgb, #7c5cff 7%, transparent));
-    }
-
-    &.active {
-      background: linear-gradient(135deg,
-        color-mix(in srgb, var(--el-color-primary) 16%, transparent),
-        color-mix(in srgb, #7c5cff 10%, transparent));
+      background: var(--ui-hover);
     }
   }
 
-  .model-item-icon.image-icon .el-avatar {
-    background: $ai-gradient;
-    box-shadow: 0 5px 12px -6px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+  .model-item-icon,
+  .model-item-icon.image-icon {
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--ui-line);
+    border-radius: 7px;
+    background: var(--ui-panel-soft);
   }
 
-  .model-mode-badge {
-    color: #fff;
-    background: $ai-gradient;
-    border-color: transparent;
-    box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+  .model-item-icon .el-avatar {
+    border-radius: 6px;
+    background: transparent !important;
+    color: var(--ui-ink);
+    font-weight: 600;
+  }
+
+  .model-item-name {
+    color: var(--ui-ink);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .model-item-desc {
+    color: var(--ui-muted);
+    font-size: 11.5px;
+  }
+
+  > .el-icon {
+    color: var(--ui-ink);
   }
 }
 
 /* ---------- 生图工具栏 ---------- */
-.chat-input.is-image-mode {
-  background:
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--el-color-primary) 3%, var(--el-bg-color)) 46%),
-    var(--el-bg-color);
-
-  .quick-settings {
-    padding: 6px 16px 4px;
-  }
+.chat-input.is-image-mode .image-toolbar {
+  margin: 0 16px 8px;
+  padding: 4px 0 6px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.chat-input.is-image-mode .image-toolbar {
-  margin: 0 16px 10px;
-  padding: 8px 12px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 12%, var(--el-border-color-lighter));
-  background: color-mix(in srgb, var(--el-bg-color) 74%, transparent);
-  box-shadow: 0 12px 32px -26px color-mix(in srgb, var(--el-color-primary) 55%, rgba(15, 23, 42, .35));
+.image-ratio-label {
+  color: var(--ui-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .08em;
 }
 
 .ratio-picker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 6px;
 }
 
@@ -6040,69 +6384,69 @@ $ai-gradient-soft: linear-gradient(135deg,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 12%, var(--el-border-color-lighter));
-  background: color-mix(in srgb, var(--el-bg-color) 82%, transparent);
-  color: var(--el-text-color-regular);
-  font-size: 12px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: transform .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
 
   .ratio-glyph {
     display: block;
     width: auto;
-    height: 12px;
-    border: 1.5px solid currentColor;
-    border-radius: 3px;
-    opacity: .72;
-    transition: opacity .18s ease, border-color .18s ease;
+    height: 11px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    opacity: .55;
   }
 
   &:hover {
-    transform: translateY(-1px);
-    border-color: color-mix(in srgb, var(--el-color-primary) 42%, transparent);
-    color: var(--el-color-primary);
+    border-color: var(--ui-line-strong);
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    transform: none;
   }
 
   &.active {
-    color: #fff;
-    border-color: transparent;
-    background: $ai-gradient;
-    box-shadow: 0 7px 18px -10px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
+    border-color: var(--ui-cta);
+    background: var(--ui-cta);
+    color: var(--ui-cta-ink);
+    box-shadow: none;
 
     .ratio-glyph {
       opacity: 1;
-      border-color: #fff;
+      border-color: currentColor;
     }
   }
 }
 
 .image-toolbar .optimize-btn.el-button {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 26%, transparent);
-  background: $ai-gradient-soft;
-  color: color-mix(in srgb, var(--el-color-primary) 76%, var(--el-text-color-primary));
-  font-weight: 600;
-  box-shadow: 0 6px 16px -12px color-mix(in srgb, var(--el-color-primary) 60%, transparent);
-  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-weight: 500;
+  box-shadow: none;
 
   .el-icon {
-    color: var(--el-color-primary);
-    transition: transform .3s ease;
+    color: currentColor;
   }
 
   &:hover:not(.is-disabled) {
-    transform: translateY(-1px);
-    border-color: color-mix(in srgb, var(--el-color-primary) 48%, transparent);
-    box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
+    border-color: transparent;
+    background: var(--ui-hover);
+    color: var(--ui-ink);
+    transform: none;
+    box-shadow: none;
 
     .el-icon {
-      transform: rotate(-12deg) scale(1.08);
+      transform: none;
     }
   }
 }
@@ -6111,436 +6455,286 @@ $ai-gradient-soft: linear-gradient(135deg,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 14%, transparent);
-  background: color-mix(in srgb, var(--el-color-primary) 7%, transparent);
-  color: color-mix(in srgb, var(--el-color-primary) 72%, var(--el-text-color-regular));
-  font-size: 11.5px;
+  height: auto;
+  padding: 0 0 0 12px;
+  border: none;
+  border-left: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 11px;
 
   &::before {
     content: '';
-    width: 6px;
-    height: 6px;
+    width: 4px;
+    height: 4px;
     border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    background: var(--ui-faint);
+    box-shadow: none;
   }
 }
 
-/* ---------- 输入区（生图模式） ---------- */
-.chat-input.is-image-mode .textarea-wrapper {
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, var(--el-border-color-light));
-  background: color-mix(in srgb, var(--el-bg-color) 88%, transparent);
-  box-shadow:
-    0 18px 44px -32px color-mix(in srgb, var(--el-color-primary) 70%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, .45);
-  transition: border-color .2s ease, box-shadow .2s ease;
-
-  &:focus-within {
-    border-color: color-mix(in srgb, var(--el-color-primary) 46%, transparent);
-    box-shadow:
-      0 20px 48px -30px color-mix(in srgb, var(--el-color-primary) 80%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, .5);
-  }
-}
-
-.chat-input.is-image-mode .editor-div {
-  min-height: 52px;
-  font-size: 15px;
-}
-
-.chat-input.is-image-mode .send-button.el-button {
-  width: 36px;
-  height: 36px;
-  border: none;
-  background: $ai-gradient;
-  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
-  transition: transform .18s ease, box-shadow .18s ease;
-
-  &:hover {
-    transform: translateY(-1px) scale(1.04);
-    box-shadow: 0 14px 28px -12px color-mix(in srgb, var(--el-color-primary) 95%, transparent);
-  }
-}
-
-/* ---------- 生图空状态 / 灵感 ---------- */
+/* ---------- 生图空状态 ---------- */
 .image-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 0;
   width: 100%;
-  padding: clamp(32px, 11vh, 110px) 12px 24px;
+  padding: clamp(36px, 12vh, 120px) 12px 24px;
   text-align: center;
-  animation: image-hero-in .45s ease both;
+  animation: none;
 }
 
-.image-hero-orb {
-  position: relative;
+.image-hero-mark {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  margin-bottom: 6px;
-  border-radius: 20px;
-  color: #fff;
-  font-size: 25px;
-  background: $ai-gradient;
-  box-shadow: 0 20px 44px -18px color-mix(in srgb, var(--el-color-primary) 85%, transparent);
-
-  .el-icon {
-    position: relative;
-    z-index: 1;
-    animation: image-orb-float 4.5s ease-in-out infinite;
-  }
-}
-
-.image-hero-orb-ring {
-  position: absolute;
-  inset: -8px;
-  border-radius: 26px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 28%, transparent);
-  animation: image-ring-breathe 4s ease-in-out infinite;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 18px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel);
+  color: var(--ui-muted);
+  font-size: 18px;
+  box-shadow: var(--ui-shadow-sm);
 }
 
 .image-hero-title {
   margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -.02em;
-  background: $ai-gradient;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  background: none;
+  color: var(--ui-ink);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
 }
 
 .image-hero-subtitle {
-  margin: 0 0 12px;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+  margin: 8px 0 26px;
+  color: var(--ui-muted);
+  font-size: 12.5px;
 }
 
 .image-idea-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  width: min(100%, 560px);
+  width: min(100%, 540px);
 }
 
 .image-idea-card {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 14px;
   min-width: 0;
-  padding: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: transparent;
   text-align: left;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 10%, var(--el-border-color-lighter));
-  background: color-mix(in srgb, var(--el-bg-color) 80%, transparent);
   cursor: pointer;
-  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease, background .2s ease;
+  transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
 
   &:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--el-color-primary) 34%, transparent);
-    background: color-mix(in srgb, var(--el-color-primary) 5%, var(--el-bg-color));
-    box-shadow: 0 16px 34px -24px color-mix(in srgb, var(--el-color-primary) 60%, rgba(15, 23, 42, .3));
+    border-color: var(--ui-line-strong);
+    background: var(--ui-panel);
+    box-shadow: var(--ui-shadow-sm);
+    transform: translateY(-1px);
   }
 }
 
-.image-idea-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  color: #fff;
-  font-size: 16px;
-  box-shadow: 0 6px 14px -8px rgba(15, 23, 42, .45);
-}
-
-.image-idea-card.tone-violet .image-idea-icon {
-  background: linear-gradient(135deg, #6366f1, #a855f7);
-}
-
-.image-idea-card.tone-amber .image-idea-icon {
-  background: linear-gradient(135deg, #f59e0b, #f472b6);
-}
-
-.image-idea-card.tone-cyan .image-idea-icon {
-  background: linear-gradient(135deg, #0891b2, #22d3ee);
-}
-
-.image-idea-card.tone-pink .image-idea-icon {
-  background: linear-gradient(135deg, #db2777, #f97316);
+.image-idea-index {
+  min-width: 18px;
+  padding-top: 1px;
+  color: var(--ui-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
 }
 
 .image-idea-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
 .image-idea-title {
-  font-size: 13px;
+  color: var(--ui-ink);
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--el-text-color-primary);
 }
 
 .image-idea-text {
   display: -webkit-box;
   overflow: hidden;
+  color: var(--ui-muted);
   font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--el-text-color-secondary);
+  line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-/* ---------- 生成中占位卡 ---------- */
+/* ---------- 生成中 ---------- */
 .image-generating-card {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 22%, transparent);
-  background: linear-gradient(145deg,
-    color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color)) 0%,
-    color-mix(in srgb, #7c5cff 10%, var(--el-bg-color)) 52%,
-    var(--el-bg-color) 100%);
-  box-shadow:
-    0 26px 64px -36px color-mix(in srgb, var(--el-color-primary) 75%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, .35);
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-panel-soft);
+  box-shadow: var(--ui-shadow-sm);
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 34%;
+    height: 1px;
+    background: var(--ui-ink);
+    opacity: .45;
+    animation: image-progress 1.8s ease-in-out infinite;
+  }
 }
 
-.image-aurora {
-  position: absolute;
-  inset: -22%;
-  filter: blur(38px);
-  opacity: .55;
-  pointer-events: none;
-}
-
-.aurora-blob {
-  position: absolute;
-  width: 46%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--el-color-primary) 62%, transparent), transparent 70%);
-  animation: image-aurora-drift 9s ease-in-out infinite alternate;
-}
-
-.aurora-blob.blob-a {
-  top: -6%;
-  left: -8%;
-}
-
-.aurora-blob.blob-b {
-  right: -6%;
-  bottom: -12%;
-  background: radial-gradient(circle, color-mix(in srgb, #7c5cff 52%, transparent), transparent 70%);
-  animation-delay: -3s;
-}
-
-.aurora-blob.blob-c {
-  top: 30%;
-  right: 18%;
-  width: 34%;
-  background: radial-gradient(circle, color-mix(in srgb, #22d3ee 42%, transparent), transparent 70%);
-  animation-delay: -6s;
-}
-
-.image-generating-card .image-skeleton {
-  background: color-mix(in srgb, var(--el-bg-color) 34%, transparent);
-}
-
-.image-generating-overlay {
+.image-generating-surface {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 9px;
   padding: 20px;
   text-align: center;
 }
 
-.image-generating-orb {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 16px;
-  color: #fff;
-  font-size: 21px;
-  background: $ai-gradient;
-  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
-  animation: image-orb-pulse 2.6s ease-in-out infinite;
+.image-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ui-line-strong);
+  border-top-color: var(--ui-ink);
+  border-radius: 50%;
+  animation: image-spin .9s linear infinite;
 }
 
 .image-generating-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: .01em;
-  color: var(--el-text-color-primary);
-}
-
-.generating-dots {
-  display: inline-flex;
-  gap: 3px;
-  margin-left: 2px;
-
-  i {
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: .5;
-    animation: image-dot-bounce 1.2s ease-in-out infinite;
-
-    &:nth-child(2) {
-      animation-delay: .15s;
-    }
-
-    &:nth-child(3) {
-      animation-delay: .3s;
-    }
-  }
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .image-generating-meta {
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 10%, transparent);
-  background: color-mix(in srgb, var(--el-bg-color) 58%, transparent);
-  color: var(--el-text-color-secondary);
-  font-size: 11.5px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .image-stop-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 28px;
   margin-top: 2px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 22%, transparent);
-  background: color-mix(in srgb, var(--el-bg-color) 72%, transparent);
-  color: var(--el-text-color-regular);
-  font-size: 12px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 11.5px;
   cursor: pointer;
-  transition: color .18s ease, border-color .18s ease, background .18s ease;
 
   &:hover {
-    color: var(--el-color-danger);
-    border-color: color-mix(in srgb, var(--el-color-danger) 38%, transparent);
-    background: color-mix(in srgb, var(--el-color-danger) 7%, var(--el-bg-color));
+    color: var(--ui-ink);
+    text-decoration: underline;
   }
 }
 
-/* ---------- 失败卡 ---------- */
+/* ---------- 失败 ---------- */
 .image-failed-card {
-  position: relative;
-  overflow: hidden;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 16px 18px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--el-color-danger) 24%, transparent);
-  background: linear-gradient(135deg,
-    color-mix(in srgb, var(--el-color-danger) 6%, var(--el-bg-color)),
-    var(--el-bg-color));
-  box-shadow: 0 16px 36px -30px rgba(15, 23, 42, .4);
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel);
+  box-shadow: var(--ui-shadow-sm);
 }
 
-.image-failed-glow {
-  position: absolute;
-  top: -60px;
-  right: -40px;
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--el-color-danger) 20%, transparent), transparent 70%);
-  filter: blur(10px);
-  pointer-events: none;
+.image-failed-icon {
+  display: flex;
+  color: var(--ui-faint);
+  font-size: 16px;
+}
+
+.image-failed-text {
+  display: -webkit-box;
+  width: 100%;
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .image-retry-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 30%, transparent);
-  background: color-mix(in srgb, var(--el-color-primary) 8%, var(--el-bg-color));
-  color: var(--el-color-primary);
-  font-size: 12px;
-  font-weight: 600;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-ink);
+  font-size: 11.5px;
+  font-weight: 500;
   cursor: pointer;
-  transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
 
   &:hover:not(:disabled) {
-    transform: translateY(-1px);
-    background: color-mix(in srgb, var(--el-color-primary) 13%, var(--el-bg-color));
-    box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
+    background: var(--ui-hover);
+    transform: none;
+    box-shadow: none;
   }
 
   &:disabled {
-    opacity: .5;
+    opacity: .45;
     cursor: not-allowed;
   }
 }
 
-/* ---------- 生成结果卡 ---------- */
-.message-main.has-image-result .message-content {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-
-  &:hover {
-    box-shadow: none;
-  }
-}
-
+/* ---------- 结果卡 ---------- */
 .generated-image-block {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .generated-image-item {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .generated-image-card {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 12%, var(--el-border-color-lighter));
-  background: var(--el-fill-color-light);
-  box-shadow:
-    0 18px 44px -28px rgba(15, 23, 42, .45),
-    0 2px 8px -2px rgba(15, 23, 42, .10);
-  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-panel-soft);
+  box-shadow: var(--ui-shadow-sm);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
 
   &:hover {
-    transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--el-color-primary) 30%, transparent);
-    box-shadow: 0 30px 64px -34px color-mix(in srgb, var(--el-color-primary) 45%, rgba(15, 23, 42, .35));
+    border-color: var(--ui-line-strong);
+    box-shadow: var(--ui-shadow-md);
+    transform: translateY(-1px);
   }
 }
 
@@ -6562,12 +6756,9 @@ $ai-gradient-soft: linear-gradient(135deg,
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transform: scale(1.03);
-  filter: blur(6px);
-  transition:
-    opacity .45s ease,
-    transform .65s cubic-bezier(.2, .7, .2, 1),
-    filter .45s ease;
+  transform: scale(1.02);
+  filter: blur(4px);
+  transition: opacity .4s ease, transform .55s cubic-bezier(.2, .7, .2, 1), filter .4s ease;
 
   &.is-loaded {
     opacity: 1;
@@ -6579,12 +6770,12 @@ $ai-gradient-soft: linear-gradient(135deg,
 .image-card-overlay {
   position: absolute;
   inset: 0;
-  opacity: 0;
   background: linear-gradient(180deg,
-    rgba(8, 12, 24, .12) 0%,
-    transparent 34%,
-    rgba(8, 12, 24, .52) 100%);
-  transition: opacity .22s ease;
+    rgba(16, 16, 14, .04) 0%,
+    transparent 38%,
+    rgba(16, 16, 14, .42) 100%);
+  opacity: 0;
+  transition: opacity .2s ease;
 }
 
 .generated-image-button:hover .image-card-overlay,
@@ -6599,17 +6790,17 @@ $ai-gradient-soft: linear-gradient(135deg,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, .24);
-  background: rgba(15, 23, 42, .52);
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 6px;
+  background: rgba(20, 20, 18, .42);
   color: #fff;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(8px);
   opacity: 0;
   transform: translate(-50%, -46%);
-  transition: opacity .2s ease, transform .2s ease;
+  transition: opacity .18s ease, transform .18s ease;
 }
 
 .generated-image-button:hover .image-card-hint,
@@ -6622,12 +6813,12 @@ $ai-gradient-soft: linear-gradient(135deg,
   position: absolute;
   left: 12px;
   bottom: 12px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, .18);
-  background: rgba(15, 23, 42, .46);
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 5px;
+  background: rgba(20, 20, 18, .4);
   color: #fff;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   backdrop-filter: blur(8px);
 }
@@ -6636,39 +6827,27 @@ $ai-gradient-soft: linear-gradient(135deg,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  min-width: 0;
   padding: 0 2px;
+  color: var(--ui-muted);
+  font-size: 11.5px;
 }
 
-.image-meta-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: color-mix(in srgb, var(--el-bg-color) 72%, transparent);
-  color: var(--el-text-color-secondary);
-  font-size: 11px;
-
-  .el-icon {
-    font-size: 12px;
-  }
+.image-meta-text {
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.image-meta-model {
-  border-color: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
-  background: color-mix(in srgb, var(--el-color-primary) 7%, transparent);
-  color: color-mix(in srgb, var(--el-color-primary) 72%, var(--el-text-color-primary));
+.image-meta-sep {
+  color: var(--ui-faint);
 }
 
 .image-meta-prompt {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 11.5px;
-  color: var(--el-text-color-secondary);
+  color: var(--ui-faint);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -6685,55 +6864,54 @@ $ai-gradient-soft: linear-gradient(135deg,
   align-items: center;
   gap: 5px;
   height: 30px;
-  padding: 0 11px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 10%, var(--el-border-color-lighter));
-  background: color-mix(in srgb, var(--el-bg-color) 78%, transparent);
-  color: var(--el-text-color-regular);
-  font-size: 12px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 11.5px;
+  font-weight: 500;
   cursor: pointer;
-  transition: transform .18s ease, color .18s ease, border-color .18s ease, background .18s ease, box-shadow .18s ease;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
 
   .el-icon {
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   &:hover:not(:disabled) {
-    transform: translateY(-1px);
-    color: var(--el-color-primary);
-    border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
-    background: color-mix(in srgb, var(--el-color-primary) 8%, var(--el-bg-color));
+    border-color: var(--ui-line-strong);
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    transform: none;
   }
 
   &:disabled {
-    opacity: .45;
+    opacity: .4;
     cursor: not-allowed;
   }
 }
 
 .image-action-primary {
-  color: #fff;
-  border-color: transparent;
-  background: $ai-gradient;
-  box-shadow: 0 9px 20px -12px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
+  border-color: var(--ui-cta);
+  background: var(--ui-cta);
+  color: var(--ui-cta-ink);
 
   &:hover:not(:disabled) {
-    color: #fff;
-    border-color: transparent;
-    background: $ai-gradient;
-    box-shadow: 0 14px 26px -12px color-mix(in srgb, var(--el-color-primary) 95%, transparent);
+    border-color: var(--ui-cta);
+    background: var(--ui-cta);
+    color: var(--ui-cta-ink);
+    opacity: .88;
   }
 }
 
 .image-action-ghost {
   border-color: transparent;
   background: transparent;
-  color: var(--el-text-color-secondary);
 
   &:hover:not(:disabled) {
-    background: var(--el-fill-color-light);
     border-color: transparent;
-    color: var(--el-color-primary);
+    background: var(--ui-hover);
+    color: var(--ui-ink);
   }
 }
 
@@ -6741,204 +6919,78 @@ $ai-gradient-soft: linear-gradient(135deg,
   animation: image-spin 1s linear infinite;
 }
 
-/* 用户气泡上的比例标签 */
-.message-ratio-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 7px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 20%, transparent);
-  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
-  color: color-mix(in srgb, var(--el-color-primary) 74%, var(--el-text-color-primary));
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: .02em;
-}
-
-/* ---------- 暗色适配 ---------- */
-html.dark .chat-main.is-image-mode,
-.dark-theme .chat-main.is-image-mode {
-  background:
-    radial-gradient(900px 460px at 86% -14%, color-mix(in srgb, var(--el-color-primary) 16%, transparent), transparent 64%),
-    radial-gradient(680px 420px at -10% 110%, color-mix(in srgb, #7c5cff 14%, transparent), transparent 66%),
-    var(--bg-primary, var(--el-bg-color));
-}
-
-html.dark .chat-input.is-image-mode .image-toolbar,
-.dark-theme .chat-input.is-image-mode .image-toolbar {
-  background: color-mix(in srgb, var(--el-bg-color) 78%, transparent);
-  border-color: color-mix(in srgb, var(--el-color-primary) 20%, transparent);
-}
-
-html.dark .chat-input.is-image-mode .textarea-wrapper,
-.dark-theme .chat-input.is-image-mode .textarea-wrapper {
-  background: color-mix(in srgb, var(--el-bg-color) 92%, transparent);
-  border-color: color-mix(in srgb, var(--el-color-primary) 24%, transparent);
-  box-shadow:
-    0 20px 50px -30px rgba(0, 0, 0, .8),
-    inset 0 1px 0 rgba(255, 255, 255, .06);
-}
-
-html.dark .ratio-chip:not(.active),
-.dark-theme .ratio-chip:not(.active) {
-  background: color-mix(in srgb, var(--el-bg-color) 70%, transparent);
-}
-
-html.dark .image-idea-card,
-.dark-theme .image-idea-card {
-  background: color-mix(in srgb, var(--el-bg-color) 76%, transparent);
-}
-
-html.dark .image-failed-card,
-.dark-theme .image-failed-card {
-  background: linear-gradient(135deg,
-    color-mix(in srgb, var(--el-color-danger) 12%, var(--el-bg-color)),
-    var(--el-bg-color));
-}
-
-html.dark .generated-image-card,
-.dark-theme .generated-image-card {
-  border-color: color-mix(in srgb, var(--el-color-primary) 18%, transparent);
-  box-shadow:
-    0 22px 52px -30px rgba(0, 0, 0, .85),
-    0 2px 10px -2px rgba(0, 0, 0, .5);
-}
-
-html.dark .image-meta-chip:not(.image-meta-model),
-.dark-theme .image-meta-chip:not(.image-meta-model) {
-  background: color-mix(in srgb, var(--el-bg-color) 82%, transparent);
-  border-color: color-mix(in srgb, var(--el-text-color-primary) 12%, transparent);
-}
-
-html.dark .image-action-btn:not(.image-action-primary):not(.image-action-ghost),
-.dark-theme .image-action-btn:not(.image-action-primary):not(.image-action-ghost) {
-  background: color-mix(in srgb, var(--el-bg-color) 84%, transparent);
-}
-
-html.dark .image-generating-card,
-.dark-theme .image-generating-card {
-  border-color: color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+/* 打字/加载小点去蓝 */
+.typing-indicator .typing-dot,
+.dot-loading-indicator .dot {
+  background: var(--ui-faint);
 }
 
 /* ---------- 动效 ---------- */
-@keyframes image-hero-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes image-orb-float {
-  0%, 100% {
-    transform: translateY(0) rotate(-3deg);
-  }
-  50% {
-    transform: translateY(-4px) rotate(3deg);
-  }
-}
-
-@keyframes image-ring-breathe {
-  0%, 100% {
-    opacity: .35;
-    transform: scale(1);
-  }
-  50% {
-    opacity: .75;
-    transform: scale(1.06);
-  }
-}
-
-@keyframes image-aurora-drift {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(6%, -4%, 0) scale(1.08);
-  }
-  100% {
-    transform: translate3d(-5%, 5%, 0) scale(.96);
-  }
-}
-
-@keyframes image-orb-pulse {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--el-color-primary) 90%, transparent);
-  }
-  50% {
-    transform: scale(1.06);
-    box-shadow: 0 18px 38px -14px color-mix(in srgb, var(--el-color-primary) 100%, transparent);
-  }
-}
-
-@keyframes image-dot-bounce {
-  0%, 60%, 100% {
-    opacity: .35;
-    transform: translateY(0);
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-
 @keyframes image-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+@keyframes image-progress {
+  0% {
+    transform: translateX(-120%);
+  }
+  50% {
+    transform: translateX(120%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .image-hero,
-  .image-hero-orb .el-icon,
-  .image-hero-orb-ring,
-  .aurora-blob,
-  .image-generating-orb,
-  .generating-dots i,
+  .image-spinner,
+  .image-generating-card::after,
   .is-spinning {
     animation: none !important;
   }
 
   .generated-image-card img {
-    transition: none;
     opacity: 1;
     transform: none;
     filter: none;
+    transition: none;
   }
 }
 
 .page-hidden {
-  .aurora-blob,
-  .image-generating-orb,
-  .generating-dots i,
-  .image-hero-orb .el-icon,
-  .image-hero-orb-ring {
+  .image-spinner,
+  .image-generating-card::after {
     animation-play-state: paused;
   }
 }
 
 /* ---------- 移动端 ---------- */
 @media screen and (max-width: 768px) {
-  .chat-header .chat-title {
-    gap: 8px;
+  .chat-header {
+    padding: 14px 16px;
   }
 
   .chat-title-text {
     max-width: 48vw;
   }
 
-  .model-selector .current-model .model-name {
-    max-width: 36vw;
+  .chat-messages {
+    padding: 16px;
+  }
+
+  .chat-input {
+    padding: 10px 12px 14px;
+  }
+
+  .quick-settings {
+    padding: 8px 0 6px;
   }
 
   .chat-input.is-image-mode .image-toolbar {
-    margin: 0 12px 8px;
-    padding: 8px 10px;
+    margin: 0 0 8px;
+    padding: 2px 0 6px;
   }
 
   .image-toolbar .image-toolbar-actions {
@@ -6947,12 +6999,16 @@ html.dark .image-generating-card,
     margin-left: 0;
   }
 
+  .model-selector .current-model .model-name {
+    max-width: 36vw;
+  }
+
   .image-hero {
-    padding: 14px 4px 26px;
+    padding: 24px 4px 20px;
   }
 
   .image-hero-title {
-    font-size: 21px;
+    font-size: 22px;
   }
 
   .image-idea-grid {
@@ -6966,8 +7022,8 @@ html.dark .image-generating-card,
 
   .image-action-btn {
     height: 28px;
-    padding: 0 10px;
-    font-size: 11.5px;
+    padding: 0 9px;
+    font-size: 11px;
   }
 
   .image-card-ratio {
@@ -6982,7 +7038,7 @@ html.dark .image-generating-card,
   }
 
   .image-ratio-label {
-    font-size: 11px;
+    font-size: 10px;
   }
 
   .ratio-picker {
@@ -6990,180 +7046,18 @@ html.dark .image-generating-card,
   }
 
   .ratio-chip {
-    height: 28px;
+    height: 27px;
     padding: 0 6px;
     gap: 4px;
     font-size: 11px;
   }
 
   .ratio-chip .ratio-glyph {
-    height: 10px;
+    height: 9px;
   }
 
   .image-toolbar .image-toolbar-actions {
     gap: 6px;
   }
-}
-
-/* ==================================================================
-   会话外壳统一美化（2026-11-18）
-   目标：侧栏 / 气泡 / 输入框与生图区同一套柔和、轻盈的视觉语言
-   ================================================================== */
-.chat-main {
-  background:
-    radial-gradient(1200px 620px at 84% -12%, color-mix(in srgb, var(--el-color-primary) 4%, transparent), transparent 62%),
-    var(--bg-primary);
-}
-
-.sidebar {
-  background:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color)) 0%,
-      var(--el-bg-color) 30%),
-    var(--el-bg-color);
-}
-
-.action-buttons {
-  border-bottom-color: color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
-}
-
-.chat-list {
-  padding: 10px 8px;
-}
-
-.chat-item {
-  position: relative;
-  padding: 10px 12px;
-  margin-bottom: 3px;
-  border-radius: 12px;
-  border-color: transparent;
-  transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
-
-  &:hover {
-    transform: translateX(2px);
-    background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color));
-    border-color: transparent;
-  }
-
-  &.active {
-    background: linear-gradient(135deg,
-      color-mix(in srgb, var(--el-color-primary) 11%, var(--el-bg-color)),
-      color-mix(in srgb, #7c5cff 6%, var(--el-bg-color)));
-    border-color: color-mix(in srgb, var(--el-color-primary) 18%, transparent);
-    box-shadow: 0 10px 24px -20px color-mix(in srgb, var(--el-color-primary) 60%, transparent);
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 22%;
-      bottom: 22%;
-      width: 3px;
-      border-radius: 0 3px 3px 0;
-      background: $ai-gradient;
-    }
-
-    .chat-title {
-      color: color-mix(in srgb, var(--el-color-primary) 78%, var(--el-text-color-primary));
-    }
-  }
-
-  .chat-icon-wrapper .el-avatar {
-    background: linear-gradient(135deg,
-      color-mix(in srgb, var(--el-color-primary) 70%, #fff),
-      color-mix(in srgb, #7c5cff 55%, var(--el-color-primary)));
-    color: #fff;
-    font-weight: 600;
-  }
-
-  .chat-title {
-    font-size: 13.5px;
-    font-weight: 600;
-    letter-spacing: -.01em;
-  }
-}
-
-.message-item.user .message-content {
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, transparent);
-  border-radius: 18px 6px 18px 18px;
-  background: linear-gradient(135deg,
-    color-mix(in srgb, var(--el-color-primary) 13%, var(--el-bg-color)),
-    color-mix(in srgb, var(--el-color-primary) 7%, var(--el-bg-color)));
-  box-shadow: 0 10px 26px -22px color-mix(in srgb, var(--el-color-primary) 70%, transparent);
-}
-
-.message-item.assistant .message-content {
-  border: 1px solid color-mix(in srgb, var(--el-text-color-primary) 8%, transparent);
-  border-radius: 6px 18px 18px 18px;
-  background: color-mix(in srgb, var(--el-bg-color) 95%, var(--el-color-primary) 2%);
-  box-shadow: 0 12px 28px -26px rgba(15, 23, 42, .4);
-}
-
-/* 生图结果不套气泡，让图片自己成为卡片 */
-.message-item.assistant .message-main.has-image-result .message-content {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-/* 输入框：文本 / 生图统一圆角与聚焦光晕 */
-.chat-input .textarea-wrapper {
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--el-color-primary) 12%, var(--el-border-color-light));
-  background: color-mix(in srgb, var(--el-bg-color) 90%, transparent);
-  box-shadow:
-    0 16px 38px -32px rgba(15, 23, 42, .4),
-    inset 0 1px 0 rgba(255, 255, 255, .35);
-  transition: border-color .2s ease, box-shadow .2s ease;
-
-  &:focus-within {
-    border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent);
-    box-shadow:
-      0 18px 42px -30px color-mix(in srgb, var(--el-color-primary) 40%, rgba(15, 23, 42, .3)),
-      inset 0 1px 0 rgba(255, 255, 255, .4);
-  }
-}
-
-.chat-input .send-button.el-button {
-  border: none;
-  background: $ai-gradient;
-  box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--el-color-primary) 85%, transparent);
-  transition: transform .18s ease, box-shadow .18s ease;
-
-  &:hover {
-    transform: translateY(-1px) scale(1.03);
-    box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--el-color-primary) 95%, transparent);
-  }
-}
-
-/* 暗色外壳 */
-html.dark .sidebar,
-.dark-theme .sidebar {
-  background:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color)) 0%,
-      var(--el-bg-color) 30%),
-    var(--el-bg-color);
-}
-
-html.dark .message-item.user .message-content,
-.dark-theme .message-item.user .message-content {
-  border-color: color-mix(in srgb, var(--el-color-primary) 26%, transparent);
-}
-
-html.dark .message-item.assistant .message-content,
-.dark-theme .message-item.assistant .message-content {
-  background: color-mix(in srgb, var(--el-bg-color) 92%, #fff 2%);
-  border-color: color-mix(in srgb, var(--el-text-color-primary) 12%, transparent);
-  box-shadow: 0 14px 30px -28px rgba(0, 0, 0, .9);
-}
-
-html.dark .message-item.assistant .message-main.has-image-result .message-content,
-.dark-theme .message-item.assistant .message-main.has-image-result .message-content {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
 }
 </style>
