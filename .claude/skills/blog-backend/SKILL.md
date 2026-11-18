@@ -172,3 +172,16 @@ go test ./...
 - 本次真实根因链：写作失败降级路径 `HotspotWriteResult` 只初始化了 2 个 map → 后来给结构体新增 `Domains` 字段时，**项目元信息函数的 res 初始化漏了它**（另一个初始化点）→ 运行时 panic。
 - 教训：给返回聚合结果的 struct **新增 map/slice 字段时，grep 所有构造点**逐一补初始化；或在构造函数里集中初始化。
 - 测试注意：降级路径会 log.Warn，单测需先 `logging.InitLogger(&global.LogConfig{Level:"error", FileName:"stdout"}, "test")`，否则 zap nil 再 panic 干扰定位。
+
+### GitHub OAuth 身份线（2026-11-18）
+- 身份线与内容源线是两件事：OAuth App 免费自助注册，无企业认证/审核；scope 起步只要 `read:user user:email`，仓库类 scope 等具体功能落地再增量授权。
+- GORM 会把 `UserOAuthAccount` 拆成 `user_o_auth_account`：必须显式 `TableName() = "user_oauth_accounts"`，否则表名不可读且难排查。
+- state 与 ticket 都存 Redis 且一次性（Get+Del）：state 10 分钟、ticket 2 分钟；ticket 换 JWT，避免把 token 放进跳转 URL。
+- 绑定入口不能复用 GET 302：整页跳转带不了 Authorization 头。做法是先 `POST /api/auth/github/bind`（鉴权）拿到授权 URL，再由前端 `location.href`。
+- 自动建号密码为空串完全可行（`not null` 允许空串）；但必须补三条：登录时空密码返回「请使用第三方登录」（否则 `VerifyPasswd` 打出 password format error 噪音）、改密允许空旧密码、解绑前必须已有密码。
+- 解绑用**物理删除**：软删会一直占用 `(provider,provider_uid)` / `(user_id,provider)` 唯一索引，导致重新绑定同一账号失败。
+- 邮箱合并只采信 `verified=true`；`/user` 的 email 可能为 null，`/user/emails` 才可靠；**admin 账号不自动合并**（防邮箱回收认领超管），合并写审计日志。
+- 令牌 AES-256-GCM 加密落库，key 缺省回退 `auth.jwt_secret`；raw 用户信息存 JSON 便于以后接其他平台；provider 用字符串而非枚举，表结构对未来平台零改动。
+- 本地联调：把 `authorize_url/token_url/api_base` 指向假 GitHub 服务即可跑通全链路，生产默认端点靠空值回退——**端点可配置是设计点，不要写死**。
+- 假服务踩坑：Python `http.server` 单线程 + keep-alive 会被 urllib 卡死（一个连接占用整个 server）；用 `ThreadingHTTPServer` 并回 `Connection: close`。
+- `make gen` 可以跑，但 `pnpm generate-api` 被既有 swagger 注解问题挡住（`/api/admin/blog/series/{id}/articles` 的 path 参数未声明）；后端新路由沿用 wiki/blog 的手工 `apiClient.callApi` 封装。

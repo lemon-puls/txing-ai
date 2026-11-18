@@ -409,3 +409,12 @@ pnpm dev         # 端口冲突时 Vite 会自动换端口
 - 生成结果卡不要套 assistant 气泡：`.message-main.has-image-result .message-content` 透明无边框，图片独立圆角卡 + hover 玻璃操作 + 元信息 + 胶囊按钮。
 - 暗色覆盖要排除主操作/选中态：`html.dark .image-action-btn:not(.image-action-primary):not(.image-action-ghost)`、`html.dark .ratio-chip:not(.active)`，否则渐变会被通用暗色背景盖掉。
 - 圆角输入框/渐变发送按钮等外壳样式加在 `.chat-input .textarea-wrapper` 级别，生图模式的更高优先级规则继续覆盖；不要只作用于生图模式，否则文本会话仍显古板。
+
+### 第三方登录 UI（2026-11-18）
+- 登录弹窗先探测 `/api/auth/providers` 再决定是否渲染 GitHub 区（分隔线/按钮/提示一起 v-if），未配置时不留空壳。
+- 亮色用 GitHub 品牌深色按钮、暗色反转浅色；**Element Plus 暗色用 `:root.dark .el-button:not(...)` 高特异性写死 color**，组件里单独写 `color` 会被压掉（出现浅底浅字），必须同时覆盖 `--el-button-*` 变量并对 color 用 `!important`。
+- 回调落地页 `/auth/callback` 独立全屏：loading → 成功直接回跳；失败展示后端原因 +「返回首页 / 重新登录」，不要自动再弹登录框。
+- 绑定入口在个人中心「第三方账号」卡片：先 POST 换授权 URL 再整页跳转；解绑二次确认并提示「解绑前需先设置登录密码」。
+- 无密码账号的改密弹窗：隐藏原密码项、标题改「设置登录密码」、加 el-alert 说明；改密请求字段必须是 `new_password` / `old_password`（生成模型用 snake_case，之前传 camelCase 一直是坏的）。
+- 生成模型类会丢弃未进 spec 的字段（如 hasPassword）：这类字段走 `apiClient.callApi(..., Object, ...)` 原始 JSON 调用，或重新生成客户端。
+- 验收：1250px 宽度无横向滚动；暗色/亮色各截一次登录弹窗与绑定卡片。

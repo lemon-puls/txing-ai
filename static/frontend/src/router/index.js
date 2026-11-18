@@ -445,6 +445,15 @@ const router = createRouter({
       }
     },
     {
+      // 第三方登录回调落地页（GitHub OAuth）：全屏独立布局
+      path: '/auth/callback',
+      name: 'OAuthCallback',
+      component: () => import('@/views/auth/Callback.vue'),
+      meta: {
+        title: '登录中'
+      }
+    },
+    {
       path: '/403',
       name: 'Forbidden',
       component: () => import('@/views/error/403.vue'),

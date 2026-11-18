@@ -849,6 +849,14 @@ definitions:
     - password
     - username
     type: object
+  dto.OAuthExchangeReq:
+    properties:
+      ticket:
+        description: 回调发放的一次性凭据
+        type: string
+    required:
+    - ticket
+    type: object
   dto.OpsChatAppendReq:
     properties:
       content:
@@ -1292,12 +1300,11 @@ definitions:
         example: newpass123
         type: string
       old_password:
-        description: 原密码 Old password
+        description: 原密码（账号无密码时可留空）Old password
         example: oldpass123
         type: string
     required:
     - new_password
-    - old_password
     type: object
   dto.UpdatePresetReq:
     properties:
@@ -2758,6 +2765,9 @@ definitions:
         description: 性别(0:未知 1:男 2:女)
         example: 1
         type: integer
+      hasPassword:
+        description: 是否已设置登录密码（第三方登录创建的账号为 false）
+        type: boolean
       id:
         description: 主键ID
         type: integer
@@ -2886,6 +2896,64 @@ definitions:
         type: string
       updated_at:
         description: 更新时间
+        type: string
+    type: object
+  vo.OAuthLoginVO:
+    properties:
+      age:
+        description: 年龄
+        example: 18
+        type: integer
+      avatar:
+        description: 头像
+        example: https://example.com/avatar.png
+        type: string
+      createdAt:
+        description: 创建时间
+        type: string
+      email:
+        description: 邮箱
+        example: a@b.com
+        type: string
+      gender:
+        description: 性别(0:未知 1:男 2:女)
+        example: 1
+        type: integer
+      hasPassword:
+        description: 是否已设置登录密码（第三方登录创建的账号为 false）
+        type: boolean
+      id:
+        description: 主键ID
+        type: integer
+      phone:
+        description: 手机号
+        example: "13800138000"
+        type: string
+      redirect:
+        description: 登录完成后的前端跳转路径
+        type: string
+      refreshToken:
+        description: refresh token
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+      role:
+        description: 角色(0:普通用户 1:超管)
+        example: 0
+        type: integer
+      status:
+        description: 状态(0:正常 1:禁用)
+        example: 0
+        type: integer
+      token:
+        description: access token
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+      updatedAt:
+        description: 更新时间
+        type: string
+      username:
+        description: 用户名
+        example: zhangsan
         type: string
     type: object
   vo.OpsChatSessionDetailVO:
@@ -3234,6 +3302,9 @@ definitions:
         description: 性别(0:未知 1:男 2:女)
         example: 1
         type: integer
+      hasPassword:
+        description: 是否已设置登录密码（第三方登录创建的账号为 false）
+        type: boolean
       id:
         description: 主键ID
         type: integer
@@ -6731,6 +6802,113 @@ paths:
       summary: 基于 SSE 调用智能体
       tags:
       - agent
+  /api/auth/bindings:
+    get:
+      description: 返回当前用户已绑定的第三方平台账号
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - BearerAuth: []
+      summary: 第三方账号绑定列表
+      tags:
+      - 第三方登录
+  /api/auth/bindings/{provider}:
+    delete:
+      description: 解绑前必须已有登录密码，避免账号被锁死
+      parameters:
+      - description: 平台标识
+        in: path
+        name: provider
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      security:
+      - BearerAuth: []
+      summary: 解绑第三方账号
+      tags:
+      - 第三方登录
+  /api/auth/exchange:
+    post:
+      consumes:
+      - application/json
+      description: 回调完成后前端用 ticket 换取 access/refresh token
+      parameters:
+      - description: ticket
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OAuthExchangeReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.OAuthLoginVO'
+              type: object
+      summary: 换取登录令牌
+      tags:
+      - 第三方登录
+  /api/auth/github/bind:
+    get:
+      description: 已登录用户绑定额外 GitHub 账号，成功后回到个人设置页
+      responses: {}
+      security:
+      - BearerAuth: []
+      summary: 发起 GitHub 绑定
+      tags:
+      - 第三方登录
+  /api/auth/github/callback:
+    get:
+      description: 校验 state、交换令牌、完成登录/绑定/建号，然后带一次性 ticket 跳回前端
+      responses: {}
+      summary: GitHub 授权回调
+      tags:
+      - 第三方登录
+  /api/auth/github/login:
+    get:
+      description: 生成 state 并 302 跳转 GitHub 授权页
+      parameters:
+      - description: 登录成功后跳回的前端路径
+        in: query
+        name: redirect
+        type: string
+      responses: {}
+      summary: 发起 GitHub 登录
+      tags:
+      - 第三方登录
+  /api/auth/providers:
+    get:
+      description: 返回各第三方登录是否可用，前端据此决定是否展示入口
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: boolean
+                  type: object
+              type: object
+      summary: 第三方登录可用性
+      tags:
+      - 第三方登录
   /api/blog/archive:
     get:
       produces:

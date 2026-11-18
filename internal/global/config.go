@@ -39,7 +39,37 @@ type AppConfig struct {
 	*OpsAgentConfig      `mapstructure:"ops_agent"`
 	*WikiConfig          `mapstructure:"wiki"`
 	*BlogConfig          `mapstructure:"blog"`
+	*OAuthConfig         `mapstructure:"oauth"`
 	*ObservabilityConfig `mapstructure:"observability"`
+}
+
+// OAuthConfig 第三方登录配置（github / google / gitee ...）
+// Third-party login configuration. New providers add a sub-struct + constant,
+// the domain schema stays the same.
+type OAuthConfig struct {
+	// 前端站点基地址（含子路径），用于回调完成后跳回前端，如 http://localhost:5174 或 https://ai.txing.vip/dash
+	FrontendBaseURL string `mapstructure:"frontend_base_url"`
+	// 第三方令牌落库加密密钥（AES-GCM）；留空时回退 sha256(jwt_secret)
+	TokenEncryptKey string `mapstructure:"token_encrypt_key"`
+	// GitHub OAuth App 配置
+	Github *GithubOAuthConfig `mapstructure:"github"`
+}
+
+// GithubOAuthConfig GitHub OAuth App 配置
+type GithubOAuthConfig struct {
+	Enabled bool `mapstructure:"enabled"`
+	// OAuth App 的 Client ID / Client Secret
+	ClientID     string `mapstructure:"client_id"`
+	ClientSecret string `mapstructure:"client_secret"`
+	// 授权回调地址，必须与 GitHub OAuth App 中配置的重定向 URI 逐字符一致
+	RedirectURI string `mapstructure:"redirect_uri"`
+	// 授权 scope，默认 read:user user:email
+	Scope string `mapstructure:"scope"`
+	// 以下三项默认指向 GitHub 正式端点，测试时可指向本地假服务
+	AuthorizeURL string        `mapstructure:"authorize_url"`
+	TokenURL     string        `mapstructure:"token_url"`
+	APIBase      string        `mapstructure:"api_base"`
+	Timeout      time.Duration `mapstructure:"timeout"`
 }
 
 type ServerConfig struct {

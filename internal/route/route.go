@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"txing-ai/internal/controller/aboutme"
 	"txing-ai/internal/controller/agent"
+	authcontroller "txing-ai/internal/controller/auth"
 	"txing-ai/internal/controller/blog"
 	"txing-ai/internal/controller/captcha"
 	"txing-ai/internal/controller/channel"
@@ -40,6 +41,9 @@ func Register(router gin.IRouter, res iface.ResourceProvider) {
 
 	// 用户相关路由
 	user.Register(group)
+
+	// 第三方登录（GitHub OAuth 等）
+	authcontroller.Register(group)
 
 	chat.Register(group.Group("/chat"), res)
 

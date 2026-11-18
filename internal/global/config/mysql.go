@@ -77,6 +77,8 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 
 	//数据库迁移
 	db.AutoMigrate(&model.User{})
+	// 第三方 OAuth 账号绑定（github / google / gitee ...）
+	db.AutoMigrate(&model.UserOAuthAccount{})
 	db.AutoMigrate(&model.Model{})
 	db.AutoMigrate(&model.Channel{})
 	db.AutoMigrate(&model.Preset{})
