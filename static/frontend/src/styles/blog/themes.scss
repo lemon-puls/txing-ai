@@ -1,0 +1,582 @@
+// 博客正文主题：作用域统一挂在 .blog-article 下，站点外壳保持统一
+// Article themes are scoped under .blog-article; the site shell stays consistent.
+
+.blog-article {
+  --blog-text: var(--el-text-color-primary);
+  --blog-muted: var(--el-text-color-secondary);
+  --blog-accent: var(--el-color-primary);
+  --blog-border: var(--el-border-color-lighter);
+  --blog-code-bg: #f6f8fa;
+  --blog-code-text: #24292f;
+  --blog-inline-code-bg: #f1f3f5;
+  --blog-inline-code-text: #c7254e;
+  --blog-quote-bg: rgba(15, 23, 42, 0.03);
+  --blog-quote-border: var(--el-color-primary);
+  --blog-font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  --blog-font-heading: var(--blog-font-body);
+  --blog-font-code: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  --blog-font-size: 17px;
+  --blog-line-height: 1.85;
+  --blog-letter-spacing: 0.01em;
+  --blog-heading-weight: 650;
+
+  color: var(--blog-text);
+  font-family: var(--blog-font-body);
+  font-size: var(--blog-font-size);
+  line-height: var(--blog-line-height);
+  letter-spacing: var(--blog-letter-spacing);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--blog-font-heading);
+    font-weight: var(--blog-heading-weight);
+    color: var(--blog-text);
+    line-height: 1.35;
+    margin: 2.2em 0 0.9em;
+    letter-spacing: -0.015em;
+    scroll-margin-top: 96px;
+  }
+
+  h1 {
+    font-size: 2em;
+  }
+
+  h2 {
+    font-size: 1.55em;
+    padding-bottom: 0.35em;
+    border-bottom: 1px solid var(--blog-border);
+  }
+
+  h3 {
+    font-size: 1.25em;
+  }
+
+  h4 {
+    font-size: 1.08em;
+  }
+
+  p {
+    margin: 1.15em 0;
+  }
+
+  a {
+    color: var(--blog-accent);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--blog-accent) 35%, transparent);
+    transition: border-color 0.2s ease, color 0.2s ease;
+
+    &:hover {
+      border-bottom-color: var(--blog-accent);
+    }
+  }
+
+  strong {
+    font-weight: 650;
+  }
+
+  blockquote {
+    margin: 1.6em 0;
+    padding: 0.9em 1.2em;
+    color: var(--blog-muted);
+    background: var(--blog-quote-bg);
+    border-left: 3px solid var(--blog-quote-border);
+    border-radius: 0 10px 10px 0;
+
+    p {
+      margin: 0.4em 0;
+    }
+  }
+
+  ul,
+  ol {
+    padding-left: 1.6em;
+    margin: 1.1em 0;
+  }
+
+  li {
+    margin: 0.45em 0;
+
+    > p {
+      margin: 0.3em 0;
+    }
+  }
+
+  li::marker {
+    color: color-mix(in srgb, var(--blog-accent) 65%, var(--blog-muted));
+  }
+
+  hr {
+    margin: 2.8em auto;
+    border: none;
+    border-top: 1px solid var(--blog-border);
+    width: 100%;
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.8em auto;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  }
+
+  table {
+    width: 100%;
+    margin: 1.6em 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--blog-border);
+    border-radius: 12px;
+    overflow: hidden;
+    font-size: 0.95em;
+
+    th,
+    td {
+      padding: 0.65em 0.9em;
+      border-bottom: 1px solid var(--blog-border);
+      text-align: left;
+    }
+
+    th {
+      background: color-mix(in srgb, var(--blog-accent) 6%, transparent);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+  }
+
+  code {
+    font-family: var(--blog-font-code);
+    font-size: 0.88em;
+    padding: 0.16em 0.42em;
+    border-radius: 6px;
+    background: var(--blog-inline-code-bg);
+    color: var(--blog-inline-code-text);
+  }
+
+  .blog-code-block {
+    position: relative;
+    margin: 1.6em 0;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--blog-code-bg);
+    border: 1px solid var(--blog-border);
+
+    pre {
+      margin: 0;
+      padding: 0;
+      overflow-x: auto;
+      background: transparent;
+    }
+
+  }
+
+  // 用 :where 降低特异性，让「代码高亮主题」的 .hljs 规则可以覆盖基础色
+  // Lower specificity via :where so the selected highlight theme's .hljs rules win
+  :where(.blog-code-block) code {
+    display: block;
+    padding: 1.1em 1.2em;
+    background: transparent;
+    color: var(--blog-code-text);
+    font-size: 0.88em;
+    line-height: 1.7;
+  }
+
+  .blog-copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    padding: 3px 9px;
+    font-size: 12px;
+    color: var(--blog-muted);
+    background: color-mix(in srgb, var(--blog-text) 6%, transparent);
+    border: 1px solid var(--blog-border);
+    border-radius: 999px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s ease, color 0.2s ease;
+  }
+
+  .blog-code-block:hover .blog-copy-btn {
+    opacity: 1;
+  }
+
+  .blog-copy-btn:hover {
+    color: var(--blog-accent);
+  }
+
+  .blog-mermaid-chart {
+    margin: 1.8em 0;
+    padding: 18px;
+    border-radius: 14px;
+    background: #f8fafc;
+    border: 1px solid var(--blog-border);
+    overflow-x: auto;
+    text-align: center;
+  }
+
+  // 双链引用（wiki/post）
+  .blog-inline-ref {
+    display: inline;
+    padding: 0.08em 0.34em;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--blog-accent) 8%, transparent);
+    color: var(--blog-accent);
+    border-bottom: none;
+    font-size: 0.96em;
+  }
+
+  .blog-wiki-ref {
+    cursor: default;
+  }
+
+  // highlight.js token colors（限定在博客正文内，避免污染聊天页）
+  .hljs-comment,
+  .hljs-quote {
+    color: #6a737d;
+    font-style: italic;
+  }
+
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-type {
+    color: #cf222e;
+  }
+
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-attribute,
+  .hljs-addition {
+    color: #0a3069;
+  }
+
+  .hljs-number,
+  .hljs-symbol,
+  .hljs-bullet,
+  .hljs-variable,
+  .hljs-template-variable {
+    color: #0550ae;
+  }
+
+  .hljs-title,
+  .hljs-section,
+  .hljs-name {
+    color: #8250df;
+  }
+
+  .hljs-attr,
+  .hljs-selector-attr,
+  .hljs-selector-class,
+  .hljs-selector-id {
+    color: #953800;
+  }
+
+  .hljs-meta,
+  .hljs-built_in {
+    color: #116329;
+  }
+}
+
+// --- 内置主题差异 ---
+
+.blog-theme-minimal {
+  --blog-font-size: 17px;
+  --blog-line-height: 1.85;
+  --blog-heading-weight: 650;
+}
+
+.blog-theme-editorial {
+  --blog-font-heading: Georgia, 'Songti SC', 'SimSun', 'Noto Serif SC', serif;
+  --blog-font-size: 17.5px;
+  --blog-line-height: 1.95;
+  --blog-letter-spacing: 0.015em;
+  --blog-accent: #8a5a2b;
+  --blog-heading-weight: 600;
+
+  h2 {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  h2::after {
+    content: '';
+    display: block;
+    width: 44px;
+    height: 2px;
+    margin-top: 0.45em;
+    background: color-mix(in srgb, var(--blog-accent) 55%, transparent);
+    border-radius: 2px;
+  }
+
+  blockquote {
+    border-left: none;
+    border-radius: 12px;
+    font-style: italic;
+  }
+}
+
+.blog-theme-technical {
+  --blog-font-size: 16px;
+  --blog-line-height: 1.8;
+  --blog-accent: #2563eb;
+  --blog-inline-code-bg: rgba(37, 99, 235, 0.08);
+  --blog-inline-code-text: #1d4ed8;
+  --blog-heading-weight: 700;
+
+  h2 {
+    letter-spacing: -0.01em;
+  }
+}
+
+.blog-theme-warm {
+  --blog-font-heading: Georgia, 'Songti SC', 'Noto Serif SC', serif;
+  --blog-accent: #b45309;
+  --blog-quote-bg: rgba(180, 83, 9, 0.06);
+  --blog-quote-border: #d97706;
+  --blog-font-size: 17px;
+  --blog-line-height: 1.9;
+
+  a {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--blog-accent) 35%, transparent);
+    text-underline-offset: 3px;
+    border-bottom: none;
+  }
+}
+
+// --- 掘金主题下：文章页的代码块容器让位给主题自身的 pre 样式 ---
+.blog-article[data-theme^='jj-'] .blog-code-block {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+
+  pre {
+    padding: 0;
+    background: transparent;
+  }
+}
+
+.blog-article[data-theme^='jj-'] .blog-code-lang {
+  background: transparent;
+  color: rgba(127, 127, 127, 0.85);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+// --- 代码块标题栏（文章页与编辑器预览共用） ---
+.blog-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.18);
+  white-space: normal;
+}
+
+// 用 CSS 三角代替字符，尺寸与参考图一致且各字体下渲染稳定
+.blog-code-toggle {
+  width: 0;
+  height: 0;
+  margin: 0 4px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid rgba(127, 127, 127, 0.55);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.2s ease;
+}
+
+.blog-code-header .blog-code-lang {
+  position: static;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(127, 127, 127, 0.6);
+}
+
+pre.is-collapsed > code {
+  display: none !important;
+}
+
+pre.is-collapsed .blog-code-toggle {
+  transform: rotate(-90deg);
+}
+
+// 标题栏内的复制按钮改为流式布局
+.blog-code-header .blog-copy-btn {
+  position: static;
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+// --- 代码行号（文章页与编辑器预览共用） ---
+.blog-code-line {
+  display: block;
+  position: relative;
+  padding-left: 2.2em;
+  min-height: 1.7em;
+}
+
+.blog-code-line::before {
+  content: attr(data-line);
+  position: absolute;
+  left: 0;
+  width: 1.6em;
+  text-align: right;
+  color: rgba(127, 127, 127, 0.6);
+  font-size: 0.8em;
+  line-height: 1.7;
+  user-select: none;
+  pointer-events: none;
+}
+
+// --- 暗色适配（html.dark 写法，避免 scoped 全局选择器坍缩） ---
+
+html.dark .blog-article {
+  --blog-code-bg: #0f172a;
+  --blog-code-text: #e2e8f0;
+  --blog-inline-code-bg: rgba(148, 163, 184, 0.14);
+  --blog-inline-code-text: #fca5a5;
+  --blog-quote-bg: rgba(148, 163, 184, 0.08);
+}
+
+html.dark .blog-article .blog-mermaid-chart {
+  background: #f8fafc;
+}
+
+// 授权掘金主题的正文色按浅底设计（如 p #2b2b2b），暗色下几乎不可读。
+// 文章页（.blog-article）与后台编辑器预览（.markdown-body[data-theme]）共用这套覆盖；
+// 标题与链接保留主题强调色。licensed Juejin themes assume a light background; fix both
+// the article page and the editor preview under dark mode.
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] {
+  color: var(--el-text-color-regular);
+}
+
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] :is(p, li, td, th, blockquote, strong, em) {
+  color: var(--el-text-color-regular);
+}
+
+// 表头主题是浅底黑字，暗色必须同时换底和字
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] thead {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+}
+
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] :is(table, th, td) {
+  border-color: var(--el-border-color-light);
+}
+
+// 行内 code：主题给的是浅青底 + 青字；只覆盖非 pre 上下文，代码块交给高亮主题
+html.dark :is(.blog-article, .markdown-body)[data-theme^='jj-'] :is(p, li, td, th, blockquote, h1, h2, h3, h4) code {
+  background-color: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+}
+
+html.dark .blog-theme-technical {
+  --blog-inline-code-text: #93c5fd;
+  --blog-code-bg: #0f172a;
+  --blog-code-text: #e2e8f0;
+
+  .blog-code-lang {
+    color: #94a3b8;
+  }
+
+  .blog-copy-btn {
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .hljs-comment,
+  .hljs-quote {
+    color: #94a3b8;
+  }
+
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-literal,
+  .hljs-type {
+    color: #f472b6;
+  }
+
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-attribute,
+  .hljs-addition {
+    color: #a5b4fc;
+  }
+
+  .hljs-number,
+  .hljs-symbol,
+  .hljs-bullet,
+  .hljs-variable,
+  .hljs-template-variable {
+    color: #7dd3fc;
+  }
+
+  .hljs-title,
+  .hljs-section,
+  .hljs-name {
+    color: #c4b5fd;
+  }
+
+  .hljs-attr,
+  .hljs-selector-attr,
+  .hljs-selector-class,
+  .hljs-selector-id {
+    color: #fdba74;
+  }
+
+  .hljs-meta,
+  .hljs-built_in {
+    color: #86efac;
+  }
+}
+
+html.dark .blog-theme-warm {
+  --blog-quote-bg: rgba(217, 119, 6, 0.12);
+}
+
+// 窄屏排版
+@media (max-width: 720px) {
+  .blog-article {
+    --blog-font-size: 16px;
+    --blog-line-height: 1.8;
+
+    h1 {
+      font-size: 1.7em;
+    }
+
+    h2 {
+      font-size: 1.35em;
+    }
+
+    .blog-copy-btn {
+      opacity: 1;
+    }
+  }
+}

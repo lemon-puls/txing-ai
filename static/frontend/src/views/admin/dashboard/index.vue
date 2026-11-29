@@ -2,7 +2,7 @@
   <div class="dashboard-container">
     <!-- 顶部统计卡片（由 /overview 响应驱动） -->
     <el-row :gutter="20" class="mb-4">
-      <el-col :span="6" v-for="item in statistics" :key="item.key">
+      <el-col :xs="12" :sm="12" :md="6" v-for="item in statistics" :key="item.key">
         <el-card shadow="hover" class="statistic-card">
           <div class="stat-top">
             <div class="icon-chip" :class="iconChipClass(item.key)">
@@ -33,7 +33,7 @@
 
     <!-- 趋势图表 + 模型占比 -->
     <el-row :gutter="20" class="mb-4">
-      <el-col :span="16">
+      <el-col :xs="24" :md="16">
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
@@ -51,7 +51,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="8">
+      <el-col :xs="24" :md="8">
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
@@ -94,7 +94,7 @@
             </div>
           </template>
           <el-row v-if="rtCharts.length" :gutter="20">
-            <el-col :span="rtCharts.length === 3 ? 8 : 12" v-for="(chart, i) in rtCharts" :key="chart.metric">
+            <el-col :xs="24" :sm="12" :md="rtCharts.length === 3 ? 8 : 12" v-for="(chart, i) in rtCharts" :key="chart.metric">
               <div class="rt-chart-title">
                 {{ chart.title }}
                 <span class="rt-chart-unit">{{ chart.unit }}</span>
@@ -109,7 +109,7 @@
 
     <!-- 渠道 + 助手 -->
     <el-row :gutter="20" class="mb-4">
-      <el-col :span="12">
+      <el-col :xs="24" :md="12">
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
@@ -123,7 +123,7 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="12">
+      <el-col :xs="24" :md="12">
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
@@ -185,6 +185,7 @@ import {
 } from '@element-plus/icons-vue'
 import { defaultApi } from '@/api'
 import { ElMessage } from 'element-plus'
+import { useThemeStore } from '@/stores/theme'
 
 use([CanvasRenderer, LineChart, PieChart, BarChart, GridComponent, TooltipComponent, LegendComponent])
 
@@ -192,6 +193,12 @@ use([CanvasRenderer, LineChart, PieChart, BarChart, GridComponent, TooltipCompon
 const SERIES_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948']
 const TEXT_SECONDARY = '#52514e'
 const GRID_LINE = '#ececec'
+
+// ECharts 用 canvas 绘制，不解析 CSS 变量：按当前亮/暗模式给出等价色值
+const themeStore = useThemeStore()
+const chartTextColor = computed(() => (themeStore.isDark ? '#a3a6ad' : TEXT_SECONDARY))
+const chartGridColor = computed(() => (themeStore.isDark ? '#2b2b2b' : GRID_LINE))
+const chartSliceBorder = computed(() => (themeStore.isDark ? '#141414' : '#ffffff'))
 
 // ---------- 状态 ----------
 const statistics = ref([])
@@ -325,18 +332,18 @@ const iconChipClass = (key) => iconChipClassMap[key] || 'chip-blue'
 const trendChartOption = computed(() => ({
   color: [SERIES_COLORS[0], SERIES_COLORS[1]],
   tooltip: { trigger: 'axis', borderRadius: 10, boxShadow: '0 4px 12px rgba(0,0,0,0.08)' },
-  legend: { bottom: 0, textStyle: { color: TEXT_SECONDARY } },
+  legend: { bottom: 0, textStyle: { color: chartTextColor.value } },
   grid: { left: 48, right: 16, top: 16, bottom: 40 },
   xAxis: {
     type: 'category', boundaryGap: false,
     data: trendPoints.value.map(p => p.date),
-    axisLine: { lineStyle: { color: GRID_LINE } },
-    axisLabel: { color: TEXT_SECONDARY, fontSize: 11 }
+    axisLine: { lineStyle: { color: chartGridColor.value } },
+    axisLabel: { color: chartTextColor.value, fontSize: 11 }
   },
   yAxis: {
     type: 'value',
-    splitLine: { lineStyle: { color: GRID_LINE } },
-    axisLabel: { color: TEXT_SECONDARY, fontSize: 11 }
+    splitLine: { lineStyle: { color: chartGridColor.value } },
+    axisLabel: { color: chartTextColor.value, fontSize: 11 }
   },
   series: [
     {
@@ -366,10 +373,10 @@ const pieDataOf = (items, nameKey, valueKey) => {
 const modelPieOption = computed(() => ({
   color: SERIES_COLORS,
   tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)', borderRadius: 10 },
-  legend: { type: 'scroll', bottom: 0, textStyle: { color: TEXT_SECONDARY } },
+  legend: { type: 'scroll', bottom: 0, textStyle: { color: chartTextColor.value } },
   series: [{
     type: 'pie', radius: ['0%', '68%'], center: ['50%', '44%'],
-    itemStyle: { borderColor: '#fff', borderWidth: 2 },
+    itemStyle: { borderColor: chartSliceBorder.value, borderWidth: 2 },
     label: { show: false },
     data: pieDataOf(modelUsage.value, 'name', 'count')
   }]
@@ -378,10 +385,10 @@ const modelPieOption = computed(() => ({
 const channelDonutOption = computed(() => ({
   color: SERIES_COLORS,
   tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)', borderRadius: 10 },
-  legend: { type: 'scroll', bottom: 0, textStyle: { color: TEXT_SECONDARY } },
+  legend: { type: 'scroll', bottom: 0, textStyle: { color: chartTextColor.value } },
   series: [{
     type: 'pie', radius: ['42%', '68%'], center: ['50%', '44%'],
-    itemStyle: { borderColor: '#fff', borderWidth: 2 },
+    itemStyle: { borderColor: chartSliceBorder.value, borderWidth: 2 },
     label: { show: false },
     data: pieDataOf(channelItems.value, 'channel', 'requests')
   }]
@@ -395,13 +402,13 @@ const assistantBarOption = computed(() => {
     grid: { left: 90, right: 32, top: 8, bottom: 8 },
     xAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: GRID_LINE } },
-      axisLabel: { color: TEXT_SECONDARY, fontSize: 11 }
+      splitLine: { lineStyle: { color: chartGridColor.value } },
+      axisLabel: { color: chartTextColor.value, fontSize: 11 }
     },
     yAxis: {
       type: 'category',
       data: sorted.map(it => it.name),
-      axisLabel: { color: TEXT_SECONDARY, fontSize: 11 },
+      axisLabel: { color: chartTextColor.value, fontSize: 11 },
       axisLine: { show: false }, axisTick: { show: false }
     },
     series: [{
@@ -458,14 +465,14 @@ const rtChartOption = (chart, index) => {
     xAxis: {
       type: 'category', boundaryGap: false,
       data: points.map(p => formatTs(p.ts)),
-      axisLine: { lineStyle: { color: GRID_LINE } },
-      axisLabel: { color: TEXT_SECONDARY, fontSize: 10, interval: 'auto' },
+      axisLine: { lineStyle: { color: chartGridColor.value } },
+      axisLabel: { color: chartTextColor.value, fontSize: 10, interval: 'auto' },
       axisTick: { show: false }
     },
     yAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: GRID_LINE } },
-      axisLabel: { color: TEXT_SECONDARY, fontSize: 10 }
+      splitLine: { lineStyle: { color: chartGridColor.value } },
+      axisLabel: { color: chartTextColor.value, fontSize: 10 }
     },
     series: [{
       name: chart.title, type: 'line', showSymbol: false,
@@ -487,6 +494,30 @@ const formatTime = (t) => {
 <style scoped>
 .dashboard-container {
   padding: 24px;
+
+  /* 控制台自绘色板：亮色保持既有像素值；暗色在下方整体切换为 EP 变量，
+     避免 #1f1f1f / #52514e / #f2f3f5 等硬编码在深底上不可读 */
+  --dash-title: #1f1f1f;
+  --dash-label: #52514e;
+  --dash-note: #8a8984;
+  --dash-note-strong: #a0a0a0;
+  --dash-seg-bg: #f2f3f5;
+  --dash-seg-active-bg: #ffffff;
+  --dash-seg-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  --dash-table-head-bg: #fafafa;
+  --dash-table-head-text: #52514e;
+}
+
+html.dark .dashboard-container {
+  --dash-title: var(--el-text-color-primary);
+  --dash-label: var(--el-text-color-secondary);
+  --dash-note: var(--el-text-color-secondary);
+  --dash-note-strong: var(--el-text-color-secondary);
+  --dash-seg-bg: var(--el-fill-color-light);
+  --dash-seg-active-bg: var(--el-bg-color);
+  --dash-seg-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  --dash-table-head-bg: var(--el-fill-color-light);
+  --dash-table-head-text: var(--el-text-color-secondary);
 }
 
 .mb-4 {
@@ -553,7 +584,7 @@ const formatTime = (t) => {
 
 .stat-top .title {
   font-size: 14px;
-  color: #52514e;
+  color: var(--dash-label);
 }
 
 .card-content {
@@ -563,7 +594,7 @@ const formatTime = (t) => {
 .card-content .value {
   font-size: 30px;
   font-weight: 700;
-  color: #1f1f1f;
+  color: var(--dash-title);
   line-height: 1.2;
   letter-spacing: -0.5px;
 }
@@ -571,7 +602,7 @@ const formatTime = (t) => {
 .card-content .unit {
   font-size: 14px;
   font-weight: 400;
-  color: #8a8984;
+  color: var(--dash-note);
   margin-left: 4px;
   letter-spacing: 0;
 }
@@ -606,7 +637,7 @@ const formatTime = (t) => {
 
 .note {
   font-size: 12px;
-  color: #8a8984;
+  color: var(--dash-note);
 }
 
 /* ---- 卡片头 ---- */
@@ -621,12 +652,12 @@ const formatTime = (t) => {
 .card-header > span:first-child {
   font-size: 15px;
   font-weight: 600;
-  color: #1f1f1f;
+  color: var(--dash-title);
 }
 
 .header-note {
   font-size: 12px;
-  color: #8a8984;
+  color: var(--dash-note);
   font-weight: 400;
 }
 
@@ -637,14 +668,14 @@ const formatTime = (t) => {
 }
 
 .hint-icon {
-  color: #a0a0a0;
+  color: var(--dash-note-strong);
   vertical-align: -2px;
   margin-left: 4px;
 }
 
 /* ---- 分段选择器（radio-button 胶囊化，贴合圆角风格） ---- */
 .dashboard-container :deep(.el-radio-group) {
-  background: #f2f3f5;
+  background: var(--dash-seg-bg);
   border-radius: 10px;
   padding: 3px;
   gap: 2px;
@@ -655,17 +686,17 @@ const formatTime = (t) => {
   border-radius: 8px !important;
   padding: 5px 12px;
   font-size: 12px;
-  color: #52514e;
+  color: var(--dash-label);
   background: transparent;
   box-shadow: none !important;
   transition: all 0.2s ease;
 }
 
 .dashboard-container :deep(.el-radio-group .el-radio-button.is-active .el-radio-button__inner) {
-  background: #ffffff;
+  background: var(--dash-seg-active-bg);
   color: var(--el-color-primary);
   font-weight: 600;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1) !important;
+  box-shadow: var(--dash-seg-shadow) !important;
 }
 
 /* ---- 空态 ---- */
@@ -692,7 +723,7 @@ const formatTime = (t) => {
 .rt-chart-title {
   font-size: 13px;
   font-weight: 600;
-  color: #52514e;
+  color: var(--dash-label);
   margin-bottom: 6px;
   padding-left: 4px;
   border-left: 3px solid var(--el-color-primary);
@@ -704,7 +735,7 @@ const formatTime = (t) => {
 .rt-chart-unit {
   font-size: 12px;
   font-weight: 400;
-  color: #8a8984;
+  color: var(--dash-note);
   margin-left: 6px;
 }
 
@@ -720,13 +751,40 @@ const formatTime = (t) => {
 }
 
 .dashboard-container :deep(.el-table th.el-table__cell) {
-  background: #fafafa;
+  background: var(--dash-table-head-bg);
   font-weight: 600;
   font-size: 13px;
-  color: #52514e;
+  color: var(--dash-table-head-text);
 }
 
 .dashboard-container :deep(.el-table .el-table__cell) {
   font-size: 13px;
+}
+
+/* ---------- 窄屏（≤768px）：统计卡两列、图表全宽、卡片头换行 ---------- */
+@media (max-width: 768px) {
+  .dashboard-container {
+    min-width: 0;
+
+    :deep(.el-card__body) {
+      min-width: 0;
+    }
+
+    :deep(.el-row) {
+      row-gap: 12px;
+    }
+  }
+
+  .note-row {
+    flex-wrap: wrap;
+  }
+
+  .header-controls {
+    width: 100%;
+  }
+
+  .chart-container {
+    height: 240px;
+  }
 }
 </style>

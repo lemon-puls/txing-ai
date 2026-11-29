@@ -162,7 +162,7 @@
     <el-dialog
       v-model="testDialogVisible"
       title="运行工作流测试"
-      width="420px"
+      width="min(420px, 92vw)"
       :close-on-click-modal="false"
       class="test-dialog"
     >
@@ -189,7 +189,7 @@
     <el-dialog
       v-model="validationDialogVisible"
       :title="validationForSave ? '保存前校验结果' : 'AI 校验结果'"
-      width="560px"
+      width="min(560px, 92vw)"
       :close-on-click-modal="false"
       class="validation-dialog"
     >
@@ -278,7 +278,7 @@
     <el-dialog
       v-model="templateDialogVisible"
       title="保存为模板"
-      width="480px"
+      width="min(480px, 92vw)"
       :close-on-click-modal="false"
       class="template-dialog"
     >

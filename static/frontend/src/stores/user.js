@@ -48,6 +48,7 @@ export const useUserStore = defineStore('user', {
         username: data.username,
         role: data.role,
         avatar: data.avatar,
+        hasPassword: !!data.hasPassword,
         createdAt: data.createdAt,
         updatedAt: data.updatedAt
       })

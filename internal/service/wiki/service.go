@@ -11,6 +11,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
@@ -29,6 +31,7 @@ import (
 	"txing-ai/internal/iface/wikiagent"
 	mytool "txing-ai/internal/tool"
 	"txing-ai/internal/utils"
+	"txing-ai/internal/utils/searchtext"
 	wikibuiltin "txing-ai/internal/wiki/agent/builtin"
 )
 
@@ -50,6 +53,30 @@ type Service struct {
 	cos    *utils.COSClient
 	engine wikiagent.Port
 	qa     wikiagent.QAEngine
+	// kbID 当前知识库作用域（0 = 不限定，仅供知识库列表等无库操作使用）
+	kbID int64
+}
+
+// WithKB 返回绑定指定知识库的副本（共享 db/cos/engine，仅改变隔离范围）
+func (s *Service) WithKB(kbID int64) *Service {
+	if s == nil {
+		return nil
+	}
+	clone := *s
+	clone.kbID = kbID
+	return &clone
+}
+
+// KBID 当前作用域知识库 ID
+func (s *Service) KBID() int64 { return s.kbID }
+
+// scoped 返回带知识库隔离条件的查询
+func (s *Service) scoped(ctx context.Context) *gorm.DB {
+	q := s.db.WithContext(ctx)
+	if s.kbID > 0 {
+		q = q.Where("kb_id = ?", s.kbID)
+	}
+	return q
 }
 
 // NewService 构造服务并按配置装配 agent 引擎
@@ -91,6 +118,7 @@ func (s *Service) CreateMDSource(ctx context.Context, title, content string) (*d
 	}
 
 	src := &domain.WikiSource{
+		KBID:        s.kbID,
 		Title:       title,
 		SourceType:  domain.WikiSourceTypeMD,
 		COSKey:      key,
@@ -106,6 +134,7 @@ func (s *Service) CreateMDSource(ctx context.Context, title, content string) (*d
 // CreateURLSource 新建网页 URL 源（ingest 时抓取正文）
 func (s *Service) CreateURLSource(ctx context.Context, title, url string) (*domain.WikiSource, error) {
 	src := &domain.WikiSource{
+		KBID:       s.kbID,
 		Title:      title,
 		SourceType: domain.WikiSourceTypeURL,
 		URL:        url,
@@ -123,10 +152,10 @@ func (s *Service) ListSources(ctx context.Context, page, pageSize int) ([]domain
 		list  []domain.WikiSource
 		total int64
 	)
-	if err := s.db.WithContext(ctx).Model(&domain.WikiSource{}).Count(&total).Error; err != nil {
+	if err := s.scoped(ctx).Model(&domain.WikiSource{}).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	err := s.db.WithContext(ctx).Order("update_time DESC").
+	err := s.scoped(ctx).Order("update_time DESC").
 		Scopes(config.Paginate(page, pageSize)).
 		Find(&list).Error
 	return list, total, err
@@ -134,7 +163,7 @@ func (s *Service) ListSources(ctx context.Context, page, pageSize int) ([]domain
 
 // DeleteSource 删除源（软删；COS 原文保留作审计）
 func (s *Service) DeleteSource(ctx context.Context, id int64) error {
-	return s.db.WithContext(ctx).Delete(&domain.WikiSource{}, id).Error
+	return s.scoped(ctx).Delete(&domain.WikiSource{}, id).Error
 }
 
 // --- Ingest 编排（异步） ---
@@ -142,16 +171,25 @@ func (s *Service) DeleteSource(ctx context.Context, id int64) error {
 // TriggerIngest 触发一次源的异步编译（ingesting → ingested/failed）
 func (s *Service) TriggerIngest(sourceID int64) error {
 	var src domain.WikiSource
-	if err := s.db.First(&src, sourceID).Error; err != nil {
+	if err := s.scoped(context.Background()).First(&src, sourceID).Error; err != nil {
 		return fmt.Errorf("源不存在: %w", err)
 	}
 	if src.Status == domain.WikiSourceStatusIngesting {
 		return fmt.Errorf("该源正在编译中")
 	}
+	if src.Status == domain.WikiSourceStatusIngested {
+		return fmt.Errorf("该源已完成编译，无需重复编译")
+	}
 
-	// 先置状态再起 goroutine（重复触发防御）
-	if err := s.db.Model(&src).Update("status", domain.WikiSourceStatusIngesting).Error; err != nil {
-		return err
+	// 原子占位：只有 pending/failed 能进入 ingesting，防止并发重复触发
+	res := s.scoped(context.Background()).Model(&domain.WikiSource{}).
+		Where("id = ? AND status <> ?", src.Id, domain.WikiSourceStatusIngesting).
+		Update("status", domain.WikiSourceStatusIngesting)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return fmt.Errorf("该源正在编译中")
 	}
 
 	// 后台执行：不继承请求 ctx（handler 返回后 gin ctx 会被取消）
@@ -162,7 +200,7 @@ func (s *Service) TriggerIngest(sourceID int64) error {
 				s.markSourceFailed(src.Id, fmt.Sprintf("panic: %v", r))
 			}
 		}()
-		s.runIngest(src)
+		s.WithKB(src.KBID).runIngest(src)
 	}()
 	return nil
 }
@@ -189,7 +227,7 @@ func (s *Service) runIngest(src domain.WikiSource) {
 		sum := sha256.Sum256([]byte(content))
 		hash := hex.EncodeToString(sum[:])
 		if hash != src.ContentHash {
-			if uerr := s.db.Model(&domain.WikiSource{}).Where("id = ?", src.Id).
+			if uerr := s.scoped(ctx).Model(&domain.WikiSource{}).Where("id = ?", src.Id).
 				Update("content_hash", hash).Error; uerr == nil {
 				src.ContentHash = hash
 			}
@@ -203,53 +241,130 @@ func (s *Service) runIngest(src domain.WikiSource) {
 		return
 	}
 
+	// 2.5 更新编译：该来源旧版本曾编译出的已发布页（全文）交给引擎做外科手术式修订。
+	// 博客来源按文章历史 source 关联；首次汇入无旧来源，保持原行为。
+	var prevAffected []wikiagent.PrunePageInput
+	var prevSourceIDs []int64
+	if src.SourceType == domain.WikiSourceTypeBlog {
+		ids, perr := s.prevArticleSourceIDs(ctx, src.KBID, src.SourceRefId, src.Id)
+		if perr != nil {
+			log.Warn("查询历史来源失败，按首次编译处理", zap.Int64("sourceId", src.Id), zap.Error(perr))
+		}
+		prevSourceIDs = ids
+		if len(ids) > 0 {
+			pages, perr2 := s.publishedPagesBySourceIDs(ctx, src.KBID, ids)
+			if perr2 != nil {
+				log.Warn("查询上一版本受影响页失败，按首次编译处理", zap.Int64("sourceId", src.Id), zap.Error(perr2))
+			}
+			for _, p := range pages {
+				prevAffected = append(prevAffected, wikiagent.PrunePageInput{Slug: p.Slug, Title: p.Title, Content: p.Content})
+			}
+		}
+	}
+
 	// 3. 引擎编译（D14：只产出结构化草稿）
 	result, err := s.engine.Ingest(ctx, &wikiagent.IngestTask{
-		TaskID:   src.Id,
-		Title:    src.Title,
-		Kind:     src.SourceType,
-		URL:      src.URL,
-		Content:  content,
-		Existing: briefs,
+		TaskID:       src.Id,
+		Title:        src.Title,
+		Kind:         src.SourceType,
+		URL:          src.URL,
+		Content:      content,
+		Existing:     briefs,
+		PrevAffected: prevAffected,
 	})
 	if err != nil {
 		fail("编译失败", err)
 		return
 	}
-	if len(result.Drafts) == 0 {
+	if len(result.Drafts) == 0 && len(result.DroppedSlugs) == 0 {
 		fail("编译未产出任何草稿", fmt.Errorf("empty drafts, notes: %s", result.Notes))
 		return
 	}
 
+	// 4a. 更新编译的下线建议：受影响页的支撑内容已被新版本整体移除 → archived
+	//     （与删除联动同款安全围栏：仅限本次 affected 范围 + 本文章来源独占的页）
+	droppedSlugs := s.archiveIngestDrops(ctx, &src, prevSourceIDs, prevAffected, result.DroppedSlugs)
+
 	// 4. 草稿落库（service 层持有全部写权限）
+	//    同一 slug 的草稿按 upsert 处理，避免重复编译产生重复草稿
 	now := time.Now()
+	seenSlugs := make(map[string]bool)
+	var touchedDraftIDs []int64 // 本次编译落库/更新的草稿（编译期间文章可能被删，需可整体丢弃）
 	for _, d := range result.Drafts {
-		page := &domain.WikiPage{
-			Slug:       d.Slug,
-			Title:      d.Title,
-			PageType:   normalizePageType(d.PageType),
-			Aliases:    d.Aliases,
-			Summary:    d.Summary,
-			Content:    d.Content,
-			Status:     domain.WikiPageStatusDraft,
-			Version:    1,
-			SourceRefs: []domain.WikiSourceRef{{SourceId: src.Id, Note: d.Changes}},
+		if d.Slug == "" || seenSlugs[d.Slug] || droppedSlugs[d.Slug] {
+			continue
 		}
-		if d.TargetSlug != "" {
-			// 更新语义：挂到同 slug 的已发布页（P2 的 diff 审核用）
+		seenSlugs[d.Slug] = true
+
+		// 目标页解析（更新语义）：先已发布，其次 archived（曾被来源联动下线，确认时复活）。
+		// 同时继承目标页既有溯源——确认草稿会整体覆盖 published.SourceRefs，
+		// 不继承就会丢失其他文章的来源记录。
+		var targetID int64
+		var targetRefs []domain.WikiSourceRef
+		targetSlug := d.TargetSlug
+		if targetSlug == "" {
+			targetSlug = d.Slug // slug 相同即按更新处理（ConfirmDraft 也按 slug 匹配）
+		}
+		if targetSlug != "" {
 			var target domain.WikiPage
-			if err := s.db.Where("slug = ? AND status = ?", d.TargetSlug, domain.WikiPageStatusPublished).
-				First(&target).Error; err == nil {
-				page.TargetPageId = target.Id
+			err := s.scoped(ctx).Where("slug = ? AND status = ?", targetSlug, domain.WikiPageStatusPublished).
+				First(&target).Error
+			if err != nil {
+				err = s.scoped(ctx).Where("slug = ? AND status = ?", targetSlug, domain.WikiPageStatusArchived).
+					Order("id DESC").First(&target).Error
+			}
+			if err == nil {
+				targetID = target.Id
+				targetRefs = target.SourceRefs
 			}
 		}
-		if err := s.db.Create(page).Error; err != nil {
+
+		var existing domain.WikiPage
+		err := s.scoped(ctx).Where("slug = ? AND status = ?", d.Slug, domain.WikiPageStatusDraft).
+			First(&existing).Error
+		if err == nil {
+			existing.Title = d.Title
+			existing.PageType = normalizePageType(d.PageType)
+			existing.Aliases = d.Aliases
+			existing.Summary = d.Summary
+			existing.Content = d.Content
+			existing.SourceRefs = mergeRefsUnion(mergeSourceRefs(existing.SourceRefs, src.Id, d.Changes), targetRefs)
+			if targetID > 0 {
+				existing.TargetPageId = targetID
+			}
+			if err := s.db.WithContext(ctx).Save(&existing).Error; err != nil {
+				fail("草稿更新失败", err)
+				return
+			}
+			touchedDraftIDs = append(touchedDraftIDs, existing.Id)
+			continue
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			fail("查询已有草稿失败", err)
+			return
+		}
+
+		page := &domain.WikiPage{
+			KBID:         s.kbID,
+			Slug:         d.Slug,
+			Title:        d.Title,
+			PageType:     normalizePageType(d.PageType),
+			Aliases:      d.Aliases,
+			Summary:      d.Summary,
+			Content:      d.Content,
+			Status:       domain.WikiPageStatusDraft,
+			Version:      1,
+			SourceRefs:   mergeRefsUnion([]domain.WikiSourceRef{{SourceId: src.Id, Note: d.Changes}}, targetRefs),
+			TargetPageId: targetID,
+		}
+		if err := s.db.WithContext(ctx).Create(page).Error; err != nil {
 			fail("草稿落库失败", err)
 			return
 		}
+		touchedDraftIDs = append(touchedDraftIDs, page.Id)
 	}
 
-	if err := s.db.Model(&domain.WikiSource{}).Where("id = ?", src.Id).
+	if err := s.scoped(ctx).Model(&domain.WikiSource{}).Where("id = ?", src.Id).
 		Updates(map[string]interface{}{
 			"status":      domain.WikiSourceStatusIngested,
 			"error_msg":   "",
@@ -257,7 +372,28 @@ func (s *Service) runIngest(src domain.WikiSource) {
 		}).Error; err != nil {
 		log.Error("wiki ingest 状态更新失败", zap.Int64("sourceId", src.Id), zap.Error(err))
 	}
+
+	// 孤儿草稿防护：编译期间（LLM 可能持续数十秒）文章被删除时，删除联动只清理了删除时刻
+	// 已存在的草稿；本次编译刚落库的草稿指向已无主体的来源，确认后会「复活」出无源页面，
+	// 这里整体丢弃。文章已恢复（取消删除）则保留。
+	if src.SourceType == domain.WikiSourceTypeBlog && len(touchedDraftIDs) > 0 {
+		var cnt int64
+		if err := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).
+			Where("id = ?", src.SourceRefId).Count(&cnt).Error; err == nil && cnt == 0 {
+			if err := s.db.WithContext(ctx).Delete(&domain.WikiPage{}, touchedDraftIDs).Error; err != nil {
+				log.Warn("丢弃孤儿编译草稿失败", zap.Int64("sourceId", src.Id), zap.Error(err))
+			} else {
+				log.Warn("[wiki-ingest] 文章在编译期间被删除，已丢弃本次编译草稿",
+					zap.Int64("sourceId", src.Id), zap.Int("drafts", len(touchedDraftIDs)))
+			}
+		}
+	}
+
+	if len(droppedSlugs) > 0 {
+		s.refreshIndexQuiet(ctx)
+	}
 	log.Info("wiki ingest 完成", zap.Int64("sourceId", src.Id), zap.Int("drafts", len(result.Drafts)),
+		zap.Strings("dropped", result.DroppedSlugs),
 		zap.String("notes", result.Notes))
 }
 
@@ -289,6 +425,15 @@ func (s *Service) loadSourceContent(ctx context.Context, src *domain.WikiSource)
 			return "", err
 		}
 		return string(b), nil
+	case domain.WikiSourceTypeBlog:
+		var article domain.BlogArticle
+		if err := s.db.WithContext(ctx).
+			Where("id = ? AND status = ? AND visibility = ?", src.SourceRefId,
+				domain.BlogStatusPublished, domain.BlogVisibilityPublic).
+			First(&article).Error; err != nil {
+			return "", fmt.Errorf("博客文章不存在或不可汇入: %w", err)
+		}
+		return article.ContentMD, nil
 	case domain.WikiSourceTypeURL:
 		resp, err := mytool.ScrapeWebPage(ctx, &mytool.WebScrapingRequest{
 			URL:           src.URL,
@@ -310,7 +455,7 @@ func (s *Service) loadSourceContent(ctx context.Context, src *domain.WikiSource)
 }
 
 func (s *Service) markSourceFailed(id int64, msg string) {
-	s.db.Model(&domain.WikiSource{}).Where("id = ?", id).
+	s.db.Model(&domain.WikiSource{}).Where("id = ? AND kb_id = ?", id, s.kbID).
 		Updates(map[string]interface{}{
 			"status":    domain.WikiSourceStatusFailed,
 			"error_msg": truncateStr(msg, 1000),
@@ -320,7 +465,7 @@ func (s *Service) markSourceFailed(id int64, msg string) {
 // listPublishedBriefs 已发布页概览（引擎上下文用）
 func (s *Service) listPublishedBriefs(ctx context.Context) ([]wikiagent.PageBrief, error) {
 	var pages []domain.WikiPage
-	err := s.db.WithContext(ctx).
+	err := s.scoped(ctx).
 		Where("status = ?", domain.WikiPageStatusPublished).
 		Order("update_time DESC").Limit(200).Find(&pages).Error
 	if err != nil {
@@ -338,11 +483,14 @@ func (s *Service) listPublishedBriefs(ctx context.Context) ([]wikiagent.PageBrie
 
 // --- 草稿审核流 ---
 
-// applyPageFilters 列表通用过滤：keyword 模糊匹配标题/slug/摘要，pageType 精确匹配类型
+// applyPageFilters 列表通用过滤：keyword 模糊匹配标题/slug/摘要/正文，pageType 精确匹配类型。
+// 关键词统一转义 LIKE 通配符，避免 `%`、`_` 被当成模式；正文也参与匹配，
+// 否则只在正文出现的概念（如具体命令、类名）搜不到。
 func applyPageFilters(q *gorm.DB, keyword, pageType string) *gorm.DB {
+	keyword = strings.TrimSpace(keyword)
 	if keyword != "" {
-		like := "%" + keyword + "%"
-		q = q.Where("title LIKE ? OR slug LIKE ? OR summary LIKE ?", like, like, like)
+		like := "%" + searchtext.EscapeLike(keyword) + "%"
+		q = q.Where("(title LIKE ? OR slug LIKE ? OR summary LIKE ? OR content LIKE ?)", like, like, like, like)
 	}
 	if pageType != "" {
 		q = q.Where("page_type = ?", pageType)
@@ -350,14 +498,19 @@ func applyPageFilters(q *gorm.DB, keyword, pageType string) *gorm.DB {
 	return q
 }
 
-// ListDrafts 分页列出草稿（keyword 匹配标题/slug/摘要，pageType 过滤页面类型）
-func (s *Service) ListDrafts(ctx context.Context, page, pageSize int, keyword, pageType string) ([]domain.WikiPage, int64, error) {
+// ListDrafts 分页列出草稿（keyword 匹配标题/slug/摘要，pageType 过滤页面类型，
+// sourceID>0 时只看 source_refs 包含该来源的草稿）。
+// source_refs 为 MySQL JSON 列，用 JSON_CONTAINS 在 SQL 层过滤；SQL 报错直接向上返回，避免筛选静默失效。
+func (s *Service) ListDrafts(ctx context.Context, page, pageSize int, keyword, pageType string, sourceID int64) ([]domain.WikiPage, int64, error) {
 	var (
 		list  []domain.WikiPage
 		total int64
 	)
-	q := s.db.WithContext(ctx).Model(&domain.WikiPage{}).Where("status = ?", domain.WikiPageStatusDraft)
+	q := s.scoped(ctx).Model(&domain.WikiPage{}).Where("status = ?", domain.WikiPageStatusDraft)
 	q = applyPageFilters(q, keyword, pageType)
+	if sourceID > 0 {
+		q = q.Where("JSON_CONTAINS(source_refs, JSON_OBJECT('sourceId', ?))", sourceID)
+	}
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
@@ -370,7 +523,7 @@ func (s *Service) ListDrafts(ctx context.Context, page, pageSize int, keyword, p
 // UpdateDraft 编辑草稿（审核人可直接改稿）
 func (s *Service) UpdateDraft(ctx context.Context, id int64, req *dto.WikiUpdateDraftReq) error {
 	var draft domain.WikiPage
-	if err := s.db.Where("id = ? AND status = ?", id, domain.WikiPageStatusDraft).First(&draft).Error; err != nil {
+	if err := s.scoped(ctx).Where("id = ? AND status = ?", id, domain.WikiPageStatusDraft).First(&draft).Error; err != nil {
 		return fmt.Errorf("草稿不存在")
 	}
 	updates := map[string]interface{}{}
@@ -398,41 +551,54 @@ func (s *Service) UpdateDraft(ctx context.Context, id int64, req *dto.WikiUpdate
 	return s.db.Model(&draft).Updates(updates).Error
 }
 
-// ConfirmDraft 确认草稿：按 slug upsert 到已发布（同 slug 即更新，version+1），重建出入链与 index
+// ConfirmDraft 确认草稿：按 slug upsert 到已发布（同 slug 即更新，version+1），重建出入链与 index。
+// 同 slug 只存在已下线（archived）页时复活该行而不是新建——避免库里出现两条同 slug 记录
+// （旧 archived 行会干扰恢复补偿的「已有已发布行」判断，且页面 id 变化会断开引用）。
 func (s *Service) ConfirmDraft(ctx context.Context, id int64) error {
 	var draft domain.WikiPage
-	if err := s.db.Where("id = ? AND status = ?", id, domain.WikiPageStatusDraft).First(&draft).Error; err != nil {
+	if err := s.scoped(ctx).Where("id = ? AND status = ?", id, domain.WikiPageStatusDraft).First(&draft).Error; err != nil {
 		return fmt.Errorf("草稿不存在")
 	}
 
-	var published domain.WikiPage
-	err := s.db.Where("slug = ? AND status = ?", draft.Slug, domain.WikiPageStatusPublished).First(&published).Error
-	isUpdate := err == nil
-
-	target := &draft
-	if isUpdate {
-		published.Title = draft.Title
-		published.PageType = normalizePageType(draft.PageType)
-		published.Aliases = draft.Aliases
-		published.Summary = draft.Summary
-		published.Content = draft.Content
-		published.SourceRefs = draft.SourceRefs
-		published.Version++
-		target = &published
-	} else {
-		draft.Status = domain.WikiPageStatusPublished
+	var target domain.WikiPage
+	mergeIntoExisting := false
+	revive := false
+	if err := s.scoped(ctx).Where("slug = ? AND status = ?", draft.Slug, domain.WikiPageStatusPublished).
+		First(&target).Error; err == nil {
+		mergeIntoExisting = true
+	} else if err := s.scoped(ctx).Where("slug = ? AND status = ?", draft.Slug, domain.WikiPageStatusArchived).
+		Order("id DESC").First(&target).Error; err == nil {
+		mergeIntoExisting = true
+		revive = true
 	}
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(target).Error; err != nil {
+	if mergeIntoExisting {
+		target.Title = draft.Title
+		target.PageType = normalizePageType(draft.PageType)
+		target.Aliases = draft.Aliases
+		target.Summary = draft.Summary
+		target.Content = draft.Content
+		target.SourceRefs = draft.SourceRefs
+		target.Version++
+		if revive {
+			target.Status = domain.WikiPageStatusPublished
+			target.ArchiveReason = ""
+		}
+	} else {
+		draft.Status = domain.WikiPageStatusPublished
+		target = draft
+	}
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&target).Error; err != nil {
 			return err
 		}
-		if isUpdate {
+		if mergeIntoExisting {
 			if err := tx.Delete(&draft).Error; err != nil { // 更新语义：草稿已合并，删除
 				return err
 			}
 		}
-		return rebuildLinks(tx, target)
+		return rebuildLinks(tx, &target)
 	})
 	if err != nil {
 		return err
@@ -443,7 +609,7 @@ func (s *Service) ConfirmDraft(ctx context.Context, id int64) error {
 // ConfirmAllDrafts 全部确认（逐条执行，返回成功数与首个错误）
 func (s *Service) ConfirmAllDrafts(ctx context.Context) (int, error) {
 	var ids []int64
-	if err := s.db.Model(&domain.WikiPage{}).
+	if err := s.scoped(ctx).Model(&domain.WikiPage{}).
 		Where("status = ?", domain.WikiPageStatusDraft).
 		Order("update_time ASC").Pluck("id", &ids).Error; err != nil {
 		return 0, err
@@ -460,7 +626,7 @@ func (s *Service) ConfirmAllDrafts(ctx context.Context) (int, error) {
 
 // DeleteDraft 丢弃草稿（软删）
 func (s *Service) DeleteDraft(ctx context.Context, id int64) error {
-	res := s.db.WithContext(ctx).Where("id = ? AND status = ?", id, domain.WikiPageStatusDraft).
+	res := s.scoped(ctx).Where("id = ? AND status = ?", id, domain.WikiPageStatusDraft).
 		Delete(&domain.WikiPage{})
 	if res.RowsAffected == 0 {
 		return fmt.Errorf("草稿不存在")
@@ -479,7 +645,7 @@ func rebuildLinks(tx *gorm.DB, page *domain.WikiPage) error {
 	}
 	rows := make([]domain.WikiLink, 0, len(links))
 	for _, l := range links {
-		rows = append(rows, domain.WikiLink{FromPageId: page.Id, ToSlug: l.Slug, AnchorText: l.Text})
+		rows = append(rows, domain.WikiLink{KBID: page.KBID, FromPageId: page.Id, ToSlug: l.Slug, AnchorText: l.Text})
 	}
 	return tx.Create(&rows).Error
 }
@@ -492,7 +658,7 @@ func (s *Service) ListPublished(ctx context.Context, page, pageSize int, keyword
 		list  []domain.WikiPage
 		total int64
 	)
-	q := s.db.WithContext(ctx).Model(&domain.WikiPage{}).Where("status = ?", domain.WikiPageStatusPublished)
+	q := s.scoped(ctx).Model(&domain.WikiPage{}).Where("status = ?", domain.WikiPageStatusPublished)
 	q = applyPageFilters(q, keyword, pageType)
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -503,10 +669,61 @@ func (s *Service) ListPublished(ctx context.Context, page, pageSize int, keyword
 	return list, total, err
 }
 
+// PublishedPageBrief 公开知识库列表项（不返回正文，控制响应体积）
+type PublishedPageBrief struct {
+	Id         int64     `json:"id"`
+	Slug       string    `json:"slug"`
+	Title      string    `json:"title"`
+	PageType   string    `json:"pageType"`
+	Summary    string    `json:"summary"`
+	Version    int       `json:"version"`
+	UpdateTime time.Time `json:"updateTime"`
+}
+
+// PublicListPublished 公开分页列出已发布知识页
+func (s *Service) PublicListPublished(ctx context.Context, pageNum, pageSize int, keyword, pageType string) ([]PublishedPageBrief, int64, error) {
+	var (
+		list  []PublishedPageBrief
+		total int64
+	)
+	q := s.scoped(ctx).Model(&domain.WikiPage{}).Where("status = ?", domain.WikiPageStatusPublished)
+	q = applyPageFilters(q, keyword, pageType)
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	finder := q.Select("id, slug, title, page_type, summary, version, update_time")
+	// 标题命中优先，其余按更新时间；Count 之后再排序，避免 ORDER BY 混进计数查询
+	if kw := strings.TrimSpace(keyword); kw != "" {
+		finder = finder.Order(clause.Expr{
+			SQL:  "CASE WHEN title LIKE ? THEN 0 ELSE 1 END",
+			Vars: []interface{}{"%" + searchtext.EscapeLike(kw) + "%"},
+		})
+	}
+	err := finder.Order("update_time DESC").
+		Scopes(config.Paginate(pageNum, pageSize)).
+		Scan(&list).Error
+	return list, total, err
+}
+
+// GetPublishedBySlug 公开读取已发布知识页
+func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (*domain.WikiPage, error) {
+	var page domain.WikiPage
+	err := s.scoped(ctx).
+		Where("slug = ? AND status = ?", slug, domain.WikiPageStatusPublished).
+		First(&page).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, fmt.Errorf("页面不存在")
+		}
+		return nil, err
+	}
+	return &page, nil
+}
+
 // GetPublished 取单个已发布页
 func (s *Service) GetPublished(ctx context.Context, id int64) (*domain.WikiPage, error) {
 	var page domain.WikiPage
-	if err := s.db.Where("id = ? AND status = ?", id, domain.WikiPageStatusPublished).First(&page).Error; err != nil {
+	if err := s.scoped(ctx).Where("id = ? AND status = ?", id, domain.WikiPageStatusPublished).First(&page).Error; err != nil {
 		return nil, fmt.Errorf("页面不存在")
 	}
 	return &page, nil
@@ -515,7 +732,7 @@ func (s *Service) GetPublished(ctx context.Context, id int64) (*domain.WikiPage,
 // UpdatePublished 管理员直接编辑已发布页（version+1，重建链与 index）
 func (s *Service) UpdatePublished(ctx context.Context, id int64, req *dto.WikiUpdateDraftReq) error {
 	var page domain.WikiPage
-	if err := s.db.Where("id = ? AND status = ?", id, domain.WikiPageStatusPublished).First(&page).Error; err != nil {
+	if err := s.scoped(ctx).Where("id = ? AND status = ?", id, domain.WikiPageStatusPublished).First(&page).Error; err != nil {
 		return fmt.Errorf("页面不存在")
 	}
 	if req.Title != nil {
@@ -545,11 +762,14 @@ func (s *Service) UpdatePublished(ctx context.Context, id int64, req *dto.WikiUp
 	return s.RefreshIndex(ctx)
 }
 
-// OfflinePage 下线已发布页
+// OfflinePage 下线已发布页（人工下线：清空自动下线标记，不参与来源恢复补偿）
 func (s *Service) OfflinePage(ctx context.Context, id int64) error {
-	res := s.db.WithContext(ctx).Model(&domain.WikiPage{}).
+	res := s.scoped(ctx).Model(&domain.WikiPage{}).
 		Where("id = ? AND status = ?", id, domain.WikiPageStatusPublished).
-		Update("status", domain.WikiPageStatusArchived)
+		Updates(map[string]interface{}{
+			"status":         domain.WikiPageStatusArchived,
+			"archive_reason": "",
+		})
 	if res.RowsAffected == 0 {
 		return fmt.Errorf("页面不存在或已下线")
 	}
@@ -568,10 +788,10 @@ func (s *Service) RefreshIndex(ctx context.Context) error {
 		return err
 	}
 	var kv domain.WikiKV
-	err = s.db.WithContext(ctx).Where("`key` = ?", domain.WikiKVKeyIndexCache).First(&kv).Error
+	err = s.scoped(ctx).Where("`key` = ?", domain.WikiKVKeyIndexCache).First(&kv).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
-			return s.db.WithContext(ctx).Create(&domain.WikiKV{Key: domain.WikiKVKeyIndexCache, Value: index}).Error
+			return s.scoped(ctx).Create(&domain.WikiKV{KBID: s.kbID, Key: domain.WikiKVKeyIndexCache, Value: index}).Error
 		}
 		return err
 	}
@@ -582,7 +802,7 @@ func (s *Service) RefreshIndex(ctx context.Context) error {
 // RenderIndex 按类型分组渲染 index（路由目录，非证据）
 func (s *Service) RenderIndex(ctx context.Context) (string, error) {
 	var pages []domain.WikiPage
-	err := s.db.WithContext(ctx).
+	err := s.scoped(ctx).
 		Where("status = ?", domain.WikiPageStatusPublished).
 		Order("page_type ASC, title ASC").Find(&pages).Error
 	if err != nil {
@@ -611,7 +831,7 @@ func (s *Service) RenderIndex(ctx context.Context) (string, error) {
 // GetIndexForQA 问答用 index：优先 wiki_kv 缓存，缺失时即时渲染
 func (s *Service) GetIndexForQA(ctx context.Context) string {
 	var kv domain.WikiKV
-	if err := s.db.WithContext(ctx).Where("`key` = ?", domain.WikiKVKeyIndexCache).First(&kv).Error; err == nil && kv.Value != "" {
+	if err := s.scoped(ctx).Where("`key` = ?", domain.WikiKVKeyIndexCache).First(&kv).Error; err == nil && kv.Value != "" {
 		return kv.Value
 	}
 	index, err := s.RenderIndex(ctx)
@@ -689,6 +909,7 @@ func (s *Service) Ask(ctx context.Context, req *dto.WikiAskReq, ip string, onChu
 	ipHash := hex.EncodeToString(ipSum[:8])
 
 	qaLog := &domain.WikiQALog{
+		KBID:      s.kbID,
 		SessionId: req.SessionId,
 		Question:  req.Question,
 		IpHash:    ipHash,
@@ -722,6 +943,7 @@ func (s *Service) Ask(ctx context.Context, req *dto.WikiAskReq, ip string, onChu
 		Question: req.Question,
 		History:  history,
 		Index:    s.GetIndexForQA(ctx),
+		KBID:     s.kbID,
 	}, wrapped)
 
 	// 问答留存（失败也记录，便于发现恶意使用与模型问题）
@@ -738,7 +960,7 @@ func (s *Service) Ask(ctx context.Context, req *dto.WikiAskReq, ip string, onChu
 		updates["status"] = "completed"
 		updates["answer_md"] = answer
 	}
-	if uerr := s.db.Model(&domain.WikiQALog{}).Where("id = ?", qaLog.Id).Updates(updates).Error; uerr != nil {
+	if uerr := s.db.Model(&domain.WikiQALog{}).Where("id = ? AND kb_id = ?", qaLog.Id, s.kbID).Updates(updates).Error; uerr != nil {
 		log.Error("wiki qa log 更新失败", zap.Int64("id", qaLog.Id), zap.Error(uerr))
 	}
 	return err
@@ -749,7 +971,7 @@ func (s *Service) Ask(ctx context.Context, req *dto.WikiAskReq, ip string, onChu
 // ExportAll 打包全部已发布页为 md 压缩包（含 index.md，Obsidian 可直接打开）
 func (s *Service) ExportAll(ctx context.Context) ([]byte, string, error) {
 	var pages []domain.WikiPage
-	if err := s.db.WithContext(ctx).
+	if err := s.scoped(ctx).
 		Where("status = ?", domain.WikiPageStatusPublished).
 		Order("page_type ASC, title ASC").Find(&pages).Error; err != nil {
 		return nil, "", err
@@ -788,6 +1010,43 @@ func normalizePageType(t string) string {
 		return "concept"
 	}
 	return t
+}
+
+// mergeSourceRefs 合并来源溯源（同源更新 note，不同源追加）
+func mergeSourceRefs(refs []domain.WikiSourceRef, sourceID int64, note string) []domain.WikiSourceRef {
+	for i := range refs {
+		if refs[i].SourceId == sourceID {
+			refs[i].Note = note
+			return refs
+		}
+	}
+	return append(refs, domain.WikiSourceRef{SourceId: sourceID, Note: note})
+}
+
+// mergeRefsUnion 按 sourceId 取并集：base 顺序优先，extra 中不存在的来源追加。
+// 用途：更新编译的草稿必须继承目标页既有溯源，否则确认时会覆盖丢失其他文章的来源
+// （导致自动溯源展示断层、删除联动漏判）。base 内部重复也会去重。
+func mergeRefsUnion(base, extra []domain.WikiSourceRef) []domain.WikiSourceRef {
+	if len(base) == 0 && len(extra) == 0 {
+		return nil
+	}
+	seen := make(map[int64]struct{}, len(base)+len(extra))
+	out := make([]domain.WikiSourceRef, 0, len(base)+len(extra))
+	for _, r := range base {
+		if _, dup := seen[r.SourceId]; dup {
+			continue
+		}
+		seen[r.SourceId] = struct{}{}
+		out = append(out, r)
+	}
+	for _, r := range extra {
+		if _, dup := seen[r.SourceId]; dup {
+			continue
+		}
+		seen[r.SourceId] = struct{}{}
+		out = append(out, r)
+	}
+	return out
 }
 
 func truncateStr(s string, n int) string {

@@ -203,7 +203,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogType === 'add' ? '新增网站' : '编辑网站'"
-      width="620px"
+      width="min(620px, 92vw)"
       class="website-dialog"
       align-center
       :close-on-click-modal="false"

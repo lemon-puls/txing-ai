@@ -19,6 +19,20 @@
 
     <!-- 源列表（row-key 让轮询时原地更新状态单元格，不整表重绘） -->
     <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table">
+      <template #empty>
+        <WikiEmptyState
+          v-if="kbScenario === 'blog'"
+          title="还没有汇入来源"
+          description="在博客文章列表点击「汇入」，文章会成为知识库来源，并自动开始编译。"
+        >
+          <template #actions>
+            <el-button round type="primary" plain class="to-blog-btn" @click="$router.push('/admin/blog')">
+              去博客文章列表 <ArrowIcon :size="12" />
+            </el-button>
+          </template>
+        </WikiEmptyState>
+        <span v-else class="empty-plain">暂无数据</span>
+      </template>
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
       <el-table-column label="类型" width="90">
@@ -49,10 +63,10 @@
         <template #default="{ row }">
           <el-button
             round size="small" type="primary" plain
-            :disabled="row.status === 'ingesting'"
+            :disabled="row.status === 'ingesting' || row.status === 'ingested'"
             :loading="ingestingId === row.id"
             @click="ingest(row)"
-          >编译</el-button>
+          >{{ row.status === 'ingested' ? '已编译' : '编译' }}</el-button>
           <el-button round size="small" type="danger" plain @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
@@ -71,7 +85,7 @@
     </div>
 
     <!-- 新建 MD 源 -->
-    <el-dialog v-model="mdDialogVisible" title="新建 Markdown 源" width="640px" :close-on-click-modal="false">
+    <el-dialog v-model="mdDialogVisible" title="新建 Markdown 源" width="min(640px, 92vw)" :close-on-click-modal="false">
       <el-form :model="mdForm" label-width="70px">
         <el-form-item label="标题">
           <el-input v-model="mdForm.title" maxlength="255" placeholder="如：个人简历 2026" />
@@ -113,7 +127,7 @@
     </el-dialog>
 
     <!-- 新建 URL 源 -->
-    <el-dialog v-model="urlDialogVisible" title="新建 URL 源" width="520px" :close-on-click-modal="false">
+    <el-dialog v-model="urlDialogVisible" title="新建 URL 源" width="min(520px, 92vw)" :close-on-click-modal="false">
       <el-form :model="urlForm" label-width="70px">
         <el-form-item label="标题">
           <el-input v-model="urlForm.title" maxlength="255" placeholder="如：我的技术博客" />
@@ -131,10 +145,18 @@
 </template>
 
 <script setup name="WikiSourcePanel">
-import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled, Link, Refresh, Document, Loading } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import wikiApi from '@/api/wiki'
+import WikiEmptyState from './WikiEmptyState.vue'
+
+const props = defineProps({
+  kbId: { type: Number, default: null },
+  kbKey: { type: String, default: '' },
+  kbScenario: { type: String, default: '' }
+})
 
 const list = ref([])
 const total = ref(0)
@@ -160,10 +182,17 @@ const statusMeta = (status) => ({
 const formatTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 19) : '—')
 
 const loadSources = async (silent) => {
+  // kbId 未就绪时先不查，避免默认库/空库数据闪烁
+  if (!props.kbId) {
+    if (!silent) loading.value = false
+    list.value = []
+    total.value = 0
+    return
+  }
   // silent：轮询专用——不触发 loading 遮罩、不弹错误提示，状态列原地刷新，对使用者无感
   if (!silent) loading.value = true
   try {
-    const response = await wikiApi.listSources(page.value, pageSize)
+    const response = await wikiApi.listSources(page.value, pageSize, props.kbId)
     if (response.code === 0) {
       list.value = response.data.list || []
       total.value = response.data.total || 0
@@ -217,7 +246,7 @@ const createMD = async () => {
   }
   creating.value = true
   try {
-    const response = await wikiApi.createMDSource(mdForm.title.trim(), mdForm.content)
+    const response = await wikiApi.createMDSource(mdForm.title.trim(), mdForm.content, props.kbId)
     if (response.code === 0) {
       ElMessage.success('源已创建')
       mdDialogVisible.value = false
@@ -243,7 +272,7 @@ const createURL = async () => {
   }
   creating.value = true
   try {
-    const response = await wikiApi.createURLSource(urlForm.title.trim(), urlForm.url.trim())
+    const response = await wikiApi.createURLSource(urlForm.title.trim(), urlForm.url.trim(), props.kbId)
     if (response.code === 0) {
       ElMessage.success('源已创建')
       urlDialogVisible.value = false
@@ -264,7 +293,7 @@ const createURL = async () => {
 const ingest = async (row) => {
   ingestingId.value = row.id
   try {
-    const response = await wikiApi.triggerIngest(row.id)
+    const response = await wikiApi.triggerIngest(row.id, props.kbId)
     if (response.code === 0) {
       ElMessage.success('编译已开始，可稍后刷新查看进度')
       fetchList()
@@ -286,7 +315,7 @@ const remove = async (row) => {
     return
   }
   try {
-    const response = await wikiApi.deleteSource(row.id)
+    const response = await wikiApi.deleteSource(row.id, props.kbId)
     if (response.code === 0) {
       ElMessage.success('已删除')
       fetchList()
@@ -298,6 +327,11 @@ const remove = async (row) => {
     ElMessage.error('删除失败')
   }
 }
+
+watch(() => props.kbId, () => {
+  page.value = 1
+  fetchList()
+})
 
 onMounted(fetchList)
 onBeforeUnmount(() => {
@@ -331,6 +365,13 @@ defineExpose({ refresh: fetchList })
   justify-content: flex-end;
 }
 
+.empty-plain {
+  display: inline-block;
+  padding: 24px 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
 .md-upload-row {
   display: flex;
   align-items: center;
@@ -359,5 +400,10 @@ defineExpose({ refresh: fetchList })
   text-align: right;
 
   &.is-over { color: var(--el-color-danger); }
+}
+.to-blog-btn {
+  .arrow-icon { margin-left: 4px; }
+
+  &:hover .arrow-icon { transform: translateX(3px); }
 }
 </style>

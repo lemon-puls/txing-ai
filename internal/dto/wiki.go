@@ -25,6 +25,15 @@ type WikiUpdateDraftReq struct {
 	Content  *string   `json:"content,omitempty" binding:"omitempty,max=200000"`
 }
 
+// WikiKBSaveReq 新建/更新知识库
+type WikiKBSaveReq struct {
+	Key         string `json:"key" binding:"omitempty,max=64" example:"blog"`
+	Name        string `json:"name" binding:"required,max=128" example:"博客知识库"`
+	Description string `json:"description" binding:"omitempty,max=512"`
+	Visibility  string `json:"visibility" binding:"omitempty,oneof=private public" example:"public"`
+	Scenario    string `json:"scenario" binding:"omitempty,max=32" example:"blog"`
+}
+
 // WikiAskReq 面试官问答请求（多轮上下文由前端携带，服务端无状态）
 type WikiAskReq struct {
 	// 前端生成的会话标识（用于服务端问答留存聚合，D10）

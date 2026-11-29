@@ -37,6 +37,13 @@ apiClient.callApi = async function (...args) {
     const response = await originalCallApi.apply(this, args)
     return response
   } catch (error) {
+    // 调用方可通过第 13 个参数传 { silent: true }：非 401 失败不弹全局 toast，
+    // 由调用方自行降级（见 auth.js 的 __silent 判断）
+    // callers may pass a 13th arg { silent: true } to suppress the global non-401 toast
+    const callOpts = args[12]
+    if (callOpts?.silent && error && typeof error === 'object') {
+      error.__silent = true
+    }
     // 使用公共模块处理401错误
     return await authService.handle401Error(
       error, 

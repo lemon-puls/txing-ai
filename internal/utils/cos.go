@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/http"
@@ -228,6 +229,59 @@ func (c *COSClient) GenerateDownloadPresignedURL(key string) (string, error) {
 	return url, nil
 }
 
+// COSObjectMin 列表项（仅保留前端需要的字段）
+type COSObjectMin struct {
+	Key          string
+	Size         int64
+	LastModified time.Time
+}
+
+// ListObjects 列出指定前缀下的对象（最多 limit 条；marker 为续页游标）
+func (c *COSClient) ListObjects(ctx context.Context, prefix, marker string, limit int) ([]COSObjectMin, string, error) {
+	if limit <= 0 || limit > 1000 {
+		limit = 100
+	}
+	opt := &cos.BucketGetOptions{
+		Prefix:  prefix,
+		Marker:  marker,
+		MaxKeys: limit,
+	}
+	res, _, err := c.client.Bucket.Get(ctx, opt)
+	if err != nil {
+		return nil, "", err
+	}
+	items := make([]COSObjectMin, 0, len(res.Contents))
+	for _, obj := range res.Contents {
+		if strings.HasSuffix(obj.Key, "/") {
+			continue
+		}
+		var mod time.Time
+		if obj.LastModified != "" {
+			if t, err := time.Parse(time.RFC3339, obj.LastModified); err == nil {
+				mod = t
+			}
+		}
+		items = append(items, COSObjectMin{Key: obj.Key, Size: obj.Size, LastModified: mod})
+	}
+	next := ""
+	if res.IsTruncated {
+		next = res.NextMarker
+	}
+	return items, next, nil
+}
+
+// PutObject 直接上传字节到 COS（生图结果落库用）
+func (c *COSClient) PutObject(ctx context.Context, key string, data []byte, contentType string) error {
+	opt := &cos.ObjectPutOptions{
+		ObjectPutHeaderOptions: &cos.ObjectPutHeaderOptions{ContentType: contentType},
+	}
+	_, err := c.client.Object.Put(ctx, key, bytes.NewReader(data), opt)
+	if err != nil {
+		log.Error("PutObject failed", zap.String("key", key), zap.Error(err))
+	}
+	return err
+}
+
 // 删除文件
 func (c *COSClient) DeleteObject(key string) error {
 	ctx := context.Background()
@@ -321,6 +375,77 @@ func COSKeyFromURL(raw string) string {
 	}
 	// EscapedPath 保留百分号编码，避免 url.Parse 解码导致 key 与对象不一致
 	return strings.TrimPrefix(u.EscapedPath(), "/")
+}
+
+// OwnsURL 判断 URL 是否属于本桶（base_url / cdn_url 的域名）。
+// 用于区分「我们自己的图片」与其他外链图片：只有前者需要现签。
+func (c *COSClient) OwnsURL(raw string) bool {
+	if c == nil || c.config == nil {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return false
+	}
+	host := strings.ToLower(u.Host)
+	for _, base := range []string{c.config.BaseURL, c.config.CDNURL} {
+		bu, err := url.Parse(base)
+		if err != nil || bu.Host == "" {
+			continue
+		}
+		if strings.ToLower(bu.Host) == host {
+			return true
+		}
+	}
+	return false
+}
+
+// CanonicalObjectURL 把对象 key 转成稳定地址（不带签名），存储正文/封面时使用；
+// 读取时由 PresignURL 现签，避免签名过期写进正文。
+func (c *COSClient) CanonicalObjectURL(key string) string {
+	if c == nil || c.config == nil || strings.TrimSpace(key) == "" {
+		return ""
+	}
+	base := strings.TrimSpace(c.config.CDNURL)
+	if base == "" {
+		base = strings.TrimSpace(c.config.BaseURL)
+	}
+	if base == "" {
+		return ""
+	}
+	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(key, "/")
+}
+
+// PresignURL 本桶 URL 换成现签链接；其他 URL 原样返回。
+// 签名失败时保留原值，避免把不可访问的裸 key 抛给前端。
+func (c *COSClient) PresignURL(raw string) string {
+	if !c.OwnsURL(raw) {
+		return raw
+	}
+	key := COSKeyFromURL(raw)
+	if key == "" {
+		return raw
+	}
+	signed, err := c.GenerateDownloadPresignedURL(key)
+	if err != nil || signed == "" {
+		return raw
+	}
+	return signed
+}
+
+// CanonicalURL 本桶 URL 去掉签名参数（保留 host 与 path），用于落库。
+// 这样正文里保存的是稳定地址，读取时再统一现签。
+func (c *COSClient) CanonicalURL(raw string) string {
+	if !c.OwnsURL(raw) {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return raw
+	}
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String()
 }
 
 // ConvertSliceFieldToPresignedURL 将切片中每个元素的指定字段转换为预签名URL

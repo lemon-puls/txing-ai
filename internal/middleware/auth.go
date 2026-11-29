@@ -84,3 +84,30 @@ func AuthMiddleware() gin.HandlerFunc {
 		ctx.Next()
 	}
 }
+
+// OptionalAuthMiddleware 可选鉴权：公开接口按登录态返回个性化字段。
+// 带有效 Token 时写入 userId/role，缺省或无效时按匿名继续，不中断请求。
+// Optional auth for public endpoints: attach the current user when a valid
+// token is present, otherwise continue anonymously.
+func OptionalAuthMiddleware() gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		token := ctx.Request.Header.Get(TokenKey)
+		if token == "" {
+			ctx.Next()
+			return
+		}
+		parts := strings.SplitN(token, " ", 2)
+		if len(parts) != 2 || parts[0] != "Bearer" {
+			ctx.Next()
+			return
+		}
+		claims, err := utils.VerifyToken(parts[1])
+		if err != nil {
+			ctx.Next()
+			return
+		}
+		ctx.Set("userId", claims.UserID)
+		ctx.Set("role", claims.Role)
+		ctx.Next()
+	}
+}

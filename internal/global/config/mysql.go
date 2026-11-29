@@ -77,6 +77,8 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 
 	//数据库迁移
 	db.AutoMigrate(&model.User{})
+	// 第三方 OAuth 账号绑定（github / google / gitee ...）
+	db.AutoMigrate(&model.UserOAuthAccount{})
 	db.AutoMigrate(&model.Model{})
 	db.AutoMigrate(&model.Channel{})
 	db.AutoMigrate(&model.Preset{})
@@ -100,11 +102,35 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.AboutMeContact{})
 
 	// LLM Wiki 知识库（wiki_pages 的 FULLTEXT ngram 索引需手写迁移：sql/wiki_fulltext.sql）
+	db.AutoMigrate(&model.WikiKB{})
 	db.AutoMigrate(&model.WikiSource{})
 	db.AutoMigrate(&model.WikiPage{})
 	db.AutoMigrate(&model.WikiLink{})
 	db.AutoMigrate(&model.WikiKV{})
 	db.AutoMigrate(&model.WikiQALog{})
+
+	// 博客（blog_articles 的 FULLTEXT ngram 索引需手写迁移：sql/blog_fulltext.sql）
+	db.AutoMigrate(&model.BlogArticle{})
+	db.AutoMigrate(&model.BlogSeries{})
+	db.AutoMigrate(&model.BlogTag{})
+	db.AutoMigrate(&model.BlogArticleTag{})
+	db.AutoMigrate(&model.BlogArticleVersion{})
+	db.AutoMigrate(&model.BlogView{})
+	db.AutoMigrate(&model.BlogLink{})
+	db.AutoMigrate(&model.BlogQALog{})
+	db.AutoMigrate(&model.BlogAIImage{})
+	db.AutoMigrate(&model.BlogTheme{})
+	// 多平台同步：平台凭据（掘金 Cookie，加密落库）+ 每篇文章的同步记录
+	db.AutoMigrate(&model.BlogSyncAccount{})
+	db.AutoMigrate(&model.BlogSyncRecord{})
+	db.AutoMigrate(&model.BlogImportRecord{})
+	db.AutoMigrate(&model.BlogSyncAgentToken{})
+	db.AutoMigrate(&model.BlogPlatformArticle{})
+	db.AutoMigrate(&model.BlogPlatformStatDaily{})
+	// 技术热点：设置（单行）/ 运行记录（run_date 唯一）/ 热点条目（url_hash 唯一）
+	db.AutoMigrate(&model.BlogHotspotSettings{})
+	db.AutoMigrate(&model.BlogHotspotRun{})
+	db.AutoMigrate(&model.BlogHotspotItem{})
 
 	// 设置 GORM 的 JSON 序列化器
 	db.Config.PrepareStmt = true

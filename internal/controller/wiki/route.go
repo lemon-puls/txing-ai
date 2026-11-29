@@ -11,9 +11,22 @@ func Register(router gin.IRouter) {
 	// 公开路由：面试官匿名问答（免登录，IP 限流 + 日配额 + 总开关，对齐 /api/about 范式）
 	router.POST("/wiki/ask", Ask)
 
+	// 公开知识库浏览（只读已发布页）
+	router.GET("/wiki/kbs", PublicListKBs)
+	router.GET("/wiki/pages", PublicListPages)
+	router.GET("/wiki/pages/:slug", PublicGetPage)
+
+	// 公开知识图谱（仅公开知识库；悬空节点已过滤）
+	router.GET("/wiki/graph", PublicGraph)
+
 	// 管理端路由
 	adminRouter := router.Group("/admin", middleware.AuthMiddleware())
 	{
+		// 知识库管理
+		adminRouter.GET("/wiki/kbs", ListKBs)
+		adminRouter.POST("/wiki/kbs", CreateKB)
+		adminRouter.PUT("/wiki/kbs/:id", UpdateKB)
+
 		// 源管理（Raw 层）
 		adminRouter.POST("/wiki/sources/md", CreateMDSource)
 		adminRouter.POST("/wiki/sources/url", CreateURLSource)

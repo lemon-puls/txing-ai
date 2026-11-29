@@ -1,5 +1,7 @@
 package dto
 
+import "txing-ai/internal/global"
+
 type WsMessageRequest struct {
 	Type    string `json:"type"`
 	Content string `json:"content"`
@@ -15,6 +17,10 @@ type WsMessageRequest struct {
 	// 多模态相关字段（可选）
 	Images      []string     `json:"images,omitempty"`      // 图片 URL 列表
 	Attachments []Attachment `json:"attachments,omitempty"` // 文件附件列表
+
+	// 生图相关字段（type=image 时使用）
+	ImageRatio string `json:"imageRatio,omitempty"` // 1:1/4:3/3:4/16:9/9:16
+	Regenerate bool   `json:"regenerate,omitempty"` // 再生成一张：不新增用户消息
 
 	// optional fields
 	MaxTokens         *int     `json:"max_tokens,omitempty"`
@@ -55,6 +61,10 @@ type WsMessageResponse struct {
 	// 工作流集成（可选）
 	Workflow  *WorkflowProgress `json:"workflow,omitempty"`  // 工作流执行进度
 	Artifacts []ArtifactInfo    `json:"artifacts,omitempty"` // 生成的文件产物
+
+	// 生图结果（image 类型消息）
+	Images      []global.GeneratedImage `json:"images,omitempty"`      // 生图结果
+	ImageStatus string                  `json:"imageStatus,omitempty"` // generating/completed/failed
 }
 
 // WorkflowProgress 工作流执行进度
@@ -95,4 +105,10 @@ type UpdateConversationParamsReq struct {
 	FrequencyPenalty  *float32 `json:"frequency_penalty,omitempty"`
 	RepetitionPenalty *float32 `json:"repetition_penalty,omitempty"`
 	EnableWeb         *bool    `json:"enableWeb,omitempty"`
+}
+
+// ImageOptimizeReq 生图提示词优化请求
+type ImageOptimizeReq struct {
+	Prompt string `json:"prompt" binding:"required"` // 用户原始提示词（服务端截断 1000 字）
+	Ratio  string `json:"ratio,omitempty"`           // 画面比例（可选，用于构图提示）
 }

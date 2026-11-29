@@ -96,6 +96,57 @@ wiki:
   rate_limit_per_ip_per_hour: 10
   # 全站每日提问总量上限（可选，默认 200）
   daily_quota: 200
+  # 默认（个人）知识库 key：关于我页 AI 问答使用
+  default_kb_key: "personal"
+  # 公开知识库 key：前台 /wiki 浏览使用
+  public_kb_key: "blog"
+
+# 博客模块（docs/blog_design.md）
+blog:
+  # 总开关：false 时阅读伴侣等公开 AI 能力下线
+  enabled: true
+  # 博客 AI 模型名（阅读伴侣/改写/润色/摘要共用），留空回退 deepseek-flash
+  qa_model: "deepseek-flash"
+  # 阅读伴侣上下文预算（rune）
+  qa_max_context_runes: 30000
+  # 多轮历史窗口条数
+  qa_history_limit: 10
+  # 单 IP 每小时提问上限
+  rate_limit_per_ip_per_hour: 10
+  # 全站每日提问总量上限
+  daily_quota: 200
+  # 密码文章访问令牌有效期（分钟）
+  access_token_ttl_minutes: 30
+  # 发布后是否自动汇入知识库
+  auto_ingest: false
+  # 博客场景绑定的知识库 key（汇入、双链、AI 问答使用）
+  wiki_kb_key: "blog"
+  # 站点对外地址（RSS/sitemap/OG 使用）
+  site_url: "https://example.com"
+  # 缺省封面
+  default_cover: ""
+
+# 第三方登录（GitHub OAuth App 等）
+oauth:
+  # 前端站点基地址（含子路径）：OAuth 回调完成后跳回该地址
+  # 开发环境：http://localhost:5174 ；生产环境：https://ai.txing.vip/dash
+  frontend_base_url: "http://localhost:5174"
+  # 第三方令牌落库加密密钥（AES-256-GCM），留空时回退 auth.jwt_secret
+  token_encrypt_key: ""
+  github:
+    # 总开关；client_id/client_secret 为空时视为未配置，前端不展示入口
+    enabled: true
+    client_id: ""
+    client_secret: ""
+    # 必须与 GitHub OAuth App 中的 Redirect URI 逐字符一致
+    redirect_uri: "http://localhost:8080/api/auth/github/callback"
+    # 最小权限：读取用户资料 + 邮箱（邮箱可能是私有的）
+    scope: "read:user user:email"
+    # 默认指向 GitHub 正式端点（留空即默认）；联调时可指向本地假服务
+    authorize_url: ""
+    token_url: ""
+    api_base: ""
+    timeout: 10s
 
 # 可插拔可观测性（docs/observability_design.md）
 observability:

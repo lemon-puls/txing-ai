@@ -1,10 +1,18 @@
-import {createRouter, createWebHashHistory} from 'vue-router'
+import {createRouter, createWebHistory} from 'vue-router'
 import {ElMessage} from "element-plus";
 import {hasRole} from "@/utils/auth.js";
 import { useUserStore } from '@/stores/user'
 
+// 旧 hash 链接兼容：/dash/#/about -> /dash/about
+// Legacy hash URL redirect; keep old bookmarks working after switching to history mode.
+if (window.location.hash.startsWith('#/')) {
+  const legacyPath = window.location.hash.slice(1)
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+  window.history.replaceState(null, '', `${base}${legacyPath}`)
+}
+
 const router = createRouter({
-  history: createWebHashHistory(import.meta.env.BASE_URL),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
@@ -145,6 +153,91 @@ const router = createRouter({
             title: 'AI 应用',
             icon: 'Share'
           }
+        },
+        {
+          path: 'wiki',
+          component: () => import('@/layouts/HeaderLayout.vue'),
+          children: [
+            {
+              path: '',
+              name: 'WikiHome',
+              component: () => import('@/views/wiki/index.vue'),
+              meta: { title: '知识库' }
+            },
+            {
+              path: 'graph',
+              name: 'WikiGraph',
+              component: () => import('@/views/wiki/Graph.vue'),
+              meta: { title: '知识图谱' }
+            },
+            {
+              path: ':slug',
+              name: 'WikiPage',
+              component: () => import('@/views/wiki/Detail.vue'),
+              meta: { title: '知识库' }
+            }
+          ]
+        },
+        {
+          path: 'hotspot',
+          component: () => import('@/layouts/HeaderLayout.vue'),
+          children: [
+            {
+              path: '',
+              name: 'BlogHotspot',
+              component: () => import('@/views/blog/Hotspot.vue'),
+              meta: {
+                title: '技术热点'
+              }
+            }
+          ]
+        },
+        {
+          path: 'blog',
+          component: () => import('@/layouts/HeaderLayout.vue'),
+          children: [
+            {
+              path: '',
+              name: 'BlogList',
+              component: () => import('@/views/blog/index.vue'),
+              meta: {
+                title: '博客',
+                icon: 'Document'
+              }
+            },
+            {
+              path: 'archive',
+              name: 'BlogArchive',
+              component: () => import('@/views/blog/Archive.vue'),
+              meta: {
+                title: '博客归档'
+              }
+            },
+            {
+              path: 'series/:slug',
+              name: 'BlogSeries',
+              component: () => import('@/views/blog/Series.vue'),
+              meta: {
+                title: '博客系列'
+              }
+            },
+            {
+              path: 'tags/:slug',
+              name: 'BlogTag',
+              component: () => import('@/views/blog/Tag.vue'),
+              meta: {
+                title: '博客标签'
+              }
+            },
+            {
+              path: ':slug',
+              name: 'BlogDetail',
+              component: () => import('@/views/blog/Detail.vue'),
+              meta: {
+                title: '博客文章'
+              }
+            }
+          ]
         }
       ]
     },
@@ -211,7 +304,7 @@ const router = createRouter({
           component: () => import('@/views/admin/preset/PresetList.vue'),
           meta: {
             title: 'AI 助手管理',
-            icon: 'Robot',
+            icon: 'MagicStick', // Robot 并非 Element Plus 图标，原值渲染为空
             roles: ['admin']
           }
         },
@@ -273,8 +366,92 @@ const router = createRouter({
             icon: 'Collection',
             roles: ['admin']
           }
+        },
+        {
+          path: 'blog',
+          name: 'AdminBlog',
+          component: () => import('@/views/admin/blog/BlogList.vue'),
+          meta: {
+            title: '文章管理',
+            icon: 'Document',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog/editor/:id?',
+          name: 'AdminBlogEditor',
+          component: () => import('@/views/admin/blog/BlogEditor.vue'),
+          meta: {
+            title: '博客编辑',
+            roles: ['admin'],
+            fullscreen: true // 沉浸式编辑：隐藏后台侧边栏与顶栏
+          }
+        },
+        {
+          path: 'blog/stats',
+          name: 'AdminBlogStats',
+          component: () => import('@/views/admin/blog/BlogStats.vue'),
+          meta: {
+            title: '数据统计',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog/hotspot',
+          name: 'AdminBlogHotspot',
+          component: () => import('@/views/admin/blog/BlogHotspot.vue'),
+          meta: {
+            title: '热点管理',
+            icon: 'AlarmClock',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog/sync',
+          name: 'AdminBlogSync',
+          component: () => import('@/views/admin/blog/BlogSyncSettings.vue'),
+          meta: {
+            title: '同步平台',
+            icon: 'Link',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog/series',
+          name: 'AdminBlogSeries',
+          component: () => import('@/views/admin/blog/BlogSeries.vue'),
+          meta: {
+            title: '系列管理',
+            roles: ['admin']
+          }
+        },
+        {
+          path: 'blog/themes',
+          name: 'AdminBlogThemes',
+          component: () => import('@/views/admin/blog/BlogThemes.vue'),
+          meta: {
+            title: '主题管理',
+            roles: ['admin']
+          }
         }
       ]
+    },
+    {
+      // 兼容旧链接/书签：站内没有独立登录页（登录是弹窗），回到首页由页面自行唤起
+      path: '/login',
+      redirect: '/',
+      meta: {
+        title: '登录'
+      }
+    },
+    {
+      // 第三方登录回调落地页（GitHub OAuth）：全屏独立布局
+      path: '/auth/callback',
+      name: 'OAuthCallback',
+      component: () => import('@/views/auth/Callback.vue'),
+      meta: {
+        title: '登录中'
+      }
     },
     {
       path: '/403',

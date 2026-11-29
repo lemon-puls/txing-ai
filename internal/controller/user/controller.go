@@ -112,7 +112,12 @@ func Login(ctx *gin.Context) {
 		return
 	}
 
-	// 验证密码
+	// 验证密码：第三方登录创建的账号没有密码，明确引导而非报"密码错误"
+	// OAuth-created accounts have no password; guide the user instead of a bare mismatch
+	if user.Password == "" {
+		utils.ErrorWithMsg(ctx, "该账号未设置登录密码，请使用第三方登录，或登录后在个人设置中设置密码", nil)
+		return
+	}
 	if !utils.VerifyPasswd(req.Password, user.Password) {
 		utils.ErrorWithMsg(ctx, "密码错误", nil)
 		return
@@ -225,8 +230,8 @@ func UpdatePassword(ctx *gin.Context) {
 		return
 	}
 
-	// 验证旧密码
-	if !utils.VerifyPasswd(req.OldPassword, user.Password) {
+	// 验证旧密码（账号尚无密码时跳过：第三方登录账号首次设置密码）
+	if user.Password != "" && !utils.VerifyPasswd(req.OldPassword, user.Password) {
 		utils.ErrorWithMsg(ctx, "原密码错误", nil)
 		return
 	}

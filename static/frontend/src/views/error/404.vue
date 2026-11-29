@@ -46,6 +46,12 @@ const goHome = () => {
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
 }
 
+/* 暗色下沿用亮色渐变会出现浅底 + 浅色文字（1.21:1），整套切深色 */
+/* the light gradient with white text vars is unreadable in dark mode; switch the whole page */
+html.dark .not-found-container {
+  background: linear-gradient(135deg, #141414 0%, #1e1e1e 100%);
+}
+
 .not-found-content {
   text-align: center;
 }
@@ -63,7 +69,9 @@ const goHome = () => {
 
   .icon {
     font-size: 72px;
-    color: var(--el-color-primary-light-3);
+    /* 同 profile hover：暗色下 light-3 变深，直接沿用主色保证可读 */
+    /* light-3 darkens in dark mode; keep the primary color instead */
+    color: var(--el-color-primary);
   }
 }
 

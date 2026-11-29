@@ -26,6 +26,19 @@ export const useThemeStore = defineStore('theme', {
       return values.slice(0, 3).map(v => Math.round(parseFloat(v) * 255))
     },
 
+    // 生成 primary 的浅色阶（light-1..9）
+    // 亮色按白色混合（历史行为），暗色按页面底色混合，否则暗底上的 plain 按钮 / tag
+    // 仍是 #ecf5ff 之类的亮块（对比度 1.10，文字不可见）
+    applyPrimaryScale(el, color) {
+      const base = this.isDark ? '#141414' : '#ffffff'
+      for (let i = 1; i <= 9; i++) {
+        // 计算混合比例：从 90% 到 10%（越小越浅）
+        const weight = i * 0.1
+        // 使用 color2k 的 mix 函数混合颜色
+        el.style.setProperty(`--el-color-primary-light-${i}`, mix(color, base, weight))
+      }
+    },
+
     setPrimaryColor(color) {
       if (!color) return
 
@@ -36,14 +49,8 @@ export const useThemeStore = defineStore('theme', {
       const [r, g, b] = this.getRgbValues(color)
       el.style.setProperty('--el-color-primary-rgb', `${r}, ${g}, ${b}`)
 
-      // 生成主题色的不同层级
-      for (let i = 1; i <= 9; i++) {
-        // 计算混合比例：从 90% 到 10%（越小越浅）
-        const weight = i * 0.1
-        // 使用 color2k 的 mix 函数混合颜色
-        const lightColor = mix(color, '#ffffff', weight)
-        el.style.setProperty(`--el-color-primary-light-${i}`, lightColor)
-      }
+      // 生成主题色的不同层级（跟随当前亮/暗模式）
+      this.applyPrimaryScale(el, color)
 
       // 保存到本地存储
       localStorage.setItem('primaryColor', color)
@@ -61,12 +68,8 @@ export const useThemeStore = defineStore('theme', {
       el.style.setProperty('--el-color-primary', this.primaryColor)
       el.style.setProperty('--el-color-primary-rgb', `${r}, ${g}, ${b}`)
 
-      // 生成主题色的不同层级
-      for (let i = 1; i <= 9; i++) {
-        const weight = i * 0.1
-        const lightColor = mix(this.primaryColor, '#ffffff', weight)
-        el.style.setProperty(`--el-color-primary-light-${i}`, lightColor)
-      }
+      // 生成主题色的不同层级（暗色与深底混合，切换亮暗时重算）
+      this.applyPrimaryScale(el, this.primaryColor)
 
       // 生成暗色主题变量
       if (this.isDark) {

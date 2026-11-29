@@ -23,4 +23,8 @@ func Register(router gin.IRouter, resProvider iface.ResourceProvider) {
 
 	// 批量删除会话
 	router.POST("/conversations/deletebatch", middleware.AuthMiddleware(), BatchDeleteConversations)
+
+	// AI 对话生图：今日额度 / 提示词优化
+	router.GET("/image/quota", middleware.AuthMiddleware(), GetImageQuota)
+	router.POST("/image/optimize", middleware.AuthMiddleware(), OptimizeImagePrompt)
 }

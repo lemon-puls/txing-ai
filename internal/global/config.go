@@ -24,21 +24,52 @@ var (
 )
 
 type AppConfig struct {
-	*ServerConfig      `mapstructure:"server"`
-	*LogConfig         `mapstructure:"log"`
-	*MysqlConfig       `mapstructure:"mysql"`
-	*RedisConfig       `mapstructure:"redis"`
-	*SnowflakeConfig   `mapstructure:"snowflake"`
-	*AuthConfig        `mapstructure:"auth"`
-	*CosConfig         `mapstructure:"cos"`
-	*AmapConfig        `mapstructure:"amap"`
-	*AWSConfig         `mapstructure:"aws"`
-	*SearchAPIConfig   `mapstructure:"searchapi"`
-	*ImageSearchConfig `mapstructure:"image_search"`
-	*LocalUploadConfig `mapstructure:"local_upload"`
-	*OpsAgentConfig    `mapstructure:"ops_agent"`
-	*WikiConfig        `mapstructure:"wiki"`
+	*ServerConfig        `mapstructure:"server"`
+	*LogConfig           `mapstructure:"log"`
+	*MysqlConfig         `mapstructure:"mysql"`
+	*RedisConfig         `mapstructure:"redis"`
+	*SnowflakeConfig     `mapstructure:"snowflake"`
+	*AuthConfig          `mapstructure:"auth"`
+	*CosConfig           `mapstructure:"cos"`
+	*AmapConfig          `mapstructure:"amap"`
+	*AWSConfig           `mapstructure:"aws"`
+	*SearchAPIConfig     `mapstructure:"searchapi"`
+	*ImageSearchConfig   `mapstructure:"image_search"`
+	*LocalUploadConfig   `mapstructure:"local_upload"`
+	*OpsAgentConfig      `mapstructure:"ops_agent"`
+	*WikiConfig          `mapstructure:"wiki"`
+	*BlogConfig          `mapstructure:"blog"`
+	*OAuthConfig         `mapstructure:"oauth"`
 	*ObservabilityConfig `mapstructure:"observability"`
+}
+
+// OAuthConfig 第三方登录配置（github / google / gitee ...）
+// Third-party login configuration. New providers add a sub-struct + constant,
+// the domain schema stays the same.
+type OAuthConfig struct {
+	// 前端站点基地址（含子路径），用于回调完成后跳回前端，如 http://localhost:5174 或 https://ai.txing.vip/dash
+	FrontendBaseURL string `mapstructure:"frontend_base_url"`
+	// 第三方令牌落库加密密钥（AES-GCM）；留空时回退 sha256(jwt_secret)
+	TokenEncryptKey string `mapstructure:"token_encrypt_key"`
+	// GitHub OAuth App 配置
+	Github *GithubOAuthConfig `mapstructure:"github"`
+}
+
+// GithubOAuthConfig GitHub OAuth App 配置
+type GithubOAuthConfig struct {
+	Enabled bool `mapstructure:"enabled"`
+	// OAuth App 的 Client ID / Client Secret
+	ClientID     string `mapstructure:"client_id"`
+	ClientSecret string `mapstructure:"client_secret"`
+	// 授权回调地址，必须与 GitHub OAuth App 中配置的重定向 URI 逐字符一致
+	RedirectURI string `mapstructure:"redirect_uri"`
+	// 授权 scope，默认 read:user user:email
+	Scope string `mapstructure:"scope"`
+	// 以下三项默认指向 GitHub 正式端点，测试时可指向本地假服务
+	AuthorizeURL string        `mapstructure:"authorize_url"`
+	TokenURL     string        `mapstructure:"token_url"`
+	APIBase      string        `mapstructure:"api_base"`
+	Timeout      time.Duration `mapstructure:"timeout"`
 }
 
 type ServerConfig struct {
@@ -157,6 +188,36 @@ type WikiConfig struct {
 	RateLimitPerIPPerHour int `mapstructure:"rate_limit_per_ip_per_hour"`
 	// 全站每日问答总量上限，<=0 时使用默认值
 	DailyQuota int `mapstructure:"daily_quota"`
+	// 默认（个人）知识库 key，关于我页问答使用
+	DefaultKBKey string `mapstructure:"default_kb_key"`
+	// 公开知识库 key，前台 /wiki 浏览使用
+	PublicKBKey string `mapstructure:"public_kb_key"`
+}
+
+// BlogConfig 博客模块配置（docs/blog_design.md §13）
+type BlogConfig struct {
+	// 总开关：false 时公开 AI 能力（阅读伴侣）直接下线
+	Enabled bool `mapstructure:"enabled"`
+	// 阅读伴侣模型名，留空走默认渠道解析
+	QAModel string `mapstructure:"qa_model"`
+	// 阅读伴侣上下文预算（rune），<=0 时使用默认值
+	QAMaxContextRunes int `mapstructure:"qa_max_context_runes"`
+	// 多轮历史窗口条数，<=0 时使用默认值
+	QAHistoryLimit int `mapstructure:"qa_history_limit"`
+	// 单 IP 每小时问答上限，<=0 时使用默认值
+	RateLimitPerIPPerHour int `mapstructure:"rate_limit_per_ip_per_hour"`
+	// 全站每日问答总量上限，<=0 时使用默认值
+	DailyQuota int `mapstructure:"daily_quota"`
+	// 密码文章访问令牌有效期（分钟），<=0 时使用默认值
+	AccessTokenTTLMinutes int `mapstructure:"access_token_ttl_minutes"`
+	// 发布后是否自动汇入知识库（默认关闭）
+	AutoIngest bool `mapstructure:"auto_ingest"`
+	// 博客场景绑定的知识库 key（汇入、双链、AI 问答使用）
+	WikiKBKey string `mapstructure:"wiki_kb_key"`
+	// 站点对外地址（RSS/sitemap/OG 使用）
+	SiteURL string `mapstructure:"site_url"`
+	// 缺省封面
+	DefaultCover string `mapstructure:"default_cover"`
 }
 
 // ObservabilityConfig 可观测性配置（docs/observability_design.md）

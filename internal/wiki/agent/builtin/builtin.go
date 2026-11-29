@@ -111,7 +111,7 @@ func (e *Engine) Ingest(ctx context.Context, task *wikiagent.IngestTask) (*wikia
 			ModelName:     e.modelFor(e.IngestModel),
 			SystemPrompt:  buildIngestPrompt(task, collector.All()),
 			AllTools:      tools,
-			ToolNames:     []string{wiki.ProposePageToolName},
+			ToolNames:     []string{wiki.ProposePageToolName, wiki.DropPageToolName},
 			MaxToolRounds: e.maxRounds(),
 			// 非流式：编译过程无人消费回调；最终文本作为编译说明返回（result 始终有值）
 			Stream:           false,
@@ -127,7 +127,8 @@ func (e *Engine) Ingest(ctx context.Context, task *wikiagent.IngestTask) (*wikia
 
 	drafts := collector.All()
 	result := &wikiagent.IngestResult{
-		Drafts: make([]wikiagent.PageDraft, 0, len(drafts)),
+		Drafts:       make([]wikiagent.PageDraft, 0, len(drafts)),
+		DroppedSlugs: make([]string, 0),
 	}
 	for _, d := range drafts {
 		result.Drafts = append(result.Drafts, wikiagent.PageDraft{
@@ -141,6 +142,9 @@ func (e *Engine) Ingest(ctx context.Context, task *wikiagent.IngestTask) (*wikia
 			TargetSlug: d.TargetSlug,
 		})
 	}
+	for _, d := range collector.AllDrops() {
+		result.DroppedSlugs = append(result.DroppedSlugs, d.Slug)
+	}
 	result.Notes = strings.Join(notesParts, "\n\n")
 	return result, nil
 }
@@ -151,10 +155,58 @@ func (e *Engine) Lint(ctx context.Context, scope *wikiagent.LintScope) (*wikiage
 	return nil, wikiagent.ErrNotImplemented
 }
 
+// --- Prune（来源移除修剪） ---
+
+func (e *Engine) Prune(ctx context.Context, task *wikiagent.PruneTask) (*wikiagent.PruneResult, error) {
+	collector := &wiki.DraftCollector{}
+	tools := wiki.ProvidePruneTools(wiki.IngestToolDeps{Collector: collector})
+
+	notes, err := workflow.ExecuteLLM(ctx, &workflow.LLMExecConfig{
+		NodeID:        fmt.Sprintf("wiki-prune-%d", task.TaskID),
+		NodeLabel:     "Wiki 来源修剪",
+		NodeType:      "agent",
+		ModelResolver: resolver.NewChannelModelResolver(e.DB),
+		ModelName:     e.modelFor(e.IngestModel),
+		SystemPrompt:  buildPrunePrompt(task),
+		AllTools:      tools,
+		ToolNames:     []string{wiki.ProposePageToolName, wiki.DropPageToolName},
+		MaxToolRounds: e.maxRounds(),
+		// 非流式：修剪在后台执行，无人消费回调；最终文本作为修剪说明返回
+		Stream:           false,
+		EmitFinalContent: false,
+	}, buildPruneInput(task), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	drafts := collector.All()
+	result := &wikiagent.PruneResult{
+		Drafts:       make([]wikiagent.PageDraft, 0, len(drafts)),
+		DroppedSlugs: make([]string, 0),
+	}
+	for _, d := range drafts {
+		result.Drafts = append(result.Drafts, wikiagent.PageDraft{
+			Slug:       d.Slug,
+			Title:      d.Title,
+			PageType:   d.PageType,
+			Aliases:    d.Aliases,
+			Summary:    d.Summary,
+			Content:    d.Content,
+			Changes:    d.Changes,
+			TargetSlug: d.TargetSlug,
+		})
+	}
+	for _, d := range collector.AllDrops() {
+		result.DroppedSlugs = append(result.DroppedSlugs, d.Slug)
+	}
+	result.Notes = strings.TrimSpace(notes)
+	return result, nil
+}
+
 // --- QA（面试官问答） ---
 
 func (e *Engine) Answer(ctx context.Context, req *wikiagent.QARequest, callback func(chunk *global.Chunk) error) (string, error) {
-	tools := wiki.ProvideQATools(wiki.QAToolDeps{DB: e.DB})
+	tools := wiki.ProvideQATools(wiki.QAToolDeps{DB: e.DB, KBID: req.KBID})
 
 	history := make([]*schema.Message, 0, len(req.History))
 	for _, h := range req.History {
@@ -196,6 +248,50 @@ func buildIngestInput(task *wikiagent.IngestTask, chunk string, idx, total int) 
 	}
 	b.WriteString("\n---\n\n")
 	b.WriteString(chunk)
+	// 更新编译：附上一版本受影响页的当前全文（prompt 里的外科手术式修订以这些文本为底稿）
+	if len(task.PrevAffected) > 0 {
+		b.WriteString("\n\n## 上一版本已编译出的页面（当前全文）/ Pages previously derived from the old version\n")
+		for _, p := range task.PrevAffected {
+			b.WriteString("\n### " + p.Slug + " — " + p.Title + "\n\n---\n\n")
+			b.WriteString(p.Content)
+			b.WriteString("\n")
+		}
+	}
+	return b.String()
+}
+
+// buildIngestInput 修剪任务输入：被移除源全文 + 受影响页当前正文
+func buildPruneInput(task *wikiagent.PruneTask) string {
+	var b strings.Builder
+	b.WriteString("## 被移除的来源（其贡献需要从页面中清除）/ Removed source\n\n")
+	b.WriteString("标题: " + task.SourceTitle + "\n\n---\n\n")
+	b.WriteString(task.SourceContent)
+	b.WriteString("\n\n## 受影响的页面（当前已发布全文）/ Affected pages\n")
+	for _, p := range task.Affected {
+		b.WriteString("\n### " + p.Slug + " — " + p.Title + "\n\n---\n\n")
+		b.WriteString(p.Content)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// buildPrunePrompt 修剪提示词（反向编译：只做减法，保守保留）
+func buildPrunePrompt(task *wikiagent.PruneTask) string {
+	var b strings.Builder
+	b.WriteString(`You are the wiki pruner of an LLM Wiki knowledge base. One raw source document is being REMOVED from the knowledge base. Your job: edit the affected wiki pages so that content which ONLY that source supported is removed, while everything still supported by other sources (or common knowledge already standing in the page) is preserved.
+
+## Core rule: SUBTRACTION ONLY, CONSERVATIVE
+- Remove: statements, numbers, examples, sections that trace back to the removed source and are NOT covered by any other source.
+- Keep: everything else — structure, other sources' content, links to pages that survive, and anything you cannot confidently attribute to the removed source. When unsure whether something came from the removed source, KEEP it.
+- NEVER invent replacement content. You may lightly re-stitch the remaining text (transitions, headings) so the page still reads coherently.
+- If a page's [[links]] point to a page you dropped via wiki_drop_page in this task, remove those links from revised pages too.
+
+## Procedure
+For EACH affected page listed below, decide:
+1. If nearly all of its content came from the removed source and nothing meaningful survives → call wiki_drop_page with its slug (do NOT propose a revision for it).
+2. Otherwise call wiki_propose_page with the FULL revised markdown: slug = the page's slug (unchanged), title/page_type/summary kept unless the removal makes them wrong, content = revised full markdown.
+Submit AT MOST TWO tool calls per round; wait for each tool result before the next call. When every affected page has been handled (revised or dropped), finish with a short plaintext report (2-4 sentences): what you removed, what you kept and why.
+`)
 	return b.String()
 }
 
@@ -230,6 +326,25 @@ Every statement in every page must be traceable to the source material. You reor
 		}
 		b.WriteString(`
 When a source overlaps an existing page, submit a draft with target_slug set to that page's slug (keep its slug): merge new facts in, preserve correct existing content, keep the page's voice.`)
+	}
+
+	// 更新编译：列出上一版本已编译出的页面（含全文），让引擎做外科手术式修订而非整页重写
+	if len(task.PrevAffected) > 0 {
+		b.WriteString("\n\n## Updated source: pages previously derived from the OLD version of this source\n")
+		for _, p := range task.PrevAffected {
+			b.WriteString(fmt.Sprintf("- [[%s|%s]]\n", p.Slug, p.Title))
+		}
+		b.WriteString(`
+This source is a NEWER VERSION of one you (or another engine) already compiled. For each page listed above, decide:
+1. If the new version NO LONGER CONTAINS the material the page was compiled from (its support is entirely gone) → call wiki_drop_page with its slug. Do NOT submit a hollow revision for it.
+2. Otherwise submit a revision draft (target_slug = its slug) that applies ONLY the difference between the old and new source version:
+- ADD facts/sections that are new in the new version.
+- EDIT statements the new version contradicts or supersedes.
+- REMOVE content that the new version no longer supports.
+- KEEP every surviving statement VERBATIM where possible — the current page text may contain human refinements made after compilation; do not undo them.
+- Do NOT rewrite unaffected sections wholesale. If a page is entirely unaffected by the change, do not resubmit it.
+- If you dropped a page via wiki_drop_page, remove [[links]] pointing to it from any page you revise.
+You may still propose NEW pages for genuinely new topics introduced by the new version (same rules as first-time compilation).`)
 	}
 
 	// 分片编译：列出本任务已提交的草稿，让后片续接而非重复建页

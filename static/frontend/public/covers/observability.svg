@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="可观测性">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#020617"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.6" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#94a3b8" stroke-opacity="0.08"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#g)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <path d="M0 430 L120 380 L240 410 L360 300 L480 350 L600 250 L720 320 L840 220 L960 300 L1080 190 L1200 240"
+        fill="none" stroke="url(#line)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M0 470 L120 440 L240 470 L360 400 L480 450 L600 380 L720 430 L840 360 L960 420 L1080 340 L1200 380"
+        fill="none" stroke="#22d3ee" stroke-opacity="0.25" stroke-width="2"/>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" fill="#e2e8f0">
+    <text x="72" y="110" font-size="20" letter-spacing="6" opacity="0.7">TXING AI · OBSERVE</text>
+    <text x="72" y="560" font-size="30" opacity="0.85">METRICS &amp; TRACES</text>
+  </g>
+</svg>

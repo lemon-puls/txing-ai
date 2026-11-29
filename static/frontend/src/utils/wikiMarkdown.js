@@ -3,7 +3,8 @@ import DOMPurify from 'dompurify'
 
 // wiki 链接语法：[[slug|显示文字]] 或 [[slug]]
 // 用于两处渲染：① 问答回答中的引用标注 ② wiki 页面正文中的页面互链
-const WIKI_LINK_RE = /\[\[([0-9a-z][0-9a-z-]*)(?:\|([^\]]*))?\]\]/g
+// 兼容编译器为表格安全转义过的竖线：[[slug\|文字]]
+const WIKI_LINK_RE = /\[\[([0-9a-z][0-9a-z-]*)(?:\\?\|([^\]]*))?\]\]/g
 
 /**
  * 渲染 wiki markdown 为 HTML：

@@ -13,6 +13,22 @@ import { defaultApi } from '@/api'
  */
 
 /**
+ * 把上传过程中的网络型失败翻译成可操作提示（最常见原因是对象存储 CORS 未放行当前域名）。
+ * 浏览器对 CORS 失败只给 TypeError("Failed to fetch")，不提示具体原因。
+ */
+export function describeUploadError(error) {
+  const message = error?.message || String(error || '')
+  if (error instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(message)) {
+    const host = window.location.host
+    const hint = host.startsWith('127.0.0.1')
+      ? '试试改用 http://localhost:5174 访问（对象存储 CORS 白名单里是 localhost，不含 127.0.0.1）'
+      : '当前域名可能不在对象存储的 CORS 白名单里，请联系管理员添加'
+    return `上传失败：${host} 访问对象存储被浏览器拦截。${hint}`
+  }
+  return message || '上传失败'
+}
+
+/**
  * 把一个 File/Blob 上传到 OSS
  * Upload a File/Blob to OSS via presigned URL
  *
@@ -59,11 +75,17 @@ export async function uploadFileToOSS(file, options = {}) {
 
   // 2) PUT 文件到 OSS
   // PUT file to OSS
-  const putResp = await fetch(upRes.data.url, {
-    method: 'PUT',
-    body: file,
-    headers: { 'Content-Type': mimeType }
-  })
+  let putResp
+  try {
+    putResp = await fetch(upRes.data.url, {
+      method: 'PUT',
+      body: file,
+      headers: { 'Content-Type': mimeType }
+    })
+  } catch (e) {
+    // 浏览器把跨域失败统一抛成 TypeError("Failed to fetch")，这里翻译成可操作提示
+    throw new Error(describeUploadError(e))
+  }
   if (!putResp.ok) {
     throw new Error(`上传失败（HTTP ${putResp.status}）`)
   }

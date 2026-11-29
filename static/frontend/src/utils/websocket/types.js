@@ -3,6 +3,7 @@
  */
 export const MessageType = {
   CHAT: 'chat',    // 聊天消息
+  IMAGE: 'image',  // 生图消息
   STOP: 'stop',    // 停止生成
   ERROR: 'error'   // 错误消息
 }
@@ -55,6 +56,28 @@ export function createChatMessage(content, options = {}) {
   if (presencePenalty !== undefined) message.presence_penalty = presencePenalty;
   if (frequencyPenalty !== undefined) message.frequency_penalty = frequencyPenalty;
   if (repetitionPenalty !== undefined) message.repetition_penalty = repetitionPenalty;
+
+  return message;
+}
+
+/**
+ * 创建生图消息
+ * @param {string} content - 提示词
+ * @param {object} options - 可选参数
+ * @returns {object} 符合后端要求的生图消息对象
+ */
+export function createImageMessage(content, options = {}) {
+  const {model, imageRatio = '1:1', regenerate = false} = options;
+
+  const message = {
+    type: MessageType.IMAGE,
+    content,
+    model,
+    imageRatio
+  };
+
+  // 仅 regenerate 为 true 时下发，后端据此不新增用户消息/不改会话名
+  if (regenerate) message.regenerate = true;
 
   return message;
 }

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, watch, computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   User,
@@ -8,10 +9,12 @@ import {
   Key
 } from '@element-plus/icons-vue'
 import { defaultApi } from "@/api/index.js";
+import oauthApi from '@/api/oauth'
 import { useUserStore } from '@/stores/user'
 
 // 获取 user store
 const userStore = useUserStore()
+const route = useRoute()
 
 // 弹窗显示状态
 const props = defineProps({
@@ -102,6 +105,33 @@ const activeTab = ref('login')
 const captchaImage = ref('')
 const captchaId = ref('')
 
+// 第三方登录：可用性由后端配置决定（未配置 client_id/secret 时不展示入口）
+const githubEnabled = ref(false)
+const githubLoading = ref(false)
+let providersLoaded = false
+
+const loadProviders = async () => {
+  if (providersLoaded) return
+  try {
+    const res = await oauthApi.providers()
+    if (res && res.code === 0) {
+      githubEnabled.value = !!res.data?.github
+      providersLoaded = true
+    }
+  } catch (e) {
+    // 探测失败按不可用处理，不影响账号密码登录
+    console.warn('第三方登录可用性探测失败', e)
+  }
+}
+
+// 跳转 GitHub 授权：整页跳转，回来时落在 /auth/callback
+const loginWithGithub = () => {
+  githubLoading.value = true
+  const current = route.fullPath
+  const redirect = current && !current.startsWith('/auth/callback') ? current : '/'
+  window.location.href = oauthApi.githubLoginUrl(redirect)
+}
+
 // 获取验证码
 const getCaptcha = async () => {
   try {
@@ -123,6 +153,7 @@ watch(() => props.modelValue, (newVal) => {
   if (newVal) {
     getCaptcha()
     resetForm()
+    loadProviders()
   }
 })
 
@@ -364,6 +395,22 @@ const handleSubmit = async () => {
               {{ activeTab === 'login' ? '登 录' : '注 册' }}
             </el-button>
           </div>
+
+          <!-- 第三方登录入口：后端未配置 OAuth 时不展示 -->
+          <template v-if="githubEnabled">
+            <div class="oauth-divider"><span>或</span></div>
+            <el-button
+              class="github-login-btn"
+              :loading="githubLoading"
+              @click="loginWithGithub"
+            >
+              <svg v-if="!githubLoading" class="github-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path fill="currentColor" d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/>
+              </svg>
+              <span>使用 GitHub 登录</span>
+            </el-button>
+            <p class="oauth-hint">GitHub 访问异常时，请使用账号密码登录</p>
+          </template>
           </div>
         </Transition>
       </div>
@@ -548,6 +595,99 @@ const handleSubmit = async () => {
     transform: translateY(-1px);
     box-shadow: 0 4px 12px rgba(0, 167, 225, 0.3);
   }
+}
+
+/* 第三方登录：分隔线 + GitHub 按钮 */
+.oauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--el-border-color-lighter);
+  }
+}
+
+.github-login-btn {
+  /* 直接覆盖 Element Plus 的按钮配色变量：暗色主题下 EP 会用自己的
+     --el-button-text-color 压过 color，单写 color 会出现浅底浅字 */
+  /* Override EP's button CSS vars: in dark mode EP's own text color wins over
+     a plain `color` declaration, which produced light text on a light button */
+  --el-button-text-color: #ffffff;
+  --el-button-bg-color: #24292f;
+  --el-button-border-color: #24292f;
+  --el-button-hover-text-color: #ffffff;
+  --el-button-hover-bg-color: #32383f;
+  --el-button-hover-border-color: #32383f;
+  --el-button-active-text-color: #ffffff;
+  --el-button-active-bg-color: #32383f;
+  --el-button-active-border-color: #32383f;
+
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  /* EP 暗色主题用高特异性规则（:root.dark .el-button:not(...)）写死 color，
+     这里必须 !important 才能覆盖，否则出现浅底浅字 */
+  /* EP's dark rules win on specificity; !important is required here */
+  color: #ffffff !important;
+  background: #24292f;
+  border: 1px solid #24292f;
+
+  &:hover,
+  &:focus {
+    color: #ffffff !important;
+    background: #32383f;
+    border-color: #32383f;
+  }
+
+  .github-icon {
+    flex: 0 0 auto;
+  }
+}
+
+/* 暗色主题下反转为浅色按钮，保证与深色卡片有足够对比 */
+html.dark .github-login-btn {
+  --el-button-text-color: #24292f;
+  --el-button-bg-color: #f6f8fa;
+  --el-button-border-color: #f6f8fa;
+  --el-button-hover-text-color: #24292f;
+  --el-button-hover-bg-color: #ffffff;
+  --el-button-hover-border-color: #ffffff;
+  --el-button-active-text-color: #24292f;
+  --el-button-active-bg-color: #ffffff;
+  --el-button-active-border-color: #ffffff;
+
+  color: #24292f !important;
+  background: #f6f8fa;
+  border-color: #f6f8fa;
+
+  &:hover,
+  &:focus {
+    color: #24292f !important;
+    background: #ffffff;
+    border-color: #ffffff;
+  }
+}
+
+.oauth-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
 }
 
 /* 全局样式，确保弹窗层级和位置 */

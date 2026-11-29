@@ -38,9 +38,13 @@ import (
 // @Failure 500 {object} utils.Response "服务器内部错误"
 // @Router /api/chat/ws [get]
 // @x-message-request {"type":"chat","content":"聊天内容","model":"模型标识","context":1,"enableWeb":false,"max_tokens":8192,"temperature":1.0,"top_p":0.7,"top_k":50,"presence_penalty":0.0,"frequency_penalty":0.0,"repetition_penalty":1.0}
+// @x-message-image-request {"type":"image","content":"赛博朋克城市夜景","model":"doubao-seedream-5-0-flash-260915","imageRatio":"16:9","regenerate":false}
 // @x-message-resume {"type":"resume"}
 // @x-message-stop {"type":"stop"}
 // @x-message-response {"conversationId":123,"content":"AI回复内容","reasoning_content":"思考过程","end":false}
+// @x-message-image-response {"conversationId":123,"imageStatus":"generating","end":false}
+// @x-message-image-completed {"conversationId":123,"images":[{"key":"chat/images/1/123/a.png","url":"https://...","prompt":"赛博朋克城市夜景","ratio":"16:9","size":"1536x864","model":"doubao-seedream-5-0-flash-260915"}],"imageStatus":"completed","end":true}
+// @x-message-image-failed {"conversationId":123,"imageStatus":"failed","content":"图片生成失败，请稍后重试","end":true}
 // @x-message-resume-response {"type":"resume","conversationId":123,"active":true,"content":"已生成内容快照","reasoning_content":"已生成思考过程"}
 // @x-message-error {"type":"error","message":"错误信息"}
 func Chat(c *gin.Context, resProvider iface.ResourceProvider) {
@@ -111,6 +115,38 @@ func Chat(c *gin.Context, resProvider iface.ResourceProvider) {
 					}()
 				}
 			}
+
+		case global.MessageTypeImage:
+			// AI 对话生图：先校验模型与会话消息，再异步生成（完成后保存 assistant 生图消息）
+			if err := chat.ValidateImageModel(db, msg.Model); err != nil {
+				_ = buf.Send(dto.WsMessageResponse{
+					ConversationId: conversation.Id,
+					ImageStatus:    global.ImageStatusFailed,
+					Content:        err.Error(),
+					End:            true,
+				})
+				return nil
+			}
+			// regenerate=true 时不新增用户消息、不改会话名，仅追加 assistant 结果
+			if !msg.Regenerate {
+				if err := conversation.HandleMessage(msg, db); err != nil {
+					_ = buf.Send(dto.WsMessageResponse{
+						ConversationId: conversation.Id,
+						ImageStatus:    global.ImageStatusFailed,
+						Content:        "消息内容为空",
+						End:            true,
+					})
+					return nil
+				}
+			}
+			go func() {
+				defer func() {
+					if err := recover(); err != nil {
+						log.Error("image chat panic", zap.Any("err", err))
+					}
+				}()
+				chat.HandleImageChat(c, buf, conversation, db, msg)
+			}()
 
 		case global.MessageTypeResume:
 			// 恢复进行中的流式输出（客户端刷新页面重连后触发）；
@@ -316,6 +352,7 @@ func GetConversationDetail(c *gin.Context) {
 			ExecutionLogs:    item.ExecutionLogs,
 			Images:           item.Images,
 			Attachments:      attachments,
+			GeneratedImages:  presignGeneratedImages(cosClient, item.GeneratedImages),
 		}
 	})
 

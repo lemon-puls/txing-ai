@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Txing Blog · 平台凭据同步",
+  "version": "1.0.0",
+  "description": "把已登录的 CSDN / 掘金 Cookie 自动加密同步到 Txing 博客后台（只写凭据，可吊销）",
+  "permissions": [
+    "cookies",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://blog.csdn.net/*",
+    "https://*.csdn.net/*",
+    "https://juejin.cn/*",
+    "https://api.juejin.cn/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "options.html",
+  "action": {
+    "default_title": "Txing 凭据同步",
+    "default_popup": "popup.html"
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ]
+}

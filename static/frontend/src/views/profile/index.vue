@@ -144,13 +144,39 @@
               </div>
             </div>
           </el-card>
+
+          <el-card class="security-card">
+            <template #header>
+              <div class="card-header">
+                <span>第三方账号</span>
+              </div>
+            </template>
+
+            <div class="security-items">
+              <div class="security-item">
+                <div class="security-info">
+                  <h4>GitHub</h4>
+                  <p v-if="githubBinding" class="binding-text">
+                    已绑定 <strong>@{{ githubBinding.login }}</strong>
+                    <span v-if="githubBinding.email">（{{ githubBinding.email }}）</span>
+                  </p>
+                  <p v-else>绑定后可使用 GitHub 一键登录</p>
+                </div>
+                <div class="security-action">
+                  <el-button v-if="!githubBinding" type="primary" link @click="bindGithub">绑定</el-button>
+                  <el-button v-else type="danger" link @click="unbindGithub">解绑</el-button>
+                </div>
+              </div>
+            </div>
+            <p class="oauth-tip">解绑前需先设置登录密码，避免第三方平台不可用时无法登录。</p>
+          </el-card>
         </el-col>
       </el-row>
 
       <!-- 修改密码弹窗 -->
       <el-dialog
         v-model="changePasswordVisible"
-        title="修改密码"
+        :title="userInfo.hasPassword ? '修改密码' : '设置登录密码'"
         width="400px"
         destroy-on-close
       >
@@ -160,13 +186,21 @@
           :rules="passwordRules"
           label-width="100px"
         >
-          <el-form-item label="原密码" prop="oldPassword">
+          <el-form-item label="原密码" prop="oldPassword" v-if="userInfo.hasPassword">
             <el-input
               v-model="passwordForm.oldPassword"
               type="password"
               show-password
             />
           </el-form-item>
+          <el-alert
+            v-else
+            type="info"
+            :closable="false"
+            show-icon
+            title="当前账号尚未设置登录密码，直接设置新密码即可"
+            class="password-tip"
+          />
           <el-form-item label="新密码" prop="newPassword">
             <el-input
               v-model="passwordForm.newPassword"
@@ -196,11 +230,13 @@
 </template>
 
 <script setup name="UserProfilePage">
-import { ref, reactive, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { User, Timer } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { defaultApi } from '@/api'
+import oauthApi from '@/api/oauth'
+import accountApi from '@/api/account'
 import bgImage from '@/assets/images/header-bg.jpg'
 import ImageUploader from '@/components/common/ImageUploader.vue'
 
@@ -220,8 +256,13 @@ const userInfo = reactive({
   avatar: '',
   role: 0,
   status: 0,
+  hasPassword: true,
   createdAt: ''
 })
+
+// 第三方账号绑定
+const bindings = ref([])
+const githubBinding = computed(() => bindings.value.find(b => b.provider === 'github') || null)
 
 // 编辑表单
 const editForm = reactive({
@@ -255,12 +296,14 @@ const rules = {
   ]
 }
 
-// 密码校验规则
-const passwordRules = {
-  oldPassword: [
-    { required: true, message: '请输入原密码', trigger: 'blur' },
-    { min: 6, message: '密码长度不能小于6位', trigger: 'blur' }
-  ],
+// 密码校验规则：第三方登录创建的账号没有原密码，设置首个密码时不需要该项
+const passwordRules = computed(() => ({
+  oldPassword: userInfo.hasPassword
+    ? [
+        { required: true, message: '请输入原密码', trigger: 'blur' },
+        { min: 6, message: '密码长度不能小于6位', trigger: 'blur' }
+      ]
+    : [],
   newPassword: [
     { required: true, message: '请输入新密码', trigger: 'blur' },
     { min: 6, message: '密码长度不能小于6位', trigger: 'blur' }
@@ -278,12 +321,71 @@ const passwordRules = {
       trigger: 'blur'
     }
   ]
+}))
+
+// 打开修改/设置密码弹窗
+const showChangePasswordDialog = () => {
+  passwordForm.oldPassword = ''
+  passwordForm.newPassword = ''
+  passwordForm.confirmPassword = ''
+  changePasswordVisible.value = true
+}
+
+// 加载第三方绑定
+const loadBindings = async () => {
+  try {
+    const res = await oauthApi.bindings()
+    if (res && res.code === 0) {
+      bindings.value = res.data?.bindings || []
+    }
+  } catch (e) {
+    // 未登录或后端未配置时静默降级，不影响页面其它功能
+    console.warn('加载第三方绑定失败', e)
+  }
+}
+
+// 绑定 GitHub：先换授权地址（整页跳转无法携带 Authorization 头）
+const bindGithub = async () => {
+  try {
+    const res = await oauthApi.bindStart()
+    if (res && res.code === 0 && res.data?.url) {
+      window.location.href = res.data.url
+      return
+    }
+    ElMessage.error(res?.msg || '发起绑定失败')
+  } catch (e) {
+    ElMessage.error(e?.message || '发起绑定失败')
+  }
+}
+
+// 解绑 GitHub：后端会校验是否已有登录密码
+const unbindGithub = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '解绑后将无法使用 GitHub 一键登录，确定继续吗？',
+      '解绑 GitHub',
+      { type: 'warning', confirmButtonText: '解绑', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  try {
+    const res = await oauthApi.unbind('github')
+    if (res && res.code === 0) {
+      ElMessage.success('解绑成功')
+      loadBindings()
+    } else {
+      ElMessage.error(res?.msg || '解绑失败')
+    }
+  } catch (e) {
+    ElMessage.error(e?.message || '解绑失败')
+  }
 }
 
 // 获取用户信息
 const getUserInfo = async () => {
   try {
-    const res = await defaultApi.apiUserInfoGet()
+    const res = await accountApi.userInfo()
     if (res.code === 0) {
       Object.assign(userInfo, res.data)
       Object.assign(editForm, res.data)
@@ -344,21 +446,30 @@ const handleChangePassword = async () => {
   await passwordFormRef.value.validate(async (valid) => {
     if (valid) {
       try {
-        const res = await defaultApi.apiUserPasswordPut({
-          oldPassword: passwordForm.oldPassword,
-          newPassword: passwordForm.newPassword
-        })
+        // 后端 DTO 的字段名是 snake_case（new_password / old_password），
+        // 生成模型的属性名是 camelCase，直接传 camelCase 会被判为缺少必填字段
+        const payload = { new_password: passwordForm.newPassword }
+        // 账号无密码时跳过原密码校验（后端同样会跳过）
+        if (userInfo.hasPassword) payload.old_password = passwordForm.oldPassword
+        const res = await defaultApi.apiUserPasswordPut(payload)
         if (res.code === 0) {
-          ElMessage.success('密码修改成功')
+          ElMessage.success(userInfo.hasPassword ? '密码修改成功' : '登录密码设置成功')
           changePasswordVisible.value = false
+          userInfo.hasPassword = true
+          if (userStore.userInfo) {
+            userStore.setUserInfo({ ...userStore.userInfo, hasPassword: true })
+          }
           // 清空表单
           passwordForm.oldPassword = ''
           passwordForm.newPassword = ''
           passwordForm.confirmPassword = ''
+        } else {
+          // 透传后端原因（如原密码错误），不再统一显示"修改失败"
+          ElMessage.error(res?.msg || '密码修改失败')
         }
       } catch (error) {
         console.error(error)
-        ElMessage.error('密码修改失败')
+        ElMessage.error(error?.message || '密码修改失败')
       }
     }
   })
@@ -399,6 +510,7 @@ const maskPhone = (phone) => {
 
 onMounted(() => {
   getUserInfo()
+  loadBindings()
 })
 </script>
 
@@ -751,7 +863,10 @@ onMounted(() => {
           color: var(--el-color-primary);
 
           &:hover {
-            color: var(--el-color-primary-light-3);
+            /* 暗色下 primary-light-3 是与深底混合的深色，作为文字色会变暗；
+               用主色+白的固定混色，亮暗 hover 都保持高亮 */
+            /* light-3 is dark-tinted in dark mode; mix toward white so hover stays bright */
+            color: color-mix(in srgb, var(--el-color-primary) 72%, #ffffff);
           }
         }
       }
@@ -761,6 +876,25 @@ onMounted(() => {
       margin: 0;
     }
   }
+}
+
+/* 第三方账号绑定卡片 */
+.security-card {
+  .binding-text {
+    word-break: break-all;
+  }
+
+  .oauth-tip {
+    margin: 0;
+    padding: 0 20px 20px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.password-tip {
+  margin-bottom: 18px;
 }
 
 @keyframes titleFloat {

@@ -44,8 +44,19 @@
     </div>
 
     <!-- 图谱画布 -->
+    <WikiEmptyState
+      v-if="!loading && data.nodes.length === 0 && kbScenario === 'blog'"
+      title="暂无已发布页面"
+      description="先汇入博客文章并确认草稿，知识页之间的引用关系会在这里形成图谱。"
+    >
+      <template #actions>
+        <el-button round type="primary" plain class="to-blog-btn" @click="$router.push('/admin/blog')">
+          去博客文章列表 <ArrowIcon :size="12" />
+        </el-button>
+      </template>
+    </WikiEmptyState>
     <el-empty
-      v-if="!loading && data.nodes.length === 0"
+      v-else-if="!loading && data.nodes.length === 0"
       description="暂无已发布页面，先在源管理中编译并确认草稿"
     />
     <div v-show="data.nodes.length > 0" ref="chartEl" class="graph-chart"></div>
@@ -108,16 +119,17 @@
     </el-drawer>
 
     <!-- 全文弹窗 -->
-    <el-dialog v-model="viewVisible" :title="viewing?.title" width="760px" top="6vh" append-to-body>
+    <el-dialog v-model="viewVisible" :title="viewing?.title" width="min(760px, 92vw)" top="6vh" append-to-body>
       <div class="page-view" v-html="renderedView"></div>
     </el-dialog>
   </div>
 </template>
 
 <script setup name="WikiGraphPanel">
-import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, RefreshRight } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import { use } from 'echarts/core'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -125,6 +137,7 @@ import { GraphChart } from 'echarts/charts'
 import { TooltipComponent, LegendComponent } from 'echarts/components'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
+import WikiEmptyState from './WikiEmptyState.vue'
 
 // 注册 ECharts 组件（按需，与 dashboard 同款范式）
 use([CanvasRenderer, GraphChart, TooltipComponent, LegendComponent])
@@ -152,6 +165,12 @@ const CATEGORY_INDEX = Object.fromEntries(CATEGORY_LIST.map((c, i) => [c.type, i
 const catOf = (n) => (n.dangling ? CATEGORY_INDEX.dangling : CATEGORY_INDEX[n.pageType] ?? CATEGORY_INDEX.dangling)
 
 const data = ref({ nodes: [], edges: [] })
+const props = defineProps({
+  kbId: { type: Number, default: null },
+  kbKey: { type: String, default: '' },
+  kbScenario: { type: String, default: '' }
+})
+
 const loading = ref(false)
 const chartEl = ref(null)
 let chart = null
@@ -360,7 +379,7 @@ const viewFullContent = async () => {
   const node = focusNodeInfo.value
   if (!node || node.dangling) return
   try {
-    const response = await wikiApi.getPublished(node.id)
+    const response = await wikiApi.getPublished(node.id, props.kbId)
     if (response.code === 0) {
       viewing.value = response.data
       viewVisible.value = true
@@ -376,9 +395,13 @@ const viewFullContent = async () => {
 // --- 数据 ---
 
 const fetchGraph = async () => {
+  if (!props.kbId) {
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
-    const response = await wikiApi.graph()
+    const response = await wikiApi.graph(props.kbId)
     if (response.code === 0) {
       data.value = response.data || { nodes: [], edges: [] }
       drawerVisible.value = false
@@ -427,6 +450,8 @@ onBeforeUnmount(() => {
 })
 
 // 供父组件在 Tab 切换时触发刷新
+watch(() => props.kbId, () => fetchGraph())
+
 defineExpose({ refresh: fetchGraph })
 </script>
 
@@ -620,5 +645,10 @@ defineExpose({ refresh: fetchGraph })
 
     &::before { content: '🔗 '; font-size: 11px; }
   }
+}
+.to-blog-btn {
+  .arrow-icon { margin-left: 4px; }
+
+  &:hover .arrow-icon { transform: translateX(3px); }
 }
 </style>

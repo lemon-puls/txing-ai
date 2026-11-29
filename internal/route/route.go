@@ -6,6 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"txing-ai/internal/controller/aboutme"
 	"txing-ai/internal/controller/agent"
+	authcontroller "txing-ai/internal/controller/auth"
+	"txing-ai/internal/controller/blog"
 	"txing-ai/internal/controller/captcha"
 	"txing-ai/internal/controller/channel"
 	"txing-ai/internal/controller/chat"
@@ -40,6 +42,9 @@ func Register(router gin.IRouter, res iface.ResourceProvider) {
 	// 用户相关路由
 	user.Register(group)
 
+	// 第三方登录（GitHub OAuth 等）
+	authcontroller.Register(group)
+
 	chat.Register(group.Group("/chat"), res)
 
 	channel.Register(group)
@@ -73,6 +78,9 @@ func Register(router gin.IRouter, res iface.ResourceProvider) {
 	// LLM Wiki 知识库（公开问答 + 管理后台）
 	wiki.Register(group)
 
+	// 博客（公开阅读 + 管理后台）
+	blog.Register(group)
+
 	// 管理后台控制台（可观测性 + 运营统计）
 	dashboard.Register(group)
 
@@ -87,6 +95,10 @@ func Register(router gin.IRouter, res iface.ResourceProvider) {
 			h.ServeHTTP(c.Writer, c.Request)
 		})
 	}
+
+	// 站点地图与爬虫协议（根路径，供搜索引擎抓取）
+	router.GET("/sitemap.xml", blog.Sitemap)
+	router.GET("/robots.txt", blog.Robots)
 
 	// 注册Swagger
 	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerfiles.Handler))

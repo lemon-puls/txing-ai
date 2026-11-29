@@ -34,9 +34,16 @@ type UpdateProfileReq struct {
 
 // UpdatePasswordReq 修改密码请求
 // Update password request
+// old_password 不再强制要求：第三方登录创建的账号初始无密码，设置密码时无需旧密码
+// (old_password is optional so OAuth-created accounts can set their first password)
 type UpdatePasswordReq struct {
-	OldPassword string `json:"old_password" binding:"required" example:"oldpass123"` // 原密码 Old password
+	OldPassword string `json:"old_password" example:"oldpass123"`                    // 原密码（账号无密码时可留空）Old password
 	NewPassword string `json:"new_password" binding:"required" example:"newpass123"` // 新密码 New password
+}
+
+// OAuthExchangeReq 第三方登录换取令牌请求
+type OAuthExchangeReq struct {
+	Ticket string `json:"ticket" binding:"required"` // 回调发放的一次性凭据
 }
 
 // ResetPasswordReq 重置密码请求

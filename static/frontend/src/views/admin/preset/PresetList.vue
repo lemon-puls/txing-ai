@@ -73,7 +73,7 @@
           <div v-show="preset.isExpanded" class="preset-detail">
             <el-form
               :model="preset"
-              label-width="100px"
+              label-width="min(100px, 92vw)"
               class="preset-form"
             >
               <el-form-item label="助手头像" class="avatar-uploader">
@@ -166,13 +166,13 @@
     <el-dialog
       v-model="dialogVisible"
       :title="dialogType === 'add' ? '新增助手' : '编辑助手'"
-      width="600px"
+      width="min(600px, 92vw)"
     >
       <el-form
         ref="presetFormRef"
         :model="presetForm"
         :rules="presetRules"
-        label-width="100px"
+        label-width="min(100px, 92vw)"
       >
         <el-form-item label="助手头像" prop="avatar" class="avatar-uploader">
           <ImageUploader
@@ -222,7 +222,7 @@
     <el-dialog
       v-model="cropperVisible"
       title="裁剪头像"
-      width="600px"
+      width="min(600px, 92vw)"
       append-to-body
       :close-on-click-modal="false"
       destroy-on-close

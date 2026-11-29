@@ -30,7 +30,33 @@
     </div>
 
     <!-- 页面列表（展开行直接查看全文，无需弹窗） -->
-    <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table">
+    <el-table :data="list" row-key="id" v-loading="loading" class="rounded-table" @expand-change="onExpandChange">
+      <template #empty>
+        <!-- 筛选无结果：所有知识库通用 -->
+        <WikiEmptyState
+          v-if="hasFilter"
+          title="没有符合条件的页面"
+          description="当前筛选条件下没有已发布页面，清除筛选可查看全部。"
+        >
+          <template #actions>
+            <el-button round @click="clearFilters">清除筛选</el-button>
+          </template>
+        </WikiEmptyState>
+        <!-- 博客知识库专属空态 -->
+        <WikiEmptyState
+          v-else-if="kbScenario === 'blog'"
+          title="博客知识库还没有已发布页面"
+          description="汇入文章并确认草稿后，知识页会出现在公开知识库 /wiki。"
+        >
+          <template #actions>
+            <el-button round type="primary" plain class="to-blog-btn" @click="$router.push('/admin/blog')">
+              去博客文章列表 <ArrowIcon :size="12" />
+            </el-button>
+            <el-button round @click="goDrafts">去草稿审核</el-button>
+          </template>
+        </WikiEmptyState>
+        <span v-else class="empty-plain">暂无已发布页面</span>
+      </template>
       <el-table-column type="expand">
         <template #default="{ row }">
           <div class="page-expand">
@@ -49,6 +75,18 @@
               </div>
             </div>
             <div class="expand-content" v-html="renderRow(row)"></div>
+            <div v-if="relatedMap[row.slug] && relatedMap[row.slug].length" class="related-articles">
+              <span class="related-label">相关文章</span>
+              <router-link
+                v-for="item in relatedMap[row.slug]"
+                :key="item.slug"
+                :to="`/blog/${item.slug}`"
+                target="_blank"
+                class="related-link"
+              >
+                {{ item.title }}
+              </router-link>
+            </div>
           </div>
         </template>
       </el-table-column>
@@ -91,22 +129,35 @@
       v-model:visible="editVisible"
       :page="editing"
       :is-draft="false"
+      :kb-id="kbId"
       @saved="fetchList"
     />
   </div>
 </template>
 
 <script setup name="WikiPagePanel">
-import { ref, onMounted } from 'vue'
+import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Download, Refresh } from '@element-plus/icons-vue'
+import ArrowIcon from '@/components/common/ArrowIcon.vue'
 import { renderWikiMarkdown } from '@/utils/wikiMarkdown'
 import wikiApi from '@/api/wiki'
+import blogApi from '@/api/blog'
 import PageEditDialog from './PageEditDialog.vue'
+import WikiEmptyState from './WikiEmptyState.vue'
 
 // 页面类型的展示文案与标签配色（与草稿面板保持一致）
 const TYPE_LABELS = { summary: '概览', entity: '实体', concept: '概念' }
 const TYPE_TAGS = { summary: 'warning', entity: 'success', concept: 'primary' }
+
+const router = useRouter()
+
+const props = defineProps({
+  kbId: { type: Number, default: null },
+  kbKey: { type: String, default: '' },
+  kbScenario: { type: String, default: '' }
+})
 
 const list = ref([])
 const total = ref(0)
@@ -114,11 +165,28 @@ const page = ref(1)
 const pageSize = 20
 const keyword = ref('')
 const pageType = ref('')
+const hasFilter = computed(() => Boolean(keyword.value.trim() || pageType.value))
 const loading = ref(false)
 const exporting = ref(false)
 
 const editVisible = ref(false)
 const editing = ref(null)
+const relatedMap = reactive({})
+const relatedLoading = reactive({})
+
+async function onExpandChange(row, expandedRows) {
+  const expanded = Array.isArray(expandedRows) ? expandedRows.includes(row) : expandedRows
+  if (!expanded || relatedMap[row.slug] || relatedLoading[row.slug]) return
+  relatedLoading[row.slug] = true
+  try {
+    const response = await blogApi.byWiki(row.slug)
+    if (response.code === 0) relatedMap[row.slug] = response.data || []
+  } catch (e) {
+    console.error('[wiki] load related blog articles failed', e)
+  } finally {
+    relatedLoading[row.slug] = false
+  }
+}
 
 const formatTime = (t) => (t ? String(t).replace('T', ' ').slice(0, 19) : '—')
 
@@ -131,9 +199,15 @@ const renderRow = (row) => {
 }
 
 const fetchList = async () => {
+  if (!props.kbId) {
+    loading.value = false
+    list.value = []
+    total.value = 0
+    return
+  }
   loading.value = true
   try {
-    const response = await wikiApi.listPublished(page.value, pageSize, keyword.value.trim(), pageType.value)
+    const response = await wikiApi.listPublished(page.value, pageSize, keyword.value.trim(), pageType.value, props.kbId)
     if (response.code === 0) {
       list.value = response.data.list || []
       total.value = response.data.total || 0
@@ -153,6 +227,19 @@ const search = () => {
   fetchList()
 }
 
+const clearFilters = () => {
+  keyword.value = ''
+  pageType.value = ''
+  search()
+}
+
+// 深链到当前知识库的草稿审核 Tab；用 query 对象让 router 负责编码
+const goDrafts = () => {
+  const query = { tab: 'drafts' }
+  if (props.kbKey) query.kb = props.kbKey
+  router.push({ path: '/admin/wiki', query })
+}
+
 const edit = (row) => {
   editing.value = row
   editVisible.value = true
@@ -168,7 +255,7 @@ const offline = async (row) => {
     return
   }
   try {
-    const response = await wikiApi.offlinePage(row.id)
+    const response = await wikiApi.offlinePage(row.id, props.kbId)
     if (response.code === 0) {
       ElMessage.success('已下线')
       fetchList()
@@ -184,7 +271,7 @@ const offline = async (row) => {
 const exportAll = async () => {
   exporting.value = true
   try {
-    const { blob, filename } = await wikiApi.exportAll()
+    const { blob, filename } = await wikiApi.exportAll(props.kbId)
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -199,6 +286,11 @@ const exportAll = async () => {
     exporting.value = false
   }
 }
+
+watch(() => props.kbId, () => {
+  page.value = 1
+  fetchList()
+})
 
 onMounted(fetchList)
 
@@ -231,6 +323,13 @@ defineExpose({ refresh: fetchList })
   justify-content: flex-end;
 }
 
+.empty-plain {
+  display: inline-block;
+  padding: 24px 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
 .slug-code {
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-size: 12.5px;
@@ -258,6 +357,34 @@ defineExpose({ refresh: fetchList })
       margin-left: auto;
       display: flex;
       gap: 8px;
+    }
+  }
+
+  .related-articles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 10px 20px;
+
+    .related-label {
+      font-size: 12px;
+      color: var(--el-text-color-placeholder);
+      letter-spacing: 0.08em;
+    }
+
+    .related-link {
+      font-size: 13px;
+      color: var(--el-color-primary);
+      text-decoration: none;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+
+      &:hover {
+        background: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+      }
     }
   }
 
@@ -310,5 +437,10 @@ defineExpose({ refresh: fetchList })
       &::before { content: '🔗 '; font-size: 11px; }
     }
   }
+}
+.to-blog-btn {
+  .arrow-icon { margin-left: 4px; }
+
+  &:hover .arrow-icon { transform: translateX(3px); }
 }
 </style>

@@ -9,17 +9,18 @@ package wiki
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/cloudwego/eino/components/tool"
 	toolutils "github.com/cloudwego/eino/components/tool/utils"
 
 	"txing-ai/internal/domain"
 	mytool "txing-ai/internal/tool"
+	"txing-ai/internal/utils/searchtext"
 )
 
 // 工具名称
@@ -27,6 +28,7 @@ const (
 	ReadPageToolName    = "wiki_read_page"
 	SearchPagesToolName = "wiki_search_pages"
 	ProposePageToolName = "wiki_propose_page"
+	DropPageToolName    = "wiki_drop_page"
 )
 
 // readPageMaxRunes read_page 单次返回正文的字符预算（WeKnora ④：输出预算防上下文膨胀）
@@ -47,7 +49,8 @@ func publishedScope() (string, []interface{}) {
 
 // QAToolDeps QA 工具依赖（按请求构造）
 type QAToolDeps struct {
-	DB *gorm.DB
+	DB   *gorm.DB
+	KBID int64 // 知识库作用域
 }
 
 // ProvideQATools 构建问答只读工具集
@@ -97,7 +100,7 @@ type readPageResult struct {
 func (d *QAToolDeps) readPage(ctx context.Context, p *readPageParams) (readPageResult, error) {
 	var page domain.WikiPage
 	err := d.DB.WithContext(ctx).
-		Where("slug = ? AND status = ?", p.Slug, domain.WikiPageStatusPublished).
+		Where("kb_id = ? AND slug = ? AND status = ?", d.KBID, p.Slug, domain.WikiPageStatusPublished).
 		First(&page).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
@@ -141,10 +144,11 @@ func (d *QAToolDeps) readPage(ctx context.Context, p *readPageParams) (readPageR
 		Title string
 	}
 	cond, args := publishedScope()
+	args = append(args, d.KBID)
 	d.DB.WithContext(ctx).Table("wiki_links").
 		Select("wiki_pages.slug as slug, wiki_pages.title as title").
-		Joins("JOIN wiki_pages ON wiki_pages.id = wiki_links.from_page_id AND "+cond, args...).
-		Where("wiki_links.to_slug = ? AND wiki_links.delete_time IS NULL", page.Slug).
+		Joins("JOIN wiki_pages ON wiki_pages.id = wiki_links.from_page_id AND "+cond+" AND wiki_pages.kb_id = ?", args...).
+		Where("wiki_links.to_slug = ? AND wiki_links.kb_id = ? AND wiki_links.delete_time IS NULL", page.Slug, d.KBID).
 		Limit(searchPageLimit).Scan(&inbound)
 	if len(inbound) > 0 {
 		parts := make([]string, 0, len(inbound))
@@ -181,24 +185,63 @@ func (d *QAToolDeps) searchPages(ctx context.Context, p *searchPagesParams) (sea
 		Content  string
 	}
 
-	var rows []row
 	cond, args := publishedScope()
-	// 优先 ngram FULLTEXT；索引未建（迁移未执行）时降级 LIKE（设计文档 §13 风险预案）
-	err := d.DB.WithContext(ctx).Table("wiki_pages").
-		Select("slug, title, page_type, summary, content").
-		Where(cond, args...).
-		Order(clause.Expr{SQL: "MATCH(title, content) AGAINST(? IN NATURAL LANGUAGE MODE) DESC", Vars: []interface{}{p.Keyword}}).
-		Limit(searchPageLimit).Scan(&rows).Error
-	if err != nil {
-		like := "%" + p.Keyword + "%"
-		rows = nil
-		d.DB.WithContext(ctx).Table("wiki_pages").
+	scope := func() *gorm.DB {
+		return d.DB.WithContext(ctx).Table("wiki_pages").
 			Select("slug, title, page_type, summary, content").
 			Where(cond, args...).
-			Where("title LIKE ? OR content LIKE ? OR summary LIKE ? OR aliases LIKE ?",
-				like, like, like, like).
-			Limit(searchPageLimit).Scan(&rows)
+			Where("kb_id = ?", d.KBID)
 	}
+
+	// 原实现只对 MATCH 排序、没有 WHERE 过滤，等价于「返回库里任意 8 页」，
+	// 关键词不相关时也会给出 8 条命中（RAG 查到 Docker 页面即由此而来）。
+	// 现改为与博客检索一致的三档召回：AND 短语 → OR 短语 → LIKE 子串。
+	terms := searchtext.Terms(p.Keyword)
+	var rows []row
+	recall := func(where string, whereArgs ...interface{}) bool {
+		rows = nil
+		if err := scope().Where(where, whereArgs...).Limit(searchPageLimit).Scan(&rows).Error; err != nil {
+			return false
+		}
+		return len(rows) > 0
+	}
+
+	found := false
+	if expr := searchtext.BooleanAnd(terms); expr != "" {
+		found = recall("MATCH(title, content) AGAINST(? IN BOOLEAN MODE)", expr)
+	}
+	if !found {
+		if expr := searchtext.BooleanOr(terms); expr != "" {
+			found = recall("MATCH(title, content) AGAINST(? IN BOOLEAN MODE)", expr)
+		}
+	}
+	if !found {
+		patterns := searchtext.LikePatterns(terms)
+		if len(patterns) > 0 {
+			conds := make([]string, 0, len(patterns))
+			likeArgs := make([]interface{}, 0, len(patterns)*4)
+			for _, pattern := range patterns {
+				conds = append(conds, "(title LIKE ? OR content LIKE ? OR summary LIKE ? OR aliases LIKE ?)")
+				likeArgs = append(likeArgs, pattern, pattern, pattern, pattern)
+			}
+			if !recall(strings.Join(conds, " OR "), likeArgs...) {
+				rows = nil
+			}
+		}
+	}
+	rank := func(r row) int {
+		switch {
+		case searchtext.ContainsAnyFold(r.Title, terms):
+			return 3
+		case searchtext.ContainsAnyFold(r.Summary, terms):
+			return 2
+		case searchtext.ContainsAnyFold(r.Content, terms):
+			return 1
+		default:
+			return 0
+		}
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rank(rows[i]) > rank(rows[j]) })
 
 	for _, r := range rows {
 		line := fmt.Sprintf("[[%s|%s]] (%s)", r.Slug, r.Title, r.PageType)
@@ -242,10 +285,11 @@ func hitSnippet(content, keyword string) string {
 
 // --- Ingest 工具（内存暂存，不落库） ---
 
-// DraftCollector ingest 草稿收集器（一次任务一个，闭包注入工具）
-// 只累积结构化草稿；由 service 层在 Port.Ingest 返回后统一落库（D14）
+// DraftCollector ingest/修剪草稿收集器（一次任务一个，闭包注入工具）
+// 只累积结构化草稿/下线建议；由 service 层在 Port.Ingest/Prune 返回后统一落库（D14）
 type DraftCollector struct {
 	drafts []PageDraft
+	drops  []DropPage
 }
 
 // PageDraft 工具层草稿结构（与 iface/wikiagent.PageDraft 字段一致，由 service 层转换拷贝）
@@ -260,18 +304,40 @@ type PageDraft struct {
 	TargetSlug string   `json:"targetSlug,omitempty"`
 }
 
+// DropPage 修剪任务的下线建议（整页内容均来自被移除源，保留无意义）
+type DropPage struct {
+	Slug   string `json:"slug"`
+	Reason string `json:"reason,omitempty"`
+}
+
 // Len 已收集草稿数
 func (c *DraftCollector) Len() int { return len(c.drafts) }
 
 // All 全部草稿
 func (c *DraftCollector) All() []PageDraft { return c.drafts }
 
+// AllDrops 全部下线建议（同 slug 去重，保留最后一条 reason）
+func (c *DraftCollector) AllDrops() []DropPage {
+	seen := make(map[string]int, len(c.drops))
+	out := make([]DropPage, 0, len(c.drops))
+	for _, d := range c.drops {
+		if i, ok := seen[d.Slug]; ok {
+			out[i] = d
+			continue
+		}
+		seen[d.Slug] = len(out)
+		out = append(out, d)
+	}
+	return out
+}
+
 // IngestToolDeps ingest 工具依赖
 type IngestToolDeps struct {
 	Collector *DraftCollector
 }
 
-// ProvideIngestTools 构建 ingest 工具集（草稿只进内存收集器）
+// ProvideIngestTools 构建编译工具集（草稿只进内存收集器）。
+// drop_page 供更新编译使用：某受影响页的支撑内容已被来源新版本整体移除时建议下线。
 func ProvideIngestTools(deps IngestToolDeps) []tool.BaseTool {
 	proposePage, err := toolutils.InferTool(
 		ProposePageToolName,
@@ -284,7 +350,39 @@ func ProvideIngestTools(deps IngestToolDeps) []tool.BaseTool {
 	if err != nil {
 		panic(err)
 	}
-	return mytool.WrapSafeTools([]tool.BaseTool{proposePage})
+	dropPage, err := toolutils.InferTool(
+		DropPageToolName,
+		"Recommend taking a whole previously derived page offline because the new source version no longer "+
+			"contains the material the page was compiled from, leaving nothing meaningful to keep. "+
+			"Required: slug; optional reason.",
+		deps.dropPage)
+	if err != nil {
+		panic(err)
+	}
+	return mytool.WrapSafeTools([]tool.BaseTool{proposePage, dropPage})
+}
+
+// ProvidePruneTools 构建修剪任务工具集：propose_page（重排受影响页）+ drop_page（建议整页下线）
+func ProvidePruneTools(deps IngestToolDeps) []tool.BaseTool {
+	proposePage, err := toolutils.InferTool(
+		ProposePageToolName,
+		"Submit a revised wiki page draft with the removed source's contributions edited out. "+
+			"Required: slug (the affected page's slug), title, page_type, summary (one sentence), "+
+			"content (full revised markdown; use [[slug|text]] to link pages). "+
+			"Resubmit with the same slug to replace a previous revision in this task.",
+		deps.proposePage)
+	if err != nil {
+		panic(err)
+	}
+	dropPage, err := toolutils.InferTool(
+		DropPageToolName,
+		"Recommend taking a whole page offline because nearly all of its content came from the removed "+
+			"source and nothing meaningful survives without it. Required: slug; optional reason.",
+		deps.dropPage)
+	if err != nil {
+		panic(err)
+	}
+	return mytool.WrapSafeTools([]tool.BaseTool{proposePage, dropPage})
 }
 
 // proposePageParams propose_page 入参
@@ -352,4 +450,24 @@ func (d *IngestToolDeps) proposePage(_ context.Context, p *proposePageParams) (p
 		TotalDrafts: len(d.Collector.drafts),
 		Notice:      notice,
 	}, nil
+}
+
+// dropPageParams drop_page 入参
+type dropPageParams struct {
+	Slug   string `json:"slug" binding:"required"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// dropPageResult drop_page 出参
+type dropPageResult struct {
+	Status string `json:"status"` // accepted
+	Slug   string `json:"slug"`
+}
+
+func (d *IngestToolDeps) dropPage(_ context.Context, p *dropPageParams) (dropPageResult, error) {
+	if !domain.IsValidWikiSlug(p.Slug) {
+		return dropPageResult{}, fmt.Errorf("invalid slug %q: only lowercase letters, digits and hyphens allowed", p.Slug)
+	}
+	d.Collector.drops = append(d.Collector.drops, DropPage{Slug: p.Slug, Reason: strings.TrimSpace(p.Reason)})
+	return dropPageResult{Status: "accepted", Slug: p.Slug}, nil
 }
