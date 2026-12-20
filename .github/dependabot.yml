@@ -4,8 +4,7 @@ updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     commit-message:
       prefix: "deps"
     labels:
@@ -16,8 +15,7 @@ updates:
   - package-ecosystem: npm
     directory: /static/frontend
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     commit-message:
       prefix: "deps-frontend"
     labels:
