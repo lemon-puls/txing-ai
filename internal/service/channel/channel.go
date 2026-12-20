@@ -80,15 +80,15 @@ func chooseFromFiltered(filteredSequence []domain.Channel, model string, mapping
 
 	// 1. 取最高优先级的渠道组
 	maxPriority := filteredSequence[0].Priority
-	for _, c := range filteredSequence[1:] {
-		if c.Priority > maxPriority {
-			maxPriority = c.Priority
+	for i := 1; i < len(filteredSequence); i++ {
+		if filteredSequence[i].Priority > maxPriority {
+			maxPriority = filteredSequence[i].Priority
 		}
 	}
 	candidates := make([]domain.Channel, 0, len(filteredSequence))
-	for _, c := range filteredSequence {
-		if c.Priority == maxPriority {
-			candidates = append(candidates, c)
+	for i := range filteredSequence {
+		if filteredSequence[i].Priority == maxPriority {
+			candidates = append(candidates, filteredSequence[i])
 		}
 	}
 
@@ -103,22 +103,22 @@ func pickByWeight(candidates []domain.Channel) domain.Channel {
 		return candidates[0]
 	}
 	total := 0
-	for _, c := range candidates {
-		if c.Weight > 0 {
-			total += c.Weight
+	for i := range candidates {
+		if candidates[i].Weight > 0 {
+			total += candidates[i].Weight
 		}
 	}
 	if total <= 0 {
 		return candidates[rand.Intn(len(candidates))]
 	}
 	n := rand.Intn(total)
-	for _, c := range candidates {
-		if c.Weight <= 0 {
+	for i := range candidates {
+		if candidates[i].Weight <= 0 {
 			continue
 		}
-		n -= c.Weight
+		n -= candidates[i].Weight
 		if n < 0 {
-			return c
+			return candidates[i]
 		}
 	}
 	// 理论上不会走到这里，兜底返回最后一个有正权重的渠道

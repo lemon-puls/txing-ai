@@ -31,11 +31,11 @@ func resolveRealPath(absPath string) string {
 	cur := filepath.Clean(absPath)
 	suffix := ""
 	for {
-		if real, err := filepath.EvalSymlinks(cur); err == nil {
+		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
 			if suffix == "" {
-				return real
+				return resolved
 			}
-			return filepath.Join(real, suffix)
+			return filepath.Join(resolved, suffix)
 		}
 		parent := filepath.Dir(cur)
 		if parent == cur {
@@ -178,7 +178,7 @@ func writeFile(ctx context.Context, params *fileWriteParams) (string, error) {
 	}
 
 	// 写入文件
-	err = os.WriteFile(path, []byte(params.Content), 0644)
+	err = os.WriteFile(path, []byte(params.Content), 0o644)
 	if err != nil {
 		log.Error("写入文件失败", zap.String("path", path), zap.Error(err))
 		return "", fmt.Errorf("写入文件失败: %v", err)
@@ -221,7 +221,7 @@ func replaceFileContent(ctx context.Context, params *fileReplaceParams) (string,
 	newContent := strings.Replace(string(content), params.OldText, params.NewText, -1)
 
 	// 写入文件
-	err = os.WriteFile(path, []byte(newContent), 0644)
+	err = os.WriteFile(path, []byte(newContent), 0o644)
 	if err != nil {
 		log.Error("写入文件失败", zap.String("path", path), zap.Error(err))
 		return "", fmt.Errorf("写入文件失败: %v", err)

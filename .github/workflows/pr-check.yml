@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # 需要完整历史以对比 origin/master，仅检查本次 PR 新增的 lint 问题
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -34,8 +37,9 @@ jobs:
         uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.16.0
-          # 只检查本次变更引入的问题，存量历史问题不阻塞 PR
-          only-new-issues: true
+          # 只检查本次变更引入的问题，存量历史问题不阻塞 PR。
+          # 不用 only-new-issues（大 PR 超过 300 文件时 GitHub diff API 会失败），改为本地 git 对比基线分支
+          args: --new-from-rev=origin/${{ github.base_ref }}
 
       - name: Build
         run: go build -trimpath -ldflags="-s -w" -o /dev/null cmd/main.go
