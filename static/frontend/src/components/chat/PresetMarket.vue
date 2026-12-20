@@ -186,13 +186,10 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-.preset-market-dialog {
-
-  // TODO 解决这里样式不生效的问题
-  :deep(.el-dialog__body) {
-    padding: 0;
-    overflow-y: initial;
-  }
+/* el-dialog 会 teleport 到 body 下，scoped 的 :deep 作用不到根节点，使用 :global 命中弹窗主体 */
+:global(.preset-market-dialog .el-dialog__body) {
+  padding: 0;
+  overflow-y: initial;
 }
 .search-area {
   padding: 16px 20px;

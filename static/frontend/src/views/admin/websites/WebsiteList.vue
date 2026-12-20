@@ -336,6 +336,7 @@ import { Link, MagicStick, Plus, Search, Refresh, TopRight, EditPen, Delete, Dow
 import { defaultApi } from '@/api'
 import OpsChatPanel from '@/components/ops/OpsChatPanel.vue'
 import { formatISODate, getRelativeTime } from '@/utils/timeUtils'
+import { uploadFileToOSS } from '@/utils/ossUpload'
 import { PRESET_WEBSITE_TAGS, isPresetTag, splitTags, orderTagsPresetFirst } from '@/constants/websiteTags'
 
 // 响应式数据
@@ -651,26 +652,18 @@ const beforeAvatarUpload = (file) => {
   return true
 }
 
-// 自定义上传
+// 自定义上传：通过 COS 预签名地址上传，返回的 CDN 地址由后端保存时转成对象 key
 const uploadAvatar = async (options) => {
+  avatarLoading.value = true
   try {
-    // TODO: 实现文件上传逻辑
-    // const formData = new FormData()
-    // formData.append('file', options.file)
-    // const response = await uploadApi.uploadFile(formData)
-    // websiteForm.value.avatar = response.data.url
-
-    // 模拟上传成功
-    const reader = new FileReader()
-    reader.onload = (e) => {
-      websiteForm.value.avatar = e.target.result
-    }
-    reader.readAsDataURL(options.file)
-
+    const { url } = await uploadFileToOSS(options.file, { keyPrefix: 'websites/avatar' })
+    websiteForm.value.avatar = url
     ElMessage.success('上传成功')
   } catch (error) {
     console.error('上传失败:', error)
-    ElMessage.error('上传失败')
+    ElMessage.error(error?.message || '上传失败')
+  } finally {
+    avatarLoading.value = false
   }
 }
 

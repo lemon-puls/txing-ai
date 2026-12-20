@@ -77,3 +77,64 @@ func TestChooseFromFilteredMatched(t *testing.T) {
 		t.Fatalf("expected mapping model %q, got %q", "deepseek-v3-offline", mappingModel)
 	}
 }
+
+// TestChooseFromFilteredPriority 最高优先级的渠道组始终优先于低优先级渠道
+func TestChooseFromFilteredPriority(t *testing.T) {
+	low := domain.Channel{BaseModel: domain.BaseModel{Id: 1}, Name: "low", Priority: 10, Weight: 9999}
+	highA := domain.Channel{BaseModel: domain.BaseModel{Id: 2}, Name: "highA", Priority: 100, Weight: 1}
+	highB := domain.Channel{BaseModel: domain.BaseModel{Id: 3}, Name: "highB", Priority: 100, Weight: 1}
+
+	for i := 0; i < 200; i++ {
+		got, mappingModel, err := chooseFromFiltered([]domain.Channel{low, highA, highB}, "m", map[string]interface{}{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got.Id != highA.Id && got.Id != highB.Id {
+			t.Fatalf("expected high priority channel, got id=%d priority=%d", got.Id, got.Priority)
+		}
+		if mappingModel != "m" {
+			t.Fatalf("expected mapping model m, got %q", mappingModel)
+		}
+	}
+}
+
+// TestChooseFromFilteredWeight 同优先级内按 weight 加权随机；weight<=0 的渠道不分配流量
+func TestChooseFromFilteredWeight(t *testing.T) {
+	heavy := domain.Channel{BaseModel: domain.BaseModel{Id: 1}, Name: "heavy", Priority: 10, Weight: 9}
+	light := domain.Channel{BaseModel: domain.BaseModel{Id: 2}, Name: "light", Priority: 10, Weight: 1}
+	zero := domain.Channel{BaseModel: domain.BaseModel{Id: 3}, Name: "zero", Priority: 10, Weight: 0}
+
+	const rounds = 20000
+	counts := map[int64]int{}
+	for i := 0; i < rounds; i++ {
+		got, _, err := chooseFromFiltered([]domain.Channel{heavy, light, zero}, "m", map[string]interface{}{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		counts[got.Id]++
+	}
+	if counts[zero.Id] != 0 {
+		t.Fatalf("weight<=0 channel should never be picked, got %d picks", counts[zero.Id])
+	}
+	ratio := float64(counts[heavy.Id]) / float64(rounds)
+	if ratio < 0.85 || ratio > 0.95 {
+		t.Fatalf("expected heavy ratio around 0.9, got %.3f", ratio)
+	}
+}
+
+// TestChooseFromFilteredAllZeroWeight 权重均为 0 时退化为等概率随机，不会 panic
+func TestChooseFromFilteredAllZeroWeight(t *testing.T) {
+	a := domain.Channel{BaseModel: domain.BaseModel{Id: 1}, Priority: 5}
+	b := domain.Channel{BaseModel: domain.BaseModel{Id: 2}, Priority: 5}
+	counts := map[int64]int{}
+	for i := 0; i < 1000; i++ {
+		got, _, err := chooseFromFiltered([]domain.Channel{a, b}, "m", map[string]interface{}{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		counts[got.Id]++
+	}
+	if counts[a.Id] == 0 || counts[b.Id] == 0 {
+		t.Fatalf("both channels should be picked when weights are all zero: %v", counts)
+	}
+}

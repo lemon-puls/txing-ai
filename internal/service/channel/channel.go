@@ -25,7 +25,6 @@ var (
 type Sequence = *[]domain.Channel
 
 // getAllChannelsByModel 查询支持指定模型的所有渠道
-// TODO 提前加载到内存中，减少查询次数
 func getAllChannelsByModel(db *gorm.DB, model string, mappingParams map[string]interface{}) Sequence {
 	var channels []domain.Channel
 	result := make([]domain.Channel, 0)
@@ -71,15 +70,62 @@ func ChooseChannelAndModel(db *gorm.DB, model string, mappingParams map[string]i
 	return chooseFromFiltered(filteredSequence, model, mappingParams)
 }
 
-// chooseFromFiltered 从过滤后的 channel 列表中随机选择一个 channel，并返回映射后的模型
-// filteredSequence 为空时返回错误，避免 rand.Intn(0) 触发 "invalid argument to Intn" panic
+// chooseFromFiltered 从过滤后的 channel 列表中选择一个 channel，并返回映射后的模型。
+// 选择规则：优先选择 priority 最高的一组渠道；同优先级内按 weight 加权随机，
+// 权重均 <= 0 时退化为等概率随机。filteredSequence 为空时返回错误，避免 rand.Intn(0) panic。
 func chooseFromFiltered(filteredSequence []domain.Channel, model string, mappingParams map[string]interface{}) (*domain.Channel, string, error) {
 	if len(filteredSequence) == 0 {
 		return nil, "", fmt.Errorf("%w: %s", ErrNoAvailableChannel, model)
 	}
 
-	// TODO 后续优化为根据优先级和权重选择 以及实现重试机制
-	// 从中随机选择一个 channel
-	targetChannel := filteredSequence[rand.Intn(len(filteredSequence))]
+	// 1. 取最高优先级的渠道组
+	maxPriority := filteredSequence[0].Priority
+	for _, c := range filteredSequence[1:] {
+		if c.Priority > maxPriority {
+			maxPriority = c.Priority
+		}
+	}
+	candidates := make([]domain.Channel, 0, len(filteredSequence))
+	for _, c := range filteredSequence {
+		if c.Priority == maxPriority {
+			candidates = append(candidates, c)
+		}
+	}
+
+	// 2. 同优先级内按权重加权随机
+	targetChannel := pickByWeight(candidates)
 	return &targetChannel, targetChannel.GetMappingModel(model, mappingParams), nil
+}
+
+// pickByWeight 按 weight 加权随机选取一个渠道；权重均 <= 0 时等概率随机
+func pickByWeight(candidates []domain.Channel) domain.Channel {
+	if len(candidates) == 1 {
+		return candidates[0]
+	}
+	total := 0
+	for _, c := range candidates {
+		if c.Weight > 0 {
+			total += c.Weight
+		}
+	}
+	if total <= 0 {
+		return candidates[rand.Intn(len(candidates))]
+	}
+	n := rand.Intn(total)
+	for _, c := range candidates {
+		if c.Weight <= 0 {
+			continue
+		}
+		n -= c.Weight
+		if n < 0 {
+			return c
+		}
+	}
+	// 理论上不会走到这里，兜底返回最后一个有正权重的渠道
+	for i := len(candidates) - 1; i >= 0; i-- {
+		if candidates[i].Weight > 0 {
+			return candidates[i]
+		}
+	}
+	return candidates[0]
 }

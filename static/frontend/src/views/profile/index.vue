@@ -453,6 +453,10 @@ const handleChangePassword = async () => {
         if (userInfo.hasPassword) payload.old_password = passwordForm.oldPassword
         const res = await defaultApi.apiUserPasswordPut(payload)
         if (res.code === 0) {
+          // 改密后旧令牌失效，若后端签发了新令牌对则立即替换本地凭据，避免当前会话被踢下线
+          if (res.data?.accessToken && res.data?.refreshToken) {
+            userStore.setToken(res.data.accessToken, res.data.refreshToken)
+          }
           ElMessage.success(userInfo.hasPassword ? '密码修改成功' : '登录密码设置成功')
           changePasswordVisible.value = false
           userInfo.hasPassword = true

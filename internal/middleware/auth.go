@@ -2,6 +2,8 @@ package middleware
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
 	"net/http"
 	"strings"
 	"txing-ai/internal/enum"
@@ -42,13 +44,29 @@ func AuthMiddleware() gin.HandlerFunc {
 			ctx.Abort()
 			return
 		}
-		// 验证 token
-		claims, err := utils.VerifyToken(parts[1])
+		// 验证 token（仅接受 access 类型令牌）
+		claims, err := utils.VerifyAccessToken(parts[1])
 		if err != nil {
 			log.Error("Token is invalid")
 			utils.ErrorWithHttpCode(ctx, http.StatusUnauthorized, global.CodeNotLogin, nil)
 			ctx.Abort()
 			return
+		}
+		// 校验令牌是否已失效（登出拉黑 / 改密后全局失效）
+		if rdb, ok := utils.GetFromContextWithOK[*redis.Client](ctx, "redis"); ok && rdb != nil {
+			revoked, rerr := utils.IsClaimsRevoked(ctx, rdb, claims)
+			if rerr != nil {
+				log.Error("check token revocation failed", zap.Error(rerr))
+				utils.ErrorWithHttpCode(ctx, http.StatusUnauthorized, global.CodeNotLogin, nil)
+				ctx.Abort()
+				return
+			}
+			if revoked {
+				log.Error("Token has been revoked")
+				utils.ErrorWithHttpCode(ctx, http.StatusUnauthorized, global.CodeNotLogin, nil)
+				ctx.Abort()
+				return
+			}
 		}
 		// 和 Redis 中存储的进行对比，是否一致，如果不一致，则表示已在其他地方登陆，禁止访问
 		// 暂时不做单一用户多端登陆的限制
@@ -80,6 +98,7 @@ func AuthMiddleware() gin.HandlerFunc {
 		// 验证通过，设置当前用户 ID 到上下文中
 		ctx.Set("userId", claims.UserID)
 		ctx.Set("role", claims.Role)
+		ctx.Set("tokenClaims", claims)
 		// 放行
 		ctx.Next()
 	}
@@ -101,10 +120,17 @@ func OptionalAuthMiddleware() gin.HandlerFunc {
 			ctx.Next()
 			return
 		}
-		claims, err := utils.VerifyToken(parts[1])
+		claims, err := utils.VerifyAccessToken(parts[1])
 		if err != nil {
 			ctx.Next()
 			return
+		}
+		if rdb, ok := utils.GetFromContextWithOK[*redis.Client](ctx, "redis"); ok && rdb != nil {
+			revoked, rerr := utils.IsClaimsRevoked(ctx, rdb, claims)
+			if rerr != nil || revoked {
+				ctx.Next()
+				return
+			}
 		}
 		ctx.Set("userId", claims.UserID)
 		ctx.Set("role", claims.Role)

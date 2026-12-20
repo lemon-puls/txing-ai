@@ -1,22 +1,34 @@
 package user
 
 import (
+	"errors"
 	"fmt"
-	"gorm.io/gorm"
 	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"github.com/samber/lo"
+	"go.uber.org/zap"
+	"gorm.io/gorm"
 	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
 	"txing-ai/internal/enum"
 	"txing-ai/internal/global"
+	"txing-ai/internal/global/logging/log"
 	userservice "txing-ai/internal/service/user"
 	"txing-ai/internal/utils"
 	"txing-ai/internal/utils/captcha"
 	"txing-ai/internal/utils/page"
 	"txing-ai/internal/vo"
-
-	"github.com/gin-gonic/gin"
-	"github.com/samber/lo"
 )
+
+// getRDB 从 gin 上下文获取 Redis 客户端（BuiltinMiddleWare 已全局注入）
+func getRDB(ctx *gin.Context) *redis.Client {
+	if rdb, ok := utils.GetFromContextWithOK[*redis.Client](ctx, "redis"); ok {
+		return rdb
+	}
+	return nil
+}
 
 // Register 用户注册
 // @Summary 用户注册
@@ -243,12 +255,92 @@ func UpdatePassword(ctx *gin.Context) {
 		return
 	}
 
-	utils.OkWithMsg(ctx, "修改密码成功")
+	// 改密后使旧令牌全部失效（其他设备的会话被踢下线），并为当前会话重新签发令牌对
+	rdb := getRDB(ctx)
+	if rdb != nil {
+		if err := userservice.RevokeAllUserTokens(ctx, rdb, user.Id); err != nil {
+			log.Error("revoke user tokens after password change failed", zap.Error(err))
+		}
+	}
+	accessToken, refreshToken, err := utils.GenerateTokenPair(user.Id, user.Role)
+	if err != nil {
+		log.Error("generate token pair after password change failed", zap.Error(err))
+		utils.OkWithMsg(ctx, "修改密码成功，请重新登录")
+		return
+	}
+	utils.OkWithData(ctx, vo.TokenPair{AccessToken: accessToken, RefreshToken: refreshToken})
+}
+
+// ForgotPassword 发送重置密码验证码
+// @Summary 发送重置密码验证码
+// @Description 向注册邮箱发送 6 位重置密码验证码（10 分钟有效），需通过图形验证码校验
+// @Tags 用户管理
+// @Accept json
+// @Produce json
+// @Param data body dto.ForgotPasswordReq true "邮箱与图形验证码"
+// @Success 200 {object} utils.Response
+// @Router /api/user/forgot-password [post]
+func ForgotPassword(ctx *gin.Context) {
+	var req dto.ForgotPasswordReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+
+	// 图形验证码校验，防止被用于批量刷邮件
+	if !captcha.Verify(req.CaptchaId, req.Captcha) {
+		utils.ErrorWithMsg(ctx, "验证码错误", nil)
+		return
+	}
+
+	emailCfg := global.LoadConfig().EmailConfig
+	if !emailCfg.IsConfigured() {
+		utils.ErrorWithMsg(ctx, "邮件服务未配置，请联系管理员", nil)
+		return
+	}
+
+	rdb := getRDB(ctx)
+	if rdb == nil {
+		utils.ErrorWithMsg(ctx, userservice.ErrResetStoreUnavailable.Error(), nil)
+		return
+	}
+
+	db := utils.GetDBFromContext[*gorm.DB](ctx)
+
+	// 防邮箱枚举：邮箱未注册时返回同样文案，但不生成验证码也不发信
+	var user domain.User
+	if err := db.Where("email = ?", req.Email).First(&user).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			log.Info("forgot password requested for unknown email", zap.String("email", req.Email))
+			utils.OkWithMsg(ctx, "如果该邮箱已注册，验证码已发送，请查收邮件")
+			return
+		}
+		utils.ErrorWithMsg(ctx, "发送失败，请稍后重试", err)
+		return
+	}
+
+	code, err := userservice.IssuePasswordResetCode(ctx, rdb, req.Email)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), err)
+		return
+	}
+
+	body := fmt.Sprintf("【Txing AI】您正在重置账号 %s 的登录密码，验证码为：%s，%d 分钟内有效。如非本人操作，请忽略本邮件。",
+		user.Username, code, int(userservice.PasswordResetCodeTTL.Minutes()))
+	if err := utils.SendMail(emailCfg, req.Email, "Txing AI 密码重置验证码", body); err != nil {
+		log.Error("send password reset email failed", zap.Error(err))
+		// 发送失败时清理验证码并释放冷却，允许立即重试
+		_ = userservice.DeletePasswordResetCode(ctx, rdb, req.Email)
+		utils.ErrorWithMsg(ctx, "验证码发送失败，请稍后重试", err)
+		return
+	}
+
+	utils.OkWithMsg(ctx, "如果该邮箱已注册，验证码已发送，请查收邮件")
 }
 
 // ResetPassword 重置密码
 // @Summary 重置密码
-// @Description 通过邮箱重置密码
+// @Description 通过邮箱验证码重置密码，成功后使该用户所有已签发令牌失效
 // @Tags 用户管理
 // @Accept json
 // @Produce json
@@ -262,31 +354,86 @@ func ResetPassword(ctx *gin.Context) {
 		return
 	}
 
+	rdb := getRDB(ctx)
+	if rdb == nil {
+		utils.ErrorWithMsg(ctx, userservice.ErrResetStoreUnavailable.Error(), nil)
+		return
+	}
+
 	db := utils.GetDBFromContext[*gorm.DB](ctx)
 
 	var user domain.User
 	if err := db.Where("email = ?", req.Email).First(&user).Error; err != nil {
-		utils.ErrorWithMsg(ctx, "用户不存在", err)
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			utils.ErrorWithMsg(ctx, "验证码无效", nil)
+			return
+		}
+		utils.ErrorWithMsg(ctx, "重置密码失败", err)
 		return
 	}
 
-	// TODO: 发送重置密码邮件
-	// 这里需要集成邮件服务
+	if err := userservice.ConsumePasswordResetCode(ctx, rdb, req.Email, req.Code); err != nil {
+		utils.ErrorWithMsg(ctx, err.Error(), err)
+		return
+	}
 
-	utils.OkWithMsg(ctx, "重置密码邮件已发送")
+	user.Password = utils.EncryptPasswd(req.NewPassword)
+	if err := db.Save(&user).Error; err != nil {
+		utils.ErrorWithMsg(ctx, "重置密码失败", err)
+		return
+	}
+
+	// 重置密码后使用户之前签发的所有令牌失效
+	if err := userservice.RevokeAllUserTokens(ctx, rdb, user.Id); err != nil {
+		log.Error("revoke user tokens after password reset failed", zap.Error(err))
+	}
+
+	utils.OkWithMsg(ctx, "密码重置成功，请使用新密码登录")
 }
 
 // Logout 退出登录
 // @Summary 退出登录
-// @Description 清除用户登录状态
+// @Description 拉黑当前访问令牌；如请求体携带 refreshToken 则一并拉黑，使其无法再换取新令牌
 // @Tags 用户管理
 // @Accept json
 // @Produce json
+// @Param data body dto.LogoutReq false "可选：携带刷新令牌一并失效"
 // @Success 200 {object} utils.Response
 // @Router /api/user/logout [post]
 func Logout(ctx *gin.Context) {
-	// TODO: 清除token
-	// 这里需要根据具体的token存储方式来实现
+	rdb := getRDB(ctx)
+
+	// 当前访问令牌（AuthMiddleware 已写入上下文，兜底从请求头重新解析）
+	var accessClaims *utils.CustomClaims
+	if v, ok := ctx.Get("tokenClaims"); ok {
+		if c, ok := v.(*utils.CustomClaims); ok {
+			accessClaims = c
+		}
+	}
+	if accessClaims == nil {
+		if token := ctx.Request.Header.Get("Authorization"); strings.HasPrefix(token, "Bearer ") {
+			if c, err := utils.VerifyAccessToken(strings.TrimPrefix(token, "Bearer ")); err == nil {
+				accessClaims = c
+			}
+		}
+	}
+
+	if rdb != nil && accessClaims != nil {
+		if err := utils.RevokeToken(ctx, rdb, accessClaims); err != nil {
+			log.Error("revoke access token on logout failed", zap.Error(err))
+		}
+	}
+
+	// 可选：一并拉黑请求体携带的刷新令牌（必须属于当前登录用户）
+	var req dto.LogoutReq
+	if err := ctx.ShouldBindJSON(&req); err == nil && strings.TrimSpace(req.RefreshToken) != "" && rdb != nil {
+		if rc, err := utils.VerifyRefreshToken(req.RefreshToken); err == nil &&
+			(accessClaims == nil || rc.UserID == accessClaims.UserID) {
+			if err := utils.RevokeToken(ctx, rdb, rc); err != nil {
+				log.Error("revoke refresh token on logout failed", zap.Error(err))
+			}
+		}
+	}
 
 	utils.OkWithMsg(ctx, "退出成功")
 }
@@ -411,11 +558,12 @@ func RefreshToken(ctx *gin.Context) {
 	}
 
 	db := utils.GetDBFromContext[*gorm.DB](ctx)
+	rdb := getRDB(ctx)
 
 	// 调用业务层处理刷新token
-	tokens, err := userservice.RefreshToken(parts[1], db)
+	tokens, err := userservice.RefreshToken(parts[1], db, rdb)
 	if err != nil {
-		utils.ErrorWithMsg(ctx, err.Error(), err)
+		utils.ErrorWithCode(ctx, global.CodeNotLogin, err)
 		return
 	}
 	utils.OkWithData(ctx, tokens)

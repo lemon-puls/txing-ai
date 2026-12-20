@@ -18,5 +18,9 @@ const call = async (path, method, { query, body } = {}) => {
 }
 
 export default {
-  userInfo: () => call('/api/user/info', 'GET')
+  userInfo: () => call('/api/user/info', 'GET'),
+  // 忘记密码：发送邮箱验证码
+  forgotPassword: (data) => call('/api/user/forgot-password', 'POST', { body: data }),
+  // 凭邮箱验证码重置密码
+  resetPassword: (data) => call('/api/user/reset-password', 'POST', { body: data })
 }

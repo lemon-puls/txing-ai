@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	agent "txing-ai/internal/agent/agent"
+	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
 	"txing-ai/internal/global"
 	"txing-ai/internal/global/logging/log"
@@ -18,6 +19,23 @@ import (
 )
 
 const exceedUseLimit = "您今日的使用次数已达上限（%d次），请明天再来尝试啦！"
+
+// resolveDefaultTextModel 读取后台「模型管理」中设为默认的文本模型；
+// 若未找到则退化为第一个文本模型，仍无则回退到历史默认值 qwen-plus。
+func resolveDefaultTextModel(db *gorm.DB) string {
+	var m domain.Model
+	err := db.Where("`default` = ? AND (capability = ? OR capability = '' OR capability IS NULL)", true, "text").
+		Order("id ASC").First(&m).Error
+	if err == nil && strings.TrimSpace(m.Name) != "" {
+		return m.Name
+	}
+	err = db.Where("(capability = ? OR capability = '' OR capability IS NULL)", "text").
+		Order("id ASC").First(&m).Error
+	if err == nil && strings.TrimSpace(m.Name) != "" {
+		return m.Name
+	}
+	return "qwen-plus"
+}
 
 // Generate 调用智能体
 // @Summary 调用智能体
@@ -55,9 +73,8 @@ func Exec(ctx *gin.Context) {
 		utils.ErrorWithMsg(ctx, "创建智能体失败", err)
 		return
 	}
-	// TODO 支持后台配置，然后从数据库中查询出要使用的模型，暂时先用默认模型qwen-plus
-	// 设置默认使用的模型为 qwen-plus
-	model := "qwen-plus"
+	// 从模型管理中读取后台配置的默认文本模型（default=true 且 capability=text）
+	model := resolveDefaultTextModel(db)
 
 	// 构建映射参数
 	mappingParams := map[string]interface{}{
@@ -130,11 +147,8 @@ func ExecStream(ctx *gin.Context) {
 		return
 	}
 
-	// TODO 支持后台配置，然后从数据库中查询出要使用的模型，暂时先用默认模型qwen-plus
-	// 设置默认使用的模型为 qwen-plus
-	//model := "doubao-seed-1-6-251015"
-	//model := "deepseek-r1-250528"
-	model := "deepseek-v3"
+	// 从模型管理中读取后台配置的默认文本模型（default=true 且 capability=text）
+	model := resolveDefaultTextModel(db)
 	// 构建映射参数
 	mappingParams := map[string]interface{}{
 		"type": global.LLMTypeModel,

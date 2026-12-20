@@ -1,6 +1,8 @@
 package utils
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"time"
 	"txing-ai/internal/global"
@@ -9,9 +11,16 @@ import (
 	"github.com/golang-jwt/jwt/v4"
 )
 
+// Token 类型：access 用于业务鉴权，refresh 仅用于换取新令牌
+const (
+	TokenTypeAccess  = "access"
+	TokenTypeRefresh = "refresh"
+)
+
 type CustomClaims struct {
-	UserID int64 `json:"userId"`
-	Role   int8  `json:"role"`
+	UserID    int64  `json:"userId"`
+	Role      int8   `json:"role"`
+	TokenType string `json:"tokenType"`
 	jwt.RegisteredClaims
 }
 
@@ -36,21 +45,27 @@ func InitJwtSecret(authConfig *global.AuthConfig) {
 	}
 }
 
-func generateToken(userId int64, role int8, expire time.Duration) (string, error) {
+func generateToken(userId int64, role int8, tokenType string, expire time.Duration) (string, error) {
 	if secret == "" {
 		log.Error("jwt secret is empty")
 		return "", errors.New("jwt secret is empty")
 	}
+	tokenID, err := newTokenID()
+	if err != nil {
+		return "", err
+	}
 	mySigningKey := []byte(secret)
+	now := time.Now()
 	// Create the claims
 	claims := CustomClaims{
-		userId,
-		role,
-		jwt.RegisteredClaims{
-			// A usual scenario is to set the expiration time relative to the current time
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(expire)), // 过期时间
-			IssuedAt:  jwt.NewNumericDate(time.Now()),             // 签发时间
-			NotBefore: jwt.NewNumericDate(time.Now()),             // 生效时间
+		UserID:    userId,
+		Role:      role,
+		TokenType: tokenType,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        tokenID,                             // 唯一 ID：支持登出/刷新后按 jti 拉黑
+			ExpiresAt: jwt.NewNumericDate(now.Add(expire)), // 过期时间
+			IssuedAt:  jwt.NewNumericDate(now),             // 签发时间
+			NotBefore: jwt.NewNumericDate(now),             // 生效时间
 			Issuer:    "txing-ai",
 		},
 	}
@@ -59,12 +74,20 @@ func generateToken(userId int64, role int8, expire time.Duration) (string, error
 	return tokenString, err
 }
 
+func newTokenID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
 func AccessToken(userId int64, role int8) (string, error) {
-	return generateToken(userId, role, accessTokenExpire)
+	return generateToken(userId, role, TokenTypeAccess, accessTokenExpire)
 }
 
 func RefreshToken(userId int64, role int8) (string, error) {
-	return generateToken(userId, role, refreshTokenExpire)
+	return generateToken(userId, role, TokenTypeRefresh, refreshTokenExpire)
 }
 
 // GenerateTokenPair 生成 access token 和 refresh token
@@ -82,6 +105,10 @@ func GenerateTokenPair(userId int64, role int8) (accessToken string, refreshToke
 
 func VerifyToken(tokenString string) (*CustomClaims, error) {
 	token, err := jwt.ParseWithClaims(tokenString, &CustomClaims{}, func(token *jwt.Token) (interface{}, error) {
+		// 仅允许 HS256，避免算法混淆
+		if token.Method != jwt.SigningMethodHS256 {
+			return nil, errors.New("unexpected signing method")
+		}
 		return []byte(secret), nil
 	})
 
@@ -94,4 +121,28 @@ func VerifyToken(tokenString string) (*CustomClaims, error) {
 		return claims, nil
 	}
 	return nil, errors.New("token 不合法")
+}
+
+// VerifyAccessToken 校验访问令牌：必须是通过 AccessToken 签发的 access 类型令牌
+func VerifyAccessToken(tokenString string) (*CustomClaims, error) {
+	claims, err := VerifyToken(tokenString)
+	if err != nil {
+		return nil, err
+	}
+	if claims.TokenType != TokenTypeAccess {
+		return nil, errors.New("token 类型不匹配")
+	}
+	return claims, nil
+}
+
+// VerifyRefreshToken 校验刷新令牌：必须是 refresh 类型令牌
+func VerifyRefreshToken(tokenString string) (*CustomClaims, error) {
+	claims, err := VerifyToken(tokenString)
+	if err != nil {
+		return nil, err
+	}
+	if claims.TokenType != TokenTypeRefresh {
+		return nil, errors.New("token 类型不匹配")
+	}
+	return claims, nil
 }

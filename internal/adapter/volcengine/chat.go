@@ -8,6 +8,7 @@ import (
 	"github.com/volcengine/volcengine-go-sdk/volcengine"
 	"go.uber.org/zap"
 	"io"
+	"strings"
 	"time"
 	adaptercommon "txing-ai/internal/adapter/common"
 	"txing-ai/internal/global"
@@ -78,9 +79,17 @@ func (c ChatClient) StreamChat(ctx context.Context, conf *adaptercommon.ChatConf
 	}
 	defer stream.Close()
 
+	// 网页检索引用：流式过程中累积，结束时统一以 Markdown 参考来源追加到回答末尾
+	var references []*model.BotChatResultReference
 	for {
 		recv, err := stream.Recv()
 		if err == io.EOF {
+			if md := buildReferencesMarkdown(references); md != "" && callback != nil {
+				if cerr := callback(&global.Chunk{Content: md}); cerr != nil {
+					log.Error("callback references error", zap.Error(cerr))
+					return cerr
+				}
+			}
 			return nil
 		}
 		if err != nil {
@@ -117,13 +126,41 @@ func (c ChatClient) StreamChat(ctx context.Context, conf *adaptercommon.ChatConf
 				return err
 			}
 		}
-		// TODO 处理网页引用信息
-		if recv.References != nil {
-			for _, ref := range recv.References {
-				fmt.Printf("reference url: %s\n", ref.Url)
-			}
+		// 累积网页检索引用（最终在流结束时统一输出，避免每帧重复）
+		if len(recv.References) > 0 {
+			references = append(references, recv.References...)
 		}
 	}
+}
+
+// buildReferencesMarkdown 将引用信息转换为 Markdown 参考来源列表（按 URL 去重）
+func buildReferencesMarkdown(refs []*model.BotChatResultReference) string {
+	seen := make(map[string]bool, len(refs))
+	items := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		if ref == nil {
+			continue
+		}
+		url := strings.TrimSpace(ref.Url)
+		if url == "" || seen[url] {
+			continue
+		}
+		seen[url] = true
+		title := strings.TrimSpace(ref.Title)
+		if title == "" {
+			title = strings.TrimSpace(ref.SiteName)
+		}
+		if title == "" {
+			title = url
+		}
+		title = strings.ReplaceAll(title, "[", "\\[")
+		title = strings.ReplaceAll(title, "]", "\\]")
+		items = append(items, fmt.Sprintf("- [%s](%s)", title, url))
+	}
+	if len(items) == 0 {
+		return ""
+	}
+	return "\n\n参考来源：\n" + strings.Join(items, "\n")
 }
 
 func NewChatClient(endpoint, apiKey string) *ChatClient {
