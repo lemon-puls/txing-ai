@@ -1,11 +1,11 @@
 name: Docker Build and Push
 
 on:
+  # 仅在合并到 master、打 tag 或手动触发时构建镜像；PR 阶段只跑轻量的 PR Check，
+  # 避免每个 PR 都花几分钟做完整 Docker 构建
   push:
     branches: [ master ]
     tags: [ 'v*' ]
-  pull_request:
-    branches: [ master ]
   workflow_dispatch:
     inputs:
       description:
