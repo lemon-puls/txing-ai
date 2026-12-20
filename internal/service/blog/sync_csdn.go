@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -26,7 +27,7 @@ import (
 //   - 请求需带 X-Ca-Key/X-Ca-Secret 网关签名（AppKey 为 CSDN Web 端公开常量）
 //   - 发布与存草稿同一端点，status 字段区分（0=发布，2=草稿），重复保存传 id 即更新
 //
-// 未验证项（错误会透传并优雅降级）：文章列表 / 详情 / 图床上传的具体响应形态。
+// 图床转存（2026-12-20 真实账号验证）：bizapi 取直传签名 → 华为云 OBS 上传 → data.imageUrl。
 
 func init() {
 	registerPlatformAdapter(&csdnAdapter{})
@@ -294,21 +295,98 @@ func (j *csdnAdapter) Push(ctx context.Context, cred string, post *SyncPost, opt
 }
 
 // ---- 图床转存 ----
-// CSDN 图床（imgservice）未经验证；失败时编排层会降级保留原链接并给出警告。
+// CSDN 图床流程（参考 Wechatsync / MultiPost 社区实现）：
+//  1) 调 bizapi 网关 /resource-api/v1/image/direct/upload/signature 获取直传签名与 OBS host；
+//  2) 以 multipart 表单把图片直传到华为云 OBS，响应 data.imageUrl 即 CSDN 图床地址。
+// 失败时编排层会降级保留原链接并给出警告。
 
 func (j *csdnAdapter) UploadImage(ctx context.Context, cred string, data []byte, filename string) (string, error) {
-	username := j.cookieValue(cred, "UserName")
+	if len(data) == 0 {
+		return "", errors.New("图片内容为空")
+	}
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(filename)), ".")
+	switch ext {
+	case "jpg", "jpeg", "png", "gif", "webp":
+	default:
+		ext = "png"
+	}
+
+	client := newCSDNClient(cred)
+	sigRaw, err := client.do(ctx, csdnResourceAppKey, csdnResourceAppSecret, http.MethodPost,
+		"/resource-api/v1/image/direct/upload/signature", map[string]any{
+			"imageTemplate": "",
+			"appName":       "direct_blog_markdown",
+			"imageSuffix":   ext,
+		})
+	if err != nil {
+		return "", err
+	}
+
+	var cfg struct {
+		FilePath         string `json:"filePath"`
+		Host             string `json:"host"`
+		AccessID         string `json:"accessId"`
+		Policy           string `json:"policy"`
+		Signature        string `json:"signature"`
+		CallbackURL      string `json:"callbackUrl"`
+		CallbackBody     string `json:"callbackBody"`
+		CallbackBodyType string `json:"callbackBodyType"`
+		CustomParam      struct {
+			RType        string          `json:"rtype"`
+			FilePath     string          `json:"filePath"`
+			IsAudit      json.RawMessage `json:"isAudit"`
+			XImageApp    string          `json:"x-image-app"`
+			Type         string          `json:"type"`
+			XImageSuffix string          `json:"x-image-suffix"`
+			Username     string          `json:"username"`
+		} `json:"customParam"`
+	}
+	if err := json.Unmarshal(sigRaw, &cfg); err != nil {
+		return "", fmt.Errorf("CSDN 图床签名响应解析失败：%s", truncateRunes(string(sigRaw), 200))
+	}
+	host := strings.TrimSpace(cfg.Host)
+	if host == "" || cfg.Policy == "" || cfg.Signature == "" {
+		return "", fmt.Errorf("CSDN 图床签名信息不完整：%s", truncateRunes(string(sigRaw), 200))
+	}
+
 	buf := &bytes.Buffer{}
 	w := multipart.NewWriter(buf)
-	part, _ := w.CreateFormFile("file", filename)
-	part.Write(data)
-	w.Close()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		"https://imgservice.csdn.net/direct/v1.0/image/upload/watermark?url=&username="+url.QueryEscape(username), buf)
+	writeField := func(key, value string) {
+		if value != "" {
+			_ = w.WriteField(key, value)
+		}
+	}
+	writeField("key", cfg.FilePath)
+	writeField("policy", cfg.Policy)
+	writeField("signature", cfg.Signature)
+	writeField("callbackBody", cfg.CallbackBody)
+	writeField("callbackBodyType", cfg.CallbackBodyType)
+	writeField("callbackUrl", cfg.CallbackURL)
+	writeField("AccessKeyId", cfg.AccessID)
+	writeField("x:rtype", cfg.CustomParam.RType)
+	writeField("x:filePath", cfg.CustomParam.FilePath)
+	writeField("x:isAudit", strings.Trim(string(cfg.CustomParam.IsAudit), `"`))
+	writeField("x:x-image-app", cfg.CustomParam.XImageApp)
+	writeField("x:type", cfg.CustomParam.Type)
+	writeField("x:x-image-suffix", cfg.CustomParam.XImageSuffix)
+	writeField("x:username", cfg.CustomParam.Username)
+	part, err := w.CreateFormFile("file", "image."+ext)
+	if err != nil {
+		return "", err
+	}
+	if _, err := part.Write(data); err != nil {
+		return "", err
+	}
+	if err := w.Close(); err != nil {
+		return "", err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, host, buf)
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("User-Agent", csdnUserAgent)
+	req.Header.Set("Origin", "https://editor.csdn.net")
 	req.Header.Set("Referer", "https://editor.csdn.net/")
 	req.Header.Set("Content-Type", w.FormDataContentType())
 	req.Header.Set("Cookie", cred)
@@ -321,19 +399,23 @@ func (j *csdnAdapter) UploadImage(ctx context.Context, cred string, data []byte,
 	if err != nil {
 		return "", err
 	}
-	var envelope struct {
-		Status bool `json:"status"`
-		Data   struct {
-			ImgURL string `json:"img_url"`
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("CSDN 图床 OBS 返回 HTTP %d：%s", resp.StatusCode, truncateRunes(string(raw), 200))
+	}
+	var result struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+		Data    struct {
+			ImageURL string `json:"imageUrl"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(raw, &envelope); err != nil {
+	if err := json.Unmarshal(raw, &result); err != nil {
 		return "", fmt.Errorf("CSDN 图床响应解析失败：%s", truncateRunes(string(raw), 200))
 	}
-	if !envelope.Status || envelope.Data.ImgURL == "" {
-		return "", errors.New("CSDN 图床未返回图片地址")
+	if result.Data.ImageURL == "" {
+		return "", fmt.Errorf("CSDN 图床未返回图片地址：%s", truncateRunes(string(raw), 200))
 	}
-	return envelope.Data.ImgURL, nil
+	return result.Data.ImageURL, nil
 }
 
 // ---- 分类 / 标签 ----
