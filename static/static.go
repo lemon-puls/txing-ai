@@ -19,7 +19,11 @@ import (
 	"txing-ai/internal/utils"
 )
 
-//go:embed frontend/dist/*
+// Go embed 默认会忽略以 "_" 或 "." 开头的文件；Vite 可能生成以下划线开头的 chunk（如 _baseIteratee-xxx.js），
+// 使用 all: 前缀确保 dist 下所有文件（含下划线开头的 chunk）都被嵌入，否则动态 import 会 404。
+// Use the all: prefix so files starting with "_" (e.g. Rollup chunks like _baseIteratee-xxx.js) are embedded too.
+//
+//go:embed all:frontend/dist
 var frontend embed.FS
 
 // Register 托管前端静态资源，并为 history 路由提供 SPA fallback。
