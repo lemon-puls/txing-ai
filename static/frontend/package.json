@@ -36,7 +36,7 @@
     "pinia-plugin-persistedstate": "^4.2.0",
     "sortablejs": "^1.15.7",
     "superagent": "^10.2.0",
-    "three": "^0.186.0",
+    "three": "^0.187.0",
     "vite-plugin-vue-devtools": "^7.7.0",
     "vue": "^3.5.13",
     "vue-cropper": "^1.1.4",
