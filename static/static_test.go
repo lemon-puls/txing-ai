@@ -1,6 +1,8 @@
 package static
 
 import (
+	"io/fs"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -64,5 +66,27 @@ func TestTruncatePlain(t *testing.T) {
 	}
 	if strings.Contains(got, "#") {
 		t.Fatalf("应去掉 Markdown 记号：%s", got)
+	}
+}
+
+// 回归：Vite 可能产出以下划线开头的 chunk（如 _baseIteratee-xxx.js），
+// Go embed 默认会忽略 "_" 开头的文件，必须使用 all: 前缀才能内嵌。
+func TestEmbedIncludesUnderscoreAssets(t *testing.T) {
+	entries, err := os.ReadDir("frontend/dist/assets")
+	if err != nil {
+		t.Skip("前端 dist 不存在（CI 未构建前端时跳过）")
+	}
+	checked := 0
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), "_") {
+			continue
+		}
+		checked++
+		if _, err := fs.Stat(frontend, "frontend/dist/assets/"+e.Name()); err != nil {
+			t.Fatalf("下划线开头的资源未被嵌入: %s (%v)", e.Name(), err)
+		}
+	}
+	if checked == 0 {
+		t.Skip("当前 dist 没有下划线开头的资源")
 	}
 }
