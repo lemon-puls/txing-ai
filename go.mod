@@ -4,7 +4,7 @@ go 1.27.2
 
 require (
 	github.com/PuerkitoBio/goquery v1.10.3
-	github.com/anaskhan96/go-password-encoder v0.0.0-20201010210601-c765b799fd72
+	github.com/anaskhan96/go-password-encoder v1.0.0
 	github.com/cloudwego/eino v0.7.13
 	github.com/cloudwego/eino-ext/components/model/openai v0.1.13
 	github.com/cloudwego/eino-ext/components/tool/mcp v0.0.4
