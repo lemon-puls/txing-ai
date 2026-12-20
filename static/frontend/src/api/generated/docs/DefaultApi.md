@@ -30,6 +30,69 @@ Method | HTTP request | Description
 [**apiAdminAboutTimelineIdPut**](DefaultApi.md#apiAdminAboutTimelineIdPut) | **PUT** /api/admin/about/timeline/{id} | 
 [**apiAdminAboutTimelineListGet**](DefaultApi.md#apiAdminAboutTimelineListGet) | **GET** /api/admin/about/timeline/list | 成长轨迹列表
 [**apiAdminAboutTimelinePost**](DefaultApi.md#apiAdminAboutTimelinePost) | **POST** /api/admin/about/timeline | 
+[**apiAdminBlogAiDraftFromWikiPost**](DefaultApi.md#apiAdminBlogAiDraftFromWikiPost) | **POST** /api/admin/blog/ai/draft-from-wiki | 从知识库生成博客初稿（管理端）
+[**apiAdminBlogAiImageGeneratePost**](DefaultApi.md#apiAdminBlogAiImageGeneratePost) | **POST** /api/admin/blog/ai/image/generate | AI 配图生成（管理端）
+[**apiAdminBlogAiImagePlanPost**](DefaultApi.md#apiAdminBlogAiImagePlanPost) | **POST** /api/admin/blog/ai/image/plan | AI 配图计划（管理端）
+[**apiAdminBlogAiImageQuotaGet**](DefaultApi.md#apiAdminBlogAiImageQuotaGet) | **GET** /api/admin/blog/ai/image/quota | AI 配图额度（管理端）
+[**apiAdminBlogAiImagesGet**](DefaultApi.md#apiAdminBlogAiImagesGet) | **GET** /api/admin/blog/ai/images | AI 配图记录（管理端）
+[**apiAdminBlogAiImagesIdRegeneratePost**](DefaultApi.md#apiAdminBlogAiImagesIdRegeneratePost) | **POST** /api/admin/blog/ai/images/{id}/regenerate | AI 配图重生成（管理端）
+[**apiAdminBlogAiPolishPost**](DefaultApi.md#apiAdminBlogAiPolishPost) | **POST** /api/admin/blog/ai/polish | 润色文本（管理端）
+[**apiAdminBlogAiProofreadPost**](DefaultApi.md#apiAdminBlogAiProofreadPost) | **POST** /api/admin/blog/ai/proofread | AI 校对：检查错别字/语病/标点/用词（管理端）
+[**apiAdminBlogAiRewritePost**](DefaultApi.md#apiAdminBlogAiRewritePost) | **POST** /api/admin/blog/ai/rewrite | 改写选中文本（管理端）
+[**apiAdminBlogAiSummaryPost**](DefaultApi.md#apiAdminBlogAiSummaryPost) | **POST** /api/admin/blog/ai/summary | 生成文章摘要（管理端）
+[**apiAdminBlogAiTagsPost**](DefaultApi.md#apiAdminBlogAiTagsPost) | **POST** /api/admin/blog/ai/tags | 生成文章标签（管理端）
+[**apiAdminBlogAiTitlesPost**](DefaultApi.md#apiAdminBlogAiTitlesPost) | **POST** /api/admin/blog/ai/titles | 生成文章标题候选（管理端）
+[**apiAdminBlogArticlesGet**](DefaultApi.md#apiAdminBlogArticlesGet) | **GET** /api/admin/blog/articles | 文章列表（管理端）
+[**apiAdminBlogArticlesIdDelete**](DefaultApi.md#apiAdminBlogArticlesIdDelete) | **DELETE** /api/admin/blog/articles/{id} | 删除文章（管理端）
+[**apiAdminBlogArticlesIdGet**](DefaultApi.md#apiAdminBlogArticlesIdGet) | **GET** /api/admin/blog/articles/{id} | 文章详情（管理端）
+[**apiAdminBlogArticlesIdIngestWikiPost**](DefaultApi.md#apiAdminBlogArticlesIdIngestWikiPost) | **POST** /api/admin/blog/articles/{id}/ingest-wiki | 汇入知识库（管理端）
+[**apiAdminBlogArticlesIdPublishPost**](DefaultApi.md#apiAdminBlogArticlesIdPublishPost) | **POST** /api/admin/blog/articles/{id}/publish | 发布文章（管理端）
+[**apiAdminBlogArticlesIdPut**](DefaultApi.md#apiAdminBlogArticlesIdPut) | **PUT** /api/admin/blog/articles/{id} | 更新文章（管理端）
+[**apiAdminBlogArticlesIdUnpublishPost**](DefaultApi.md#apiAdminBlogArticlesIdUnpublishPost) | **POST** /api/admin/blog/articles/{id}/unpublish | 下线文章（管理端）
+[**apiAdminBlogArticlesIdVersionsGet**](DefaultApi.md#apiAdminBlogArticlesIdVersionsGet) | **GET** /api/admin/blog/articles/{id}/versions | 文章发布快照列表（管理端）
+[**apiAdminBlogArticlesIdVersionsVersionIdGet**](DefaultApi.md#apiAdminBlogArticlesIdVersionsVersionIdGet) | **GET** /api/admin/blog/articles/{id}/versions/{versionId} | 文章发布快照详情（管理端）
+[**apiAdminBlogArticlesIdVersionsVersionIdRestorePost**](DefaultApi.md#apiAdminBlogArticlesIdVersionsVersionIdRestorePost) | **POST** /api/admin/blog/articles/{id}/versions/{versionId}/restore | 恢复文章快照（管理端）
+[**apiAdminBlogArticlesPost**](DefaultApi.md#apiAdminBlogArticlesPost) | **POST** /api/admin/blog/articles | 新建文章（管理端）
+[**apiAdminBlogByWikiSlugGet**](DefaultApi.md#apiAdminBlogByWikiSlugGet) | **GET** /api/admin/blog/by-wiki/{slug} | 知识页相关文章（管理端）
+[**apiAdminBlogHotspotItemsGet**](DefaultApi.md#apiAdminBlogHotspotItemsGet) | **GET** /api/admin/blog/hotspot/items | 热点条目（管理端）
+[**apiAdminBlogHotspotRunPost**](DefaultApi.md#apiAdminBlogHotspotRunPost) | **POST** /api/admin/blog/hotspot/run | 立即生成今日热点日报（管理端）
+[**apiAdminBlogHotspotRunsGet**](DefaultApi.md#apiAdminBlogHotspotRunsGet) | **GET** /api/admin/blog/hotspot/runs | 热点运行记录（管理端）
+[**apiAdminBlogHotspotSettingsGet**](DefaultApi.md#apiAdminBlogHotspotSettingsGet) | **GET** /api/admin/blog/hotspot/settings | 热点采集设置（管理端）
+[**apiAdminBlogHotspotSettingsPut**](DefaultApi.md#apiAdminBlogHotspotSettingsPut) | **PUT** /api/admin/blog/hotspot/settings | 保存热点采集设置（管理端）
+[**apiAdminBlogHotspotStatusGet**](DefaultApi.md#apiAdminBlogHotspotStatusGet) | **GET** /api/admin/blog/hotspot/status | 热点运行状态（管理端）
+[**apiAdminBlogMediaGet**](DefaultApi.md#apiAdminBlogMediaGet) | **GET** /api/admin/blog/media | 图片库列表（管理端）
+[**apiAdminBlogQuestionsDraftPost**](DefaultApi.md#apiAdminBlogQuestionsDraftPost) | **POST** /api/admin/blog/questions/draft | 提问转知识页草稿（管理端）
+[**apiAdminBlogQuestionsGet**](DefaultApi.md#apiAdminBlogQuestionsGet) | **GET** /api/admin/blog/questions | 读者高频提问（管理端）
+[**apiAdminBlogSeriesGet**](DefaultApi.md#apiAdminBlogSeriesGet) | **GET** /api/admin/blog/series | 系列列表（管理端）
+[**apiAdminBlogSeriesIdArticlesGet**](DefaultApi.md#apiAdminBlogSeriesIdArticlesGet) | **GET** /api/admin/blog/series/{id}/articles | 系列内文章（管理端）
+[**apiAdminBlogSeriesIdDelete**](DefaultApi.md#apiAdminBlogSeriesIdDelete) | **DELETE** /api/admin/blog/series/{id} | 删除系列（管理端）
+[**apiAdminBlogSeriesIdOrderPut**](DefaultApi.md#apiAdminBlogSeriesIdOrderPut) | **PUT** /api/admin/blog/series/{id}/order | 系列内排序（管理端）
+[**apiAdminBlogSeriesIdPut**](DefaultApi.md#apiAdminBlogSeriesIdPut) | **PUT** /api/admin/blog/series/{id} | 更新系列（管理端）
+[**apiAdminBlogSeriesPost**](DefaultApi.md#apiAdminBlogSeriesPost) | **POST** /api/admin/blog/series | 新建系列（管理端）
+[**apiAdminBlogStatsArticlesGet**](DefaultApi.md#apiAdminBlogStatsArticlesGet) | **GET** /api/admin/blog/stats/articles | 文章阅读排行（管理端）
+[**apiAdminBlogStatsOverviewGet**](DefaultApi.md#apiAdminBlogStatsOverviewGet) | **GET** /api/admin/blog/stats/overview | 博客总览统计（管理端）
+[**apiAdminBlogStatsViewsTrendGet**](DefaultApi.md#apiAdminBlogStatsViewsTrendGet) | **GET** /api/admin/blog/stats/views-trend | 每日阅读趋势（管理端）
+[**apiAdminBlogSyncAgentTokensGet**](DefaultApi.md#apiAdminBlogSyncAgentTokensGet) | **GET** /api/admin/blog/sync/agent-tokens | 扩展接入令牌列表（管理端）
+[**apiAdminBlogSyncAgentTokensIdDelete**](DefaultApi.md#apiAdminBlogSyncAgentTokensIdDelete) | **DELETE** /api/admin/blog/sync/agent-tokens/{id} | 吊销扩展接入令牌（管理端）
+[**apiAdminBlogSyncAgentTokensPost**](DefaultApi.md#apiAdminBlogSyncAgentTokensPost) | **POST** /api/admin/blog/sync/agent-tokens | 生成浏览器扩展接入令牌（管理端）
+[**apiAdminBlogSyncArticlesBulkPost**](DefaultApi.md#apiAdminBlogSyncArticlesBulkPost) | **POST** /api/admin/blog/sync/articles/bulk | 批量推送文章到第三方平台（管理端）
+[**apiAdminBlogSyncArticlesIdGet**](DefaultApi.md#apiAdminBlogSyncArticlesIdGet) | **GET** /api/admin/blog/sync/articles/{id} | 文章同步记录（管理端）
+[**apiAdminBlogSyncArticlesIdPlatformPost**](DefaultApi.md#apiAdminBlogSyncArticlesIdPlatformPost) | **POST** /api/admin/blog/sync/articles/{id}/{platform} | 推送文章到同步平台（管理端）
+[**apiAdminBlogSyncArticlesMetricsPost**](DefaultApi.md#apiAdminBlogSyncArticlesMetricsPost) | **POST** /api/admin/blog/sync/articles/metrics | 文章的平台同步状态与数据（管理端）
+[**apiAdminBlogSyncPlatformsGet**](DefaultApi.md#apiAdminBlogSyncPlatformsGet) | **GET** /api/admin/blog/sync/platforms | 同步平台列表（管理端）
+[**apiAdminBlogSyncPlatformsPlatformArticlesGet**](DefaultApi.md#apiAdminBlogSyncPlatformsPlatformArticlesGet) | **GET** /api/admin/blog/sync/platforms/{platform}/articles | 列出第三方平台我的文章（管理端）
+[**apiAdminBlogSyncPlatformsPlatformCredentialDelete**](DefaultApi.md#apiAdminBlogSyncPlatformsPlatformCredentialDelete) | **DELETE** /api/admin/blog/sync/platforms/{platform}/credential | 移除同步平台凭据（管理端）
+[**apiAdminBlogSyncPlatformsPlatformCredentialPut**](DefaultApi.md#apiAdminBlogSyncPlatformsPlatformCredentialPut) | **PUT** /api/admin/blog/sync/platforms/{platform}/credential | 保存同步平台凭据（管理端）
+[**apiAdminBlogSyncPlatformsPlatformDashboardGet**](DefaultApi.md#apiAdminBlogSyncPlatformsPlatformDashboardGet) | **GET** /api/admin/blog/sync/platforms/{platform}/dashboard | 第三方平台数据看板（管理端）
+[**apiAdminBlogSyncPlatformsPlatformImportPost**](DefaultApi.md#apiAdminBlogSyncPlatformsPlatformImportPost) | **POST** /api/admin/blog/sync/platforms/{platform}/import | 从第三方平台导入文章（管理端）
+[**apiAdminBlogSyncPlatformsPlatformTagsGet**](DefaultApi.md#apiAdminBlogSyncPlatformsPlatformTagsGet) | **GET** /api/admin/blog/sync/platforms/{platform}/tags | 搜索第三方平台标签（管理端）
+[**apiAdminBlogSyncPlatformsPlatformTaxonomyGet**](DefaultApi.md#apiAdminBlogSyncPlatformsPlatformTaxonomyGet) | **GET** /api/admin/blog/sync/platforms/{platform}/taxonomy | 平台分类与标签（管理端）
+[**apiAdminBlogSyncPlatformsPlatformVerifyPost**](DefaultApi.md#apiAdminBlogSyncPlatformsPlatformVerifyPost) | **POST** /api/admin/blog/sync/platforms/{platform}/verify | 验证同步平台凭据（管理端）
+[**apiAdminBlogThemesAiPost**](DefaultApi.md#apiAdminBlogThemesAiPost) | **POST** /api/admin/blog/themes/ai | AI 生成自定义主题（管理端）
+[**apiAdminBlogThemesGet**](DefaultApi.md#apiAdminBlogThemesGet) | **GET** /api/admin/blog/themes | 自定义主题列表（管理端）
+[**apiAdminBlogThemesIdDelete**](DefaultApi.md#apiAdminBlogThemesIdDelete) | **DELETE** /api/admin/blog/themes/{id} | 删除自定义主题（管理端）
+[**apiAdminBlogThemesIdPut**](DefaultApi.md#apiAdminBlogThemesIdPut) | **PUT** /api/admin/blog/themes/{id} | 更新自定义主题（管理端）
+[**apiAdminBlogThemesPost**](DefaultApi.md#apiAdminBlogThemesPost) | **POST** /api/admin/blog/themes | 新建自定义主题（管理端）
 [**apiAdminChannelIdDelete**](DefaultApi.md#apiAdminChannelIdDelete) | **DELETE** /api/admin/channel/{id} | 删除渠道
 [**apiAdminChannelIdGet**](DefaultApi.md#apiAdminChannelIdGet) | **GET** /api/admin/channel/{id} | 获取渠道详情
 [**apiAdminChannelIdPut**](DefaultApi.md#apiAdminChannelIdPut) | **PUT** /api/admin/channel/{id} | 更新渠道
@@ -65,6 +128,9 @@ Method | HTTP request | Description
 [**apiAdminWikiDraftsListGet**](DefaultApi.md#apiAdminWikiDraftsListGet) | **GET** /api/admin/wiki/drafts/list | 分页列出待审核草稿
 [**apiAdminWikiExportGet**](DefaultApi.md#apiAdminWikiExportGet) | **GET** /api/admin/wiki/export | 导出全部已发布页为 md 压缩包（含 index.md）
 [**apiAdminWikiGraphGet**](DefaultApi.md#apiAdminWikiGraphGet) | **GET** /api/admin/wiki/graph | 获取已发布页知识图谱（节点&#x3D;页面，边&#x3D;[[slug]] 互链，含悬空目标）
+[**apiAdminWikiKbsGet**](DefaultApi.md#apiAdminWikiKbsGet) | **GET** /api/admin/wiki/kbs | 知识库列表（管理端）
+[**apiAdminWikiKbsIdPut**](DefaultApi.md#apiAdminWikiKbsIdPut) | **PUT** /api/admin/wiki/kbs/{id} | 更新知识库（管理端）
+[**apiAdminWikiKbsPost**](DefaultApi.md#apiAdminWikiKbsPost) | **POST** /api/admin/wiki/kbs | 新建知识库（管理端）
 [**apiAdminWikiPagesIdGet**](DefaultApi.md#apiAdminWikiPagesIdGet) | **GET** /api/admin/wiki/pages/{id} | 获取单个已发布页
 [**apiAdminWikiPagesIdOfflinePost**](DefaultApi.md#apiAdminWikiPagesIdOfflinePost) | **POST** /api/admin/wiki/pages/{id}/offline | 下线已发布页
 [**apiAdminWikiPagesIdPut**](DefaultApi.md#apiAdminWikiPagesIdPut) | **PUT** /api/admin/wiki/pages/{id} | 编辑已发布页（version+1 并重建出入链与 index）
@@ -74,11 +140,35 @@ Method | HTTP request | Description
 [**apiAdminWikiSourcesListGet**](DefaultApi.md#apiAdminWikiSourcesListGet) | **GET** /api/admin/wiki/sources/list | 分页列出知识库源
 [**apiAdminWikiSourcesMdPost**](DefaultApi.md#apiAdminWikiSourcesMdPost) | **POST** /api/admin/wiki/sources/md | 新建 markdown 源
 [**apiAdminWikiSourcesUrlPost**](DefaultApi.md#apiAdminWikiSourcesUrlPost) | **POST** /api/admin/wiki/sources/url | 新建网页 URL 源
+[**apiAuthBindingsGet**](DefaultApi.md#apiAuthBindingsGet) | **GET** /api/auth/bindings | 第三方账号绑定列表
+[**apiAuthBindingsProviderDelete**](DefaultApi.md#apiAuthBindingsProviderDelete) | **DELETE** /api/auth/bindings/{provider} | 解绑第三方账号
+[**apiAuthExchangePost**](DefaultApi.md#apiAuthExchangePost) | **POST** /api/auth/exchange | 换取登录令牌
+[**apiAuthGithubBindPost**](DefaultApi.md#apiAuthGithubBindPost) | **POST** /api/auth/github/bind | 发起 GitHub 绑定
+[**apiAuthGithubCallbackGet**](DefaultApi.md#apiAuthGithubCallbackGet) | **GET** /api/auth/github/callback | GitHub 授权回调
+[**apiAuthGithubLoginGet**](DefaultApi.md#apiAuthGithubLoginGet) | **GET** /api/auth/github/login | 发起 GitHub 登录
+[**apiAuthProvidersGet**](DefaultApi.md#apiAuthProvidersGet) | **GET** /api/auth/providers | 第三方登录可用性
+[**apiBlogArchiveGet**](DefaultApi.md#apiBlogArchiveGet) | **GET** /api/blog/archive | 博客归档（公开）
+[**apiBlogArticlesGet**](DefaultApi.md#apiBlogArticlesGet) | **GET** /api/blog/articles | 博客文章列表（公开）
+[**apiBlogArticlesSlugAccessPost**](DefaultApi.md#apiBlogArticlesSlugAccessPost) | **POST** /api/blog/articles/{slug}/access | 密码文章访问校验
+[**apiBlogArticlesSlugGet**](DefaultApi.md#apiBlogArticlesSlugGet) | **GET** /api/blog/articles/{slug} | 博客文章详情（公开）
+[**apiBlogArticlesSlugQaPost**](DefaultApi.md#apiBlogArticlesSlugQaPost) | **POST** /api/blog/articles/{slug}/qa | 文章 AI 阅读伴侣
+[**apiBlogArticlesSlugViewPost**](DefaultApi.md#apiBlogArticlesSlugViewPost) | **POST** /api/blog/articles/{slug}/view | 记录文章阅读
+[**apiBlogAskPost**](DefaultApi.md#apiBlogAskPost) | **POST** /api/blog/ask | 博客与知识库联合问答（公开）
+[**apiBlogHotspotGet**](DefaultApi.md#apiBlogHotspotGet) | **GET** /api/blog/hotspot | 技术热点列表（公开）
+[**apiBlogHotspotMetaGet**](DefaultApi.md#apiBlogHotspotMetaGet) | **GET** /api/blog/hotspot/meta | 热点领域列表（公开）
+[**apiBlogRecommendationsGet**](DefaultApi.md#apiBlogRecommendationsGet) | **GET** /api/blog/recommendations | 博客推荐阅读（公开）
+[**apiBlogRssXmlGet**](DefaultApi.md#apiBlogRssXmlGet) | **GET** /api/blog/rss.xml | 博客 RSS（公开）
+[**apiBlogSeriesGet**](DefaultApi.md#apiBlogSeriesGet) | **GET** /api/blog/series | 博客系列列表（公开）
+[**apiBlogSyncAgentCredentialPost**](DefaultApi.md#apiBlogSyncAgentCredentialPost) | **POST** /api/blog/sync/agent/credential | 浏览器扩展同步平台凭据（公开接口 + 接入令牌）
+[**apiBlogTagsGet**](DefaultApi.md#apiBlogTagsGet) | **GET** /api/blog/tags | 博客标签列表（公开）
+[**apiBlogThemesGet**](DefaultApi.md#apiBlogThemesGet) | **GET** /api/blog/themes | 博客自定义主题（公开）
 [**apiCaptchaGet**](DefaultApi.md#apiCaptchaGet) | **GET** /api/captcha | 生成验证码
 [**apiChatConversationListPost**](DefaultApi.md#apiChatConversationListPost) | **POST** /api/chat/conversation/list | 获取会话列表
 [**apiChatConversationsDeletebatchPost**](DefaultApi.md#apiChatConversationsDeletebatchPost) | **POST** /api/chat/conversations/deletebatch | 批量删除会话
 [**apiChatConversationsIdGet**](DefaultApi.md#apiChatConversationsIdGet) | **GET** /api/chat/conversations/{id} | 获取会话详情
 [**apiChatConversationsIdParamsPut**](DefaultApi.md#apiChatConversationsIdParamsPut) | **PUT** /api/chat/conversations/{id}/params | 更新会话高级参数
+[**apiChatImageOptimizePost**](DefaultApi.md#apiChatImageOptimizePost) | **POST** /api/chat/image/optimize | 优化生图提示词
+[**apiChatImageQuotaGet**](DefaultApi.md#apiChatImageQuotaGet) | **GET** /api/chat/image/quota | 获取今日生图额度
 [**apiChatWsGet**](DefaultApi.md#apiChatWsGet) | **GET** /api/chat/ws | 建立聊天 WebSocket 连接
 [**apiCosPresignedUrlPost**](DefaultApi.md#apiCosPresignedUrlPost) | **POST** /api/cos/presigned-url | 获取预签名URL
 [**apiFileDownloadGet**](DefaultApi.md#apiFileDownloadGet) | **GET** /api/file/download | 下载文件
@@ -90,6 +180,7 @@ Method | HTTP request | Description
 [**apiPresetIdPut**](DefaultApi.md#apiPresetIdPut) | **PUT** /api/preset/{id} | 更新预设
 [**apiPresetListGet**](DefaultApi.md#apiPresetListGet) | **GET** /api/preset/list | 获取预设列表
 [**apiPresetPost**](DefaultApi.md#apiPresetPost) | **POST** /api/preset | 创建预设
+[**apiUserForgotPasswordPost**](DefaultApi.md#apiUserForgotPasswordPost) | **POST** /api/user/forgot-password | 发送重置密码验证码
 [**apiUserInfoGet**](DefaultApi.md#apiUserInfoGet) | **GET** /api/user/info | 获取当前用户信息
 [**apiUserLoginPost**](DefaultApi.md#apiUserLoginPost) | **POST** /api/user/login | 用户登录
 [**apiUserLogoutPost**](DefaultApi.md#apiUserLogoutPost) | **POST** /api/user/logout | 退出登录
@@ -100,6 +191,10 @@ Method | HTTP request | Description
 [**apiUserResetPasswordPost**](DefaultApi.md#apiUserResetPasswordPost) | **POST** /api/user/reset-password | 重置密码
 [**apiWebsitesListGet**](DefaultApi.md#apiWebsitesListGet) | **GET** /api/websites/list | 用户端获取网站列表
 [**apiWikiAskPost**](DefaultApi.md#apiWikiAskPost) | **POST** /api/wiki/ask | 知识库问答（公开）
+[**apiWikiGraphGet**](DefaultApi.md#apiWikiGraphGet) | **GET** /api/wiki/graph | 公开知识图谱
+[**apiWikiKbsGet**](DefaultApi.md#apiWikiKbsGet) | **GET** /api/wiki/kbs | 公开知识库列表
+[**apiWikiPagesGet**](DefaultApi.md#apiWikiPagesGet) | **GET** /api/wiki/pages | 公开知识页列表
+[**apiWikiPagesSlugGet**](DefaultApi.md#apiWikiPagesSlugGet) | **GET** /api/wiki/pages/{slug} | 公开知识页详情
 [**apiWorkflowGet**](DefaultApi.md#apiWorkflowGet) | **GET** /api/workflow | 获取工作流列表
 [**apiWorkflowIdDelete**](DefaultApi.md#apiWorkflowIdDelete) | **DELETE** /api/workflow/{id} | 删除工作流
 [**apiWorkflowIdGet**](DefaultApi.md#apiWorkflowIdGet) | **GET** /api/workflow/{id} | 获取单个工作流
@@ -121,6 +216,10 @@ Method | HTTP request | Description
 [**apiWorkflowTemplatesPost**](DefaultApi.md#apiWorkflowTemplatesPost) | **POST** /api/workflow/templates | 创建模板
 [**apiWorkflowToolsGet**](DefaultApi.md#apiWorkflowToolsGet) | **GET** /api/workflow/tools | 获取可用工具列表
 [**apiWorkflowValidatePost**](DefaultApi.md#apiWorkflowValidatePost) | **POST** /api/workflow/validate | 校验工作流拓扑
+[**robotsTxtGet**](DefaultApi.md#robotsTxtGet) | **GET** /robots.txt | 站点爬虫协议（公开）
+[**robotsTxtGet_0**](DefaultApi.md#robotsTxtGet_0) | **GET** /robots.txt | 站点爬虫协议（公开）
+[**sitemapXmlGet**](DefaultApi.md#sitemapXmlGet) | **GET** /sitemap.xml | 站点爬虫协议（公开）
+[**sitemapXmlGet_0**](DefaultApi.md#sitemapXmlGet_0) | **GET** /sitemap.xml | 站点爬虫协议（公开）
 
 
 
@@ -1249,6 +1348,2706 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**ApiAdminAboutTimelinePost200Response**](ApiAdminAboutTimelinePost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogAiDraftFromWikiPost
+
+> UtilsResponse apiAdminBlogAiDraftFromWikiPost(data)
+
+从知识库生成博客初稿（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogAIDraftReq(); // DtoBlogAIDraftReq | 知识库页面 ID
+apiInstance.apiAdminBlogAiDraftFromWikiPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogAIDraftReq**](DtoBlogAIDraftReq.md)| 知识库页面 ID | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogAiImageGeneratePost
+
+> ApiAdminBlogAiImageGeneratePost200Response apiAdminBlogAiImageGeneratePost()
+
+AI 配图生成（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogAiImageGeneratePost().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogAiImageGeneratePost200Response**](ApiAdminBlogAiImageGeneratePost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogAiImagePlanPost
+
+> ApiAdminBlogAiImagePlanPost200Response apiAdminBlogAiImagePlanPost()
+
+AI 配图计划（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogAiImagePlanPost().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogAiImagePlanPost200Response**](ApiAdminBlogAiImagePlanPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogAiImageQuotaGet
+
+> ApiAdminBlogAiImageQuotaGet200Response apiAdminBlogAiImageQuotaGet()
+
+AI 配图额度（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogAiImageQuotaGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogAiImageQuotaGet200Response**](ApiAdminBlogAiImageQuotaGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogAiImagesGet
+
+> ApiAdminBlogAiImagesGet200Response apiAdminBlogAiImagesGet()
+
+AI 配图记录（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogAiImagesGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogAiImagesGet200Response**](ApiAdminBlogAiImagesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogAiImagesIdRegeneratePost
+
+> ApiAdminBlogAiImageGeneratePost200Response apiAdminBlogAiImagesIdRegeneratePost(id)
+
+AI 配图重生成（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 图片 ID
+apiInstance.apiAdminBlogAiImagesIdRegeneratePost(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 图片 ID | 
+
+### Return type
+
+[**ApiAdminBlogAiImageGeneratePost200Response**](ApiAdminBlogAiImageGeneratePost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogAiPolishPost
+
+> UtilsResponse apiAdminBlogAiPolishPost(data)
+
+润色文本（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogAIPolishReq(); // DtoBlogAIPolishReq | 待润色文本
+apiInstance.apiAdminBlogAiPolishPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogAIPolishReq**](DtoBlogAIPolishReq.md)| 待润色文本 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogAiProofreadPost
+
+> ApiAdminBlogAiProofreadPost200Response apiAdminBlogAiProofreadPost(data)
+
+AI 校对：检查错别字/语病/标点/用词（管理端）
+
+返回以「原文逐字片段」为锚点的建议列表，前端定位后进入行内 diff 审阅；长文按段落分块逐块送检
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogAIWritingReq(); // DtoBlogAIWritingReq | 标题与正文
+apiInstance.apiAdminBlogAiProofreadPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogAIWritingReq**](DtoBlogAIWritingReq.md)| 标题与正文 | 
+
+### Return type
+
+[**ApiAdminBlogAiProofreadPost200Response**](ApiAdminBlogAiProofreadPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogAiRewritePost
+
+> UtilsResponse apiAdminBlogAiRewritePost(data)
+
+改写选中文本（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogAIRewriteReq(); // DtoBlogAIRewriteReq | 选中文本与修改要求
+apiInstance.apiAdminBlogAiRewritePost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogAIRewriteReq**](DtoBlogAIRewriteReq.md)| 选中文本与修改要求 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogAiSummaryPost
+
+> UtilsResponse apiAdminBlogAiSummaryPost(data)
+
+生成文章摘要（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogAIWritingReq(); // DtoBlogAIWritingReq | 标题与正文
+apiInstance.apiAdminBlogAiSummaryPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogAIWritingReq**](DtoBlogAIWritingReq.md)| 标题与正文 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogAiTagsPost
+
+> UtilsResponse apiAdminBlogAiTagsPost(data)
+
+生成文章标签（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogAIWritingReq(); // DtoBlogAIWritingReq | 标题与正文
+apiInstance.apiAdminBlogAiTagsPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogAIWritingReq**](DtoBlogAIWritingReq.md)| 标题与正文 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogAiTitlesPost
+
+> UtilsResponse apiAdminBlogAiTitlesPost(data)
+
+生成文章标题候选（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogAIWritingReq(); // DtoBlogAIWritingReq | 正文
+apiInstance.apiAdminBlogAiTitlesPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogAIWritingReq**](DtoBlogAIWritingReq.md)| 正文 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesGet
+
+> UtilsResponse apiAdminBlogArticlesGet(opts)
+
+文章列表（管理端）
+
+每条记录额外返回 ingest（知识库汇入状态，由 wiki_sources/wiki_pages 推导）；公开列表不返回该字段
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'page': 56, // Number | 页码
+  'pageSize': 56, // Number | 每页数量
+  'status': "status_example", // String | draft/published/archived
+  'keyword': "keyword_example" // String | 标题或 slug 关键词
+};
+apiInstance.apiAdminBlogArticlesGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **page** | **Number**| 页码 | [optional] 
+ **pageSize** | **Number**| 每页数量 | [optional] 
+ **status** | **String**| draft/published/archived | [optional] 
+ **keyword** | **String**| 标题或 slug 关键词 | [optional] 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdDelete
+
+> UtilsResponse apiAdminBlogArticlesIdDelete(id)
+
+删除文章（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+apiInstance.apiAdminBlogArticlesIdDelete(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdGet
+
+> ApiAdminBlogArticlesPost200Response apiAdminBlogArticlesIdGet(id)
+
+文章详情（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+apiInstance.apiAdminBlogArticlesIdGet(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+
+### Return type
+
+[**ApiAdminBlogArticlesPost200Response**](ApiAdminBlogArticlesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdIngestWikiPost
+
+> UtilsResponse apiAdminBlogArticlesIdIngestWikiPost(id)
+
+汇入知识库（管理端）
+
+仅已发布、公开且开启 allowIngest 的文章可汇入；内容未变化时跳过
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+apiInstance.apiAdminBlogArticlesIdIngestWikiPost(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdPublishPost
+
+> ApiAdminBlogArticlesPost200Response apiAdminBlogArticlesIdPublishPost(id)
+
+发布文章（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+apiInstance.apiAdminBlogArticlesIdPublishPost(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+
+### Return type
+
+[**ApiAdminBlogArticlesPost200Response**](ApiAdminBlogArticlesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdPut
+
+> ApiAdminBlogArticlesPost200Response apiAdminBlogArticlesIdPut(id, data)
+
+更新文章（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+let data = new TxingAiApi.DtoBlogSaveReq(); // DtoBlogSaveReq | 文章内容
+apiInstance.apiAdminBlogArticlesIdPut(id, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+ **data** | [**DtoBlogSaveReq**](DtoBlogSaveReq.md)| 文章内容 | 
+
+### Return type
+
+[**ApiAdminBlogArticlesPost200Response**](ApiAdminBlogArticlesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdUnpublishPost
+
+> ApiAdminBlogArticlesPost200Response apiAdminBlogArticlesIdUnpublishPost(id)
+
+下线文章（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+apiInstance.apiAdminBlogArticlesIdUnpublishPost(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+
+### Return type
+
+[**ApiAdminBlogArticlesPost200Response**](ApiAdminBlogArticlesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdVersionsGet
+
+> ApiAdminBlogArticlesIdVersionsGet200Response apiAdminBlogArticlesIdVersionsGet(id)
+
+文章发布快照列表（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+apiInstance.apiAdminBlogArticlesIdVersionsGet(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+
+### Return type
+
+[**ApiAdminBlogArticlesIdVersionsGet200Response**](ApiAdminBlogArticlesIdVersionsGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdVersionsVersionIdGet
+
+> ApiAdminBlogArticlesIdVersionsVersionIdGet200Response apiAdminBlogArticlesIdVersionsVersionIdGet(id, versionId)
+
+文章发布快照详情（管理端）
+
+返回指定快照的标题、摘要与正文；versionId 必须属于该文章
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+let versionId = 56; // Number | 快照 ID
+apiInstance.apiAdminBlogArticlesIdVersionsVersionIdGet(id, versionId).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+ **versionId** | **Number**| 快照 ID | 
+
+### Return type
+
+[**ApiAdminBlogArticlesIdVersionsVersionIdGet200Response**](ApiAdminBlogArticlesIdVersionsVersionIdGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesIdVersionsVersionIdRestorePost
+
+> ApiAdminBlogArticlesPost200Response apiAdminBlogArticlesIdVersionsVersionIdRestorePost(id, versionId)
+
+恢复文章快照（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章 ID
+let versionId = 56; // Number | 快照 ID
+apiInstance.apiAdminBlogArticlesIdVersionsVersionIdRestorePost(id, versionId).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章 ID | 
+ **versionId** | **Number**| 快照 ID | 
+
+### Return type
+
+[**ApiAdminBlogArticlesPost200Response**](ApiAdminBlogArticlesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogArticlesPost
+
+> ApiAdminBlogArticlesPost200Response apiAdminBlogArticlesPost(data)
+
+新建文章（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogSaveReq(); // DtoBlogSaveReq | 文章内容
+apiInstance.apiAdminBlogArticlesPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogSaveReq**](DtoBlogSaveReq.md)| 文章内容 | 
+
+### Return type
+
+[**ApiAdminBlogArticlesPost200Response**](ApiAdminBlogArticlesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogByWikiSlugGet
+
+> UtilsResponse apiAdminBlogByWikiSlugGet(slug)
+
+知识页相关文章（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let slug = "slug_example"; // String | 知识页 slug
+apiInstance.apiAdminBlogByWikiSlugGet(slug).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **slug** | **String**| 知识页 slug | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogHotspotItemsGet
+
+> UtilsResponse apiAdminBlogHotspotItemsGet(opts)
+
+热点条目（管理端）
+
+含已归档条目，data 为 page.PageVo[vo.HotspotItemVO]；支持领域/类型/状态筛选
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'page': 56, // Number | 页码
+  'pageSize': 56, // Number | 每页数量
+  'domain': "domain_example", // String | 领域 key
+  'kind': "kind_example", // String | news/project
+  'status': "status_example" // String | active/archived
+};
+apiInstance.apiAdminBlogHotspotItemsGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **page** | **Number**| 页码 | [optional] 
+ **pageSize** | **Number**| 每页数量 | [optional] 
+ **domain** | **String**| 领域 key | [optional] 
+ **kind** | **String**| news/project | [optional] 
+ **status** | **String**| active/archived | [optional] 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogHotspotRunPost
+
+> ApiAdminBlogHotspotRunPost200Response apiAdminBlogHotspotRunPost()
+
+立即生成今日热点日报（管理端）
+
+异步执行并返回 runId，前端轮询 runs 接口刷新；已有任务在运行时报错
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogHotspotRunPost().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogHotspotRunPost200Response**](ApiAdminBlogHotspotRunPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogHotspotRunsGet
+
+> UtilsResponse apiAdminBlogHotspotRunsGet(opts)
+
+热点运行记录（管理端）
+
+按日期倒序，data 为 page.PageVo[vo.HotspotRunVO]；estCostYuan 为字符串展示值（元）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'page': 56, // Number | 页码
+  'pageSize': 56 // Number | 每页数量
+};
+apiInstance.apiAdminBlogHotspotRunsGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **page** | **Number**| 页码 | [optional] 
+ **pageSize** | **Number**| 每页数量 | [optional] 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogHotspotSettingsGet
+
+> ApiAdminBlogHotspotSettingsGet200Response apiAdminBlogHotspotSettingsGet()
+
+热点采集设置（管理端）
+
+单行配置；已配置过 API Key 时 providerKeySet&#x3D;true，接口绝不回传 Key 原文
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogHotspotSettingsGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogHotspotSettingsGet200Response**](ApiAdminBlogHotspotSettingsGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogHotspotSettingsPut
+
+> ApiAdminBlogHotspotSettingsGet200Response apiAdminBlogHotspotSettingsPut(data)
+
+保存热点采集设置（管理端）
+
+providerKey 非空才更新密钥；执行时间须为 HH:MM；provider&#x3D;deepseek 时必须已配置 Key
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoHotspotSettingsReq(); // DtoHotspotSettingsReq | 采集设置
+apiInstance.apiAdminBlogHotspotSettingsPut(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoHotspotSettingsReq**](DtoHotspotSettingsReq.md)| 采集设置 | 
+
+### Return type
+
+[**ApiAdminBlogHotspotSettingsGet200Response**](ApiAdminBlogHotspotSettingsGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogHotspotStatusGet
+
+> ApiAdminBlogHotspotStatusGet200Response apiAdminBlogHotspotStatusGet()
+
+热点运行状态（管理端）
+
+返回 todayStatus/lastStatus/running，菜单红点用
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogHotspotStatusGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogHotspotStatusGet200Response**](ApiAdminBlogHotspotStatusGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogMediaGet
+
+> ApiAdminBlogMediaGet200Response apiAdminBlogMediaGet(opts)
+
+图片库列表（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'prefix': "prefix_example", // String | 目录前缀：blog/ media/ image/
+  'marker': "marker_example", // String | 续页游标
+  'limit': 56 // Number | 数量，默认 48，最大 96
+};
+apiInstance.apiAdminBlogMediaGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **prefix** | **String**| 目录前缀：blog/ media/ image/ | [optional] 
+ **marker** | **String**| 续页游标 | [optional] 
+ **limit** | **Number**| 数量，默认 48，最大 96 | [optional] 
+
+### Return type
+
+[**ApiAdminBlogMediaGet200Response**](ApiAdminBlogMediaGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogQuestionsDraftPost
+
+> ApiAdminBlogQuestionsDraftPost200Response apiAdminBlogQuestionsDraftPost()
+
+提问转知识页草稿（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogQuestionsDraftPost().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogQuestionsDraftPost200Response**](ApiAdminBlogQuestionsDraftPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogQuestionsGet
+
+> ApiAdminBlogQuestionsGet200Response apiAdminBlogQuestionsGet(opts)
+
+读者高频提问（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'days': 56, // Number | 统计天数，默认 90
+  'limit': 56 // Number | 返回数量，默认 20
+};
+apiInstance.apiAdminBlogQuestionsGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **days** | **Number**| 统计天数，默认 90 | [optional] 
+ **limit** | **Number**| 返回数量，默认 20 | [optional] 
+
+### Return type
+
+[**ApiAdminBlogQuestionsGet200Response**](ApiAdminBlogQuestionsGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSeriesGet
+
+> ApiAdminBlogSeriesGet200Response apiAdminBlogSeriesGet()
+
+系列列表（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogSeriesGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogSeriesGet200Response**](ApiAdminBlogSeriesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSeriesIdArticlesGet
+
+> ApiAdminBlogSeriesIdArticlesGet200Response apiAdminBlogSeriesIdArticlesGet(id)
+
+系列内文章（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 系列 ID
+apiInstance.apiAdminBlogSeriesIdArticlesGet(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 系列 ID | 
+
+### Return type
+
+[**ApiAdminBlogSeriesIdArticlesGet200Response**](ApiAdminBlogSeriesIdArticlesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSeriesIdDelete
+
+> UtilsResponse apiAdminBlogSeriesIdDelete(id)
+
+删除系列（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 系列 ID
+apiInstance.apiAdminBlogSeriesIdDelete(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 系列 ID | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSeriesIdOrderPut
+
+> UtilsResponse apiAdminBlogSeriesIdOrderPut(id, data)
+
+系列内排序（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 系列 ID
+let data = new TxingAiApi.DtoBlogSeriesOrderReq(); // DtoBlogSeriesOrderReq | 文章排序
+apiInstance.apiAdminBlogSeriesIdOrderPut(id, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 系列 ID | 
+ **data** | [**DtoBlogSeriesOrderReq**](DtoBlogSeriesOrderReq.md)| 文章排序 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogSeriesIdPut
+
+> ApiAdminBlogSeriesPost200Response apiAdminBlogSeriesIdPut(id, data)
+
+更新系列（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 系列 ID
+let data = new TxingAiApi.DtoBlogSeriesSaveReq(); // DtoBlogSeriesSaveReq | 系列信息
+apiInstance.apiAdminBlogSeriesIdPut(id, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 系列 ID | 
+ **data** | [**DtoBlogSeriesSaveReq**](DtoBlogSeriesSaveReq.md)| 系列信息 | 
+
+### Return type
+
+[**ApiAdminBlogSeriesPost200Response**](ApiAdminBlogSeriesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogSeriesPost
+
+> ApiAdminBlogSeriesPost200Response apiAdminBlogSeriesPost(data)
+
+新建系列（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogSeriesSaveReq(); // DtoBlogSeriesSaveReq | 系列信息
+apiInstance.apiAdminBlogSeriesPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogSeriesSaveReq**](DtoBlogSeriesSaveReq.md)| 系列信息 | 
+
+### Return type
+
+[**ApiAdminBlogSeriesPost200Response**](ApiAdminBlogSeriesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogStatsArticlesGet
+
+> ApiAdminBlogStatsArticlesGet200Response apiAdminBlogStatsArticlesGet(opts)
+
+文章阅读排行（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'limit': 56 // Number | 数量，默认 10
+};
+apiInstance.apiAdminBlogStatsArticlesGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **limit** | **Number**| 数量，默认 10 | [optional] 
+
+### Return type
+
+[**ApiAdminBlogStatsArticlesGet200Response**](ApiAdminBlogStatsArticlesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogStatsOverviewGet
+
+> ApiAdminBlogStatsOverviewGet200Response apiAdminBlogStatsOverviewGet()
+
+博客总览统计（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogStatsOverviewGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogStatsOverviewGet200Response**](ApiAdminBlogStatsOverviewGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogStatsViewsTrendGet
+
+> ApiAdminBlogStatsViewsTrendGet200Response apiAdminBlogStatsViewsTrendGet(opts)
+
+每日阅读趋势（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'days': 56 // Number | 天数，默认 30，最大 180
+};
+apiInstance.apiAdminBlogStatsViewsTrendGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **days** | **Number**| 天数，默认 30，最大 180 | [optional] 
+
+### Return type
+
+[**ApiAdminBlogStatsViewsTrendGet200Response**](ApiAdminBlogStatsViewsTrendGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncAgentTokensGet
+
+> ApiAdminBlogSyncAgentTokensGet200Response apiAdminBlogSyncAgentTokensGet()
+
+扩展接入令牌列表（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogSyncAgentTokensGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogSyncAgentTokensGet200Response**](ApiAdminBlogSyncAgentTokensGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncAgentTokensIdDelete
+
+> UtilsResponse apiAdminBlogSyncAgentTokensIdDelete(id)
+
+吊销扩展接入令牌（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 令牌ID
+apiInstance.apiAdminBlogSyncAgentTokensIdDelete(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 令牌ID | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncAgentTokensPost
+
+> ApiAdminBlogSyncAgentTokensPost200Response apiAdminBlogSyncAgentTokensPost(opts)
+
+生成浏览器扩展接入令牌（管理端）
+
+令牌只允许写入平台凭据，可随时吊销；明文仅返回一次
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'data': new TxingAiApi.DtoSyncAgentTokenReq() // DtoSyncAgentTokenReq | 备注
+};
+apiInstance.apiAdminBlogSyncAgentTokensPost(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoSyncAgentTokenReq**](DtoSyncAgentTokenReq.md)| 备注 | [optional] 
+
+### Return type
+
+[**ApiAdminBlogSyncAgentTokensPost200Response**](ApiAdminBlogSyncAgentTokensPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncArticlesBulkPost
+
+> ApiAdminBlogSyncArticlesBulkPost200Response apiAdminBlogSyncArticlesBulkPost(data)
+
+批量推送文章到第三方平台（管理端）
+
+逐篇推送（默认草稿），单篇失败不影响其它；已推送过的更新同一草稿
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoArticleIDsReq(); // DtoArticleIDsReq | 文章 ID 列表与平台
+apiInstance.apiAdminBlogSyncArticlesBulkPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoArticleIDsReq**](DtoArticleIDsReq.md)| 文章 ID 列表与平台 | 
+
+### Return type
+
+[**ApiAdminBlogSyncArticlesBulkPost200Response**](ApiAdminBlogSyncArticlesBulkPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncArticlesIdGet
+
+> ApiAdminBlogSyncArticlesIdGet200Response apiAdminBlogSyncArticlesIdGet(id)
+
+文章同步记录（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章ID
+apiInstance.apiAdminBlogSyncArticlesIdGet(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章ID | 
+
+### Return type
+
+[**ApiAdminBlogSyncArticlesIdGet200Response**](ApiAdminBlogSyncArticlesIdGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncArticlesIdPlatformPost
+
+> ApiAdminBlogSyncArticlesIdPlatformPost200Response apiAdminBlogSyncArticlesIdPlatformPost(id, platform, opts)
+
+推送文章到同步平台（管理端）
+
+默认推送为平台草稿（mode&#x3D;draft）；重复推送更新同一篇平台草稿，不产生重复文章
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 文章ID
+let platform = "platform_example"; // String | 平台标识
+let opts = {
+  'data': new TxingAiApi.DtoSyncPushReq() // DtoSyncPushReq | 推送选项
+};
+apiInstance.apiAdminBlogSyncArticlesIdPlatformPost(id, platform, opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 文章ID | 
+ **platform** | **String**| 平台标识 | 
+ **data** | [**DtoSyncPushReq**](DtoSyncPushReq.md)| 推送选项 | [optional] 
+
+### Return type
+
+[**ApiAdminBlogSyncArticlesIdPlatformPost200Response**](ApiAdminBlogSyncArticlesIdPlatformPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncArticlesMetricsPost
+
+> ApiAdminBlogSyncArticlesMetricsPost200Response apiAdminBlogSyncArticlesMetricsPost(data)
+
+文章的平台同步状态与数据（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoArticleIDsReq(); // DtoArticleIDsReq | 文章 ID 列表与平台
+apiInstance.apiAdminBlogSyncArticlesMetricsPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoArticleIDsReq**](DtoArticleIDsReq.md)| 文章 ID 列表与平台 | 
+
+### Return type
+
+[**ApiAdminBlogSyncArticlesMetricsPost200Response**](ApiAdminBlogSyncArticlesMetricsPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsGet
+
+> ApiAdminBlogSyncPlatformsGet200Response apiAdminBlogSyncPlatformsGet()
+
+同步平台列表（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogSyncPlatformsGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogSyncPlatformsGet200Response**](ApiAdminBlogSyncPlatformsGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsPlatformArticlesGet
+
+> ApiAdminBlogSyncPlatformsPlatformArticlesGet200Response apiAdminBlogSyncPlatformsPlatformArticlesGet(platform, opts)
+
+列出第三方平台我的文章（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let platform = "platform_example"; // String | 平台标识
+let opts = {
+  'cursor': "cursor_example", // String | 分页游标
+  'limit': 56 // Number | 每页数量（≤50）
+};
+apiInstance.apiAdminBlogSyncPlatformsPlatformArticlesGet(platform, opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **platform** | **String**| 平台标识 | 
+ **cursor** | **String**| 分页游标 | [optional] 
+ **limit** | **Number**| 每页数量（≤50） | [optional] 
+
+### Return type
+
+[**ApiAdminBlogSyncPlatformsPlatformArticlesGet200Response**](ApiAdminBlogSyncPlatformsPlatformArticlesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsPlatformCredentialDelete
+
+> UtilsResponse apiAdminBlogSyncPlatformsPlatformCredentialDelete(platform)
+
+移除同步平台凭据（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let platform = "platform_example"; // String | 平台标识
+apiInstance.apiAdminBlogSyncPlatformsPlatformCredentialDelete(platform).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **platform** | **String**| 平台标识 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsPlatformCredentialPut
+
+> ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response apiAdminBlogSyncPlatformsPlatformCredentialPut(platform, data)
+
+保存同步平台凭据（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let platform = "platform_example"; // String | 平台标识
+let data = new TxingAiApi.DtoSyncCredentialReq(); // DtoSyncCredentialReq | 凭据原文（掘金为整串 Cookie）
+apiInstance.apiAdminBlogSyncPlatformsPlatformCredentialPut(platform, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **platform** | **String**| 平台标识 | 
+ **data** | [**DtoSyncCredentialReq**](DtoSyncCredentialReq.md)| 凭据原文（掘金为整串 Cookie） | 
+
+### Return type
+
+[**ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response**](ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsPlatformDashboardGet
+
+> ApiAdminBlogSyncPlatformsPlatformDashboardGet200Response apiAdminBlogSyncPlatformsPlatformDashboardGet(platform, opts)
+
+第三方平台数据看板（管理端）
+
+平台文章总数、总阅读/点赞/评论/收藏、Top10、同步覆盖率与每日趋势（每日快照）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let platform = "platform_example"; // String | 平台标识
+let opts = {
+  'days': 56, // Number | 趋势天数（默认30）
+  'refresh': 56 // Number | 1=强制刷新平台数据
+};
+apiInstance.apiAdminBlogSyncPlatformsPlatformDashboardGet(platform, opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **platform** | **String**| 平台标识 | 
+ **days** | **Number**| 趋势天数（默认30） | [optional] 
+ **refresh** | **Number**| 1&#x3D;强制刷新平台数据 | [optional] 
+
+### Return type
+
+[**ApiAdminBlogSyncPlatformsPlatformDashboardGet200Response**](ApiAdminBlogSyncPlatformsPlatformDashboardGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsPlatformImportPost
+
+> ApiAdminBlogSyncPlatformsPlatformImportPost200Response apiAdminBlogSyncPlatformsPlatformImportPost(platform, data)
+
+从第三方平台导入文章（管理端）
+
+勾选导入（articleIds）或全量导入（all&#x3D;true）；按平台文章 ID 去重，已存在自动跳过
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let platform = "platform_example"; // String | 平台标识
+let data = new TxingAiApi.DtoSyncImportReq(); // DtoSyncImportReq | 导入选项
+apiInstance.apiAdminBlogSyncPlatformsPlatformImportPost(platform, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **platform** | **String**| 平台标识 | 
+ **data** | [**DtoSyncImportReq**](DtoSyncImportReq.md)| 导入选项 | 
+
+### Return type
+
+[**ApiAdminBlogSyncPlatformsPlatformImportPost200Response**](ApiAdminBlogSyncPlatformsPlatformImportPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsPlatformTagsGet
+
+> UtilsResponse apiAdminBlogSyncPlatformsPlatformTagsGet(platform, opts)
+
+搜索第三方平台标签（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let platform = "platform_example"; // String | 平台标识
+let opts = {
+  'keyword': "keyword_example" // String | 关键词
+};
+apiInstance.apiAdminBlogSyncPlatformsPlatformTagsGet(platform, opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **platform** | **String**| 平台标识 | 
+ **keyword** | **String**| 关键词 | [optional] 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsPlatformTaxonomyGet
+
+> UtilsResponse apiAdminBlogSyncPlatformsPlatformTaxonomyGet(platform)
+
+平台分类与标签（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let platform = "platform_example"; // String | 平台标识
+apiInstance.apiAdminBlogSyncPlatformsPlatformTaxonomyGet(platform).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **platform** | **String**| 平台标识 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogSyncPlatformsPlatformVerifyPost
+
+> UtilsResponse apiAdminBlogSyncPlatformsPlatformVerifyPost(platform, opts)
+
+验证同步平台凭据（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let platform = "platform_example"; // String | 平台标识
+let opts = {
+  'data': new TxingAiApi.DtoSyncCredentialReq() // DtoSyncCredentialReq | 可选：待验证的凭据
+};
+apiInstance.apiAdminBlogSyncPlatformsPlatformVerifyPost(platform, opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **platform** | **String**| 平台标识 | 
+ **data** | [**DtoSyncCredentialReq**](DtoSyncCredentialReq.md)| 可选：待验证的凭据 | [optional] 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogThemesAiPost
+
+> ApiAdminBlogThemesAiPost200Response apiAdminBlogThemesAiPost()
+
+AI 生成自定义主题（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogThemesAiPost().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogThemesAiPost200Response**](ApiAdminBlogThemesAiPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogThemesGet
+
+> ApiAdminBlogThemesGet200Response apiAdminBlogThemesGet()
+
+自定义主题列表（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminBlogThemesGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogThemesGet200Response**](ApiAdminBlogThemesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogThemesIdDelete
+
+> UtilsResponse apiAdminBlogThemesIdDelete(id)
+
+删除自定义主题（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 主题 ID
+apiInstance.apiAdminBlogThemesIdDelete(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 主题 ID | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminBlogThemesIdPut
+
+> ApiAdminBlogThemesPost200Response apiAdminBlogThemesIdPut(id, data)
+
+更新自定义主题（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 主题 ID
+let data = new TxingAiApi.DtoBlogThemeSaveReq(); // DtoBlogThemeSaveReq | 主题信息
+apiInstance.apiAdminBlogThemesIdPut(id, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 主题 ID | 
+ **data** | [**DtoBlogThemeSaveReq**](DtoBlogThemeSaveReq.md)| 主题信息 | 
+
+### Return type
+
+[**ApiAdminBlogThemesPost200Response**](ApiAdminBlogThemesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminBlogThemesPost
+
+> ApiAdminBlogThemesPost200Response apiAdminBlogThemesPost(data)
+
+新建自定义主题（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogThemeSaveReq(); // DtoBlogThemeSaveReq | 主题信息
+apiInstance.apiAdminBlogThemesPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogThemeSaveReq**](DtoBlogThemeSaveReq.md)| 主题信息 | 
+
+### Return type
+
+[**ApiAdminBlogThemesPost200Response**](ApiAdminBlogThemesPost200Response.md)
 
 ### Authorization
 
@@ -2728,7 +5527,9 @@ let opts = {
   'page': 1, // Number | 页码
   'pageSize': 20, // Number | 每页数量
   'keyword': "keyword_example", // String | 关键词（标题/slug/摘要）
-  'pageType': "pageType_example" // String | 页面类型 summary/entity/concept
+  'pageType': "pageType_example", // String | 页面类型 summary/entity/concept
+  'kbId': 56, // Number | 知识库ID（不传则用默认个人知识库）
+  'sourceId': 56 // Number | 来源ID：只看 source_refs 包含该来源的草稿（在当前 kbId 内生效）
 };
 apiInstance.apiAdminWikiDraftsListGet(opts).then((data) => {
   console.log('API called successfully. Returned data: ' + data);
@@ -2747,6 +5548,8 @@ Name | Type | Description  | Notes
  **pageSize** | **Number**| 每页数量 | [optional] [default to 20]
  **keyword** | **String**| 关键词（标题/slug/摘要） | [optional] 
  **pageType** | **String**| 页面类型 summary/entity/concept | [optional] 
+ **kbId** | **Number**| 知识库ID（不传则用默认个人知识库） | [optional] 
+ **sourceId** | **Number**| 来源ID：只看 source_refs 包含该来源的草稿（在当前 kbId 内生效） | [optional] 
 
 ### Return type
 
@@ -2835,6 +5638,130 @@ No authorization required
 ### HTTP request headers
 
 - **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminWikiKbsGet
+
+> UtilsResponse apiAdminWikiKbsGet()
+
+知识库列表（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminWikiKbsGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminWikiKbsIdPut
+
+> UtilsResponse apiAdminWikiKbsIdPut(id, data)
+
+更新知识库（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 知识库 ID
+let data = new TxingAiApi.DtoWikiKBSaveReq(); // DtoWikiKBSaveReq | 知识库信息
+apiInstance.apiAdminWikiKbsIdPut(id, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 知识库 ID | 
+ **data** | [**DtoWikiKBSaveReq**](DtoWikiKBSaveReq.md)| 知识库信息 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminWikiKbsPost
+
+> UtilsResponse apiAdminWikiKbsPost(data)
+
+新建知识库（管理端）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoWikiKBSaveReq(); // DtoWikiKBSaveReq | 知识库信息
+apiInstance.apiAdminWikiKbsPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoWikiKBSaveReq**](DtoWikiKBSaveReq.md)| 知识库信息 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
 - **Accept**: application/json
 
 
@@ -3236,6 +6163,968 @@ No authorization required
 - **Accept**: application/json
 
 
+## apiAuthBindingsGet
+
+> UtilsResponse apiAuthBindingsGet()
+
+第三方账号绑定列表
+
+返回当前用户已绑定的第三方平台账号
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAuthBindingsGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: */*
+
+
+## apiAuthBindingsProviderDelete
+
+> UtilsResponse apiAuthBindingsProviderDelete(provider)
+
+解绑第三方账号
+
+解绑前必须已有登录密码，避免账号被锁死
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let provider = "provider_example"; // String | 平台标识
+apiInstance.apiAuthBindingsProviderDelete(provider).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **provider** | **String**| 平台标识 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: */*
+
+
+## apiAuthExchangePost
+
+> ApiAuthExchangePost200Response apiAuthExchangePost(data)
+
+换取登录令牌
+
+回调完成后前端用 ticket 换取 access/refresh token
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoOAuthExchangeReq(); // DtoOAuthExchangeReq | ticket
+apiInstance.apiAuthExchangePost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoOAuthExchangeReq**](DtoOAuthExchangeReq.md)| ticket | 
+
+### Return type
+
+[**ApiAuthExchangePost200Response**](ApiAuthExchangePost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAuthGithubBindPost
+
+> ApiAdminBlogThemesAiPost200Response apiAuthGithubBindPost()
+
+发起 GitHub 绑定
+
+已登录用户绑定 GitHub；前端拿到 url 后整页跳转（整页跳转带不了 Authorization 头，故先换 url）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAuthGithubBindPost().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogThemesAiPost200Response**](ApiAdminBlogThemesAiPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: */*
+
+
+## apiAuthGithubCallbackGet
+
+> apiAuthGithubCallbackGet(opts)
+
+GitHub 授权回调
+
+校验 state、交换令牌、完成登录/绑定/建号，然后带一次性 ticket 跳回前端
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'code': "code_example", // String | GitHub 授权码
+  'state': "state_example", // String | OAuth state
+  'error': "error_example" // String | GitHub 返回的错误码
+};
+apiInstance.apiAuthGithubCallbackGet(opts).then(() => {
+  console.log('API called successfully.');
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **code** | **String**| GitHub 授权码 | [optional] 
+ **state** | **String**| OAuth state | [optional] 
+ **error** | **String**| GitHub 返回的错误码 | [optional] 
+
+### Return type
+
+null (empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: text/html
+
+
+## apiAuthGithubLoginGet
+
+> apiAuthGithubLoginGet(opts)
+
+发起 GitHub 登录
+
+生成 state 并 302 跳转 GitHub 授权页
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'redirect': "redirect_example" // String | 登录成功后跳回的前端路径
+};
+apiInstance.apiAuthGithubLoginGet(opts).then(() => {
+  console.log('API called successfully.');
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **redirect** | **String**| 登录成功后跳回的前端路径 | [optional] 
+
+### Return type
+
+null (empty response body)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: text/html
+
+
+## apiAuthProvidersGet
+
+> ApiAuthProvidersGet200Response apiAuthProvidersGet()
+
+第三方登录可用性
+
+返回各第三方登录是否可用，前端据此决定是否展示入口
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAuthProvidersGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAuthProvidersGet200Response**](ApiAuthProvidersGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogArchiveGet
+
+> ApiBlogArchiveGet200Response apiBlogArchiveGet()
+
+博客归档（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiBlogArchiveGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiBlogArchiveGet200Response**](ApiBlogArchiveGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogArticlesGet
+
+> UtilsResponse apiBlogArticlesGet(opts)
+
+博客文章列表（公开）
+
+匿名可读，仅返回已发布且公开的文章；支持标签/系列/年份/关键词筛选
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'page': 56, // Number | 页码
+  'pageSize': 56, // Number | 每页数量
+  'tag': "tag_example", // String | 标签 slug
+  'series': "series_example", // String | 系列 slug
+  'year': 56, // Number | 年份
+  'keyword': "keyword_example", // String | 关键词
+  'featured': 56 // Number | 传 1 仅返回精选文章
+};
+apiInstance.apiBlogArticlesGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **page** | **Number**| 页码 | [optional] 
+ **pageSize** | **Number**| 每页数量 | [optional] 
+ **tag** | **String**| 标签 slug | [optional] 
+ **series** | **String**| 系列 slug | [optional] 
+ **year** | **Number**| 年份 | [optional] 
+ **keyword** | **String**| 关键词 | [optional] 
+ **featured** | **Number**| 传 1 仅返回精选文章 | [optional] 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogArticlesSlugAccessPost
+
+> UtilsResponse apiBlogArticlesSlugAccessPost(slug, data)
+
+密码文章访问校验
+
+校验成功后返回短期访问令牌，后续请求放在 X-Blog-Access 头
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let slug = "slug_example"; // String | 文章 slug
+let data = new TxingAiApi.DtoBlogPasswordReq(); // DtoBlogPasswordReq | 访问密码
+apiInstance.apiBlogArticlesSlugAccessPost(slug, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **slug** | **String**| 文章 slug | 
+ **data** | [**DtoBlogPasswordReq**](DtoBlogPasswordReq.md)| 访问密码 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiBlogArticlesSlugGet
+
+> ApiAdminBlogArticlesPost200Response apiBlogArticlesSlugGet(slug)
+
+博客文章详情（公开）
+
+匿名可读；仅 public + published 的正文可访问
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let slug = "slug_example"; // String | 文章 slug
+apiInstance.apiBlogArticlesSlugGet(slug).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **slug** | **String**| 文章 slug | 
+
+### Return type
+
+[**ApiAdminBlogArticlesPost200Response**](ApiAdminBlogArticlesPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogArticlesSlugQaPost
+
+> String apiBlogArticlesSlugQaPost(slug, data)
+
+文章 AI 阅读伴侣
+
+基于当前文章全文与相关知识页摘要回答；SSE 流式；匿名限流；密码文章需先通过访问校验
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let slug = "slug_example"; // String | 文章 slug
+let data = new TxingAiApi.DtoBlogQAReq(); // DtoBlogQAReq | 问题与历史
+apiInstance.apiBlogArticlesSlugQaPost(slug, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **slug** | **String**| 文章 slug | 
+ **data** | [**DtoBlogQAReq**](DtoBlogQAReq.md)| 问题与历史 | 
+
+### Return type
+
+**String**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: text/event-stream
+
+
+## apiBlogArticlesSlugViewPost
+
+> UtilsResponse apiBlogArticlesSlugViewPost(slug)
+
+记录文章阅读
+
+按 IP + 日期去重，公开文章有效
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let slug = "slug_example"; // String | 文章 slug
+apiInstance.apiBlogArticlesSlugViewPost(slug).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **slug** | **String**| 文章 slug | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogAskPost
+
+> String apiBlogAskPost(data)
+
+博客与知识库联合问答（公开）
+
+在全站已发布公开文章与知识库页面中检索并回答；SSE 流式；匿名限流
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoBlogQAReq(); // DtoBlogQAReq | 问题与历史
+apiInstance.apiBlogAskPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoBlogQAReq**](DtoBlogQAReq.md)| 问题与历史 | 
+
+### Return type
+
+**String**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: text/event-stream
+
+
+## apiBlogHotspotGet
+
+> ApiBlogHotspotGet200Response apiBlogHotspotGet(opts)
+
+技术热点列表（公开）
+
+仅返回 active 且在保留期内的条目，按发现日期倒序+热度倒序；cursor 为日期（翻页取更早日期）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'tab': "tab_example", // String | news（默认）/project
+  'domain': "domain_example", // String | 领域 key
+  'keyword': "keyword_example", // String | 标题/介绍关键词
+  'cursor': "cursor_example", // String | 游标日期 YYYY-MM-DD
+  'limit': 56 // Number | 每页数量，默认 30，上限 100
+};
+apiInstance.apiBlogHotspotGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **tab** | **String**| news（默认）/project | [optional] 
+ **domain** | **String**| 领域 key | [optional] 
+ **keyword** | **String**| 标题/介绍关键词 | [optional] 
+ **cursor** | **String**| 游标日期 YYYY-MM-DD | [optional] 
+ **limit** | **Number**| 每页数量，默认 30，上限 100 | [optional] 
+
+### Return type
+
+[**ApiBlogHotspotGet200Response**](ApiBlogHotspotGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogHotspotMetaGet
+
+> ApiBlogHotspotMetaGet200Response apiBlogHotspotMetaGet()
+
+热点领域列表（公开）
+
+返回启用领域（key/name），领域筛选 chips 用
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiBlogHotspotMetaGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiBlogHotspotMetaGet200Response**](ApiBlogHotspotMetaGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogRecommendationsGet
+
+> ApiBlogRecommendationsGet200Response apiBlogRecommendationsGet(opts)
+
+博客推荐阅读（公开）
+
+仅返回已发布且公开的文章；排序优先级：精选 → 与 exclude 共享标签/同系列 → 其余最新
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'exclude': "exclude_example", // String | 排除的文章 slug（当前文章），可空
+  'limit': 56 // Number | 返回数量，默认 3，上限 10
+};
+apiInstance.apiBlogRecommendationsGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **exclude** | **String**| 排除的文章 slug（当前文章），可空 | [optional] 
+ **limit** | **Number**| 返回数量，默认 3，上限 10 | [optional] 
+
+### Return type
+
+[**ApiBlogRecommendationsGet200Response**](ApiBlogRecommendationsGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogRssXmlGet
+
+> String apiBlogRssXmlGet()
+
+博客 RSS（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiBlogRssXmlGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+**String**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/rss+xml
+
+
+## apiBlogSeriesGet
+
+> ApiAdminBlogSeriesGet200Response apiBlogSeriesGet()
+
+博客系列列表（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiBlogSeriesGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogSeriesGet200Response**](ApiAdminBlogSeriesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogSyncAgentCredentialPost
+
+> ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response apiBlogSyncAgentCredentialPost(data)
+
+浏览器扩展同步平台凭据（公开接口 + 接入令牌）
+
+请求头 X-Sync-Token 携带接入令牌；只允许写入凭据
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoSyncAgentCredentialReq(); // DtoSyncAgentCredentialReq | 平台与 Cookie
+apiInstance.apiBlogSyncAgentCredentialPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoSyncAgentCredentialReq**](DtoSyncAgentCredentialReq.md)| 平台与 Cookie | 
+
+### Return type
+
+[**ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response**](ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiBlogTagsGet
+
+> ApiBlogTagsGet200Response apiBlogTagsGet()
+
+博客标签列表（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiBlogTagsGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiBlogTagsGet200Response**](ApiBlogTagsGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiBlogThemesGet
+
+> ApiAdminBlogThemesGet200Response apiBlogThemesGet()
+
+博客自定义主题（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiBlogThemesGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminBlogThemesGet200Response**](ApiAdminBlogThemesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
 ## apiCaptchaGet
 
 > UtilsResponse apiCaptchaGet()
@@ -3451,6 +7340,90 @@ No authorization required
 ### HTTP request headers
 
 - **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiChatImageOptimizePost
+
+> ApiChatImageOptimizePost200Response apiChatImageOptimizePost(data)
+
+优化生图提示词
+
+用默认文本模型把用户描述扩写为 80-160 字中文生图提示词（不占用生图额度）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoImageOptimizeReq(); // DtoImageOptimizeReq | 提示词与比例
+apiInstance.apiChatImageOptimizePost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoImageOptimizeReq**](DtoImageOptimizeReq.md)| 提示词与比例 | 
+
+### Return type
+
+[**ApiChatImageOptimizePost200Response**](ApiChatImageOptimizePost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiChatImageQuotaGet
+
+> ApiChatImageQuotaGet200Response apiChatImageQuotaGet()
+
+获取今日生图额度
+
+返回普通用户今日已用/剩余生图张数与生图模型是否已配置；管理员 unlimited&#x3D;true
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiChatImageQuotaGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiChatImageQuotaGet200Response**](ApiChatImageQuotaGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
 - **Accept**: application/json
 
 
@@ -3976,6 +7949,50 @@ No authorization required
 - **Accept**: application/json
 
 
+## apiUserForgotPasswordPost
+
+> UtilsResponse apiUserForgotPasswordPost(data)
+
+发送重置密码验证码
+
+向注册邮箱发送 6 位重置密码验证码（10 分钟有效），需通过图形验证码校验
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoForgotPasswordReq(); // DtoForgotPasswordReq | 邮箱与图形验证码
+apiInstance.apiUserForgotPasswordPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoForgotPasswordReq**](DtoForgotPasswordReq.md)| 邮箱与图形验证码 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
 ## apiUserInfoGet
 
 > ApiUserInfoGet200Response apiUserInfoGet()
@@ -4062,11 +8079,11 @@ No authorization required
 
 ## apiUserLogoutPost
 
-> UtilsResponse apiUserLogoutPost()
+> UtilsResponse apiUserLogoutPost(opts)
 
 退出登录
 
-清除用户登录状态
+拉黑当前访问令牌；如请求体携带 refreshToken 则一并拉黑，使其无法再换取新令牌
 
 ### Example
 
@@ -4074,7 +8091,10 @@ No authorization required
 import TxingAiApi from 'txing_ai_api';
 
 let apiInstance = new TxingAiApi.DefaultApi();
-apiInstance.apiUserLogoutPost().then((data) => {
+let opts = {
+  'data': new TxingAiApi.DtoLogoutReq() // DtoLogoutReq | 可选：携带刷新令牌一并失效
+};
+apiInstance.apiUserLogoutPost(opts).then((data) => {
   console.log('API called successfully. Returned data: ' + data);
 }, (error) => {
   console.error(error);
@@ -4084,7 +8104,10 @@ apiInstance.apiUserLogoutPost().then((data) => {
 
 ### Parameters
 
-This endpoint does not need any parameter.
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoLogoutReq**](DtoLogoutReq.md)| 可选：携带刷新令牌一并失效 | [optional] 
 
 ### Return type
 
@@ -4096,7 +8119,7 @@ No authorization required
 
 ### HTTP request headers
 
-- **Content-Type**: Not defined
+- **Content-Type**: application/json
 - **Accept**: application/json
 
 
@@ -4282,7 +8305,7 @@ No authorization required
 
 重置密码
 
-通过邮箱重置密码
+通过邮箱验证码重置密码，成功后使该用户所有已签发令牌失效
 
 ### Example
 
@@ -4414,6 +8437,180 @@ No authorization required
 
 - **Content-Type**: application/json
 - **Accept**: text/event-stream
+
+
+## apiWikiGraphGet
+
+> ApiWikiGraphGet200Response apiWikiGraphGet()
+
+公开知识图谱
+
+节点为公开知识库已发布页，边为互链；不返回悬空节点与个人知识库数据
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiWikiGraphGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiWikiGraphGet200Response**](ApiWikiGraphGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiWikiKbsGet
+
+> UtilsResponse apiWikiKbsGet()
+
+公开知识库列表
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiWikiKbsGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiWikiPagesGet
+
+> UtilsResponse apiWikiPagesGet(opts)
+
+公开知识页列表
+
+仅返回已发布页面，不包含正文
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'page': 56, // Number | 页码
+  'pageSize': 56, // Number | 每页数量
+  'keyword': "keyword_example", // String | 关键词（标题/slug/摘要）
+  'pageType': "pageType_example" // String | 页面类型 summary/entity/concept
+};
+apiInstance.apiWikiPagesGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **page** | **Number**| 页码 | [optional] 
+ **pageSize** | **Number**| 每页数量 | [optional] 
+ **keyword** | **String**| 关键词（标题/slug/摘要） | [optional] 
+ **pageType** | **String**| 页面类型 summary/entity/concept | [optional] 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiWikiPagesSlugGet
+
+> ApiWikiPagesSlugGet200Response apiWikiPagesSlugGet(slug)
+
+公开知识页详情
+
+仅返回已发布页面
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let slug = "slug_example"; // String | 页面 slug
+apiInstance.apiWikiPagesSlugGet(slug).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **slug** | **String**| 页面 slug | 
+
+### Return type
+
+[**ApiWikiPagesSlugGet200Response**](ApiWikiPagesSlugGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
 
 
 ## apiWorkflowGet
@@ -5376,4 +9573,156 @@ No authorization required
 
 - **Content-Type**: application/json
 - **Accept**: application/json
+
+
+## robotsTxtGet
+
+> String robotsTxtGet()
+
+站点爬虫协议（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.robotsTxtGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+**String**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/xml, text/plain
+
+
+## robotsTxtGet_0
+
+> String robotsTxtGet_0()
+
+站点爬虫协议（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.robotsTxtGet_0().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+**String**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/xml, text/plain
+
+
+## sitemapXmlGet
+
+> String sitemapXmlGet()
+
+站点爬虫协议（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.sitemapXmlGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+**String**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/xml, text/plain
+
+
+## sitemapXmlGet_0
+
+> String sitemapXmlGet_0()
+
+站点爬虫协议（公开）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.sitemapXmlGet_0().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+**String**
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/xml, text/plain
 

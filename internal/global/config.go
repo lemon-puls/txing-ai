@@ -40,7 +40,29 @@ type AppConfig struct {
 	*WikiConfig          `mapstructure:"wiki"`
 	*BlogConfig          `mapstructure:"blog"`
 	*OAuthConfig         `mapstructure:"oauth"`
+	*EmailConfig         `mapstructure:"email"`
 	*ObservabilityConfig `mapstructure:"observability"`
+	// MCPConfigPath MCP 服务器配置文件路径；为空时使用默认 ./runtime/mcp_config.json
+	MCPConfigPath string `mapstructure:"mcp_config_path"`
+}
+
+// EmailConfig 邮件服务配置（用于找回密码验证码等功能）
+type EmailConfig struct {
+	Enabled  bool   `mapstructure:"enabled"`
+	Host     string `mapstructure:"host"`
+	Port     int    `mapstructure:"port"`
+	Username string `mapstructure:"username"`
+	Password string `mapstructure:"password"`
+	// From 发件人邮箱；为空时使用 Username
+	From     string `mapstructure:"from"`
+	FromName string `mapstructure:"from_name"`
+	// UseTLS true 表示 SMTPS 隐式 TLS（如 465 端口）；false 表示明文连接后按服务端能力 STARTTLS
+	UseTLS bool `mapstructure:"use_tls"`
+}
+
+// IsConfigured 是否已配置可用的邮件服务
+func (c *EmailConfig) IsConfigured() bool {
+	return c != nil && c.Enabled && c.Host != "" && c.Port > 0
 }
 
 // OAuthConfig 第三方登录配置（github / google / gitee ...）

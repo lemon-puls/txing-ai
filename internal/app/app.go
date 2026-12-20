@@ -4,9 +4,11 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"go.uber.org/zap"
 	"net/http"
+	"runtime/debug"
 	"time"
+
+	"go.uber.org/zap"
 
 	"gorm.io/gorm"
 
@@ -50,7 +52,11 @@ var _ Server = (*server)(nil)
 func (s *server) Start() {
 
 	go func() {
-		// TODO 加 recover 处理
+		defer func() {
+			if r := recover(); r != nil {
+				log.Error("http server panic recovered", zap.Any("panic", r), zap.String("stack", string(debug.Stack())))
+			}
+		}()
 		if err := s.impl.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Error("listen and serve error", zap.Error(err))
 		}
@@ -91,8 +97,8 @@ func New(ctx context.Context, appConfig *global.AppConfig) Server {
 
 	mcpClientManager := mcp.NewMCPClientManager(ctx)
 
-	// TODO 支持配置路径 暂时先用默认路径
-	err := mcpClientManager.Init("")
+	// MCP 配置文件路径支持通过配置项 mcp_config_path 指定，留空使用默认 ./runtime/mcp_config.json
+	err := mcpClientManager.Init(appConfig.MCPConfigPath)
 	if err != nil {
 		log.Error("mcpClientManager init error", zap.Error(err))
 	}

@@ -63,7 +63,9 @@ func Providers(c *gin.Context) {
 // @Summary 发起 GitHub 登录
 // @Description 生成 state 并 302 跳转 GitHub 授权页
 // @Tags 第三方登录
+// @Produce html
 // @Param redirect query string false "登录成功后跳回的前端路径"
+// @Success 302 {string} string "重定向到 GitHub 授权页（或在配置错误时重定向回前端）"
 // @Router /api/auth/github/login [get]
 func GithubLogin(c *gin.Context) {
 	svc, err := oauthsvc.NewFromGlobal()
@@ -116,6 +118,11 @@ func GithubBindStart(c *gin.Context) {
 // @Summary GitHub 授权回调
 // @Description 校验 state、交换令牌、完成登录/绑定/建号，然后带一次性 ticket 跳回前端
 // @Tags 第三方登录
+// @Produce html
+// @Param code query string false "GitHub 授权码"
+// @Param state query string false "OAuth state"
+// @Param error query string false "GitHub 返回的错误码"
+// @Success 302 {string} string "携带一次性 ticket 重定向回前端"
 // @Router /api/auth/github/callback [get]
 func GithubCallback(c *gin.Context) {
 	// 用户在 GitHub 侧取消授权等情况
@@ -342,7 +349,7 @@ func safeRedirectPath(p string) string {
 func frontendURL(path string) string {
 	base := ""
 	if cfg := global.LoadConfig(); cfg != nil && cfg.OAuthConfig != nil {
-		base = strings.TrimRight(cfg.OAuthConfig.FrontendBaseURL, "/")
+		base = strings.TrimRight(cfg.FrontendBaseURL, "/")
 	}
 	return base + path
 }

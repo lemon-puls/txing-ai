@@ -9,6 +9,7 @@ Name | Type | Description | Notes
 **createdAt** | **String** | 创建时间 | [optional] 
 **email** | **String** | 邮箱 | [optional] 
 **gender** | **Number** | 性别(0:未知 1:男 2:女) | [optional] 
+**hasPassword** | **Boolean** | 是否已设置登录密码（第三方登录创建的账号为 false） | [optional] 
 **id** | **Number** | 主键ID | [optional] 
 **phone** | **String** | 手机号 | [optional] 
 **role** | **Number** | 角色(0:普通用户 1:超管) | [optional] 

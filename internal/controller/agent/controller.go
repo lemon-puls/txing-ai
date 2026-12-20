@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	agent "txing-ai/internal/agent/agent"
+	"txing-ai/internal/domain"
 	"txing-ai/internal/dto"
 	"txing-ai/internal/global"
 	"txing-ai/internal/global/logging/log"
@@ -18,6 +19,23 @@ import (
 )
 
 const exceedUseLimit = "您今日的使用次数已达上限（%d次），请明天再来尝试啦！"
+
+// resolveDefaultTextModel 读取后台「模型管理」中设为默认的文本模型；
+// 若未找到则退化为第一个文本模型，仍无则回退到历史默认值 qwen-plus。
+func resolveDefaultTextModel(db *gorm.DB) string {
+	var m domain.Model
+	err := db.Where("`default` = ? AND (capability = ? OR capability = '' OR capability IS NULL)", true, "text").
+		Order("id ASC").First(&m).Error
+	if err == nil && strings.TrimSpace(m.Name) != "" {
+		return m.Name
+	}
+	err = db.Where("(capability = ? OR capability = '' OR capability IS NULL)", "text").
+		Order("id ASC").First(&m).Error
+	if err == nil && strings.TrimSpace(m.Name) != "" {
+		return m.Name
+	}
+	return "qwen-plus"
+}
 
 // Generate 调用智能体
 // @Summary 调用智能体
@@ -48,16 +66,15 @@ func Exec(ctx *gin.Context) {
 	// 将请求中的 AgentType 字符串转换为 AgentType 类型
 	agentType := agent.AgentType(req.AgentType)
 	// 使用智能体工厂创建指定类型的智能体实例
-	agent, err := agentFactory.CreateAgent(agentType)
+	ag, err := agentFactory.CreateAgent(agentType)
 	if err != nil {
 		// 如果创建智能体失败，记录错误日志并返回错误响应
 		log.Error("create agent failed", zap.Error(err))
 		utils.ErrorWithMsg(ctx, "创建智能体失败", err)
 		return
 	}
-	// TODO 支持后台配置，然后从数据库中查询出要使用的模型，暂时先用默认模型qwen-plus
-	// 设置默认使用的模型为 qwen-plus
-	model := "qwen-plus"
+	// 从模型管理中读取后台配置的默认文本模型（default=true 且 capability=text）
+	model := resolveDefaultTextModel(db)
 
 	// 构建映射参数
 	mappingParams := map[string]interface{}{
@@ -65,7 +82,7 @@ func Exec(ctx *gin.Context) {
 	}
 
 	// 根据模型选择对应的渠道
-	channel, mappingModel, err := channel.ChooseChannelAndModel(db, model, mappingParams)
+	ch, mappingModel, err := channel.ChooseChannelAndModel(db, model, mappingParams)
 	if err != nil {
 		// 如果选择渠道失败，记录错误日志并返回错误响应
 		log.Error("choose channel failed", zap.Error(err))
@@ -75,7 +92,7 @@ func Exec(ctx *gin.Context) {
 	// 获取请求中的内容
 	content := req.Content
 	// 执行智能体，传入上下文、渠道、模型和内容
-	resp, err := agent.Execute(ctx, channel.GetEndpoint(), channel.GetRandomSecret(), mappingModel, content)
+	resp, err := ag.Execute(ctx, ch.GetEndpoint(), ch.GetRandomSecret(), mappingModel, content)
 
 	if err != nil {
 		// 如果执行智能体失败，记录错误日志并返回错误响应
@@ -122,7 +139,7 @@ func ExecStream(ctx *gin.Context) {
 	// 将请求中的 AgentType 字符串转换为 AgentType 类型
 	agentType := agent.AgentType(req.AgentType)
 	// 使用智能体工厂创建指定类型的智能体实例
-	agent, err := agentFactory.CreateAgent(agentType)
+	ag, err := agentFactory.CreateAgent(agentType)
 	if err != nil {
 		// 如果创建智能体失败，记录错误日志并返回错误响应
 		log.Error("create agent failed", zap.Error(err))
@@ -130,17 +147,14 @@ func ExecStream(ctx *gin.Context) {
 		return
 	}
 
-	// TODO 支持后台配置，然后从数据库中查询出要使用的模型，暂时先用默认模型qwen-plus
-	// 设置默认使用的模型为 qwen-plus
-	//model := "doubao-seed-1-6-251015"
-	//model := "deepseek-r1-250528"
-	model := "deepseek-v3"
+	// 从模型管理中读取后台配置的默认文本模型（default=true 且 capability=text）
+	model := resolveDefaultTextModel(db)
 	// 构建映射参数
 	mappingParams := map[string]interface{}{
 		"type": global.LLMTypeModel,
 	}
 	// 根据模型选择对应的渠道
-	channel, mappingModel, err := channel.ChooseChannelAndModel(db, model, mappingParams)
+	ch, mappingModel, err := channel.ChooseChannelAndModel(db, model, mappingParams)
 	if err != nil {
 		// 如果选择渠道失败，记录错误日志并返回错误响应
 		log.Error("choose channel failed", zap.Error(err))
@@ -234,15 +248,10 @@ func ExecStream(ctx *gin.Context) {
 
 	// 执行智能体，传入上下文、渠道、模型、内容和回调函数
 	response := ""
-	response, err = agent.ExecuteStream(ctxWithCancel, channel.GetEndpoint(), channel.GetRandomSecret(), mappingModel, content, filePath, callback)
+	response, err = ag.ExecuteStream(ctxWithCancel, ch.GetEndpoint(), ch.GetRandomSecret(), mappingModel, content, filePath, callback)
 	if err != nil {
 		// 如果执行智能体失败，记录错误日志
 		log.Error("execute agent stream failed", zap.Error(err))
-		//// 判断上下文是否已经被取消
-		//if ctxWithCancel.Err() != nil {
-		//	log.Info("context canceled")
-		//	return
-		//}
 
 		// 发送错误消息
 		errData := map[string]interface{}{

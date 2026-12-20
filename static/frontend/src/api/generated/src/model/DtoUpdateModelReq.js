@@ -50,6 +50,9 @@ class DtoUpdateModelReq {
             if (data.hasOwnProperty('avatar')) {
                 obj['avatar'] = ApiClient.convertToType(data['avatar'], 'String');
             }
+            if (data.hasOwnProperty('capability')) {
+                obj['capability'] = ApiClient.convertToType(data['capability'], 'String');
+            }
             if (data.hasOwnProperty('default')) {
                 obj['default'] = ApiClient.convertToType(data['default'], 'Boolean');
             }
@@ -83,6 +86,10 @@ class DtoUpdateModelReq {
             throw new Error("Expected the field `avatar` to be a primitive type in the JSON string but got " + data['avatar']);
         }
         // ensure the json data is a string
+        if (data['capability'] && !(typeof data['capability'] === 'string' || data['capability'] instanceof String)) {
+            throw new Error("Expected the field `capability` to be a primitive type in the JSON string but got " + data['capability']);
+        }
+        // ensure the json data is a string
         if (data['description'] && !(typeof data['description'] === 'string' || data['description'] instanceof String)) {
             throw new Error("Expected the field `description` to be a primitive type in the JSON string but got " + data['description']);
         }
@@ -108,6 +115,12 @@ class DtoUpdateModelReq {
  * @member {String} avatar
  */
 DtoUpdateModelReq.prototype['avatar'] = undefined;
+
+/**
+ * 模型能力 text/image
+ * @member {String} capability
+ */
+DtoUpdateModelReq.prototype['capability'] = undefined;
 
 /**
  * 是否为默认模型

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { UserRoleEnum } from "@/enume"
+import { defaultApi } from '@/api'
 import { useConversationStore } from './conversation'
 
 export const useUserStore = defineStore('user', {
@@ -58,6 +59,17 @@ export const useUserStore = defineStore('user', {
       this.syncConversationsAfterLogin()
     },
     logout() {
+      // 通知服务端拉黑当前访问令牌与刷新令牌（走生成的 SDK；不阻塞本地清理）
+      const token = localStorage.getItem('token')
+      const refreshToken = localStorage.getItem('refreshToken')
+      if (token) {
+        defaultApi
+          .apiUserLogoutPost({ data: { refreshToken: refreshToken || '' } })
+          .catch(() => {
+            // 即使通知失败也继续清理本地状态
+          })
+      }
+
       this.clearUserInfo()
       this.clearToken()
 

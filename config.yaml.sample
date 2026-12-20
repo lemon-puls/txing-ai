@@ -8,6 +8,9 @@ server:
   # 服务版本
   version: "v1.0.0"
 
+# MCP 服务器配置文件路径（留空使用默认 ./runtime/mcp_config.json）
+mcp_config_path: ""
+
 # 日志配置
 log:
   # 日志级别
@@ -147,6 +150,21 @@ oauth:
     token_url: ""
     api_base: ""
     timeout: 10s
+
+# 邮件服务（找回密码验证码等）
+email:
+  # 总开关；未启用时 /api/user/forgot-password 会明确提示邮件服务未配置
+  enabled: false
+  host: "smtp.example.com"
+  # 465 建议配合 use_tls: true；587 使用 STARTTLS（use_tls: false）
+  port: 465
+  username: "no-reply@example.com"
+  password: ""
+  # 发件人地址；留空时使用 username
+  from: "no-reply@example.com"
+  from_name: "Txing AI"
+  # true: 隐式 TLS（SMTPS）；false: 明文连接后按服务端能力 STARTTLS
+  use_tls: true
 
 # 可插拔可观测性（docs/observability_design.md）
 observability:

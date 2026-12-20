@@ -168,6 +168,7 @@ import apiClient from "@/api/config.js";
 import {defaultApi} from "@/api/index.js";
 import auth from "@/api/auth.js";
 import {useUserStore} from "@/stores/user.js";
+import { downloadFileWithAuth } from "@/utils/download";
 
 // 表单数据
 const formData = ref({
@@ -415,30 +416,29 @@ const startGenerate = async () => {
   }
 }
 
-// TODO 后续抽取公共的下载工具函数，实现 token 刷新逻辑等
 const downloadGuide = async () => {
   if (!downloadUrl.value) {
     ElMessage.error('下载链接不可用')
     return
   }
-
-  try {
-    let url = downloadUrl.value
-
-    const token = localStorage.getItem('token')
-    if (!token) {
-      ElMessage.error('请先登录后再下载')
-      useUserStore().logout()
-      return
-    }
-    const sep = url.includes('?') ? '&' : '?'
-    url = `${url}${sep}Authorization=${encodeURIComponent(`Bearer ${token}`)}`
-
-    window.open(url, '_blank')
-  } catch (e) {
-    console.error('触发下载时出错:', e)
-    ElMessage.error('下载失败，请稍后重试')
+  if (!localStorage.getItem('token')) {
+    ElMessage.error('请先登录后再下载')
+    useUserStore().logout()
+    return
   }
+  // 复用公共下载工具：token 过期时自动刷新并重试一次
+  let filename = '旅游攻略.pdf'
+  try {
+    const u = new URL(downloadUrl.value, window.location.origin)
+    const filePath = u.searchParams.get('filePath')
+    if (filePath) {
+      filename = decodeURIComponent(filePath.split('/').pop() || filename)
+    } else {
+      const last = u.pathname.split('/').filter(Boolean).pop()
+      if (last) filename = decodeURIComponent(last)
+    }
+  } catch { /* 使用默认文件名 */ }
+  await downloadFileWithAuth(downloadUrl.value, filename)
 }
 
 onBeforeUnmount(() => {

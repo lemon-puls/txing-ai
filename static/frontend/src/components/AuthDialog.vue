@@ -32,7 +32,10 @@ const form = ref({
   email: '',
   password: '',
   confirmPassword: '',
-  captcha: ''
+  captcha: '',
+  code: '',
+  newPassword: '',
+  confirmNewPassword: ''
 })
 
 // 登录表单校验规则
@@ -84,9 +87,44 @@ const registerRules = {
   ]
 }
 
+// 找回密码表单校验规则
+const forgotRules = {
+  email: [
+    { required: true, message: '请输入邮箱地址', trigger: 'blur' },
+    { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }
+  ],
+  captcha: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { len: 4, message: '验证码长度为 4 位', trigger: 'blur' }
+  ],
+  code: [
+    { required: true, message: '请输入邮箱验证码', trigger: 'blur' },
+    { pattern: /^\d{6}$/, message: '邮箱验证码为 6 位数字', trigger: 'blur' }
+  ],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, max: 32, message: '长度在 6 到 32 个字符', trigger: 'blur' }
+  ],
+  confirmNewPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    {
+      validator: (rule, value, callback) => {
+        if (value !== form.value.newPassword) {
+          callback(new Error('两次输入密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur'
+    }
+  ]
+}
+
 // 计算当前使用的校验规则
 const rules = computed(() => {
-  return activeTab.value === 'login' ? loginRules : registerRules
+  if (activeTab.value === 'login') return loginRules
+  if (activeTab.value === 'forgot') return forgotRules
+  return registerRules
 })
 
 // 表单引用
@@ -94,6 +132,11 @@ const formRef = ref(null)
 
 // 加载状态
 const loading = ref(false)
+
+// 找回密码：发送验证码状态与倒计时
+const codeSending = ref(false)
+const codeCooldown = ref(0)
+let codeCooldownTimer = null
 
 // 记住我选项
 const rememberMe = ref(false)
@@ -167,7 +210,10 @@ const resetForm = () => {
     email: '',
     password: '',
     confirmPassword: '',
-    captcha: ''
+    captcha: '',
+    code: '',
+    newPassword: '',
+    confirmNewPassword: ''
   }
 }
 
@@ -177,14 +223,78 @@ const closeDialog = () => {
   resetForm()
 }
 
+// 发送找回密码邮箱验证码
+const startCodeCooldown = () => {
+  codeCooldown.value = 60
+  clearInterval(codeCooldownTimer)
+  codeCooldownTimer = setInterval(() => {
+    codeCooldown.value -= 1
+    if (codeCooldown.value <= 0) {
+      clearInterval(codeCooldownTimer)
+      codeCooldownTimer = null
+    }
+  }, 1000)
+}
+
+const sendResetCode = async () => {
+  if (!formRef.value || codeSending.value || codeCooldown.value > 0) return
+  try {
+    await formRef.value.validateField(['email', 'captcha'])
+  } catch {
+    return
+  }
+  codeSending.value = true
+  try {
+    const res = await defaultApi.apiUserForgotPasswordPost({
+      email: form.value.email,
+      captchaId: captchaId.value,
+      captcha: form.value.captcha
+    })
+    if (res.code === 0) {
+      ElMessage.success(res.msg || '验证码已发送，请查收邮件')
+      startCodeCooldown()
+      // 图形验证码已被消费，刷新并清空，方便 60s 后或出错时重新发送
+      form.value.captcha = ''
+      getCaptcha()
+    } else {
+      ElMessage.error(res.msg || '验证码发送失败')
+      getCaptcha()
+    }
+  } catch (error) {
+    console.error('发送验证码失败:', error)
+    ElMessage.error(error?.message || '验证码发送失败')
+  } finally {
+    codeSending.value = false
+  }
+}
+
 // 提交处理
 const handleSubmit = async () => {
   if (!formRef.value) return
 
   try {
-    // 表单验证
-    await formRef.value.validate()
+    if (activeTab.value === 'forgot') {
+      // 找回密码：只校验重置所需字段（图形验证码在发送验证码时校验）
+      await formRef.value.validateField(['email', 'code', 'newPassword', 'confirmNewPassword'])
+      loading.value = true
+      const res = await defaultApi.apiUserResetPasswordPost({
+        email: form.value.email,
+        code: form.value.code,
+        new_password: form.value.newPassword
+      })
+      if (res.code === 0) {
+        ElMessage.success('密码重置成功，请使用新密码登录')
+        activeTab.value = 'login'
+        resetForm()
+        getCaptcha()
+      } else {
+        ElMessage.error(res.msg || '密码重置失败')
+      }
+      return
+    }
 
+    // 登录/注册表单验证
+    await formRef.value.validate()
     loading.value = true
 
     if (activeTab.value === 'login') {
@@ -231,7 +341,8 @@ const handleSubmit = async () => {
     }
   } catch (error) {
     console.error('表单提交失败:', error)
-    if (error.message) {
+    // 表单校验失败时 error 为字段对象集合，不弹全局错误
+    if (error?.message) {
       ElMessage.error(error.message)
     }
   } finally {
@@ -314,7 +425,7 @@ const handleSubmit = async () => {
 
                 <div class="form-footer">
                   <el-checkbox v-model="rememberMe">记住我</el-checkbox>
-                  <el-button type="text" class="forget-btn">忘记密码？</el-button>
+                  <el-button type="text" class="forget-btn" @click="activeTab = 'forgot'">忘记密码？</el-button>
                 </div>
               </el-form>
             </el-tab-pane>
@@ -382,6 +493,85 @@ const handleSubmit = async () => {
                 </div>
               </el-form>
             </el-tab-pane>
+
+            <el-tab-pane label="找回密码" name="forgot">
+              <!-- 找回密码表单 -->
+              <el-form
+                ref="formRef"
+                :model="form"
+                :rules="rules"
+                @submit.prevent="handleSubmit"
+                class="modern-form"
+              >
+                <el-form-item prop="email">
+                  <el-input
+                    v-model="form.email"
+                    placeholder="注册邮箱"
+                    :prefix-icon="Message"
+                    autocomplete="email"
+                  />
+                </el-form-item>
+
+                <div class="captcha-group">
+                  <el-form-item prop="captcha" style="margin-bottom: 0; flex: 1;">
+                    <el-input
+                      v-model="form.captcha"
+                      placeholder="图形验证码"
+                      :prefix-icon="Key"
+                    />
+                  </el-form-item>
+                  <img
+                    :src="captchaImage"
+                    class="captcha-image"
+                    alt="验证码"
+                    @click="getCaptcha"
+                    title="点击刷新验证码"
+                  />
+                </div>
+
+                <div class="code-group">
+                  <el-form-item prop="code" style="margin-bottom: 0; flex: 1;">
+                    <el-input
+                      v-model="form.code"
+                      placeholder="邮箱验证码"
+                      :prefix-icon="Message"
+                      maxlength="6"
+                      autocomplete="one-time-code"
+                    />
+                  </el-form-item>
+                  <el-button
+                    class="send-code-btn"
+                    :loading="codeSending"
+                    :disabled="codeCooldown > 0"
+                    @click="sendResetCode"
+                  >
+                    {{ codeCooldown > 0 ? `${codeCooldown}s 后重发` : '发送验证码' }}
+                  </el-button>
+                </div>
+
+                <el-form-item prop="newPassword">
+                  <el-input
+                    v-model="form.newPassword"
+                    type="password"
+                    placeholder="新密码"
+                    show-password
+                    :prefix-icon="Lock"
+                    autocomplete="new-password"
+                  />
+                </el-form-item>
+
+                <el-form-item prop="confirmNewPassword">
+                  <el-input
+                    v-model="form.confirmNewPassword"
+                    type="password"
+                    placeholder="确认新密码"
+                    show-password
+                    :prefix-icon="Lock"
+                    autocomplete="new-password"
+                  />
+                </el-form-item>
+              </el-form>
+            </el-tab-pane>
           </el-tabs>
 
           <!-- 操作按钮 -->
@@ -392,12 +582,12 @@ const handleSubmit = async () => {
               class="submit-button"
               :loading="loading"
             >
-              {{ activeTab === 'login' ? '登 录' : '注 册' }}
+              {{ activeTab === 'login' ? '登 录' : activeTab === 'forgot' ? '重置密码' : '注 册' }}
             </el-button>
           </div>
 
           <!-- 第三方登录入口：后端未配置 OAuth 时不展示 -->
-          <template v-if="githubEnabled">
+          <template v-if="githubEnabled && activeTab !== 'forgot'">
             <div class="oauth-divider"><span>或</span></div>
             <el-button
               class="github-login-btn"
@@ -551,6 +741,22 @@ const handleSubmit = async () => {
 
   .el-input {
     flex: 1;
+  }
+}
+
+.code-group {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+
+  .el-input {
+    flex: 1;
+  }
+
+  .send-code-btn {
+    flex-shrink: 0;
+    min-width: 112px;
+    border-radius: 12px;
   }
 }
 

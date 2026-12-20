@@ -65,6 +65,12 @@ class DomainWikiSource {
             if (data.hasOwnProperty('ingestedAt')) {
                 obj['ingestedAt'] = ApiClient.convertToType(data['ingestedAt'], 'String');
             }
+            if (data.hasOwnProperty('kbId')) {
+                obj['kbId'] = ApiClient.convertToType(data['kbId'], 'Number');
+            }
+            if (data.hasOwnProperty('sourceRefId')) {
+                obj['sourceRefId'] = ApiClient.convertToType(data['sourceRefId'], 'Number');
+            }
             if (data.hasOwnProperty('sourceType')) {
                 obj['sourceType'] = ApiClient.convertToType(data['sourceType'], 'String');
             }
@@ -168,6 +174,16 @@ DomainWikiSource.prototype['id'] = undefined;
  * @member {String} ingestedAt
  */
 DomainWikiSource.prototype['ingestedAt'] = undefined;
+
+/**
+ * @member {Number} kbId
+ */
+DomainWikiSource.prototype['kbId'] = undefined;
+
+/**
+ * @member {Number} sourceRefId
+ */
+DomainWikiSource.prototype['sourceRefId'] = undefined;
 
 /**
  * @member {String} sourceType

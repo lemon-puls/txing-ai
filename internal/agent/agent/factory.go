@@ -55,9 +55,10 @@ func (f *SimpleAgentFactory) RegisterAgentType(agentType AgentType, constructor 
 	f.constructors[agentType] = constructor
 }
 
-// CreateAgent creates an agent of the specified type
+// CreateAgent creates an agent of the specified type.
+// 注意：Agent 实例在 ExecuteStream 中会保存本次请求绑定的 graph/callback，不能跨请求共享，
+// 因此这里每次创建新实例（构造仅组装静态工具与提示词，开销很小）。
 func (f *SimpleAgentFactory) CreateAgent(agentType AgentType) (Agent, error) {
-	// TODO 加上缓存机制，避免重复创建
 	constructor, exists := f.constructors[agentType]
 	if !exists {
 		return nil, fmt.Errorf("unknown agent type: %s", agentType)

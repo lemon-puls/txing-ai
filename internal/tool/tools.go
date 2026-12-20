@@ -102,56 +102,51 @@ func ProvideTools(res iface.ResourceProvider) []tool.BaseTool {
 		}
 		tools = append(tools, webScrapingTool)
 
-		// TODO 文件操作相关工具还需要完善，暂时注释掉，避免 LLM 误用
-		//// 注册文件读取工具
-		//fileReadTool, err := utils.InferTool(
-		//	"file_read_tool",
-		//	"Read content from a file using relative path (only files in runtime directory are allowed, e.g. runtime/test.txt, runtime/folder/file.txt)",
-		//	readFile)
-		//if err != nil {
-		//	panic(err)
-		//}
-		//tools = append(tools, fileReadTool)
-		//
-		//// 注册文件写入工具
-		//fileWriteTool, err := utils.InferTool(
-		//	"file_write_tool",
-		//	"Write content to a file using relative path (only files in runtime directory are allowed, e.g. runtime/test.txt, runtime/folder/file.txt)",
-		//	writeFile)
-		//if err != nil {
-		//	panic(err)
-		//}
-		//tools = append(tools, fileWriteTool)
-		//
-		//// 注册文件内容替换工具
-		//fileReplaceTool, err := utils.InferTool(
-		//	"file_replace_tool",
-		//	"Replace content in a file using relative path (only files in runtime directory are allowed, e.g. runtime/test.txt, runtime/folder/file.txt)",
-		//	replaceFileContent)
-		//if err != nil {
-		//	panic(err)
-		//}
-		//tools = append(tools, fileReplaceTool)
-		//
-		//// 注册文件删除工具
-		//fileDeleteTool, err := utils.InferTool(
-		//	"file_delete_tool",
-		//	"Delete a file using relative path (only files in runtime directory are allowed, e.g. runtime/test.txt, runtime/folder/file.txt)",
-		//	deleteFile)
-		//if err != nil {
-		//	panic(err)
-		//}
-		//tools = append(tools, fileDeleteTool)
-		//
-		//// 注册文件列表工具
-		//fileListTool, err := utils.InferTool(
-		//	"file_list_tool",
-		//	"List files in a directory using relative path (only directories in runtime directory are allowed, e.g. runtime, runtime/folder)",
-		//	listFiles)
-		//if err != nil {
-		//	panic(err)
-		//}
-		//tools = append(tools, fileListTool)
+		// 注册文件操作工具（路径限制在 runtime 目录内，已禁用 config.yaml / mcp_config.json / log 等敏感路径）
+		fileReadTool, err := utils.InferTool(
+			"file_read_tool",
+			"Read content from a file using relative path (only files in runtime directory are allowed, e.g. runtime/test.txt, runtime/folder/file.txt; sensitive files like config.yaml are forbidden)",
+			readFile)
+		if err != nil {
+			panic(err)
+		}
+		tools = append(tools, fileReadTool)
+
+		fileWriteTool, err := utils.InferTool(
+			"file_write_tool",
+			"Write content to a file using relative path (only files in runtime directory are allowed, e.g. runtime/test.txt, runtime/folder/file.txt; sensitive files like config.yaml are forbidden)",
+			writeFile)
+		if err != nil {
+			panic(err)
+		}
+		tools = append(tools, fileWriteTool)
+
+		fileReplaceTool, err := utils.InferTool(
+			"file_replace_tool",
+			"Replace content in a file using relative path (only files in runtime directory are allowed, e.g. runtime/test.txt, runtime/folder/file.txt)",
+			replaceFileContent)
+		if err != nil {
+			panic(err)
+		}
+		tools = append(tools, fileReplaceTool)
+
+		fileDeleteTool, err := utils.InferTool(
+			"file_delete_tool",
+			"Delete a file using relative path (only files in runtime directory are allowed, e.g. runtime/test.txt, runtime/folder/file.txt)",
+			deleteFile)
+		if err != nil {
+			panic(err)
+		}
+		tools = append(tools, fileDeleteTool)
+
+		fileListTool, err := utils.InferTool(
+			"file_list_tool",
+			"List files in a directory using relative path (only directories in runtime directory are allowed, e.g. runtime, runtime/folder)",
+			listFiles)
+		if err != nil {
+			panic(err)
+		}
+		tools = append(tools, fileListTool)
 
 		// 注册Markdown转PDF工具
 		markdownToPDFTool, err := utils.InferTool(

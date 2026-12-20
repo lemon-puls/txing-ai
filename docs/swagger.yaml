@@ -337,6 +337,16 @@ definitions:
     required:
     - title
     type: object
+  dto.BlogSeriesOrderReq:
+    properties:
+      ids:
+        items:
+          type: integer
+        minItems: 1
+        type: array
+    required:
+    - ids
+    type: object
   dto.BlogSeriesSaveReq:
     properties:
       description:
@@ -718,6 +728,25 @@ definitions:
     - tags
     - url
     type: object
+  dto.ForgotPasswordReq:
+    properties:
+      captcha:
+        description: 验证码 Captcha
+        example: "1234"
+        type: string
+      captchaId:
+        description: 验证码ID Captcha ID
+        example: abc123
+        type: string
+      email:
+        description: 邮箱 Email
+        example: john@example.com
+        type: string
+    required:
+    - captcha
+    - captchaId
+    - email
+    type: object
   dto.GetFaviconReq:
     properties:
       url:
@@ -849,6 +878,12 @@ definitions:
     - password
     - username
     type: object
+  dto.LogoutReq:
+    properties:
+      refreshToken:
+        description: 刷新令牌 Refresh token
+        type: string
+    type: object
   dto.OAuthExchangeReq:
     properties:
       ticket:
@@ -965,12 +1000,24 @@ definitions:
     type: object
   dto.ResetPasswordReq:
     properties:
+      code:
+        description: 邮件验证码 Email verification code
+        example: "123456"
+        type: string
       email:
         description: 邮箱 Email
         example: john@example.com
         type: string
+      new_password:
+        description: 新密码 New password
+        example: newpass123
+        maxLength: 32
+        minLength: 6
+        type: string
     required:
+    - code
     - email
+    - new_password
     type: object
   dto.SyncAgentCredentialReq:
     properties:
@@ -2925,6 +2972,9 @@ definitions:
       id:
         description: 主键ID
         type: integer
+      mode:
+        description: 本次流程的意图：login（登录）/ bind（绑定）
+        type: string
       phone:
         description: 手机号
         example: "13800138000"
@@ -4221,6 +4271,12 @@ paths:
       - 博客管理
   /api/admin/blog/ai/images/{id}/regenerate:
     post:
+      parameters:
+      - description: 图片 ID
+        in: path
+        name: id
+        required: true
+        type: integer
       produces:
       - application/json
       responses:
@@ -4969,6 +5025,12 @@ paths:
       - 博客管理
   /api/admin/blog/series/{id}/articles:
     get:
+      parameters:
+      - description: 系列 ID
+        in: path
+        name: id
+        required: true
+        type: integer
       produces:
       - application/json
       responses:
@@ -4990,6 +5052,18 @@ paths:
     put:
       consumes:
       - application/json
+      parameters:
+      - description: 系列 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 文章排序
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.BlogSeriesOrderReq'
       produces:
       - application/json
       responses:
@@ -6862,9 +6936,20 @@ paths:
       tags:
       - 第三方登录
   /api/auth/github/bind:
-    get:
-      description: 已登录用户绑定额外 GitHub 账号，成功后回到个人设置页
-      responses: {}
+    post:
+      description: 已登录用户绑定 GitHub；前端拿到 url 后整页跳转（整页跳转带不了 Authorization 头，故先换 url）
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
       security:
       - BearerAuth: []
       summary: 发起 GitHub 绑定
@@ -6873,7 +6958,26 @@ paths:
   /api/auth/github/callback:
     get:
       description: 校验 state、交换令牌、完成登录/绑定/建号，然后带一次性 ticket 跳回前端
-      responses: {}
+      parameters:
+      - description: GitHub 授权码
+        in: query
+        name: code
+        type: string
+      - description: OAuth state
+        in: query
+        name: state
+        type: string
+      - description: GitHub 返回的错误码
+        in: query
+        name: error
+        type: string
+      produces:
+      - text/html
+      responses:
+        "302":
+          description: 携带一次性 ticket 重定向回前端
+          schema:
+            type: string
       summary: GitHub 授权回调
       tags:
       - 第三方登录
@@ -6885,7 +6989,13 @@ paths:
         in: query
         name: redirect
         type: string
-      responses: {}
+      produces:
+      - text/html
+      responses:
+        "302":
+          description: 重定向到 GitHub 授权页（或在配置错误时重定向回前端）
+          schema:
+            type: string
       summary: 发起 GitHub 登录
       tags:
       - 第三方登录
@@ -7904,6 +8014,28 @@ paths:
       summary: 获取预设列表
       tags:
       - 预设管理
+  /api/user/forgot-password:
+    post:
+      consumes:
+      - application/json
+      description: 向注册邮箱发送 6 位重置密码验证码（10 分钟有效），需通过图形验证码校验
+      parameters:
+      - description: 邮箱与图形验证码
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.ForgotPasswordReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 发送重置密码验证码
+      tags:
+      - 用户管理
   /api/user/info:
     get:
       consumes:
@@ -7955,7 +8087,13 @@ paths:
     post:
       consumes:
       - application/json
-      description: 清除用户登录状态
+      description: 拉黑当前访问令牌；如请求体携带 refreshToken 则一并拉黑，使其无法再换取新令牌
+      parameters:
+      - description: 可选：携带刷新令牌一并失效
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/dto.LogoutReq'
       produces:
       - application/json
       responses:
@@ -8072,7 +8210,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: 通过邮箱重置密码
+      description: 通过邮箱验证码重置密码，成功后使该用户所有已签发令牌失效
       parameters:
       - description: 重置密码信息
         in: body

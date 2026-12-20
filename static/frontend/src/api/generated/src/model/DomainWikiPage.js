@@ -51,6 +51,9 @@ class DomainWikiPage {
             if (data.hasOwnProperty('aliases')) {
                 obj['aliases'] = ApiClient.convertToType(data['aliases'], ['String']);
             }
+            if (data.hasOwnProperty('archiveReason')) {
+                obj['archiveReason'] = ApiClient.convertToType(data['archiveReason'], 'String');
+            }
             if (data.hasOwnProperty('content')) {
                 obj['content'] = ApiClient.convertToType(data['content'], 'String');
             }
@@ -59,6 +62,9 @@ class DomainWikiPage {
             }
             if (data.hasOwnProperty('id')) {
                 obj['id'] = ApiClient.convertToType(data['id'], 'Number');
+            }
+            if (data.hasOwnProperty('kbId')) {
+                obj['kbId'] = ApiClient.convertToType(data['kbId'], 'Number');
             }
             if (data.hasOwnProperty('pageType')) {
                 obj['pageType'] = ApiClient.convertToType(data['pageType'], 'String');
@@ -100,6 +106,10 @@ class DomainWikiPage {
         // ensure the json data is an array
         if (!Array.isArray(data['aliases'])) {
             throw new Error("Expected the field `aliases` to be an array in the JSON data but got " + data['aliases']);
+        }
+        // ensure the json data is a string
+        if (data['archiveReason'] && !(typeof data['archiveReason'] === 'string' || data['archiveReason'] instanceof String)) {
+            throw new Error("Expected the field `archiveReason` to be a primitive type in the JSON string but got " + data['archiveReason']);
         }
         // ensure the json data is a string
         if (data['content'] && !(typeof data['content'] === 'string' || data['content'] instanceof String)) {
@@ -158,6 +168,12 @@ class DomainWikiPage {
 DomainWikiPage.prototype['aliases'] = undefined;
 
 /**
+ * 下线原因：空=人工下线（OfflinePage，不参与自动恢复）；source_withdrawn=来源删除/下线联动 自动下线（文章重新发布时 RestoreArchivedPagesForArticle 可自动恢复）
+ * @member {String} archiveReason
+ */
+DomainWikiPage.prototype['archiveReason'] = undefined;
+
+/**
  * @member {String} content
  */
 DomainWikiPage.prototype['content'] = undefined;
@@ -171,6 +187,11 @@ DomainWikiPage.prototype['createTime'] = undefined;
  * @member {Number} id
  */
 DomainWikiPage.prototype['id'] = undefined;
+
+/**
+ * @member {Number} kbId
+ */
+DomainWikiPage.prototype['kbId'] = undefined;
 
 /**
  * @member {String} pageType

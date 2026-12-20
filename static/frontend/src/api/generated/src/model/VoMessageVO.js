@@ -12,6 +12,7 @@
  */
 
 import ApiClient from '../ApiClient';
+import GlobalGeneratedImage from './GlobalGeneratedImage';
 import VoAttachmentVO from './VoAttachmentVO';
 
 /**
@@ -66,22 +67,11 @@ class VoMessageVO {
             if (data.hasOwnProperty('files')) {
                 obj['files'] = ApiClient.convertToType(data['files'], ['String']);
             }
+            if (data.hasOwnProperty('generatedImages')) {
+                obj['generatedImages'] = ApiClient.convertToType(data['generatedImages'], [GlobalGeneratedImage]);
+            }
             if (data.hasOwnProperty('images')) {
                 obj['images'] = ApiClient.convertToType(data['images'], ['String']);
-            }
-            // 生图字段：后端新增字段，Swagger 重新生成前手动保留，避免历史图片被构造器丢弃
-            if (data.hasOwnProperty('generatedImages')) {
-                obj['generatedImages'] = Array.isArray(data['generatedImages'])
-                    ? data['generatedImages'].map(item => (item && typeof item === 'object' ? {...item} : item))
-                    : data['generatedImages'];
-            }
-            if (data.hasOwnProperty('generated_images')) {
-                obj['generatedImages'] = Array.isArray(data['generated_images'])
-                    ? data['generated_images'].map(item => (item && typeof item === 'object' ? {...item} : item))
-                    : data['generated_images'];
-            }
-            if (data.hasOwnProperty('imageStatus')) {
-                obj['imageStatus'] = ApiClient.convertToType(data['imageStatus'], 'String');
             }
             if (data.hasOwnProperty('name')) {
                 obj['name'] = ApiClient.convertToType(data['name'], 'String');
@@ -137,6 +127,16 @@ class VoMessageVO {
         // ensure the json data is an array
         if (!Array.isArray(data['files'])) {
             throw new Error("Expected the field `files` to be an array in the JSON data but got " + data['files']);
+        }
+        if (data['generatedImages']) { // data not null
+            // ensure the json data is an array
+            if (!Array.isArray(data['generatedImages'])) {
+                throw new Error("Expected the field `generatedImages` to be an array in the JSON data but got " + data['generatedImages']);
+            }
+            // validate the optional field `generatedImages` (array)
+            for (const item of data['generatedImages']) {
+                GlobalGeneratedImage.validateJSON(item);
+            };
         }
         // ensure the json data is an array
         if (!Array.isArray(data['images'])) {
@@ -206,6 +206,12 @@ VoMessageVO.prototype['executionLogs'] = undefined;
  * @member {Array.<String>} files
  */
 VoMessageVO.prototype['files'] = undefined;
+
+/**
+ * 生图相关字段（assistant 消息；读取时按 Key 现签 URL）
+ * @member {Array.<module:model/GlobalGeneratedImage>} generatedImages
+ */
+VoMessageVO.prototype['generatedImages'] = undefined;
 
 /**
  * 多模态相关字段

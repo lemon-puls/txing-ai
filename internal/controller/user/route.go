@@ -17,12 +17,14 @@ func Register(r *gin.RouterGroup) {
 		userGroup.POST("/login", Login)
 		userGroup.POST("/logout", middleware.AuthMiddleware(), Logout)
 		userGroup.POST("/refresh", RefreshToken)
+		// 忘记密码：发送邮箱验证码 & 凭验证码重置密码（无需登录）
+		userGroup.POST("/forgot-password", ForgotPassword)
+		userGroup.POST("/reset-password", ResetPassword)
 		userGroup.GET("/info", middleware.AuthMiddleware(), GetCurrentUser)
 		// 用户登录路由
 		// User login route
 		userGroup.PUT("/profile", middleware.AuthMiddleware(), UpdateProfile)
 		userGroup.PUT("/password", middleware.AuthMiddleware(), UpdatePassword)
-		userGroup.POST("/reset-password", middleware.AuthMiddleware(), ResetPassword)
 	}
 
 	// 管理员路由组

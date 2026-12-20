@@ -46,10 +46,26 @@ type OAuthExchangeReq struct {
 	Ticket string `json:"ticket" binding:"required"` // 回调发放的一次性凭据
 }
 
-// ResetPasswordReq 重置密码请求
+// ForgotPasswordReq 发送重置密码验证码请求
+// Forgot password request
+type ForgotPasswordReq struct {
+	Email     string `json:"email" binding:"required,email" example:"john@example.com"` // 邮箱 Email
+	Captcha   string `json:"captcha" binding:"required,len=4" example:"1234"`           // 验证码 Captcha
+	CaptchaId string `json:"captchaId" binding:"required" example:"abc123"`             // 验证码ID Captcha ID
+}
+
+// ResetPasswordReq 重置密码请求（邮箱 + 邮件验证码 + 新密码）
 // Reset password request
 type ResetPasswordReq struct {
-	Email string `json:"email" binding:"required,email" example:"john@example.com"` // 邮箱 Email
+	Email       string `json:"email" binding:"required,email" example:"john@example.com"`         // 邮箱 Email
+	Code        string `json:"code" binding:"required,len=6" example:"123456"`                    // 邮件验证码 Email verification code
+	NewPassword string `json:"new_password" binding:"required,min=6,max=32" example:"newpass123"` // 新密码 New password
+}
+
+// LogoutReq 退出登录请求（可选携带刷新令牌，用于一并失效）
+// Logout request
+type LogoutReq struct {
+	RefreshToken string `json:"refreshToken,omitempty"` // 刷新令牌 Refresh token
 }
 
 // ListUserReq 获取用户列表请求

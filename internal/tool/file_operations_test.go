@@ -309,12 +309,7 @@ func Test_replaceFileContent(t *testing.T) {
 					t.Errorf("读取替换后的文件失败: %v", err)
 					return
 				}
-				if oldText != "" && newText != "" {
 
-					if oldText != "" && newText != "" {
-
-					}
-				}
 			}
 		})
 	}
@@ -442,5 +437,58 @@ func Test_listFiles(t *testing.T) {
 				t.Errorf("listFiles() = %v, want contain %v", got, tt.wantContain)
 			}
 		})
+	}
+}
+
+// Test_resolveAllowedPathSecurity 敏感路径拒绝、路径穿越与符号链接逃逸
+func Test_resolveAllowedPathSecurity(t *testing.T) {
+	testDir, _, _, err := setupTestEnvironment()
+	if err != nil {
+		t.Fatalf("设置测试环境失败: %v", err)
+	}
+	runtimeDir := filepath.Dir(testDir)
+	defer cleanupTestEnvironment(testDir, filepath.Join(filepath.Dir(testDir), "invalid_dir"))
+
+	ctx := context.Background()
+
+	denied := []string{
+		"runtime/config.yaml",
+		"runtime/mcp_config.json",
+		"runtime/log/txing-ai.log",
+		"runtime/../go.mod",
+		"runtime/../../etc/passwd",
+	}
+	for _, p := range denied {
+		if _, err := resolveAllowedPath(ctx, p); err == nil {
+			t.Errorf("expected path %q to be denied", p)
+		}
+	}
+
+	// 允许正常路径（写后再读回验证解析一致性）
+	target := filepath.Join(testDir, "allowed.txt")
+	if _, err := writeFile(ctx, &fileWriteParams{FilePath: target, Content: "hello"}); err != nil {
+		t.Fatalf("writeFile allowed path failed: %v", err)
+	}
+	got, err := readFile(ctx, &fileReadParams{FilePath: target})
+	if err != nil || got != "hello" {
+		t.Fatalf("readFile allowed path = %q, %v; want hello, nil", got, err)
+	}
+
+	// 符号链接指向允许目录之外：必须拒绝读取
+	link := filepath.Join(runtimeDir, "escape_link_test")
+	_ = os.Remove(link)
+	if err := os.Symlink("/etc/passwd", link); err == nil {
+		defer os.Remove(link)
+		if _, err := resolveAllowedPath(ctx, link); err == nil {
+			t.Errorf("symlink escaping runtime should be denied")
+		}
+		if _, err := readFile(ctx, &fileReadParams{FilePath: link}); err == nil {
+			t.Errorf("readFile via escaping symlink should fail")
+		}
+	}
+
+	// 空旧文本替换应报错
+	if _, err := replaceFileContent(ctx, &fileReplaceParams{FilePath: target, OldText: "", NewText: "x"}); err == nil {
+		t.Errorf("replaceFileContent with empty old_text should fail")
 	}
 }
