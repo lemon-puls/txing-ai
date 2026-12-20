@@ -309,12 +309,7 @@ func Test_replaceFileContent(t *testing.T) {
 					t.Errorf("读取替换后的文件失败: %v", err)
 					return
 				}
-				if oldText != "" && newText != "" {
 
-					if oldText != "" && newText != "" {
-
-					}
-				}
 			}
 		})
 	}

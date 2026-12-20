@@ -481,10 +481,6 @@ func (j *csdnAdapter) username(ctx context.Context, cred string) (string, error)
 
 // csdnParseListPage 解析博客列表页 HTML（data-articleid 块：标题/日期/阅读数）
 func csdnParseListPage(html string, limit int) (*PlatformArticlePage, error) {
-	type block struct {
-		re    *regexp.Regexp
-		index int
-	}
 	itemRe := regexp.MustCompile(`(?s)<div class="article-item-box[^"]*"\s*data-articleid="(\d+)"(.*?)</div>\s*</div>`)
 	blocks := itemRe.FindAllStringSubmatch(html, -1)
 	page := &PlatformArticlePage{Items: make([]PlatformArticle, 0, len(blocks))}

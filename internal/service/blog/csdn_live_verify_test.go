@@ -45,8 +45,9 @@ func TestCSDNImageUploadLive(t *testing.T) {
 		t.Fatal("load config failed")
 	}
 
+	mc := cfg.MysqlConfig
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		cfg.MysqlConfig.Username, cfg.MysqlConfig.Password, cfg.MysqlConfig.Host, cfg.MysqlConfig.Port, cfg.MysqlConfig.Database)
+		mc.Username, mc.Password, mc.Host, mc.Port, mc.Database)
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{SingularTable: true},
 	})

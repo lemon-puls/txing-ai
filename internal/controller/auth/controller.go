@@ -349,7 +349,7 @@ func safeRedirectPath(p string) string {
 func frontendURL(path string) string {
 	base := ""
 	if cfg := global.LoadConfig(); cfg != nil && cfg.OAuthConfig != nil {
-		base = strings.TrimRight(cfg.OAuthConfig.FrontendBaseURL, "/")
+		base = strings.TrimRight(cfg.FrontendBaseURL, "/")
 	}
 	return base + path
 }

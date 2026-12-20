@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -148,7 +147,7 @@ func readFile(ctx context.Context, params *fileReadParams) (string, error) {
 	if info.Size() > 10*1024*1024 {
 		return "", fmt.Errorf("文件过大（超过 10MB），无法读取: %s", params.FilePath)
 	}
-	content, err := ioutil.ReadFile(path)
+	content, err := os.ReadFile(path)
 	if err != nil {
 		log.Error("读取文件失败", zap.String("path", path), zap.Error(err))
 		return "", fmt.Errorf("读取文件失败: %v", err)
@@ -179,7 +178,7 @@ func writeFile(ctx context.Context, params *fileWriteParams) (string, error) {
 	}
 
 	// 写入文件
-	err = ioutil.WriteFile(path, []byte(params.Content), 0644)
+	err = os.WriteFile(path, []byte(params.Content), 0644)
 	if err != nil {
 		log.Error("写入文件失败", zap.String("path", path), zap.Error(err))
 		return "", fmt.Errorf("写入文件失败: %v", err)
@@ -212,7 +211,7 @@ func replaceFileContent(ctx context.Context, params *fileReplaceParams) (string,
 	}
 
 	// 读取文件内容
-	content, err := ioutil.ReadFile(path)
+	content, err := os.ReadFile(path)
 	if err != nil {
 		log.Error("读取文件失败", zap.String("path", path), zap.Error(err))
 		return "", fmt.Errorf("读取文件失败: %v", err)
@@ -222,7 +221,7 @@ func replaceFileContent(ctx context.Context, params *fileReplaceParams) (string,
 	newContent := strings.Replace(string(content), params.OldText, params.NewText, -1)
 
 	// 写入文件
-	err = ioutil.WriteFile(path, []byte(newContent), 0644)
+	err = os.WriteFile(path, []byte(newContent), 0644)
 	if err != nil {
 		log.Error("写入文件失败", zap.String("path", path), zap.Error(err))
 		return "", fmt.Errorf("写入文件失败: %v", err)
@@ -267,20 +266,24 @@ func listFiles(ctx context.Context, params *fileListParams) (string, error) {
 	}
 
 	// 读取目录内容
-	files, err := ioutil.ReadDir(path)
+	entries, err := os.ReadDir(path)
 	if err != nil {
 		log.Error("读取目录失败", zap.String("path", params.DirPath), zap.Error(err))
 		return "", fmt.Errorf("读取目录失败: %v", err)
 	}
 
 	// 构建文件信息列表
-	fileInfoList := make([]fileInfo, 0, len(files))
-	for _, file := range files {
+	fileInfoList := make([]fileInfo, 0, len(entries))
+	for _, entry := range entries {
+		info, ierr := entry.Info()
+		if ierr != nil {
+			continue
+		}
 		fileInfoList = append(fileInfoList, fileInfo{
-			Name:      file.Name(),
-			IsDir:     file.IsDir(),
-			Size:      file.Size(),
-			UpdatedAt: file.ModTime().Format("2006-01-02 15:04:05"),
+			Name:      entry.Name(),
+			IsDir:     entry.IsDir(),
+			Size:      info.Size(),
+			UpdatedAt: info.ModTime().Format("2006-01-02 15:04:05"),
 		})
 	}
 

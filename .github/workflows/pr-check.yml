@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   go-lint-and-build:
@@ -18,15 +19,23 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version-file: go.mod
+
+      # static/static.go 通过 go:embed 内嵌 frontend/dist/*，CI 尚未构建前端时需要一个占位文件才能编译
+      - name: Prepare frontend dist placeholder
+        run: |
+          mkdir -p static/frontend/dist
+          printf '<!doctype html><html><body></body></html>' > static/frontend/dist/index.html
 
       - name: Go vet
         run: go vet ./...
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: latest
+          version: v2.16.0
+          # 只检查本次变更引入的问题，存量历史问题不阻塞 PR
+          only-new-issues: true
 
       - name: Build
         run: go build -trimpath -ldflags="-s -w" -o /dev/null cmd/main.go
@@ -38,15 +47,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'pnpm'
           cache-dependency-path: static/frontend/pnpm-lock.yaml
-
-      - name: Install pnpm
-        run: npm install -g pnpm
 
       - name: Install dependencies
         working-directory: static/frontend

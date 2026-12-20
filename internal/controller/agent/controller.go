@@ -66,7 +66,7 @@ func Exec(ctx *gin.Context) {
 	// 将请求中的 AgentType 字符串转换为 AgentType 类型
 	agentType := agent.AgentType(req.AgentType)
 	// 使用智能体工厂创建指定类型的智能体实例
-	agent, err := agentFactory.CreateAgent(agentType)
+	ag, err := agentFactory.CreateAgent(agentType)
 	if err != nil {
 		// 如果创建智能体失败，记录错误日志并返回错误响应
 		log.Error("create agent failed", zap.Error(err))
@@ -82,7 +82,7 @@ func Exec(ctx *gin.Context) {
 	}
 
 	// 根据模型选择对应的渠道
-	channel, mappingModel, err := channel.ChooseChannelAndModel(db, model, mappingParams)
+	ch, mappingModel, err := channel.ChooseChannelAndModel(db, model, mappingParams)
 	if err != nil {
 		// 如果选择渠道失败，记录错误日志并返回错误响应
 		log.Error("choose channel failed", zap.Error(err))
@@ -92,7 +92,7 @@ func Exec(ctx *gin.Context) {
 	// 获取请求中的内容
 	content := req.Content
 	// 执行智能体，传入上下文、渠道、模型和内容
-	resp, err := agent.Execute(ctx, channel.GetEndpoint(), channel.GetRandomSecret(), mappingModel, content)
+	resp, err := ag.Execute(ctx, ch.GetEndpoint(), ch.GetRandomSecret(), mappingModel, content)
 
 	if err != nil {
 		// 如果执行智能体失败，记录错误日志并返回错误响应
@@ -139,7 +139,7 @@ func ExecStream(ctx *gin.Context) {
 	// 将请求中的 AgentType 字符串转换为 AgentType 类型
 	agentType := agent.AgentType(req.AgentType)
 	// 使用智能体工厂创建指定类型的智能体实例
-	agent, err := agentFactory.CreateAgent(agentType)
+	ag, err := agentFactory.CreateAgent(agentType)
 	if err != nil {
 		// 如果创建智能体失败，记录错误日志并返回错误响应
 		log.Error("create agent failed", zap.Error(err))
@@ -154,7 +154,7 @@ func ExecStream(ctx *gin.Context) {
 		"type": global.LLMTypeModel,
 	}
 	// 根据模型选择对应的渠道
-	channel, mappingModel, err := channel.ChooseChannelAndModel(db, model, mappingParams)
+	ch, mappingModel, err := channel.ChooseChannelAndModel(db, model, mappingParams)
 	if err != nil {
 		// 如果选择渠道失败，记录错误日志并返回错误响应
 		log.Error("choose channel failed", zap.Error(err))
@@ -248,15 +248,10 @@ func ExecStream(ctx *gin.Context) {
 
 	// 执行智能体，传入上下文、渠道、模型、内容和回调函数
 	response := ""
-	response, err = agent.ExecuteStream(ctxWithCancel, channel.GetEndpoint(), channel.GetRandomSecret(), mappingModel, content, filePath, callback)
+	response, err = ag.ExecuteStream(ctxWithCancel, ch.GetEndpoint(), ch.GetRandomSecret(), mappingModel, content, filePath, callback)
 	if err != nil {
 		// 如果执行智能体失败，记录错误日志
 		log.Error("execute agent stream failed", zap.Error(err))
-		//// 判断上下文是否已经被取消
-		//if ctxWithCancel.Err() != nil {
-		//	log.Info("context canceled")
-		//	return
-		//}
 
 		// 发送错误消息
 		errData := map[string]interface{}{
