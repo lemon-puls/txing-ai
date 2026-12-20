@@ -9,7 +9,12 @@ updates:
       prefix: "deps"
     labels:
       - dependencies
-    open-pull-requests-limit: 10
+    # 每月把可升级的 Go 依赖合并成一个 PR，降低 PR 噪音
+    open-pull-requests-limit: 2
+    groups:
+      go-dependencies:
+        patterns:
+          - "*"
 
   # 前端 npm 依赖
   - package-ecosystem: npm
@@ -21,7 +26,12 @@ updates:
     labels:
       - dependencies
       - frontend
-    open-pull-requests-limit: 10
+    # 每月把可升级的前端依赖合并成一个 PR
+    open-pull-requests-limit: 2
+    groups:
+      frontend-dependencies:
+        patterns:
+          - "*"
 
   # GitHub Actions
   - package-ecosystem: github-actions
@@ -33,3 +43,8 @@ updates:
     labels:
       - dependencies
       - ci
+    open-pull-requests-limit: 2
+    groups:
+      github-actions:
+        patterns:
+          - "*"
