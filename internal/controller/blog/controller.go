@@ -1080,6 +1080,7 @@ func AdminAIImageList(ctx *gin.Context) {
 // @Summary AI 配图重生成（管理端）
 // @Tags 博客管理
 // @Produce json
+// @Param id path int true "图片 ID"
 // @Success 200 {object} utils.Response{data=vo.BlogAIImageVO}
 // @Router /api/admin/blog/ai/images/{id}/regenerate [post]
 func AdminAIImageRegenerate(ctx *gin.Context) {
@@ -1098,6 +1099,7 @@ func AdminAIImageRegenerate(ctx *gin.Context) {
 // @Summary 系列内文章（管理端）
 // @Tags 博客管理
 // @Produce json
+// @Param id path int true "系列 ID"
 // @Success 200 {object} utils.Response{data=[]vo.BlogSeriesArticleVO}
 // @Router /api/admin/blog/series/{id}/articles [get]
 func AdminSeriesArticles(ctx *gin.Context) {
@@ -1115,6 +1117,8 @@ func AdminSeriesArticles(ctx *gin.Context) {
 // @Tags 博客管理
 // @Accept json
 // @Produce json
+// @Param id path int true "系列 ID"
+// @Param data body dto.BlogSeriesOrderReq true "文章排序"
 // @Success 200 {object} utils.Response
 // @Router /api/admin/blog/series/{id}/order [put]
 func AdminSeriesOrder(ctx *gin.Context) {

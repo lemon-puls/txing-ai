@@ -22,11 +22,13 @@ class DtoResetPasswordReq {
     /**
      * Constructs a new <code>DtoResetPasswordReq</code>.
      * @alias module:model/DtoResetPasswordReq
+     * @param code {String} 邮件验证码 Email verification code
      * @param email {String} 邮箱 Email
+     * @param newPassword {String} 新密码 New password
      */
-    constructor(email) { 
+    constructor(code, email, newPassword) { 
         
-        DtoResetPasswordReq.initialize(this, email);
+        DtoResetPasswordReq.initialize(this, code, email, newPassword);
     }
 
     /**
@@ -34,8 +36,10 @@ class DtoResetPasswordReq {
      * This method is used by the constructors of any subclasses, in order to implement multiple inheritance (mix-ins).
      * Only for internal use.
      */
-    static initialize(obj, email) { 
+    static initialize(obj, code, email, newPassword) { 
+        obj['code'] = code;
         obj['email'] = email;
+        obj['new_password'] = newPassword;
     }
 
     /**
@@ -49,8 +53,14 @@ class DtoResetPasswordReq {
         if (data) {
             obj = obj || new DtoResetPasswordReq();
 
+            if (data.hasOwnProperty('code')) {
+                obj['code'] = ApiClient.convertToType(data['code'], 'String');
+            }
             if (data.hasOwnProperty('email')) {
                 obj['email'] = ApiClient.convertToType(data['email'], 'String');
+            }
+            if (data.hasOwnProperty('new_password')) {
+                obj['new_password'] = ApiClient.convertToType(data['new_password'], 'String');
             }
         }
         return obj;
@@ -69,8 +79,16 @@ class DtoResetPasswordReq {
             }
         }
         // ensure the json data is a string
+        if (data['code'] && !(typeof data['code'] === 'string' || data['code'] instanceof String)) {
+            throw new Error("Expected the field `code` to be a primitive type in the JSON string but got " + data['code']);
+        }
+        // ensure the json data is a string
         if (data['email'] && !(typeof data['email'] === 'string' || data['email'] instanceof String)) {
             throw new Error("Expected the field `email` to be a primitive type in the JSON string but got " + data['email']);
+        }
+        // ensure the json data is a string
+        if (data['new_password'] && !(typeof data['new_password'] === 'string' || data['new_password'] instanceof String)) {
+            throw new Error("Expected the field `new_password` to be a primitive type in the JSON string but got " + data['new_password']);
         }
 
         return true;
@@ -79,13 +97,25 @@ class DtoResetPasswordReq {
 
 }
 
-DtoResetPasswordReq.RequiredProperties = ["email"];
+DtoResetPasswordReq.RequiredProperties = ["code", "email", "new_password"];
+
+/**
+ * 邮件验证码 Email verification code
+ * @member {String} code
+ */
+DtoResetPasswordReq.prototype['code'] = undefined;
 
 /**
  * 邮箱 Email
  * @member {String} email
  */
 DtoResetPasswordReq.prototype['email'] = undefined;
+
+/**
+ * 新密码 New password
+ * @member {String} new_password
+ */
+DtoResetPasswordReq.prototype['new_password'] = undefined;
 
 
 

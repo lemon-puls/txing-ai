@@ -10,6 +10,8 @@ Name | Type | Description | Notes
 **errorMsg** | **String** |  | [optional] 
 **id** | **Number** |  | [optional] 
 **ingestedAt** | **String** |  | [optional] 
+**kbId** | **Number** |  | [optional] 
+**sourceRefId** | **Number** |  | [optional] 
 **sourceType** | **String** |  | [optional] 
 **status** | **String** |  | [optional] 
 **title** | **String** |  | [optional] 

@@ -1237,6 +1237,15 @@ const docTemplate = `{
                     "博客管理"
                 ],
                 "summary": "AI 配图重生成（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "图片 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2478,6 +2487,15 @@ const docTemplate = `{
                     "博客管理"
                 ],
                 "summary": "系列内文章（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "系列 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -2515,6 +2533,24 @@ const docTemplate = `{
                     "博客管理"
                 ],
                 "summary": "系列内排序（管理端）",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "系列 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "文章排序",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.BlogSeriesOrderReq"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -5530,33 +5566,88 @@ const docTemplate = `{
             }
         },
         "/api/auth/github/bind": {
-            "get": {
+            "post": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "已登录用户绑定额外 GitHub 账号，成功后回到个人设置页",
+                "description": "已登录用户绑定 GitHub；前端拿到 url 后整页跳转（整页跳转带不了 Authorization 头，故先换 url）",
                 "tags": [
                     "第三方登录"
                 ],
                 "summary": "发起 GitHub 绑定",
-                "responses": {}
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
             }
         },
         "/api/auth/github/callback": {
             "get": {
                 "description": "校验 state、交换令牌、完成登录/绑定/建号，然后带一次性 ticket 跳回前端",
+                "produces": [
+                    "text/html"
+                ],
                 "tags": [
                     "第三方登录"
                 ],
                 "summary": "GitHub 授权回调",
-                "responses": {}
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "GitHub 授权码",
+                        "name": "code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "OAuth state",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "GitHub 返回的错误码",
+                        "name": "error",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "302": {
+                        "description": "携带一次性 ticket 重定向回前端",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
             }
         },
         "/api/auth/github/login": {
             "get": {
                 "description": "生成 state 并 302 跳转 GitHub 授权页",
+                "produces": [
+                    "text/html"
+                ],
                 "tags": [
                     "第三方登录"
                 ],
@@ -5569,7 +5660,14 @@ const docTemplate = `{
                         "in": "query"
                     }
                 ],
-                "responses": {}
+                "responses": {
+                    "302": {
+                        "description": "重定向到 GitHub 授权页（或在配置错误时重定向回前端）",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
             }
         },
         "/api/auth/providers": {
@@ -7183,6 +7281,40 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/user/forgot-password": {
+            "post": {
+                "description": "向注册邮箱发送 6 位重置密码验证码（10 分钟有效），需通过图形验证码校验",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "用户管理"
+                ],
+                "summary": "发送重置密码验证码",
+                "parameters": [
+                    {
+                        "description": "邮箱与图形验证码",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.ForgotPasswordReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/user/info": {
             "get": {
                 "description": "获取当前登录用户的详细信息",
@@ -7266,7 +7398,7 @@ const docTemplate = `{
         },
         "/api/user/logout": {
             "post": {
-                "description": "清除用户登录状态",
+                "description": "拉黑当前访问令牌；如请求体携带 refreshToken 则一并拉黑，使其无法再换取新令牌",
                 "consumes": [
                     "application/json"
                 ],
@@ -7277,6 +7409,16 @@ const docTemplate = `{
                     "用户管理"
                 ],
                 "summary": "退出登录",
+                "parameters": [
+                    {
+                        "description": "可选：携带刷新令牌一并失效",
+                        "name": "data",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/dto.LogoutReq"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -7459,7 +7601,7 @@ const docTemplate = `{
         },
         "/api/user/reset-password": {
             "post": {
-                "description": "通过邮箱重置密码",
+                "description": "通过邮箱验证码重置密码，成功后使该用户所有已签发令牌失效",
                 "consumes": [
                     "application/json"
                 ],
@@ -9115,6 +9257,21 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.BlogSeriesOrderReq": {
+            "type": "object",
+            "required": [
+                "ids"
+            ],
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
         "dto.BlogSeriesSaveReq": {
             "type": "object",
             "required": [
@@ -9655,6 +9812,31 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.ForgotPasswordReq": {
+            "type": "object",
+            "required": [
+                "captcha",
+                "captchaId",
+                "email"
+            ],
+            "properties": {
+                "captcha": {
+                    "description": "验证码 Captcha",
+                    "type": "string",
+                    "example": "1234"
+                },
+                "captchaId": {
+                    "description": "验证码ID Captcha ID",
+                    "type": "string",
+                    "example": "abc123"
+                },
+                "email": {
+                    "description": "邮箱 Email",
+                    "type": "string",
+                    "example": "john@example.com"
+                }
+            }
+        },
         "dto.GetFaviconReq": {
             "type": "object",
             "required": [
@@ -9834,6 +10016,15 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.LogoutReq": {
+            "type": "object",
+            "properties": {
+                "refreshToken": {
+                    "description": "刷新令牌 Refresh token",
+                    "type": "string"
+                }
+            }
+        },
         "dto.OAuthExchangeReq": {
             "type": "object",
             "required": [
@@ -9992,13 +10183,27 @@ const docTemplate = `{
         "dto.ResetPasswordReq": {
             "type": "object",
             "required": [
-                "email"
+                "code",
+                "email",
+                "new_password"
             ],
             "properties": {
+                "code": {
+                    "description": "邮件验证码 Email verification code",
+                    "type": "string",
+                    "example": "123456"
+                },
                 "email": {
                     "description": "邮箱 Email",
                     "type": "string",
                     "example": "john@example.com"
+                },
+                "new_password": {
+                    "description": "新密码 New password",
+                    "type": "string",
+                    "maxLength": 32,
+                    "minLength": 6,
+                    "example": "newpass123"
                 }
             }
         },
@@ -12847,6 +13052,10 @@ const docTemplate = `{
                 "id": {
                     "description": "主键ID",
                     "type": "integer"
+                },
+                "mode": {
+                    "description": "本次流程的意图：login（登录）/ bind（绑定）",
+                    "type": "string"
                 },
                 "phone": {
                     "description": "手机号",

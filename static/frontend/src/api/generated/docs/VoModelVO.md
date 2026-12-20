@@ -5,6 +5,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **avatar** | **String** | 模型头像 | [optional] 
+**capability** | **String** | 模型能力 text/image | [optional] 
 **createdAt** | **String** | 创建时间 | [optional] 
 **_default** | **Boolean** | 是否为默认模型 | [optional] 
 **description** | **String** | 模型描述 | [optional] 

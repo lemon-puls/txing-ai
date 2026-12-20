@@ -50,6 +50,9 @@ class VoModelVO {
             if (data.hasOwnProperty('avatar')) {
                 obj['avatar'] = ApiClient.convertToType(data['avatar'], 'String');
             }
+            if (data.hasOwnProperty('capability')) {
+                obj['capability'] = ApiClient.convertToType(data['capability'], 'String');
+            }
             if (data.hasOwnProperty('created_at')) {
                 obj['created_at'] = ApiClient.convertToType(data['created_at'], 'String');
             }
@@ -92,6 +95,10 @@ class VoModelVO {
             throw new Error("Expected the field `avatar` to be a primitive type in the JSON string but got " + data['avatar']);
         }
         // ensure the json data is a string
+        if (data['capability'] && !(typeof data['capability'] === 'string' || data['capability'] instanceof String)) {
+            throw new Error("Expected the field `capability` to be a primitive type in the JSON string but got " + data['capability']);
+        }
+        // ensure the json data is a string
         if (data['created_at'] && !(typeof data['created_at'] === 'string' || data['created_at'] instanceof String)) {
             throw new Error("Expected the field `created_at` to be a primitive type in the JSON string but got " + data['created_at']);
         }
@@ -125,6 +132,12 @@ class VoModelVO {
  * @member {String} avatar
  */
 VoModelVO.prototype['avatar'] = undefined;
+
+/**
+ * 模型能力 text/image
+ * @member {String} capability
+ */
+VoModelVO.prototype['capability'] = undefined;
 
 /**
  * 创建时间

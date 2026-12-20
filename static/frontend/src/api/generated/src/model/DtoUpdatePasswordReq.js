@@ -23,11 +23,10 @@ class DtoUpdatePasswordReq {
      * Constructs a new <code>DtoUpdatePasswordReq</code>.
      * @alias module:model/DtoUpdatePasswordReq
      * @param newPassword {String} 新密码 New password
-     * @param oldPassword {String} 原密码 Old password
      */
-    constructor(newPassword, oldPassword) { 
+    constructor(newPassword) { 
         
-        DtoUpdatePasswordReq.initialize(this, newPassword, oldPassword);
+        DtoUpdatePasswordReq.initialize(this, newPassword);
     }
 
     /**
@@ -35,9 +34,8 @@ class DtoUpdatePasswordReq {
      * This method is used by the constructors of any subclasses, in order to implement multiple inheritance (mix-ins).
      * Only for internal use.
      */
-    static initialize(obj, newPassword, oldPassword) { 
+    static initialize(obj, newPassword) { 
         obj['new_password'] = newPassword;
-        obj['old_password'] = oldPassword;
     }
 
     /**
@@ -88,7 +86,7 @@ class DtoUpdatePasswordReq {
 
 }
 
-DtoUpdatePasswordReq.RequiredProperties = ["new_password", "old_password"];
+DtoUpdatePasswordReq.RequiredProperties = ["new_password"];
 
 /**
  * 新密码 New password
@@ -97,7 +95,7 @@ DtoUpdatePasswordReq.RequiredProperties = ["new_password", "old_password"];
 DtoUpdatePasswordReq.prototype['new_password'] = undefined;
 
 /**
- * 原密码 Old password
+ * 原密码（账号无密码时可留空）Old password
  * @member {String} old_password
  */
 DtoUpdatePasswordReq.prototype['old_password'] = undefined;

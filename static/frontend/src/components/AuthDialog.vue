@@ -9,7 +9,6 @@ import {
   Key
 } from '@element-plus/icons-vue'
 import { defaultApi } from "@/api/index.js";
-import accountApi from '@/api/account'
 import oauthApi from '@/api/oauth'
 import { useUserStore } from '@/stores/user'
 
@@ -246,7 +245,7 @@ const sendResetCode = async () => {
   }
   codeSending.value = true
   try {
-    const res = await accountApi.forgotPassword({
+    const res = await defaultApi.apiUserForgotPasswordPost({
       email: form.value.email,
       captchaId: captchaId.value,
       captcha: form.value.captcha
@@ -278,7 +277,7 @@ const handleSubmit = async () => {
       // 找回密码：只校验重置所需字段（图形验证码在发送验证码时校验）
       await formRef.value.validateField(['email', 'code', 'newPassword', 'confirmNewPassword'])
       loading.value = true
-      const res = await accountApi.resetPassword({
+      const res = await defaultApi.apiUserResetPasswordPost({
         email: form.value.email,
         code: form.value.code,
         new_password: form.value.newPassword

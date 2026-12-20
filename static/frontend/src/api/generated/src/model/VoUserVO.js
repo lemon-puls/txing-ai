@@ -62,6 +62,9 @@ class VoUserVO {
             if (data.hasOwnProperty('gender')) {
                 obj['gender'] = ApiClient.convertToType(data['gender'], 'Number');
             }
+            if (data.hasOwnProperty('hasPassword')) {
+                obj['hasPassword'] = ApiClient.convertToType(data['hasPassword'], 'Boolean');
+            }
             if (data.hasOwnProperty('id')) {
                 obj['id'] = ApiClient.convertToType(data['id'], 'Number');
             }
@@ -152,6 +155,12 @@ VoUserVO.prototype['email'] = undefined;
  * @member {Number} gender
  */
 VoUserVO.prototype['gender'] = undefined;
+
+/**
+ * 是否已设置登录密码（第三方登录创建的账号为 false）
+ * @member {Boolean} hasPassword
+ */
+VoUserVO.prototype['hasPassword'] = undefined;
 
 /**
  * 主键ID

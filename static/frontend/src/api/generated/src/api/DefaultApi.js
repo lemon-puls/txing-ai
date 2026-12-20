@@ -21,6 +21,40 @@ import ApiAdminAboutProjectPost200Response from '../model/ApiAdminAboutProjectPo
 import ApiAdminAboutReasonPost200Response from '../model/ApiAdminAboutReasonPost200Response';
 import ApiAdminAboutSkillPost200Response from '../model/ApiAdminAboutSkillPost200Response';
 import ApiAdminAboutTimelinePost200Response from '../model/ApiAdminAboutTimelinePost200Response';
+import ApiAdminBlogAiImageGeneratePost200Response from '../model/ApiAdminBlogAiImageGeneratePost200Response';
+import ApiAdminBlogAiImagePlanPost200Response from '../model/ApiAdminBlogAiImagePlanPost200Response';
+import ApiAdminBlogAiImageQuotaGet200Response from '../model/ApiAdminBlogAiImageQuotaGet200Response';
+import ApiAdminBlogAiImagesGet200Response from '../model/ApiAdminBlogAiImagesGet200Response';
+import ApiAdminBlogAiProofreadPost200Response from '../model/ApiAdminBlogAiProofreadPost200Response';
+import ApiAdminBlogArticlesIdVersionsGet200Response from '../model/ApiAdminBlogArticlesIdVersionsGet200Response';
+import ApiAdminBlogArticlesIdVersionsVersionIdGet200Response from '../model/ApiAdminBlogArticlesIdVersionsVersionIdGet200Response';
+import ApiAdminBlogArticlesPost200Response from '../model/ApiAdminBlogArticlesPost200Response';
+import ApiAdminBlogHotspotRunPost200Response from '../model/ApiAdminBlogHotspotRunPost200Response';
+import ApiAdminBlogHotspotSettingsGet200Response from '../model/ApiAdminBlogHotspotSettingsGet200Response';
+import ApiAdminBlogHotspotStatusGet200Response from '../model/ApiAdminBlogHotspotStatusGet200Response';
+import ApiAdminBlogMediaGet200Response from '../model/ApiAdminBlogMediaGet200Response';
+import ApiAdminBlogQuestionsDraftPost200Response from '../model/ApiAdminBlogQuestionsDraftPost200Response';
+import ApiAdminBlogQuestionsGet200Response from '../model/ApiAdminBlogQuestionsGet200Response';
+import ApiAdminBlogSeriesGet200Response from '../model/ApiAdminBlogSeriesGet200Response';
+import ApiAdminBlogSeriesIdArticlesGet200Response from '../model/ApiAdminBlogSeriesIdArticlesGet200Response';
+import ApiAdminBlogSeriesPost200Response from '../model/ApiAdminBlogSeriesPost200Response';
+import ApiAdminBlogStatsArticlesGet200Response from '../model/ApiAdminBlogStatsArticlesGet200Response';
+import ApiAdminBlogStatsOverviewGet200Response from '../model/ApiAdminBlogStatsOverviewGet200Response';
+import ApiAdminBlogStatsViewsTrendGet200Response from '../model/ApiAdminBlogStatsViewsTrendGet200Response';
+import ApiAdminBlogSyncAgentTokensGet200Response from '../model/ApiAdminBlogSyncAgentTokensGet200Response';
+import ApiAdminBlogSyncAgentTokensPost200Response from '../model/ApiAdminBlogSyncAgentTokensPost200Response';
+import ApiAdminBlogSyncArticlesBulkPost200Response from '../model/ApiAdminBlogSyncArticlesBulkPost200Response';
+import ApiAdminBlogSyncArticlesIdGet200Response from '../model/ApiAdminBlogSyncArticlesIdGet200Response';
+import ApiAdminBlogSyncArticlesIdPlatformPost200Response from '../model/ApiAdminBlogSyncArticlesIdPlatformPost200Response';
+import ApiAdminBlogSyncArticlesMetricsPost200Response from '../model/ApiAdminBlogSyncArticlesMetricsPost200Response';
+import ApiAdminBlogSyncPlatformsGet200Response from '../model/ApiAdminBlogSyncPlatformsGet200Response';
+import ApiAdminBlogSyncPlatformsPlatformArticlesGet200Response from '../model/ApiAdminBlogSyncPlatformsPlatformArticlesGet200Response';
+import ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response from '../model/ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response';
+import ApiAdminBlogSyncPlatformsPlatformDashboardGet200Response from '../model/ApiAdminBlogSyncPlatformsPlatformDashboardGet200Response';
+import ApiAdminBlogSyncPlatformsPlatformImportPost200Response from '../model/ApiAdminBlogSyncPlatformsPlatformImportPost200Response';
+import ApiAdminBlogThemesAiPost200Response from '../model/ApiAdminBlogThemesAiPost200Response';
+import ApiAdminBlogThemesGet200Response from '../model/ApiAdminBlogThemesGet200Response';
+import ApiAdminBlogThemesPost200Response from '../model/ApiAdminBlogThemesPost200Response';
 import ApiAdminChannelPost200Response from '../model/ApiAdminChannelPost200Response';
 import ApiAdminDashboardActivitiesGet200Response from '../model/ApiAdminDashboardActivitiesGet200Response';
 import ApiAdminDashboardAssistantUsageGet200Response from '../model/ApiAdminDashboardAssistantUsageGet200Response';
@@ -32,13 +66,24 @@ import ApiAdminModelPost200Response from '../model/ApiAdminModelPost200Response'
 import ApiAdminOpsChatSessionsIdGet200Response from '../model/ApiAdminOpsChatSessionsIdGet200Response';
 import ApiAdminWebsitesFaviconPost200Response from '../model/ApiAdminWebsitesFaviconPost200Response';
 import ApiAdminWebsitesPost200Response from '../model/ApiAdminWebsitesPost200Response';
+import ApiAuthExchangePost200Response from '../model/ApiAuthExchangePost200Response';
+import ApiAuthProvidersGet200Response from '../model/ApiAuthProvidersGet200Response';
+import ApiBlogArchiveGet200Response from '../model/ApiBlogArchiveGet200Response';
+import ApiBlogHotspotGet200Response from '../model/ApiBlogHotspotGet200Response';
+import ApiBlogHotspotMetaGet200Response from '../model/ApiBlogHotspotMetaGet200Response';
+import ApiBlogRecommendationsGet200Response from '../model/ApiBlogRecommendationsGet200Response';
+import ApiBlogTagsGet200Response from '../model/ApiBlogTagsGet200Response';
 import ApiChatConversationsIdGet200Response from '../model/ApiChatConversationsIdGet200Response';
+import ApiChatImageOptimizePost200Response from '../model/ApiChatImageOptimizePost200Response';
+import ApiChatImageQuotaGet200Response from '../model/ApiChatImageQuotaGet200Response';
 import ApiCosPresignedUrlPost200Response from '../model/ApiCosPresignedUrlPost200Response';
 import ApiFileUploadPost200Response from '../model/ApiFileUploadPost200Response';
 import ApiPresetPost200Response from '../model/ApiPresetPost200Response';
 import ApiUserInfoGet200Response from '../model/ApiUserInfoGet200Response';
 import ApiUserLoginPost200Response from '../model/ApiUserLoginPost200Response';
 import ApiUserRefreshPost200Response from '../model/ApiUserRefreshPost200Response';
+import ApiWikiGraphGet200Response from '../model/ApiWikiGraphGet200Response';
+import ApiWikiPagesSlugGet200Response from '../model/ApiWikiPagesSlugGet200Response';
 import ApiWorkflowIdGet200Response from '../model/ApiWorkflowIdGet200Response';
 import ApiWorkflowIdVersionsPost200Response from '../model/ApiWorkflowIdVersionsPost200Response';
 import ApiWorkflowPublicIdGet200Response from '../model/ApiWorkflowPublicIdGet200Response';
@@ -46,7 +91,18 @@ import ApiWorkflowTemplatesPost200Response from '../model/ApiWorkflowTemplatesPo
 import ApiWorkflowValidatePost200Response from '../model/ApiWorkflowValidatePost200Response';
 import DomainWikiPage from '../model/DomainWikiPage';
 import DomainWikiSource from '../model/DomainWikiSource';
+import DtoArticleIDsReq from '../model/DtoArticleIDsReq';
 import DtoBatchDeleteRequest from '../model/DtoBatchDeleteRequest';
+import DtoBlogAIDraftReq from '../model/DtoBlogAIDraftReq';
+import DtoBlogAIPolishReq from '../model/DtoBlogAIPolishReq';
+import DtoBlogAIRewriteReq from '../model/DtoBlogAIRewriteReq';
+import DtoBlogAIWritingReq from '../model/DtoBlogAIWritingReq';
+import DtoBlogPasswordReq from '../model/DtoBlogPasswordReq';
+import DtoBlogQAReq from '../model/DtoBlogQAReq';
+import DtoBlogSaveReq from '../model/DtoBlogSaveReq';
+import DtoBlogSeriesOrderReq from '../model/DtoBlogSeriesOrderReq';
+import DtoBlogSeriesSaveReq from '../model/DtoBlogSeriesSaveReq';
+import DtoBlogThemeSaveReq from '../model/DtoBlogThemeSaveReq';
 import DtoCloneTemplateReq from '../model/DtoCloneTemplateReq';
 import DtoConversationListRequest from '../model/DtoConversationListRequest';
 import DtoCreateAboutMeFloatingIconReq from '../model/DtoCreateAboutMeFloatingIconReq';
@@ -61,15 +117,25 @@ import DtoCreatePresetReq from '../model/DtoCreatePresetReq';
 import DtoCreateTemplateReq from '../model/DtoCreateTemplateReq';
 import DtoCreateVersionReq from '../model/DtoCreateVersionReq';
 import DtoCreateWebsiteReq from '../model/DtoCreateWebsiteReq';
+import DtoForgotPasswordReq from '../model/DtoForgotPasswordReq';
 import DtoGetFaviconReq from '../model/DtoGetFaviconReq';
 import DtoGetPresignedURLReq from '../model/DtoGetPresignedURLReq';
+import DtoHotspotSettingsReq from '../model/DtoHotspotSettingsReq';
+import DtoImageOptimizeReq from '../model/DtoImageOptimizeReq';
 import DtoLoginReq from '../model/DtoLoginReq';
+import DtoLogoutReq from '../model/DtoLogoutReq';
+import DtoOAuthExchangeReq from '../model/DtoOAuthExchangeReq';
 import DtoOpsChatAppendReq from '../model/DtoOpsChatAppendReq';
 import DtoOpsChatSessionListReq from '../model/DtoOpsChatSessionListReq';
 import DtoOpsChatStreamReq from '../model/DtoOpsChatStreamReq';
 import DtoPublishVersionReq from '../model/DtoPublishVersionReq';
 import DtoRegisterReq from '../model/DtoRegisterReq';
 import DtoResetPasswordReq from '../model/DtoResetPasswordReq';
+import DtoSyncAgentCredentialReq from '../model/DtoSyncAgentCredentialReq';
+import DtoSyncAgentTokenReq from '../model/DtoSyncAgentTokenReq';
+import DtoSyncCredentialReq from '../model/DtoSyncCredentialReq';
+import DtoSyncImportReq from '../model/DtoSyncImportReq';
+import DtoSyncPushReq from '../model/DtoSyncPushReq';
 import DtoUpdateAboutMeContactReq from '../model/DtoUpdateAboutMeContactReq';
 import DtoUpdateAboutMeFloatingIconReq from '../model/DtoUpdateAboutMeFloatingIconReq';
 import DtoUpdateAboutMeHeroReq from '../model/DtoUpdateAboutMeHeroReq';
@@ -88,6 +154,7 @@ import DtoUpdateWebsiteReq from '../model/DtoUpdateWebsiteReq';
 import DtoUpdateWorkflowStatusReq from '../model/DtoUpdateWorkflowStatusReq';
 import DtoValidateWorkflowReq from '../model/DtoValidateWorkflowReq';
 import DtoWikiAskReq from '../model/DtoWikiAskReq';
+import DtoWikiKBSaveReq from '../model/DtoWikiKBSaveReq';
 import DtoWikiMDSourceReq from '../model/DtoWikiMDSourceReq';
 import DtoWikiURLSourceReq from '../model/DtoWikiURLSourceReq';
 import DtoWikiUpdateDraftReq from '../model/DtoWikiUpdateDraftReq';
@@ -1366,6 +1433,2938 @@ export default class DefaultApi {
      */
     apiAdminAboutTimelinePost(data) {
       return this.apiAdminAboutTimelinePostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 从知识库生成博客初稿（管理端）
+     * @param {module:model/DtoBlogAIDraftReq} data 知识库页面 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogAiDraftFromWikiPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogAiDraftFromWikiPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/draft-from-wiki', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 从知识库生成博客初稿（管理端）
+     * @param {module:model/DtoBlogAIDraftReq} data 知识库页面 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogAiDraftFromWikiPost(data) {
+      return this.apiAdminBlogAiDraftFromWikiPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * AI 配图生成（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogAiImageGeneratePost200Response} and HTTP response
+     */
+    apiAdminBlogAiImageGeneratePostWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogAiImageGeneratePost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/image/generate', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * AI 配图生成（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogAiImageGeneratePost200Response}
+     */
+    apiAdminBlogAiImageGeneratePost() {
+      return this.apiAdminBlogAiImageGeneratePostWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * AI 配图计划（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogAiImagePlanPost200Response} and HTTP response
+     */
+    apiAdminBlogAiImagePlanPostWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogAiImagePlanPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/image/plan', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * AI 配图计划（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogAiImagePlanPost200Response}
+     */
+    apiAdminBlogAiImagePlanPost() {
+      return this.apiAdminBlogAiImagePlanPostWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * AI 配图额度（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogAiImageQuotaGet200Response} and HTTP response
+     */
+    apiAdminBlogAiImageQuotaGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogAiImageQuotaGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/image/quota', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * AI 配图额度（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogAiImageQuotaGet200Response}
+     */
+    apiAdminBlogAiImageQuotaGet() {
+      return this.apiAdminBlogAiImageQuotaGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * AI 配图记录（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogAiImagesGet200Response} and HTTP response
+     */
+    apiAdminBlogAiImagesGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogAiImagesGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/images', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * AI 配图记录（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogAiImagesGet200Response}
+     */
+    apiAdminBlogAiImagesGet() {
+      return this.apiAdminBlogAiImagesGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * AI 配图重生成（管理端）
+     * @param {Number} id 图片 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogAiImageGeneratePost200Response} and HTTP response
+     */
+    apiAdminBlogAiImagesIdRegeneratePostWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogAiImagesIdRegeneratePost");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogAiImageGeneratePost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/images/{id}/regenerate', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * AI 配图重生成（管理端）
+     * @param {Number} id 图片 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogAiImageGeneratePost200Response}
+     */
+    apiAdminBlogAiImagesIdRegeneratePost(id) {
+      return this.apiAdminBlogAiImagesIdRegeneratePostWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 润色文本（管理端）
+     * @param {module:model/DtoBlogAIPolishReq} data 待润色文本
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogAiPolishPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogAiPolishPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/polish', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 润色文本（管理端）
+     * @param {module:model/DtoBlogAIPolishReq} data 待润色文本
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogAiPolishPost(data) {
+      return this.apiAdminBlogAiPolishPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * AI 校对：检查错别字/语病/标点/用词（管理端）
+     * 返回以「原文逐字片段」为锚点的建议列表，前端定位后进入行内 diff 审阅；长文按段落分块逐块送检
+     * @param {module:model/DtoBlogAIWritingReq} data 标题与正文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogAiProofreadPost200Response} and HTTP response
+     */
+    apiAdminBlogAiProofreadPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogAiProofreadPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogAiProofreadPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/proofread', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * AI 校对：检查错别字/语病/标点/用词（管理端）
+     * 返回以「原文逐字片段」为锚点的建议列表，前端定位后进入行内 diff 审阅；长文按段落分块逐块送检
+     * @param {module:model/DtoBlogAIWritingReq} data 标题与正文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogAiProofreadPost200Response}
+     */
+    apiAdminBlogAiProofreadPost(data) {
+      return this.apiAdminBlogAiProofreadPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 改写选中文本（管理端）
+     * @param {module:model/DtoBlogAIRewriteReq} data 选中文本与修改要求
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogAiRewritePostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogAiRewritePost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/rewrite', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 改写选中文本（管理端）
+     * @param {module:model/DtoBlogAIRewriteReq} data 选中文本与修改要求
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogAiRewritePost(data) {
+      return this.apiAdminBlogAiRewritePostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 生成文章摘要（管理端）
+     * @param {module:model/DtoBlogAIWritingReq} data 标题与正文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogAiSummaryPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogAiSummaryPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/summary', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 生成文章摘要（管理端）
+     * @param {module:model/DtoBlogAIWritingReq} data 标题与正文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogAiSummaryPost(data) {
+      return this.apiAdminBlogAiSummaryPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 生成文章标签（管理端）
+     * @param {module:model/DtoBlogAIWritingReq} data 标题与正文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogAiTagsPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogAiTagsPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/tags', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 生成文章标签（管理端）
+     * @param {module:model/DtoBlogAIWritingReq} data 标题与正文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogAiTagsPost(data) {
+      return this.apiAdminBlogAiTagsPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 生成文章标题候选（管理端）
+     * @param {module:model/DtoBlogAIWritingReq} data 正文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogAiTitlesPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogAiTitlesPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/ai/titles', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 生成文章标题候选（管理端）
+     * @param {module:model/DtoBlogAIWritingReq} data 正文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogAiTitlesPost(data) {
+      return this.apiAdminBlogAiTitlesPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 文章列表（管理端）
+     * 每条记录额外返回 ingest（知识库汇入状态，由 wiki_sources/wiki_pages 推导）；公开列表不返回该字段
+     * @param {Object} opts Optional parameters
+     * @param {Number} [page] 页码
+     * @param {Number} [pageSize] 每页数量
+     * @param {String} [status] draft/published/archived
+     * @param {String} [keyword] 标题或 slug 关键词
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogArticlesGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'page': opts['page'],
+        'pageSize': opts['pageSize'],
+        'status': opts['status'],
+        'keyword': opts['keyword']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 文章列表（管理端）
+     * 每条记录额外返回 ingest（知识库汇入状态，由 wiki_sources/wiki_pages 推导）；公开列表不返回该字段
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.page 页码
+     * @param {Number} opts.pageSize 每页数量
+     * @param {String} opts.status draft/published/archived
+     * @param {String} opts.keyword 标题或 slug 关键词
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogArticlesGet(opts) {
+      return this.apiAdminBlogArticlesGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 删除文章（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogArticlesIdDeleteWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdDelete");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}', 'DELETE',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 删除文章（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogArticlesIdDelete(id) {
+      return this.apiAdminBlogArticlesIdDeleteWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 文章详情（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesPost200Response} and HTTP response
+     */
+    apiAdminBlogArticlesIdGetWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdGet");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 文章详情（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesPost200Response}
+     */
+    apiAdminBlogArticlesIdGet(id) {
+      return this.apiAdminBlogArticlesIdGetWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 汇入知识库（管理端）
+     * 仅已发布、公开且开启 allowIngest 的文章可汇入；内容未变化时跳过
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogArticlesIdIngestWikiPostWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdIngestWikiPost");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}/ingest-wiki', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 汇入知识库（管理端）
+     * 仅已发布、公开且开启 allowIngest 的文章可汇入；内容未变化时跳过
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogArticlesIdIngestWikiPost(id) {
+      return this.apiAdminBlogArticlesIdIngestWikiPostWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 发布文章（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesPost200Response} and HTTP response
+     */
+    apiAdminBlogArticlesIdPublishPostWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdPublishPost");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}/publish', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 发布文章（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesPost200Response}
+     */
+    apiAdminBlogArticlesIdPublishPost(id) {
+      return this.apiAdminBlogArticlesIdPublishPostWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 更新文章（管理端）
+     * @param {Number} id 文章 ID
+     * @param {module:model/DtoBlogSaveReq} data 文章内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesPost200Response} and HTTP response
+     */
+    apiAdminBlogArticlesIdPutWithHttpInfo(id, data) {
+      let postBody = data;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdPut");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogArticlesIdPut");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 更新文章（管理端）
+     * @param {Number} id 文章 ID
+     * @param {module:model/DtoBlogSaveReq} data 文章内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesPost200Response}
+     */
+    apiAdminBlogArticlesIdPut(id, data) {
+      return this.apiAdminBlogArticlesIdPutWithHttpInfo(id, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 下线文章（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesPost200Response} and HTTP response
+     */
+    apiAdminBlogArticlesIdUnpublishPostWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdUnpublishPost");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}/unpublish', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 下线文章（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesPost200Response}
+     */
+    apiAdminBlogArticlesIdUnpublishPost(id) {
+      return this.apiAdminBlogArticlesIdUnpublishPostWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 文章发布快照列表（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesIdVersionsGet200Response} and HTTP response
+     */
+    apiAdminBlogArticlesIdVersionsGetWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdVersionsGet");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesIdVersionsGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}/versions', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 文章发布快照列表（管理端）
+     * @param {Number} id 文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesIdVersionsGet200Response}
+     */
+    apiAdminBlogArticlesIdVersionsGet(id) {
+      return this.apiAdminBlogArticlesIdVersionsGetWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 文章发布快照详情（管理端）
+     * 返回指定快照的标题、摘要与正文；versionId 必须属于该文章
+     * @param {Number} id 文章 ID
+     * @param {Number} versionId 快照 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesIdVersionsVersionIdGet200Response} and HTTP response
+     */
+    apiAdminBlogArticlesIdVersionsVersionIdGetWithHttpInfo(id, versionId) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdVersionsVersionIdGet");
+      }
+      // verify the required parameter 'versionId' is set
+      if (versionId === undefined || versionId === null) {
+        throw new Error("Missing the required parameter 'versionId' when calling apiAdminBlogArticlesIdVersionsVersionIdGet");
+      }
+
+      let pathParams = {
+        'id': id,
+        'versionId': versionId
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesIdVersionsVersionIdGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}/versions/{versionId}', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 文章发布快照详情（管理端）
+     * 返回指定快照的标题、摘要与正文；versionId 必须属于该文章
+     * @param {Number} id 文章 ID
+     * @param {Number} versionId 快照 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesIdVersionsVersionIdGet200Response}
+     */
+    apiAdminBlogArticlesIdVersionsVersionIdGet(id, versionId) {
+      return this.apiAdminBlogArticlesIdVersionsVersionIdGetWithHttpInfo(id, versionId)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 恢复文章快照（管理端）
+     * @param {Number} id 文章 ID
+     * @param {Number} versionId 快照 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesPost200Response} and HTTP response
+     */
+    apiAdminBlogArticlesIdVersionsVersionIdRestorePostWithHttpInfo(id, versionId) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogArticlesIdVersionsVersionIdRestorePost");
+      }
+      // verify the required parameter 'versionId' is set
+      if (versionId === undefined || versionId === null) {
+        throw new Error("Missing the required parameter 'versionId' when calling apiAdminBlogArticlesIdVersionsVersionIdRestorePost");
+      }
+
+      let pathParams = {
+        'id': id,
+        'versionId': versionId
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles/{id}/versions/{versionId}/restore', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 恢复文章快照（管理端）
+     * @param {Number} id 文章 ID
+     * @param {Number} versionId 快照 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesPost200Response}
+     */
+    apiAdminBlogArticlesIdVersionsVersionIdRestorePost(id, versionId) {
+      return this.apiAdminBlogArticlesIdVersionsVersionIdRestorePostWithHttpInfo(id, versionId)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 新建文章（管理端）
+     * @param {module:model/DtoBlogSaveReq} data 文章内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesPost200Response} and HTTP response
+     */
+    apiAdminBlogArticlesPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogArticlesPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/articles', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 新建文章（管理端）
+     * @param {module:model/DtoBlogSaveReq} data 文章内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesPost200Response}
+     */
+    apiAdminBlogArticlesPost(data) {
+      return this.apiAdminBlogArticlesPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 知识页相关文章（管理端）
+     * @param {String} slug 知识页 slug
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogByWikiSlugGetWithHttpInfo(slug) {
+      let postBody = null;
+      // verify the required parameter 'slug' is set
+      if (slug === undefined || slug === null) {
+        throw new Error("Missing the required parameter 'slug' when calling apiAdminBlogByWikiSlugGet");
+      }
+
+      let pathParams = {
+        'slug': slug
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/by-wiki/{slug}', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 知识页相关文章（管理端）
+     * @param {String} slug 知识页 slug
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogByWikiSlugGet(slug) {
+      return this.apiAdminBlogByWikiSlugGetWithHttpInfo(slug)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 热点条目（管理端）
+     * 含已归档条目，data 为 page.PageVo[vo.HotspotItemVO]；支持领域/类型/状态筛选
+     * @param {Object} opts Optional parameters
+     * @param {Number} [page] 页码
+     * @param {Number} [pageSize] 每页数量
+     * @param {String} [domain] 领域 key
+     * @param {String} [kind] news/project
+     * @param {String} [status] active/archived
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogHotspotItemsGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'page': opts['page'],
+        'pageSize': opts['pageSize'],
+        'domain': opts['domain'],
+        'kind': opts['kind'],
+        'status': opts['status']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/hotspot/items', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 热点条目（管理端）
+     * 含已归档条目，data 为 page.PageVo[vo.HotspotItemVO]；支持领域/类型/状态筛选
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.page 页码
+     * @param {Number} opts.pageSize 每页数量
+     * @param {String} opts.domain 领域 key
+     * @param {String} opts.kind news/project
+     * @param {String} opts.status active/archived
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogHotspotItemsGet(opts) {
+      return this.apiAdminBlogHotspotItemsGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 立即生成今日热点日报（管理端）
+     * 异步执行并返回 runId，前端轮询 runs 接口刷新；已有任务在运行时报错
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogHotspotRunPost200Response} and HTTP response
+     */
+    apiAdminBlogHotspotRunPostWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogHotspotRunPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/hotspot/run', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 立即生成今日热点日报（管理端）
+     * 异步执行并返回 runId，前端轮询 runs 接口刷新；已有任务在运行时报错
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogHotspotRunPost200Response}
+     */
+    apiAdminBlogHotspotRunPost() {
+      return this.apiAdminBlogHotspotRunPostWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 热点运行记录（管理端）
+     * 按日期倒序，data 为 page.PageVo[vo.HotspotRunVO]；estCostYuan 为字符串展示值（元）
+     * @param {Object} opts Optional parameters
+     * @param {Number} [page] 页码
+     * @param {Number} [pageSize] 每页数量
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogHotspotRunsGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'page': opts['page'],
+        'pageSize': opts['pageSize']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/hotspot/runs', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 热点运行记录（管理端）
+     * 按日期倒序，data 为 page.PageVo[vo.HotspotRunVO]；estCostYuan 为字符串展示值（元）
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.page 页码
+     * @param {Number} opts.pageSize 每页数量
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogHotspotRunsGet(opts) {
+      return this.apiAdminBlogHotspotRunsGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 热点采集设置（管理端）
+     * 单行配置；已配置过 API Key 时 providerKeySet=true，接口绝不回传 Key 原文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogHotspotSettingsGet200Response} and HTTP response
+     */
+    apiAdminBlogHotspotSettingsGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogHotspotSettingsGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/hotspot/settings', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 热点采集设置（管理端）
+     * 单行配置；已配置过 API Key 时 providerKeySet=true，接口绝不回传 Key 原文
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogHotspotSettingsGet200Response}
+     */
+    apiAdminBlogHotspotSettingsGet() {
+      return this.apiAdminBlogHotspotSettingsGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 保存热点采集设置（管理端）
+     * providerKey 非空才更新密钥；执行时间须为 HH:MM；provider=deepseek 时必须已配置 Key
+     * @param {module:model/DtoHotspotSettingsReq} data 采集设置
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogHotspotSettingsGet200Response} and HTTP response
+     */
+    apiAdminBlogHotspotSettingsPutWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogHotspotSettingsPut");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogHotspotSettingsGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/hotspot/settings', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 保存热点采集设置（管理端）
+     * providerKey 非空才更新密钥；执行时间须为 HH:MM；provider=deepseek 时必须已配置 Key
+     * @param {module:model/DtoHotspotSettingsReq} data 采集设置
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogHotspotSettingsGet200Response}
+     */
+    apiAdminBlogHotspotSettingsPut(data) {
+      return this.apiAdminBlogHotspotSettingsPutWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 热点运行状态（管理端）
+     * 返回 todayStatus/lastStatus/running，菜单红点用
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogHotspotStatusGet200Response} and HTTP response
+     */
+    apiAdminBlogHotspotStatusGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogHotspotStatusGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/hotspot/status', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 热点运行状态（管理端）
+     * 返回 todayStatus/lastStatus/running，菜单红点用
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogHotspotStatusGet200Response}
+     */
+    apiAdminBlogHotspotStatusGet() {
+      return this.apiAdminBlogHotspotStatusGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 图片库列表（管理端）
+     * @param {Object} opts Optional parameters
+     * @param {String} [prefix] 目录前缀：blog/ media/ image/
+     * @param {String} [marker] 续页游标
+     * @param {Number} [limit] 数量，默认 48，最大 96
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogMediaGet200Response} and HTTP response
+     */
+    apiAdminBlogMediaGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'prefix': opts['prefix'],
+        'marker': opts['marker'],
+        'limit': opts['limit']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogMediaGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/media', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 图片库列表（管理端）
+     * @param {Object} opts Optional parameters
+     * @param {String} opts.prefix 目录前缀：blog/ media/ image/
+     * @param {String} opts.marker 续页游标
+     * @param {Number} opts.limit 数量，默认 48，最大 96
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogMediaGet200Response}
+     */
+    apiAdminBlogMediaGet(opts) {
+      return this.apiAdminBlogMediaGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 提问转知识页草稿（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogQuestionsDraftPost200Response} and HTTP response
+     */
+    apiAdminBlogQuestionsDraftPostWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogQuestionsDraftPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/questions/draft', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 提问转知识页草稿（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogQuestionsDraftPost200Response}
+     */
+    apiAdminBlogQuestionsDraftPost() {
+      return this.apiAdminBlogQuestionsDraftPostWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 读者高频提问（管理端）
+     * @param {Object} opts Optional parameters
+     * @param {Number} [days] 统计天数，默认 90
+     * @param {Number} [limit] 返回数量，默认 20
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogQuestionsGet200Response} and HTTP response
+     */
+    apiAdminBlogQuestionsGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'days': opts['days'],
+        'limit': opts['limit']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogQuestionsGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/questions', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 读者高频提问（管理端）
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.days 统计天数，默认 90
+     * @param {Number} opts.limit 返回数量，默认 20
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogQuestionsGet200Response}
+     */
+    apiAdminBlogQuestionsGet(opts) {
+      return this.apiAdminBlogQuestionsGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 系列列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSeriesGet200Response} and HTTP response
+     */
+    apiAdminBlogSeriesGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSeriesGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/series', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 系列列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSeriesGet200Response}
+     */
+    apiAdminBlogSeriesGet() {
+      return this.apiAdminBlogSeriesGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 系列内文章（管理端）
+     * @param {Number} id 系列 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSeriesIdArticlesGet200Response} and HTTP response
+     */
+    apiAdminBlogSeriesIdArticlesGetWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogSeriesIdArticlesGet");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSeriesIdArticlesGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/series/{id}/articles', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 系列内文章（管理端）
+     * @param {Number} id 系列 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSeriesIdArticlesGet200Response}
+     */
+    apiAdminBlogSeriesIdArticlesGet(id) {
+      return this.apiAdminBlogSeriesIdArticlesGetWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 删除系列（管理端）
+     * @param {Number} id 系列 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogSeriesIdDeleteWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogSeriesIdDelete");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/series/{id}', 'DELETE',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 删除系列（管理端）
+     * @param {Number} id 系列 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogSeriesIdDelete(id) {
+      return this.apiAdminBlogSeriesIdDeleteWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 系列内排序（管理端）
+     * @param {Number} id 系列 ID
+     * @param {module:model/DtoBlogSeriesOrderReq} data 文章排序
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogSeriesIdOrderPutWithHttpInfo(id, data) {
+      let postBody = data;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogSeriesIdOrderPut");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogSeriesIdOrderPut");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/series/{id}/order', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 系列内排序（管理端）
+     * @param {Number} id 系列 ID
+     * @param {module:model/DtoBlogSeriesOrderReq} data 文章排序
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogSeriesIdOrderPut(id, data) {
+      return this.apiAdminBlogSeriesIdOrderPutWithHttpInfo(id, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 更新系列（管理端）
+     * @param {Number} id 系列 ID
+     * @param {module:model/DtoBlogSeriesSaveReq} data 系列信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSeriesPost200Response} and HTTP response
+     */
+    apiAdminBlogSeriesIdPutWithHttpInfo(id, data) {
+      let postBody = data;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogSeriesIdPut");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogSeriesIdPut");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSeriesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/series/{id}', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 更新系列（管理端）
+     * @param {Number} id 系列 ID
+     * @param {module:model/DtoBlogSeriesSaveReq} data 系列信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSeriesPost200Response}
+     */
+    apiAdminBlogSeriesIdPut(id, data) {
+      return this.apiAdminBlogSeriesIdPutWithHttpInfo(id, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 新建系列（管理端）
+     * @param {module:model/DtoBlogSeriesSaveReq} data 系列信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSeriesPost200Response} and HTTP response
+     */
+    apiAdminBlogSeriesPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogSeriesPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSeriesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/series', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 新建系列（管理端）
+     * @param {module:model/DtoBlogSeriesSaveReq} data 系列信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSeriesPost200Response}
+     */
+    apiAdminBlogSeriesPost(data) {
+      return this.apiAdminBlogSeriesPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 文章阅读排行（管理端）
+     * @param {Object} opts Optional parameters
+     * @param {Number} [limit] 数量，默认 10
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogStatsArticlesGet200Response} and HTTP response
+     */
+    apiAdminBlogStatsArticlesGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'limit': opts['limit']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogStatsArticlesGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/stats/articles', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 文章阅读排行（管理端）
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.limit 数量，默认 10
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogStatsArticlesGet200Response}
+     */
+    apiAdminBlogStatsArticlesGet(opts) {
+      return this.apiAdminBlogStatsArticlesGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客总览统计（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogStatsOverviewGet200Response} and HTTP response
+     */
+    apiAdminBlogStatsOverviewGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogStatsOverviewGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/stats/overview', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客总览统计（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogStatsOverviewGet200Response}
+     */
+    apiAdminBlogStatsOverviewGet() {
+      return this.apiAdminBlogStatsOverviewGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 每日阅读趋势（管理端）
+     * @param {Object} opts Optional parameters
+     * @param {Number} [days] 天数，默认 30，最大 180
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogStatsViewsTrendGet200Response} and HTTP response
+     */
+    apiAdminBlogStatsViewsTrendGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'days': opts['days']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogStatsViewsTrendGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/stats/views-trend', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 每日阅读趋势（管理端）
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.days 天数，默认 30，最大 180
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogStatsViewsTrendGet200Response}
+     */
+    apiAdminBlogStatsViewsTrendGet(opts) {
+      return this.apiAdminBlogStatsViewsTrendGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 扩展接入令牌列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncAgentTokensGet200Response} and HTTP response
+     */
+    apiAdminBlogSyncAgentTokensGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncAgentTokensGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/agent-tokens', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 扩展接入令牌列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncAgentTokensGet200Response}
+     */
+    apiAdminBlogSyncAgentTokensGet() {
+      return this.apiAdminBlogSyncAgentTokensGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 吊销扩展接入令牌（管理端）
+     * @param {Number} id 令牌ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogSyncAgentTokensIdDeleteWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogSyncAgentTokensIdDelete");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/agent-tokens/{id}', 'DELETE',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 吊销扩展接入令牌（管理端）
+     * @param {Number} id 令牌ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogSyncAgentTokensIdDelete(id) {
+      return this.apiAdminBlogSyncAgentTokensIdDeleteWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 生成浏览器扩展接入令牌（管理端）
+     * 令牌只允许写入平台凭据，可随时吊销；明文仅返回一次
+     * @param {Object} opts Optional parameters
+     * @param {module:model/DtoSyncAgentTokenReq} [data] 备注
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncAgentTokensPost200Response} and HTTP response
+     */
+    apiAdminBlogSyncAgentTokensPostWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = opts['data'];
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncAgentTokensPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/agent-tokens', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 生成浏览器扩展接入令牌（管理端）
+     * 令牌只允许写入平台凭据，可随时吊销；明文仅返回一次
+     * @param {Object} opts Optional parameters
+     * @param {module:model/DtoSyncAgentTokenReq} opts.data 备注
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncAgentTokensPost200Response}
+     */
+    apiAdminBlogSyncAgentTokensPost(opts) {
+      return this.apiAdminBlogSyncAgentTokensPostWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 批量推送文章到第三方平台（管理端）
+     * 逐篇推送（默认草稿），单篇失败不影响其它；已推送过的更新同一草稿
+     * @param {module:model/DtoArticleIDsReq} data 文章 ID 列表与平台
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncArticlesBulkPost200Response} and HTTP response
+     */
+    apiAdminBlogSyncArticlesBulkPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogSyncArticlesBulkPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncArticlesBulkPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/articles/bulk', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 批量推送文章到第三方平台（管理端）
+     * 逐篇推送（默认草稿），单篇失败不影响其它；已推送过的更新同一草稿
+     * @param {module:model/DtoArticleIDsReq} data 文章 ID 列表与平台
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncArticlesBulkPost200Response}
+     */
+    apiAdminBlogSyncArticlesBulkPost(data) {
+      return this.apiAdminBlogSyncArticlesBulkPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 文章同步记录（管理端）
+     * @param {Number} id 文章ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncArticlesIdGet200Response} and HTTP response
+     */
+    apiAdminBlogSyncArticlesIdGetWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogSyncArticlesIdGet");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncArticlesIdGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/articles/{id}', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 文章同步记录（管理端）
+     * @param {Number} id 文章ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncArticlesIdGet200Response}
+     */
+    apiAdminBlogSyncArticlesIdGet(id) {
+      return this.apiAdminBlogSyncArticlesIdGetWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 推送文章到同步平台（管理端）
+     * 默认推送为平台草稿（mode=draft）；重复推送更新同一篇平台草稿，不产生重复文章
+     * @param {Number} id 文章ID
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {module:model/DtoSyncPushReq} [data] 推送选项
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncArticlesIdPlatformPost200Response} and HTTP response
+     */
+    apiAdminBlogSyncArticlesIdPlatformPostWithHttpInfo(id, platform, opts) {
+      opts = opts || {};
+      let postBody = opts['data'];
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogSyncArticlesIdPlatformPost");
+      }
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncArticlesIdPlatformPost");
+      }
+
+      let pathParams = {
+        'id': id,
+        'platform': platform
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncArticlesIdPlatformPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/articles/{id}/{platform}', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 推送文章到同步平台（管理端）
+     * 默认推送为平台草稿（mode=draft）；重复推送更新同一篇平台草稿，不产生重复文章
+     * @param {Number} id 文章ID
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {module:model/DtoSyncPushReq} opts.data 推送选项
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncArticlesIdPlatformPost200Response}
+     */
+    apiAdminBlogSyncArticlesIdPlatformPost(id, platform, opts) {
+      return this.apiAdminBlogSyncArticlesIdPlatformPostWithHttpInfo(id, platform, opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 文章的平台同步状态与数据（管理端）
+     * @param {module:model/DtoArticleIDsReq} data 文章 ID 列表与平台
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncArticlesMetricsPost200Response} and HTTP response
+     */
+    apiAdminBlogSyncArticlesMetricsPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogSyncArticlesMetricsPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncArticlesMetricsPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/articles/metrics', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 文章的平台同步状态与数据（管理端）
+     * @param {module:model/DtoArticleIDsReq} data 文章 ID 列表与平台
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncArticlesMetricsPost200Response}
+     */
+    apiAdminBlogSyncArticlesMetricsPost(data) {
+      return this.apiAdminBlogSyncArticlesMetricsPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 同步平台列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncPlatformsGet200Response} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncPlatformsGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 同步平台列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncPlatformsGet200Response}
+     */
+    apiAdminBlogSyncPlatformsGet() {
+      return this.apiAdminBlogSyncPlatformsGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 列出第三方平台我的文章（管理端）
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {String} [cursor] 分页游标
+     * @param {Number} [limit] 每页数量（≤50）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformArticlesGet200Response} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsPlatformArticlesGetWithHttpInfo(platform, opts) {
+      opts = opts || {};
+      let postBody = null;
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncPlatformsPlatformArticlesGet");
+      }
+
+      let pathParams = {
+        'platform': platform
+      };
+      let queryParams = {
+        'cursor': opts['cursor'],
+        'limit': opts['limit']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncPlatformsPlatformArticlesGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms/{platform}/articles', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 列出第三方平台我的文章（管理端）
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {String} opts.cursor 分页游标
+     * @param {Number} opts.limit 每页数量（≤50）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformArticlesGet200Response}
+     */
+    apiAdminBlogSyncPlatformsPlatformArticlesGet(platform, opts) {
+      return this.apiAdminBlogSyncPlatformsPlatformArticlesGetWithHttpInfo(platform, opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 移除同步平台凭据（管理端）
+     * @param {String} platform 平台标识
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsPlatformCredentialDeleteWithHttpInfo(platform) {
+      let postBody = null;
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncPlatformsPlatformCredentialDelete");
+      }
+
+      let pathParams = {
+        'platform': platform
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms/{platform}/credential', 'DELETE',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 移除同步平台凭据（管理端）
+     * @param {String} platform 平台标识
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogSyncPlatformsPlatformCredentialDelete(platform) {
+      return this.apiAdminBlogSyncPlatformsPlatformCredentialDeleteWithHttpInfo(platform)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 保存同步平台凭据（管理端）
+     * @param {String} platform 平台标识
+     * @param {module:model/DtoSyncCredentialReq} data 凭据原文（掘金为整串 Cookie）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsPlatformCredentialPutWithHttpInfo(platform, data) {
+      let postBody = data;
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncPlatformsPlatformCredentialPut");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogSyncPlatformsPlatformCredentialPut");
+      }
+
+      let pathParams = {
+        'platform': platform
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms/{platform}/credential', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 保存同步平台凭据（管理端）
+     * @param {String} platform 平台标识
+     * @param {module:model/DtoSyncCredentialReq} data 凭据原文（掘金为整串 Cookie）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response}
+     */
+    apiAdminBlogSyncPlatformsPlatformCredentialPut(platform, data) {
+      return this.apiAdminBlogSyncPlatformsPlatformCredentialPutWithHttpInfo(platform, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 第三方平台数据看板（管理端）
+     * 平台文章总数、总阅读/点赞/评论/收藏、Top10、同步覆盖率与每日趋势（每日快照）
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {Number} [days] 趋势天数（默认30）
+     * @param {Number} [refresh] 1=强制刷新平台数据
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformDashboardGet200Response} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsPlatformDashboardGetWithHttpInfo(platform, opts) {
+      opts = opts || {};
+      let postBody = null;
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncPlatformsPlatformDashboardGet");
+      }
+
+      let pathParams = {
+        'platform': platform
+      };
+      let queryParams = {
+        'days': opts['days'],
+        'refresh': opts['refresh']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncPlatformsPlatformDashboardGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms/{platform}/dashboard', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 第三方平台数据看板（管理端）
+     * 平台文章总数、总阅读/点赞/评论/收藏、Top10、同步覆盖率与每日趋势（每日快照）
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.days 趋势天数（默认30）
+     * @param {Number} opts.refresh 1=强制刷新平台数据
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformDashboardGet200Response}
+     */
+    apiAdminBlogSyncPlatformsPlatformDashboardGet(platform, opts) {
+      return this.apiAdminBlogSyncPlatformsPlatformDashboardGetWithHttpInfo(platform, opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 从第三方平台导入文章（管理端）
+     * 勾选导入（articleIds）或全量导入（all=true）；按平台文章 ID 去重，已存在自动跳过
+     * @param {String} platform 平台标识
+     * @param {module:model/DtoSyncImportReq} data 导入选项
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformImportPost200Response} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsPlatformImportPostWithHttpInfo(platform, data) {
+      let postBody = data;
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncPlatformsPlatformImportPost");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogSyncPlatformsPlatformImportPost");
+      }
+
+      let pathParams = {
+        'platform': platform
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncPlatformsPlatformImportPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms/{platform}/import', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 从第三方平台导入文章（管理端）
+     * 勾选导入（articleIds）或全量导入（all=true）；按平台文章 ID 去重，已存在自动跳过
+     * @param {String} platform 平台标识
+     * @param {module:model/DtoSyncImportReq} data 导入选项
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformImportPost200Response}
+     */
+    apiAdminBlogSyncPlatformsPlatformImportPost(platform, data) {
+      return this.apiAdminBlogSyncPlatformsPlatformImportPostWithHttpInfo(platform, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 搜索第三方平台标签（管理端）
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {String} [keyword] 关键词
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsPlatformTagsGetWithHttpInfo(platform, opts) {
+      opts = opts || {};
+      let postBody = null;
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncPlatformsPlatformTagsGet");
+      }
+
+      let pathParams = {
+        'platform': platform
+      };
+      let queryParams = {
+        'keyword': opts['keyword']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms/{platform}/tags', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 搜索第三方平台标签（管理端）
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {String} opts.keyword 关键词
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogSyncPlatformsPlatformTagsGet(platform, opts) {
+      return this.apiAdminBlogSyncPlatformsPlatformTagsGetWithHttpInfo(platform, opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 平台分类与标签（管理端）
+     * @param {String} platform 平台标识
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsPlatformTaxonomyGetWithHttpInfo(platform) {
+      let postBody = null;
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncPlatformsPlatformTaxonomyGet");
+      }
+
+      let pathParams = {
+        'platform': platform
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms/{platform}/taxonomy', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 平台分类与标签（管理端）
+     * @param {String} platform 平台标识
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogSyncPlatformsPlatformTaxonomyGet(platform) {
+      return this.apiAdminBlogSyncPlatformsPlatformTaxonomyGetWithHttpInfo(platform)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 验证同步平台凭据（管理端）
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {module:model/DtoSyncCredentialReq} [data] 可选：待验证的凭据
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogSyncPlatformsPlatformVerifyPostWithHttpInfo(platform, opts) {
+      opts = opts || {};
+      let postBody = opts['data'];
+      // verify the required parameter 'platform' is set
+      if (platform === undefined || platform === null) {
+        throw new Error("Missing the required parameter 'platform' when calling apiAdminBlogSyncPlatformsPlatformVerifyPost");
+      }
+
+      let pathParams = {
+        'platform': platform
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/sync/platforms/{platform}/verify', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 验证同步平台凭据（管理端）
+     * @param {String} platform 平台标识
+     * @param {Object} opts Optional parameters
+     * @param {module:model/DtoSyncCredentialReq} opts.data 可选：待验证的凭据
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogSyncPlatformsPlatformVerifyPost(platform, opts) {
+      return this.apiAdminBlogSyncPlatformsPlatformVerifyPostWithHttpInfo(platform, opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * AI 生成自定义主题（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogThemesAiPost200Response} and HTTP response
+     */
+    apiAdminBlogThemesAiPostWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogThemesAiPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/themes/ai', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * AI 生成自定义主题（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogThemesAiPost200Response}
+     */
+    apiAdminBlogThemesAiPost() {
+      return this.apiAdminBlogThemesAiPostWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 自定义主题列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogThemesGet200Response} and HTTP response
+     */
+    apiAdminBlogThemesGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogThemesGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/themes', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 自定义主题列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogThemesGet200Response}
+     */
+    apiAdminBlogThemesGet() {
+      return this.apiAdminBlogThemesGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 删除自定义主题（管理端）
+     * @param {Number} id 主题 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminBlogThemesIdDeleteWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogThemesIdDelete");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/blog/themes/{id}', 'DELETE',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 删除自定义主题（管理端）
+     * @param {Number} id 主题 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminBlogThemesIdDelete(id) {
+      return this.apiAdminBlogThemesIdDeleteWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 更新自定义主题（管理端）
+     * @param {Number} id 主题 ID
+     * @param {module:model/DtoBlogThemeSaveReq} data 主题信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogThemesPost200Response} and HTTP response
+     */
+    apiAdminBlogThemesIdPutWithHttpInfo(id, data) {
+      let postBody = data;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminBlogThemesIdPut");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogThemesIdPut");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogThemesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/themes/{id}', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 更新自定义主题（管理端）
+     * @param {Number} id 主题 ID
+     * @param {module:model/DtoBlogThemeSaveReq} data 主题信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogThemesPost200Response}
+     */
+    apiAdminBlogThemesIdPut(id, data) {
+      return this.apiAdminBlogThemesIdPutWithHttpInfo(id, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 新建自定义主题（管理端）
+     * @param {module:model/DtoBlogThemeSaveReq} data 主题信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogThemesPost200Response} and HTTP response
+     */
+    apiAdminBlogThemesPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminBlogThemesPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogThemesPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/blog/themes', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 新建自定义主题（管理端）
+     * @param {module:model/DtoBlogThemeSaveReq} data 主题信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogThemesPost200Response}
+     */
+    apiAdminBlogThemesPost(data) {
+      return this.apiAdminBlogThemesPostWithHttpInfo(data)
         .then(function(response_and_data) {
           return response_and_data.data;
         });
@@ -2983,6 +5982,8 @@ export default class DefaultApi {
      * @param {Number} [pageSize = 20)] 每页数量
      * @param {String} [keyword] 关键词（标题/slug/摘要）
      * @param {String} [pageType] 页面类型 summary/entity/concept
+     * @param {Number} [kbId] 知识库ID（不传则用默认个人知识库）
+     * @param {Number} [sourceId] 来源ID：只看 source_refs 包含该来源的草稿（在当前 kbId 内生效）
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link Object.<String, {String: Object}>} and HTTP response
      */
     apiAdminWikiDraftsListGetWithHttpInfo(opts) {
@@ -2995,7 +5996,9 @@ export default class DefaultApi {
         'page': opts['page'],
         'pageSize': opts['pageSize'],
         'keyword': opts['keyword'],
-        'pageType': opts['pageType']
+        'pageType': opts['pageType'],
+        'kbId': opts['kbId'],
+        'sourceId': opts['sourceId']
       };
       let headerParams = {
       };
@@ -3020,6 +6023,8 @@ export default class DefaultApi {
      * @param {Number} opts.pageSize 每页数量 (default to 20)
      * @param {String} opts.keyword 关键词（标题/slug/摘要）
      * @param {String} opts.pageType 页面类型 summary/entity/concept
+     * @param {Number} opts.kbId 知识库ID（不传则用默认个人知识库）
+     * @param {Number} opts.sourceId 来源ID：只看 source_refs 包含该来源的草稿（在当前 kbId 内生效）
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link Object.<String, {String: Object}>}
      */
     apiAdminWikiDraftsListGet(opts) {
@@ -3102,6 +6107,142 @@ export default class DefaultApi {
      */
     apiAdminWikiGraphGet() {
       return this.apiAdminWikiGraphGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 知识库列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminWikiKbsGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/wiki/kbs', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 知识库列表（管理端）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminWikiKbsGet() {
+      return this.apiAdminWikiKbsGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 更新知识库（管理端）
+     * @param {Number} id 知识库 ID
+     * @param {module:model/DtoWikiKBSaveReq} data 知识库信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminWikiKbsIdPutWithHttpInfo(id, data) {
+      let postBody = data;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminWikiKbsIdPut");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminWikiKbsIdPut");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/wiki/kbs/{id}', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 更新知识库（管理端）
+     * @param {Number} id 知识库 ID
+     * @param {module:model/DtoWikiKBSaveReq} data 知识库信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminWikiKbsIdPut(id, data) {
+      return this.apiAdminWikiKbsIdPutWithHttpInfo(id, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 新建知识库（管理端）
+     * @param {module:model/DtoWikiKBSaveReq} data 知识库信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminWikiKbsPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminWikiKbsPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/wiki/kbs', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 新建知识库（管理端）
+     * @param {module:model/DtoWikiKBSaveReq} data 知识库信息
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminWikiKbsPost(data) {
+      return this.apiAdminWikiKbsPostWithHttpInfo(data)
         .then(function(response_and_data) {
           return response_and_data.data;
         });
@@ -3543,6 +6684,1032 @@ export default class DefaultApi {
 
 
     /**
+     * 第三方账号绑定列表
+     * 返回当前用户已绑定的第三方平台账号
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAuthBindingsGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['*/*'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/auth/bindings', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 第三方账号绑定列表
+     * 返回当前用户已绑定的第三方平台账号
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAuthBindingsGet() {
+      return this.apiAuthBindingsGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 解绑第三方账号
+     * 解绑前必须已有登录密码，避免账号被锁死
+     * @param {String} provider 平台标识
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAuthBindingsProviderDeleteWithHttpInfo(provider) {
+      let postBody = null;
+      // verify the required parameter 'provider' is set
+      if (provider === undefined || provider === null) {
+        throw new Error("Missing the required parameter 'provider' when calling apiAuthBindingsProviderDelete");
+      }
+
+      let pathParams = {
+        'provider': provider
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['*/*'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/auth/bindings/{provider}', 'DELETE',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 解绑第三方账号
+     * 解绑前必须已有登录密码，避免账号被锁死
+     * @param {String} provider 平台标识
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAuthBindingsProviderDelete(provider) {
+      return this.apiAuthBindingsProviderDeleteWithHttpInfo(provider)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 换取登录令牌
+     * 回调完成后前端用 ticket 换取 access/refresh token
+     * @param {module:model/DtoOAuthExchangeReq} data ticket
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAuthExchangePost200Response} and HTTP response
+     */
+    apiAuthExchangePostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAuthExchangePost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAuthExchangePost200Response;
+      return this.apiClient.callApi(
+        '/api/auth/exchange', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 换取登录令牌
+     * 回调完成后前端用 ticket 换取 access/refresh token
+     * @param {module:model/DtoOAuthExchangeReq} data ticket
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAuthExchangePost200Response}
+     */
+    apiAuthExchangePost(data) {
+      return this.apiAuthExchangePostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 发起 GitHub 绑定
+     * 已登录用户绑定 GitHub；前端拿到 url 后整页跳转（整页跳转带不了 Authorization 头，故先换 url）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogThemesAiPost200Response} and HTTP response
+     */
+    apiAuthGithubBindPostWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['*/*'];
+      let returnType = ApiAdminBlogThemesAiPost200Response;
+      return this.apiClient.callApi(
+        '/api/auth/github/bind', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 发起 GitHub 绑定
+     * 已登录用户绑定 GitHub；前端拿到 url 后整页跳转（整页跳转带不了 Authorization 头，故先换 url）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogThemesAiPost200Response}
+     */
+    apiAuthGithubBindPost() {
+      return this.apiAuthGithubBindPostWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * GitHub 授权回调
+     * 校验 state、交换令牌、完成登录/绑定/建号，然后带一次性 ticket 跳回前端
+     * @param {Object} opts Optional parameters
+     * @param {String} [code] GitHub 授权码
+     * @param {String} [state] OAuth state
+     * @param {String} [error] GitHub 返回的错误码
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing HTTP response
+     */
+    apiAuthGithubCallbackGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'code': opts['code'],
+        'state': opts['state'],
+        'error': opts['error']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['text/html'];
+      let returnType = null;
+      return this.apiClient.callApi(
+        '/api/auth/github/callback', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * GitHub 授权回调
+     * 校验 state、交换令牌、完成登录/绑定/建号，然后带一次性 ticket 跳回前端
+     * @param {Object} opts Optional parameters
+     * @param {String} opts.code GitHub 授权码
+     * @param {String} opts.state OAuth state
+     * @param {String} opts.error GitHub 返回的错误码
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}
+     */
+    apiAuthGithubCallbackGet(opts) {
+      return this.apiAuthGithubCallbackGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 发起 GitHub 登录
+     * 生成 state 并 302 跳转 GitHub 授权页
+     * @param {Object} opts Optional parameters
+     * @param {String} [redirect] 登录成功后跳回的前端路径
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing HTTP response
+     */
+    apiAuthGithubLoginGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'redirect': opts['redirect']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['text/html'];
+      let returnType = null;
+      return this.apiClient.callApi(
+        '/api/auth/github/login', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 发起 GitHub 登录
+     * 生成 state 并 302 跳转 GitHub 授权页
+     * @param {Object} opts Optional parameters
+     * @param {String} opts.redirect 登录成功后跳回的前端路径
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}
+     */
+    apiAuthGithubLoginGet(opts) {
+      return this.apiAuthGithubLoginGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 第三方登录可用性
+     * 返回各第三方登录是否可用，前端据此决定是否展示入口
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAuthProvidersGet200Response} and HTTP response
+     */
+    apiAuthProvidersGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAuthProvidersGet200Response;
+      return this.apiClient.callApi(
+        '/api/auth/providers', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 第三方登录可用性
+     * 返回各第三方登录是否可用，前端据此决定是否展示入口
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAuthProvidersGet200Response}
+     */
+    apiAuthProvidersGet() {
+      return this.apiAuthProvidersGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客归档（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiBlogArchiveGet200Response} and HTTP response
+     */
+    apiBlogArchiveGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiBlogArchiveGet200Response;
+      return this.apiClient.callApi(
+        '/api/blog/archive', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客归档（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiBlogArchiveGet200Response}
+     */
+    apiBlogArchiveGet() {
+      return this.apiBlogArchiveGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客文章列表（公开）
+     * 匿名可读，仅返回已发布且公开的文章；支持标签/系列/年份/关键词筛选
+     * @param {Object} opts Optional parameters
+     * @param {Number} [page] 页码
+     * @param {Number} [pageSize] 每页数量
+     * @param {String} [tag] 标签 slug
+     * @param {String} [series] 系列 slug
+     * @param {Number} [year] 年份
+     * @param {String} [keyword] 关键词
+     * @param {Number} [featured] 传 1 仅返回精选文章
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiBlogArticlesGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'page': opts['page'],
+        'pageSize': opts['pageSize'],
+        'tag': opts['tag'],
+        'series': opts['series'],
+        'year': opts['year'],
+        'keyword': opts['keyword'],
+        'featured': opts['featured']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/blog/articles', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客文章列表（公开）
+     * 匿名可读，仅返回已发布且公开的文章；支持标签/系列/年份/关键词筛选
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.page 页码
+     * @param {Number} opts.pageSize 每页数量
+     * @param {String} opts.tag 标签 slug
+     * @param {String} opts.series 系列 slug
+     * @param {Number} opts.year 年份
+     * @param {String} opts.keyword 关键词
+     * @param {Number} opts.featured 传 1 仅返回精选文章
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiBlogArticlesGet(opts) {
+      return this.apiBlogArticlesGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 密码文章访问校验
+     * 校验成功后返回短期访问令牌，后续请求放在 X-Blog-Access 头
+     * @param {String} slug 文章 slug
+     * @param {module:model/DtoBlogPasswordReq} data 访问密码
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiBlogArticlesSlugAccessPostWithHttpInfo(slug, data) {
+      let postBody = data;
+      // verify the required parameter 'slug' is set
+      if (slug === undefined || slug === null) {
+        throw new Error("Missing the required parameter 'slug' when calling apiBlogArticlesSlugAccessPost");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiBlogArticlesSlugAccessPost");
+      }
+
+      let pathParams = {
+        'slug': slug
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/blog/articles/{slug}/access', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 密码文章访问校验
+     * 校验成功后返回短期访问令牌，后续请求放在 X-Blog-Access 头
+     * @param {String} slug 文章 slug
+     * @param {module:model/DtoBlogPasswordReq} data 访问密码
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiBlogArticlesSlugAccessPost(slug, data) {
+      return this.apiBlogArticlesSlugAccessPostWithHttpInfo(slug, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客文章详情（公开）
+     * 匿名可读；仅 public + published 的正文可访问
+     * @param {String} slug 文章 slug
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogArticlesPost200Response} and HTTP response
+     */
+    apiBlogArticlesSlugGetWithHttpInfo(slug) {
+      let postBody = null;
+      // verify the required parameter 'slug' is set
+      if (slug === undefined || slug === null) {
+        throw new Error("Missing the required parameter 'slug' when calling apiBlogArticlesSlugGet");
+      }
+
+      let pathParams = {
+        'slug': slug
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogArticlesPost200Response;
+      return this.apiClient.callApi(
+        '/api/blog/articles/{slug}', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客文章详情（公开）
+     * 匿名可读；仅 public + published 的正文可访问
+     * @param {String} slug 文章 slug
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogArticlesPost200Response}
+     */
+    apiBlogArticlesSlugGet(slug) {
+      return this.apiBlogArticlesSlugGetWithHttpInfo(slug)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 文章 AI 阅读伴侣
+     * 基于当前文章全文与相关知识页摘要回答；SSE 流式；匿名限流；密码文章需先通过访问校验
+     * @param {String} slug 文章 slug
+     * @param {module:model/DtoBlogQAReq} data 问题与历史
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
+     */
+    apiBlogArticlesSlugQaPostWithHttpInfo(slug, data) {
+      let postBody = data;
+      // verify the required parameter 'slug' is set
+      if (slug === undefined || slug === null) {
+        throw new Error("Missing the required parameter 'slug' when calling apiBlogArticlesSlugQaPost");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiBlogArticlesSlugQaPost");
+      }
+
+      let pathParams = {
+        'slug': slug
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['text/event-stream'];
+      let returnType = 'String';
+      return this.apiClient.callApi(
+        '/api/blog/articles/{slug}/qa', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 文章 AI 阅读伴侣
+     * 基于当前文章全文与相关知识页摘要回答；SSE 流式；匿名限流；密码文章需先通过访问校验
+     * @param {String} slug 文章 slug
+     * @param {module:model/DtoBlogQAReq} data 问题与历史
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
+     */
+    apiBlogArticlesSlugQaPost(slug, data) {
+      return this.apiBlogArticlesSlugQaPostWithHttpInfo(slug, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 记录文章阅读
+     * 按 IP + 日期去重，公开文章有效
+     * @param {String} slug 文章 slug
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiBlogArticlesSlugViewPostWithHttpInfo(slug) {
+      let postBody = null;
+      // verify the required parameter 'slug' is set
+      if (slug === undefined || slug === null) {
+        throw new Error("Missing the required parameter 'slug' when calling apiBlogArticlesSlugViewPost");
+      }
+
+      let pathParams = {
+        'slug': slug
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/blog/articles/{slug}/view', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 记录文章阅读
+     * 按 IP + 日期去重，公开文章有效
+     * @param {String} slug 文章 slug
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiBlogArticlesSlugViewPost(slug) {
+      return this.apiBlogArticlesSlugViewPostWithHttpInfo(slug)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客与知识库联合问答（公开）
+     * 在全站已发布公开文章与知识库页面中检索并回答；SSE 流式；匿名限流
+     * @param {module:model/DtoBlogQAReq} data 问题与历史
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
+     */
+    apiBlogAskPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiBlogAskPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['text/event-stream'];
+      let returnType = 'String';
+      return this.apiClient.callApi(
+        '/api/blog/ask', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客与知识库联合问答（公开）
+     * 在全站已发布公开文章与知识库页面中检索并回答；SSE 流式；匿名限流
+     * @param {module:model/DtoBlogQAReq} data 问题与历史
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
+     */
+    apiBlogAskPost(data) {
+      return this.apiBlogAskPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 技术热点列表（公开）
+     * 仅返回 active 且在保留期内的条目，按发现日期倒序+热度倒序；cursor 为日期（翻页取更早日期）
+     * @param {Object} opts Optional parameters
+     * @param {String} [tab] news（默认）/project
+     * @param {String} [domain] 领域 key
+     * @param {String} [keyword] 标题/介绍关键词
+     * @param {String} [cursor] 游标日期 YYYY-MM-DD
+     * @param {Number} [limit] 每页数量，默认 30，上限 100
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiBlogHotspotGet200Response} and HTTP response
+     */
+    apiBlogHotspotGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'tab': opts['tab'],
+        'domain': opts['domain'],
+        'keyword': opts['keyword'],
+        'cursor': opts['cursor'],
+        'limit': opts['limit']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiBlogHotspotGet200Response;
+      return this.apiClient.callApi(
+        '/api/blog/hotspot', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 技术热点列表（公开）
+     * 仅返回 active 且在保留期内的条目，按发现日期倒序+热度倒序；cursor 为日期（翻页取更早日期）
+     * @param {Object} opts Optional parameters
+     * @param {String} opts.tab news（默认）/project
+     * @param {String} opts.domain 领域 key
+     * @param {String} opts.keyword 标题/介绍关键词
+     * @param {String} opts.cursor 游标日期 YYYY-MM-DD
+     * @param {Number} opts.limit 每页数量，默认 30，上限 100
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiBlogHotspotGet200Response}
+     */
+    apiBlogHotspotGet(opts) {
+      return this.apiBlogHotspotGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 热点领域列表（公开）
+     * 返回启用领域（key/name），领域筛选 chips 用
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiBlogHotspotMetaGet200Response} and HTTP response
+     */
+    apiBlogHotspotMetaGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiBlogHotspotMetaGet200Response;
+      return this.apiClient.callApi(
+        '/api/blog/hotspot/meta', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 热点领域列表（公开）
+     * 返回启用领域（key/name），领域筛选 chips 用
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiBlogHotspotMetaGet200Response}
+     */
+    apiBlogHotspotMetaGet() {
+      return this.apiBlogHotspotMetaGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客推荐阅读（公开）
+     * 仅返回已发布且公开的文章；排序优先级：精选 → 与 exclude 共享标签/同系列 → 其余最新
+     * @param {Object} opts Optional parameters
+     * @param {String} [exclude] 排除的文章 slug（当前文章），可空
+     * @param {Number} [limit] 返回数量，默认 3，上限 10
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiBlogRecommendationsGet200Response} and HTTP response
+     */
+    apiBlogRecommendationsGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'exclude': opts['exclude'],
+        'limit': opts['limit']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiBlogRecommendationsGet200Response;
+      return this.apiClient.callApi(
+        '/api/blog/recommendations', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客推荐阅读（公开）
+     * 仅返回已发布且公开的文章；排序优先级：精选 → 与 exclude 共享标签/同系列 → 其余最新
+     * @param {Object} opts Optional parameters
+     * @param {String} opts.exclude 排除的文章 slug（当前文章），可空
+     * @param {Number} opts.limit 返回数量，默认 3，上限 10
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiBlogRecommendationsGet200Response}
+     */
+    apiBlogRecommendationsGet(opts) {
+      return this.apiBlogRecommendationsGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客 RSS（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
+     */
+    apiBlogRssXmlGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/rss+xml'];
+      let returnType = 'String';
+      return this.apiClient.callApi(
+        '/api/blog/rss.xml', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客 RSS（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
+     */
+    apiBlogRssXmlGet() {
+      return this.apiBlogRssXmlGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客系列列表（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSeriesGet200Response} and HTTP response
+     */
+    apiBlogSeriesGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSeriesGet200Response;
+      return this.apiClient.callApi(
+        '/api/blog/series', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客系列列表（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSeriesGet200Response}
+     */
+    apiBlogSeriesGet() {
+      return this.apiBlogSeriesGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 浏览器扩展同步平台凭据（公开接口 + 接入令牌）
+     * 请求头 X-Sync-Token 携带接入令牌；只允许写入凭据
+     * @param {module:model/DtoSyncAgentCredentialReq} data 平台与 Cookie
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response} and HTTP response
+     */
+    apiBlogSyncAgentCredentialPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiBlogSyncAgentCredentialPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response;
+      return this.apiClient.callApi(
+        '/api/blog/sync/agent/credential', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 浏览器扩展同步平台凭据（公开接口 + 接入令牌）
+     * 请求头 X-Sync-Token 携带接入令牌；只允许写入凭据
+     * @param {module:model/DtoSyncAgentCredentialReq} data 平台与 Cookie
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogSyncPlatformsPlatformCredentialPut200Response}
+     */
+    apiBlogSyncAgentCredentialPost(data) {
+      return this.apiBlogSyncAgentCredentialPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客标签列表（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiBlogTagsGet200Response} and HTTP response
+     */
+    apiBlogTagsGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiBlogTagsGet200Response;
+      return this.apiClient.callApi(
+        '/api/blog/tags', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客标签列表（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiBlogTagsGet200Response}
+     */
+    apiBlogTagsGet() {
+      return this.apiBlogTagsGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 博客自定义主题（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminBlogThemesGet200Response} and HTTP response
+     */
+    apiBlogThemesGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminBlogThemesGet200Response;
+      return this.apiClient.callApi(
+        '/api/blog/themes', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 博客自定义主题（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminBlogThemesGet200Response}
+     */
+    apiBlogThemesGet() {
+      return this.apiBlogThemesGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
      * 生成验证码
      * 生成图片验证码
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
@@ -3773,6 +7940,94 @@ export default class DefaultApi {
      */
     apiChatConversationsIdParamsPut(id, data) {
       return this.apiChatConversationsIdParamsPutWithHttpInfo(id, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 优化生图提示词
+     * 用默认文本模型把用户描述扩写为 80-160 字中文生图提示词（不占用生图额度）
+     * @param {module:model/DtoImageOptimizeReq} data 提示词与比例
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiChatImageOptimizePost200Response} and HTTP response
+     */
+    apiChatImageOptimizePostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiChatImageOptimizePost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiChatImageOptimizePost200Response;
+      return this.apiClient.callApi(
+        '/api/chat/image/optimize', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 优化生图提示词
+     * 用默认文本模型把用户描述扩写为 80-160 字中文生图提示词（不占用生图额度）
+     * @param {module:model/DtoImageOptimizeReq} data 提示词与比例
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiChatImageOptimizePost200Response}
+     */
+    apiChatImageOptimizePost(data) {
+      return this.apiChatImageOptimizePostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 获取今日生图额度
+     * 返回普通用户今日已用/剩余生图张数与生图模型是否已配置；管理员 unlimited=true
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiChatImageQuotaGet200Response} and HTTP response
+     */
+    apiChatImageQuotaGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiChatImageQuotaGet200Response;
+      return this.apiClient.callApi(
+        '/api/chat/image/quota', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 获取今日生图额度
+     * 返回普通用户今日已用/剩余生图张数与生图模型是否已配置；管理员 unlimited=true
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiChatImageQuotaGet200Response}
+     */
+    apiChatImageQuotaGet() {
+      return this.apiChatImageQuotaGetWithHttpInfo()
         .then(function(response_and_data) {
           return response_and_data.data;
         });
@@ -4378,6 +8633,53 @@ export default class DefaultApi {
 
 
     /**
+     * 发送重置密码验证码
+     * 向注册邮箱发送 6 位重置密码验证码（10 分钟有效），需通过图形验证码校验
+     * @param {module:model/DtoForgotPasswordReq} data 邮箱与图形验证码
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiUserForgotPasswordPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiUserForgotPasswordPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/user/forgot-password', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 发送重置密码验证码
+     * 向注册邮箱发送 6 位重置密码验证码（10 分钟有效），需通过图形验证码校验
+     * @param {module:model/DtoForgotPasswordReq} data 邮箱与图形验证码
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiUserForgotPasswordPost(data) {
+      return this.apiUserForgotPasswordPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
      * 获取当前用户信息
      * 获取当前登录用户的详细信息
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiUserInfoGet200Response} and HTTP response
@@ -4467,11 +8769,14 @@ export default class DefaultApi {
 
     /**
      * 退出登录
-     * 清除用户登录状态
+     * 拉黑当前访问令牌；如请求体携带 refreshToken 则一并拉黑，使其无法再换取新令牌
+     * @param {Object} opts Optional parameters
+     * @param {module:model/DtoLogoutReq} [data] 可选：携带刷新令牌一并失效
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
      */
-    apiUserLogoutPostWithHttpInfo() {
-      let postBody = null;
+    apiUserLogoutPostWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = opts['data'];
 
       let pathParams = {
       };
@@ -4483,7 +8788,7 @@ export default class DefaultApi {
       };
 
       let authNames = [];
-      let contentTypes = [];
+      let contentTypes = ['application/json'];
       let accepts = ['application/json'];
       let returnType = UtilsResponse;
       return this.apiClient.callApi(
@@ -4495,11 +8800,13 @@ export default class DefaultApi {
 
     /**
      * 退出登录
-     * 清除用户登录状态
+     * 拉黑当前访问令牌；如请求体携带 refreshToken 则一并拉黑，使其无法再换取新令牌
+     * @param {Object} opts Optional parameters
+     * @param {module:model/DtoLogoutReq} opts.data 可选：携带刷新令牌一并失效
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
      */
-    apiUserLogoutPost() {
-      return this.apiUserLogoutPostWithHttpInfo()
+    apiUserLogoutPost(opts) {
+      return this.apiUserLogoutPostWithHttpInfo(opts)
         .then(function(response_and_data) {
           return response_and_data.data;
         });
@@ -4697,7 +9004,7 @@ export default class DefaultApi {
 
     /**
      * 重置密码
-     * 通过邮箱重置密码
+     * 通过邮箱验证码重置密码，成功后使该用户所有已签发令牌失效
      * @param {module:model/DtoResetPasswordReq} data 重置密码信息
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
      */
@@ -4730,7 +9037,7 @@ export default class DefaultApi {
 
     /**
      * 重置密码
-     * 通过邮箱重置密码
+     * 通过邮箱验证码重置密码，成功后使该用户所有已签发令牌失效
      * @param {module:model/DtoResetPasswordReq} data 重置密码信息
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
      */
@@ -4839,6 +9146,190 @@ export default class DefaultApi {
      */
     apiWikiAskPost(data) {
       return this.apiWikiAskPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 公开知识图谱
+     * 节点为公开知识库已发布页，边为互链；不返回悬空节点与个人知识库数据
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiWikiGraphGet200Response} and HTTP response
+     */
+    apiWikiGraphGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiWikiGraphGet200Response;
+      return this.apiClient.callApi(
+        '/api/wiki/graph', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 公开知识图谱
+     * 节点为公开知识库已发布页，边为互链；不返回悬空节点与个人知识库数据
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiWikiGraphGet200Response}
+     */
+    apiWikiGraphGet() {
+      return this.apiWikiGraphGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 公开知识库列表
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiWikiKbsGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/wiki/kbs', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 公开知识库列表
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiWikiKbsGet() {
+      return this.apiWikiKbsGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 公开知识页列表
+     * 仅返回已发布页面，不包含正文
+     * @param {Object} opts Optional parameters
+     * @param {Number} [page] 页码
+     * @param {Number} [pageSize] 每页数量
+     * @param {String} [keyword] 关键词（标题/slug/摘要）
+     * @param {String} [pageType] 页面类型 summary/entity/concept
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiWikiPagesGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'page': opts['page'],
+        'pageSize': opts['pageSize'],
+        'keyword': opts['keyword'],
+        'pageType': opts['pageType']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/wiki/pages', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 公开知识页列表
+     * 仅返回已发布页面，不包含正文
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.page 页码
+     * @param {Number} opts.pageSize 每页数量
+     * @param {String} opts.keyword 关键词（标题/slug/摘要）
+     * @param {String} opts.pageType 页面类型 summary/entity/concept
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiWikiPagesGet(opts) {
+      return this.apiWikiPagesGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 公开知识页详情
+     * 仅返回已发布页面
+     * @param {String} slug 页面 slug
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiWikiPagesSlugGet200Response} and HTTP response
+     */
+    apiWikiPagesSlugGetWithHttpInfo(slug) {
+      let postBody = null;
+      // verify the required parameter 'slug' is set
+      if (slug === undefined || slug === null) {
+        throw new Error("Missing the required parameter 'slug' when calling apiWikiPagesSlugGet");
+      }
+
+      let pathParams = {
+        'slug': slug
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiWikiPagesSlugGet200Response;
+      return this.apiClient.callApi(
+        '/api/wiki/pages/{slug}', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 公开知识页详情
+     * 仅返回已发布页面
+     * @param {String} slug 页面 slug
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiWikiPagesSlugGet200Response}
+     */
+    apiWikiPagesSlugGet(slug) {
+      return this.apiWikiPagesSlugGetWithHttpInfo(slug)
         .then(function(response_and_data) {
           return response_and_data.data;
         });
@@ -5941,6 +10432,162 @@ export default class DefaultApi {
      */
     apiWorkflowValidatePost(data) {
       return this.apiWorkflowValidatePostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 站点爬虫协议（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
+     */
+    robotsTxtGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/xml', 'text/plain'];
+      let returnType = 'String';
+      return this.apiClient.callApi(
+        '/robots.txt', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 站点爬虫协议（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
+     */
+    robotsTxtGet() {
+      return this.robotsTxtGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 站点爬虫协议（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
+     */
+    robotsTxtGet_0WithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/xml', 'text/plain'];
+      let returnType = 'String';
+      return this.apiClient.callApi(
+        '/robots.txt', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 站点爬虫协议（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
+     */
+    robotsTxtGet_0() {
+      return this.robotsTxtGet_0WithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 站点爬虫协议（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
+     */
+    sitemapXmlGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/xml', 'text/plain'];
+      let returnType = 'String';
+      return this.apiClient.callApi(
+        '/sitemap.xml', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 站点爬虫协议（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
+     */
+    sitemapXmlGet() {
+      return this.sitemapXmlGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 站点爬虫协议（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
+     */
+    sitemapXmlGet_0WithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/xml', 'text/plain'];
+      let returnType = 'String';
+      return this.apiClient.callApi(
+        '/sitemap.xml', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 站点爬虫协议（公开）
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
+     */
+    sitemapXmlGet_0() {
+      return this.sitemapXmlGet_0WithHttpInfo()
         .then(function(response_and_data) {
           return response_and_data.data;
         });
