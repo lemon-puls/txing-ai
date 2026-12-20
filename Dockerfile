@@ -24,7 +24,7 @@ RUN npm run build && \
     touch /tmp/frontend_build_complete
 
 # Go 构建阶段
-FROM golang:1.25 AS backend-builder
+FROM golang:1.27.2 AS backend-builder
 
 # 设置工作目录
 WORKDIR /app

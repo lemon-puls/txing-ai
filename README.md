@@ -5,7 +5,7 @@
   <h1>Txing AI</h1>
   <p>🤖 智能对话平台 | 多模型支持 | 智能负载均衡</p>
 
-  [![Go Version](https://img.shields.io/badge/Go-1.23%2B-blue.svg)](https://go.dev/)
+  [![Go Version](https://img.shields.io/badge/Go-1.27.2%2B-blue.svg)](https://go.dev/)
   [![Vue Version](https://img.shields.io/badge/Vue-3.x-brightgreen.svg)](https://vuejs.org/)
   [![Element Plus](https://img.shields.io/badge/Element%20Plus-Latest-blue)](https://element-plus.org/)
   [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -467,7 +467,7 @@ graph TD
 
 ### 环境要求
 
-- Go 1.23+
+- Go 1.27.2+
 - MySQL 5.7+
 - Redis 6.0+
 - Node.js 18+
