@@ -31,7 +31,7 @@ jobs:
         run: go vet ./...
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v10
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.16.0
           # 只检查本次变更引入的问题，存量历史问题不阻塞 PR
