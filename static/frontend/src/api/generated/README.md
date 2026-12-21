@@ -223,6 +223,9 @@ Class | Method | HTTP request | Description
 *TxingAiApi.DefaultApi* | [**apiAdminModelIdDelete**](docs/DefaultApi.md#apiAdminModelIdDelete) | **DELETE** /api/admin/model/{id} | 删除模型
 *TxingAiApi.DefaultApi* | [**apiAdminModelIdPut**](docs/DefaultApi.md#apiAdminModelIdPut) | **PUT** /api/admin/model/{id} | 更新模型
 *TxingAiApi.DefaultApi* | [**apiAdminModelPost**](docs/DefaultApi.md#apiAdminModelPost) | **POST** /api/admin/model | 创建模型
+*TxingAiApi.DefaultApi* | [**apiAdminOpsBlogPublishIngestConfirmDraftsPost**](docs/DefaultApi.md#apiAdminOpsBlogPublishIngestConfirmDraftsPost) | **POST** /api/admin/ops/blog/publish-ingest/confirm-drafts | 运营助手：确认文章汇入生成的知识页草稿
+*TxingAiApi.DefaultApi* | [**apiAdminOpsBlogPublishIngestPost**](docs/DefaultApi.md#apiAdminOpsBlogPublishIngestPost) | **POST** /api/admin/ops/blog/publish-ingest | 运营助手：批量发布文章并汇入知识库
+*TxingAiApi.DefaultApi* | [**apiAdminOpsBlogPublishIngestStatusPost**](docs/DefaultApi.md#apiAdminOpsBlogPublishIngestStatusPost) | **POST** /api/admin/ops/blog/publish-ingest/status | 运营助手：查询文章汇入知识库状态
 *TxingAiApi.DefaultApi* | [**apiAdminOpsChatSessionsIdAppendPost**](docs/DefaultApi.md#apiAdminOpsChatSessionsIdAppendPost) | **POST** /api/admin/ops/chat/sessions/{id}/append | 追加运营助手会话消息
 *TxingAiApi.DefaultApi* | [**apiAdminOpsChatSessionsIdDelete**](docs/DefaultApi.md#apiAdminOpsChatSessionsIdDelete) | **DELETE** /api/admin/ops/chat/sessions/{id} | 删除运营助手会话
 *TxingAiApi.DefaultApi* | [**apiAdminOpsChatSessionsIdGet**](docs/DefaultApi.md#apiAdminOpsChatSessionsIdGet) | **GET** /api/admin/ops/chat/sessions/{id} | 运营助手会话详情
@@ -391,6 +394,9 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.ApiAdminDashboardTimeseriesGet200Response](docs/ApiAdminDashboardTimeseriesGet200Response.md)
  - [TxingAiApi.ApiAdminDashboardTrendsGet200Response](docs/ApiAdminDashboardTrendsGet200Response.md)
  - [TxingAiApi.ApiAdminModelPost200Response](docs/ApiAdminModelPost200Response.md)
+ - [TxingAiApi.ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response](docs/ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response.md)
+ - [TxingAiApi.ApiAdminOpsBlogPublishIngestPost200Response](docs/ApiAdminOpsBlogPublishIngestPost200Response.md)
+ - [TxingAiApi.ApiAdminOpsBlogPublishIngestStatusPost200Response](docs/ApiAdminOpsBlogPublishIngestStatusPost200Response.md)
  - [TxingAiApi.ApiAdminOpsChatSessionsIdGet200Response](docs/ApiAdminOpsChatSessionsIdGet200Response.md)
  - [TxingAiApi.ApiAdminWebsitesFaviconPost200Response](docs/ApiAdminWebsitesFaviconPost200Response.md)
  - [TxingAiApi.ApiAdminWebsitesPost200Response](docs/ApiAdminWebsitesPost200Response.md)
@@ -577,6 +583,12 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.VoMessageVO](docs/VoMessageVO.md)
  - [TxingAiApi.VoModelVO](docs/VoModelVO.md)
  - [TxingAiApi.VoOAuthLoginVO](docs/VoOAuthLoginVO.md)
+ - [TxingAiApi.VoOpsBlogConfirmItemVO](docs/VoOpsBlogConfirmItemVO.md)
+ - [TxingAiApi.VoOpsBlogConfirmVO](docs/VoOpsBlogConfirmVO.md)
+ - [TxingAiApi.VoOpsBlogExecuteItemVO](docs/VoOpsBlogExecuteItemVO.md)
+ - [TxingAiApi.VoOpsBlogExecuteVO](docs/VoOpsBlogExecuteVO.md)
+ - [TxingAiApi.VoOpsBlogStatusItemVO](docs/VoOpsBlogStatusItemVO.md)
+ - [TxingAiApi.VoOpsBlogStatusVO](docs/VoOpsBlogStatusVO.md)
  - [TxingAiApi.VoOpsChatSessionDetailVO](docs/VoOpsChatSessionDetailVO.md)
  - [TxingAiApi.VoPlatformArticleStatVO](docs/VoPlatformArticleStatVO.md)
  - [TxingAiApi.VoPlatformDashboardVO](docs/VoPlatformDashboardVO.md)

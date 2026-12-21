@@ -188,6 +188,14 @@
                 :original="props.context?.draft || null"
                 @confirmed="handleProposalConfirmed(msg, item)"
               />
+              <BlogPublishIngestProposalCard
+                v-else-if="item.proposal?.type === 'blog_publish_ingest'"
+                :proposal="item.proposal"
+                :proposal-status="item.proposalStatus"
+                :proposal-message="item.proposalMessage"
+                :confirmed="item.proposalStatus === 'confirmed'"
+                @confirmed="handleProposalConfirmed(msg, item)"
+              />
             </template>
 
             <!-- 错误提示 -->
@@ -309,6 +317,7 @@ import WebsiteProposalCard from './WebsiteProposalCard.vue'
 import ModelProposalCard from './ModelProposalCard.vue'
 import ChannelProposalCard from './ChannelProposalCard.vue'
 import PresetProposalCard from './PresetProposalCard.vue'
+import BlogPublishIngestProposalCard from './BlogPublishIngestProposalCard.vue'
 
 const props = defineProps({
   // 页面上下文，注入后端系统提示词，如 { page: 'websites', draft: { url } }
@@ -320,6 +329,33 @@ const emit = defineEmits(['inserted'])
 // ===== 页面差异化文案（空状态引导 / 输入框占位）=====
 // page 与后端 internal/tool/ops 的 OpsPage 常量对应
 const PAGE_META = {
+  'ops-assistant': {
+    desc: '用自然语言下达运营任务，我会调用工具查询数据并生成执行方案；确认后才会写入数据库或触发知识库编译。',
+    steps: [
+      { icon: Search, label: '描述任务' },
+      { icon: EditPen, label: 'AI 查询并生成提案' },
+      { icon: CircleCheck, label: '确认执行' }
+    ],
+    examples: [
+      '把未发布文章的前 10 篇发布并汇入知识库',
+      '收录 https://github.com/cloudwego/eino',
+      '新增一个支持联网搜索的 GLM-5 模型'
+    ],
+    placeholder: '直接描述运营任务，例如：把未发布文章的前 10 篇发布并汇入知识库'
+  },
+  blog: {
+    desc: '描述要处理的博客文章，我会查询文章并生成发布/汇入知识库提案，确认后才会执行。',
+    steps: [
+      { icon: Search, label: '描述文章条件' },
+      { icon: EditPen, label: 'AI 查询并生成提案' },
+      { icon: CircleCheck, label: '确认执行' }
+    ],
+    examples: [
+      '把未发布文章的前 10 篇发布并汇入知识库',
+      '把已发布的文章汇入知识库'
+    ],
+    placeholder: '描述要处理的文章，例如：把未发布文章的前 10 篇发布并汇入知识库'
+  },
   websites: {
     desc: '提供一个网站或 GitHub 仓库地址，我会自动抓取信息并生成录入提案，确认后才会写入数据库。',
     steps: [
@@ -378,6 +414,8 @@ const pageMeta = computed(() => PAGE_META[props.context?.page] || PAGE_META.webs
 
 // 会话列表的页面徽标文案（与后端 OpsPage 常量对应）
 const PAGE_LABELS = {
+  'ops-assistant': '综合',
+  blog: '博客',
   websites: '网站',
   models: '模型',
   channels: '渠道',
@@ -389,13 +427,15 @@ const CONFIRM_TOASTS = {
   website: '网站已录入',
   model: '模型已保存',
   channel: '渠道已保存',
-  preset: '助手已保存'
+  preset: '助手已保存',
+  blog_publish_ingest: '文章发布并汇入完成'
 }
 const CONFIRM_NOTICES = {
   website: '✅ 提案已确认，网站录入完成。',
   model: '✅ 提案已确认，模型保存完成。',
   channel: '✅ 提案已确认，渠道保存完成。',
-  preset: '✅ 提案已确认，助手保存完成。'
+  preset: '✅ 提案已确认，助手保存完成。',
+  blog_publish_ingest: '✅ 提案已确认，文章发布并汇入知识库完成。'
 }
 
 // 对话消息：{ role, content, reasoning, reasoningExpanded, reasoningAuto, toolCalls[], proposals[], error, interrupted, streaming, durationMs }

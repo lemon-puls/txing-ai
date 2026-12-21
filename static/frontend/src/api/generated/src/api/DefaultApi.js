@@ -63,6 +63,9 @@ import ApiAdminDashboardOverviewGet200Response from '../model/ApiAdminDashboardO
 import ApiAdminDashboardTimeseriesGet200Response from '../model/ApiAdminDashboardTimeseriesGet200Response';
 import ApiAdminDashboardTrendsGet200Response from '../model/ApiAdminDashboardTrendsGet200Response';
 import ApiAdminModelPost200Response from '../model/ApiAdminModelPost200Response';
+import ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response from '../model/ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response';
+import ApiAdminOpsBlogPublishIngestPost200Response from '../model/ApiAdminOpsBlogPublishIngestPost200Response';
+import ApiAdminOpsBlogPublishIngestStatusPost200Response from '../model/ApiAdminOpsBlogPublishIngestStatusPost200Response';
 import ApiAdminOpsChatSessionsIdGet200Response from '../model/ApiAdminOpsChatSessionsIdGet200Response';
 import ApiAdminWebsitesFaviconPost200Response from '../model/ApiAdminWebsitesFaviconPost200Response';
 import ApiAdminWebsitesPost200Response from '../model/ApiAdminWebsitesPost200Response';
@@ -5114,6 +5117,147 @@ export default class DefaultApi {
 
 
     /**
+     * 运营助手：确认文章汇入生成的知识页草稿
+     * 仅确认这些文章最新 wiki source 产出的草稿（source_refs 包含该 sourceId），不会触碰知识库内其他草稿
+     * @param {Object.<String, Object>} data 目标文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response} and HTTP response
+     */
+    apiAdminOpsBlogPublishIngestConfirmDraftsPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminOpsBlogPublishIngestConfirmDraftsPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/ops/blog/publish-ingest/confirm-drafts', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 运营助手：确认文章汇入生成的知识页草稿
+     * 仅确认这些文章最新 wiki source 产出的草稿（source_refs 包含该 sourceId），不会触碰知识库内其他草稿
+     * @param {Object.<String, Object>} data 目标文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response}
+     */
+    apiAdminOpsBlogPublishIngestConfirmDraftsPost(data) {
+      return this.apiAdminOpsBlogPublishIngestConfirmDraftsPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 运营助手：批量发布文章并汇入知识库
+     * 管理员在确认卡片确认后调用：逐篇开启 allow_ingest、发布未发布文章、登记 wiki source 并触发异步编译。编译完成后由前端轮询状态接口，需要时再调用确认草稿接口
+     * @param {Object.<String, Object>} data 目标文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminOpsBlogPublishIngestPost200Response} and HTTP response
+     */
+    apiAdminOpsBlogPublishIngestPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminOpsBlogPublishIngestPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminOpsBlogPublishIngestPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/ops/blog/publish-ingest', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 运营助手：批量发布文章并汇入知识库
+     * 管理员在确认卡片确认后调用：逐篇开启 allow_ingest、发布未发布文章、登记 wiki source 并触发异步编译。编译完成后由前端轮询状态接口，需要时再调用确认草稿接口
+     * @param {Object.<String, Object>} data 目标文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminOpsBlogPublishIngestPost200Response}
+     */
+    apiAdminOpsBlogPublishIngestPost(data) {
+      return this.apiAdminOpsBlogPublishIngestPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 运营助手：查询文章汇入知识库状态
+     * 返回每篇文章的最新 wiki source 状态、草稿数与已发布知识页数，供确认卡片轮询编译进度
+     * @param {Object.<String, Object>} data 目标文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminOpsBlogPublishIngestStatusPost200Response} and HTTP response
+     */
+    apiAdminOpsBlogPublishIngestStatusPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminOpsBlogPublishIngestStatusPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminOpsBlogPublishIngestStatusPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/ops/blog/publish-ingest/status', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 运营助手：查询文章汇入知识库状态
+     * 返回每篇文章的最新 wiki source 状态、草稿数与已发布知识页数，供确认卡片轮询编译进度
+     * @param {Object.<String, Object>} data 目标文章 ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminOpsBlogPublishIngestStatusPost200Response}
+     */
+    apiAdminOpsBlogPublishIngestStatusPost(data) {
+      return this.apiAdminOpsBlogPublishIngestStatusPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
      * 追加运营助手会话消息
      * 持久化前端本地产生的消息（如提案确认提示）；markProposalConfirmed 时将未确认提案置为已确认；rewindLastRound 时回退最后一轮问答（重新生成/失败重试用）
      * @param {Number} id 会话ID
@@ -5312,7 +5456,7 @@ export default class DefaultApi {
 
     /**
      * 运营助手流式对话
-     * 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化提案，确认后才走现有管理接口入库）；会话由服务端持久化，首帧返回 sessionId。工具集按请求中的 context.page 门控
+     * 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控
      * @param {module:model/DtoOpsChatStreamReq} data 会话ID与本次输入
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
      */
@@ -5345,7 +5489,7 @@ export default class DefaultApi {
 
     /**
      * 运营助手流式对话
-     * 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化提案，确认后才走现有管理接口入库）；会话由服务端持久化，首帧返回 sessionId。工具集按请求中的 context.page 门控
+     * 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控
      * @param {module:model/DtoOpsChatStreamReq} data 会话ID与本次输入
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
      */

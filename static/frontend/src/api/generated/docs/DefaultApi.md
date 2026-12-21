@@ -108,6 +108,9 @@ Method | HTTP request | Description
 [**apiAdminModelIdDelete**](DefaultApi.md#apiAdminModelIdDelete) | **DELETE** /api/admin/model/{id} | 删除模型
 [**apiAdminModelIdPut**](DefaultApi.md#apiAdminModelIdPut) | **PUT** /api/admin/model/{id} | 更新模型
 [**apiAdminModelPost**](DefaultApi.md#apiAdminModelPost) | **POST** /api/admin/model | 创建模型
+[**apiAdminOpsBlogPublishIngestConfirmDraftsPost**](DefaultApi.md#apiAdminOpsBlogPublishIngestConfirmDraftsPost) | **POST** /api/admin/ops/blog/publish-ingest/confirm-drafts | 运营助手：确认文章汇入生成的知识页草稿
+[**apiAdminOpsBlogPublishIngestPost**](DefaultApi.md#apiAdminOpsBlogPublishIngestPost) | **POST** /api/admin/ops/blog/publish-ingest | 运营助手：批量发布文章并汇入知识库
+[**apiAdminOpsBlogPublishIngestStatusPost**](DefaultApi.md#apiAdminOpsBlogPublishIngestStatusPost) | **POST** /api/admin/ops/blog/publish-ingest/status | 运营助手：查询文章汇入知识库状态
 [**apiAdminOpsChatSessionsIdAppendPost**](DefaultApi.md#apiAdminOpsChatSessionsIdAppendPost) | **POST** /api/admin/ops/chat/sessions/{id}/append | 追加运营助手会话消息
 [**apiAdminOpsChatSessionsIdDelete**](DefaultApi.md#apiAdminOpsChatSessionsIdDelete) | **DELETE** /api/admin/ops/chat/sessions/{id} | 删除运营助手会话
 [**apiAdminOpsChatSessionsIdGet**](DefaultApi.md#apiAdminOpsChatSessionsIdGet) | **GET** /api/admin/ops/chat/sessions/{id} | 运营助手会话详情
@@ -4743,6 +4746,138 @@ No authorization required
 - **Accept**: application/json
 
 
+## apiAdminOpsBlogPublishIngestConfirmDraftsPost
+
+> ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response apiAdminOpsBlogPublishIngestConfirmDraftsPost(data)
+
+运营助手：确认文章汇入生成的知识页草稿
+
+仅确认这些文章最新 wiki source 产出的草稿（source_refs 包含该 sourceId），不会触碰知识库内其他草稿
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = {key: null}; // Object | 目标文章 ID
+apiInstance.apiAdminOpsBlogPublishIngestConfirmDraftsPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | **Object**| 目标文章 ID | 
+
+### Return type
+
+[**ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response**](ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminOpsBlogPublishIngestPost
+
+> ApiAdminOpsBlogPublishIngestPost200Response apiAdminOpsBlogPublishIngestPost(data)
+
+运营助手：批量发布文章并汇入知识库
+
+管理员在确认卡片确认后调用：逐篇开启 allow_ingest、发布未发布文章、登记 wiki source 并触发异步编译。编译完成后由前端轮询状态接口，需要时再调用确认草稿接口
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = {key: null}; // Object | 目标文章 ID
+apiInstance.apiAdminOpsBlogPublishIngestPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | **Object**| 目标文章 ID | 
+
+### Return type
+
+[**ApiAdminOpsBlogPublishIngestPost200Response**](ApiAdminOpsBlogPublishIngestPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminOpsBlogPublishIngestStatusPost
+
+> ApiAdminOpsBlogPublishIngestStatusPost200Response apiAdminOpsBlogPublishIngestStatusPost(data)
+
+运营助手：查询文章汇入知识库状态
+
+返回每篇文章的最新 wiki source 状态、草稿数与已发布知识页数，供确认卡片轮询编译进度
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = {key: null}; // Object | 目标文章 ID
+apiInstance.apiAdminOpsBlogPublishIngestStatusPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | **Object**| 目标文章 ID | 
+
+### Return type
+
+[**ApiAdminOpsBlogPublishIngestStatusPost200Response**](ApiAdminOpsBlogPublishIngestStatusPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
 ## apiAdminOpsChatSessionsIdAppendPost
 
 > UtilsResponse apiAdminOpsChatSessionsIdAppendPost(id, data)
@@ -4927,7 +5062,7 @@ No authorization required
 
 运营助手流式对话
 
-管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化提案，确认后才走现有管理接口入库）；会话由服务端持久化，首帧返回 sessionId。工具集按请求中的 context.page 门控
+管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控
 
 ### Example
 

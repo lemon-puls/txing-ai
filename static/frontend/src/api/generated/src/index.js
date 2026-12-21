@@ -63,6 +63,9 @@ import ApiAdminDashboardOverviewGet200Response from './model/ApiAdminDashboardOv
 import ApiAdminDashboardTimeseriesGet200Response from './model/ApiAdminDashboardTimeseriesGet200Response';
 import ApiAdminDashboardTrendsGet200Response from './model/ApiAdminDashboardTrendsGet200Response';
 import ApiAdminModelPost200Response from './model/ApiAdminModelPost200Response';
+import ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response from './model/ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response';
+import ApiAdminOpsBlogPublishIngestPost200Response from './model/ApiAdminOpsBlogPublishIngestPost200Response';
+import ApiAdminOpsBlogPublishIngestStatusPost200Response from './model/ApiAdminOpsBlogPublishIngestStatusPost200Response';
 import ApiAdminOpsChatSessionsIdGet200Response from './model/ApiAdminOpsChatSessionsIdGet200Response';
 import ApiAdminWebsitesFaviconPost200Response from './model/ApiAdminWebsitesFaviconPost200Response';
 import ApiAdminWebsitesPost200Response from './model/ApiAdminWebsitesPost200Response';
@@ -249,6 +252,12 @@ import VoLoginVO from './model/VoLoginVO';
 import VoMessageVO from './model/VoMessageVO';
 import VoModelVO from './model/VoModelVO';
 import VoOAuthLoginVO from './model/VoOAuthLoginVO';
+import VoOpsBlogConfirmItemVO from './model/VoOpsBlogConfirmItemVO';
+import VoOpsBlogConfirmVO from './model/VoOpsBlogConfirmVO';
+import VoOpsBlogExecuteItemVO from './model/VoOpsBlogExecuteItemVO';
+import VoOpsBlogExecuteVO from './model/VoOpsBlogExecuteVO';
+import VoOpsBlogStatusItemVO from './model/VoOpsBlogStatusItemVO';
+import VoOpsBlogStatusVO from './model/VoOpsBlogStatusVO';
 import VoOpsChatSessionDetailVO from './model/VoOpsChatSessionDetailVO';
 import VoPlatformArticleStatVO from './model/VoPlatformArticleStatVO';
 import VoPlatformDashboardVO from './model/VoPlatformDashboardVO';
@@ -618,6 +627,24 @@ export {
      * @property {module:model/ApiAdminModelPost200Response}
      */
     ApiAdminModelPost200Response,
+
+    /**
+     * The ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response model constructor.
+     * @property {module:model/ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response}
+     */
+    ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response,
+
+    /**
+     * The ApiAdminOpsBlogPublishIngestPost200Response model constructor.
+     * @property {module:model/ApiAdminOpsBlogPublishIngestPost200Response}
+     */
+    ApiAdminOpsBlogPublishIngestPost200Response,
+
+    /**
+     * The ApiAdminOpsBlogPublishIngestStatusPost200Response model constructor.
+     * @property {module:model/ApiAdminOpsBlogPublishIngestStatusPost200Response}
+     */
+    ApiAdminOpsBlogPublishIngestStatusPost200Response,
 
     /**
      * The ApiAdminOpsChatSessionsIdGet200Response model constructor.
@@ -1734,6 +1761,42 @@ export {
      * @property {module:model/VoOAuthLoginVO}
      */
     VoOAuthLoginVO,
+
+    /**
+     * The VoOpsBlogConfirmItemVO model constructor.
+     * @property {module:model/VoOpsBlogConfirmItemVO}
+     */
+    VoOpsBlogConfirmItemVO,
+
+    /**
+     * The VoOpsBlogConfirmVO model constructor.
+     * @property {module:model/VoOpsBlogConfirmVO}
+     */
+    VoOpsBlogConfirmVO,
+
+    /**
+     * The VoOpsBlogExecuteItemVO model constructor.
+     * @property {module:model/VoOpsBlogExecuteItemVO}
+     */
+    VoOpsBlogExecuteItemVO,
+
+    /**
+     * The VoOpsBlogExecuteVO model constructor.
+     * @property {module:model/VoOpsBlogExecuteVO}
+     */
+    VoOpsBlogExecuteVO,
+
+    /**
+     * The VoOpsBlogStatusItemVO model constructor.
+     * @property {module:model/VoOpsBlogStatusItemVO}
+     */
+    VoOpsBlogStatusItemVO,
+
+    /**
+     * The VoOpsBlogStatusVO model constructor.
+     * @property {module:model/VoOpsBlogStatusVO}
+     */
+    VoOpsBlogStatusVO,
 
     /**
      * The VoOpsChatSessionDetailVO model constructor.

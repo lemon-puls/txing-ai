@@ -17,6 +17,11 @@ func Register(router gin.IRouter) {
 		adminRouter.GET("/ops/chat/sessions/:id", GetOpsSessionDetail)
 		adminRouter.DELETE("/ops/chat/sessions/:id", DeleteOpsSession)
 		adminRouter.POST("/ops/chat/sessions/:id/append", AppendOpsSession)
+
+		// 运营助手：博客文章批量发布并汇入知识库（确认卡片调用，两步执行 + 状态轮询）
+		adminRouter.POST("/ops/blog/publish-ingest", ExecuteBlogPublishIngest)
+		adminRouter.POST("/ops/blog/publish-ingest/status", GetBlogPublishIngestStatus)
+		adminRouter.POST("/ops/blog/publish-ingest/confirm-drafts", ConfirmBlogPublishIngestDrafts)
 	}
 
 }

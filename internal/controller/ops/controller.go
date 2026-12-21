@@ -41,7 +41,7 @@ const proposalOnlyPlaceholder = "（生成了录入提案）"
 
 // ChatStream 运营助手 SSE 对话
 // @Summary 运营助手流式对话
-// @Description 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化提案，确认后才走现有管理接口入库）；会话由服务端持久化，首帧返回 sessionId。工具集按请求中的 context.page 门控
+// @Description 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控
 // @Tags 运营助手
 // @Accept json
 // @Produce text/event-stream

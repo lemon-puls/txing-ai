@@ -13,15 +13,19 @@ const (
 
 	PresetListToolName    = "preset_list_tool"
 	PresetPreviewToolName = "preset_preview_tool"
+
+	BlogArticleListToolName      = "blog_article_list_tool"
+	BlogPublishIngestPreviewName = "blog_publish_ingest_preview_tool"
 )
 
 // 提案类型（前端 OpsChatPanel 按 proposal.type 分发到对应提案卡片）
 // Proposal type discriminators; the frontend dispatches preview cards by proposal.type.
 const (
-	ProposalTypeWebsite = "website"
-	ProposalTypeModel   = "model"
-	ProposalTypeChannel = "channel"
-	ProposalTypePreset  = "preset"
+	ProposalTypeWebsite           = "website"
+	ProposalTypeModel             = "model"
+	ProposalTypeChannel           = "channel"
+	ProposalTypePreset            = "preset"
+	ProposalTypeBlogPublishIngest = "blog_publish_ingest"
 )
 
 // PreviewToolProposalTypes 预览工具名 → 提案类型 的注册表。
@@ -29,10 +33,11 @@ const (
 // PreviewToolProposalTypes maps preview tool names to proposal types. The controller
 // intercepts completed tool calls by this registry and emits the proposal SSE frame.
 var PreviewToolProposalTypes = map[string]string{
-	WebsitePreviewToolName: ProposalTypeWebsite,
-	ModelPreviewToolName:   ProposalTypeModel,
-	ChannelPreviewToolName: ProposalTypeChannel,
-	PresetPreviewToolName:  ProposalTypePreset,
+	WebsitePreviewToolName:       ProposalTypeWebsite,
+	ModelPreviewToolName:         ProposalTypeModel,
+	ChannelPreviewToolName:       ProposalTypeChannel,
+	PresetPreviewToolName:        ProposalTypePreset,
+	BlogPublishIngestPreviewName: ProposalTypeBlogPublishIngest,
 }
 
 // ModelProposal 模型录入/优化提案
@@ -82,4 +87,34 @@ type PresetProposal struct {
 	Context     string `json:"context,omitempty"`     // 上下文设定（系统提示词）/ system prompt
 	Tags        string `json:"tags,omitempty"`        // 标签，逗号分隔 / comma-separated tags（限定枚举值）
 	Official    bool   `json:"official,omitempty"`    // 是否官方预设 / official flag
+}
+
+// BlogPublishIngestProposal 批量发布文章并汇入知识库提案。
+// 预览阶段只读校验；管理员在确认卡片中确认后，前端调用运营助手执行接口完成：
+// 开启 allow_ingest → 发布未发布文章 → 提交博客知识库编译 →（可选）确认生成的草稿。
+// BlogPublishIngestProposal is a batch proposal to publish articles and ingest
+// them into the blog knowledge base. It is read-only until the admin confirms it.
+type BlogPublishIngestProposal struct {
+	Type          string                          `json:"type"`          // 固定 "blog_publish_ingest"
+	Name          string                          `json:"name"`          // 提案唯一标识（前端确认后回写会话时用于精确匹配）
+	Title         string                          `json:"title"`         // 卡片标题
+	Summary       string                          `json:"summary"`       // 动作摘要
+	ArticleIds    []int64                         `json:"articleIds"`    // 目标文章 ID（按用户选择顺序）
+	Articles      []BlogPublishIngestProposalItem `json:"articles"`      // 文章展示信息
+	Publish       bool                            `json:"publish"`       // 是否发布未发布文章（固定 true）
+	EnableIngest  bool                            `json:"enableIngest"`  // 是否开启 allow_ingest（固定 true）
+	Ingest        bool                            `json:"ingest"`        // 是否提交知识库编译（固定 true）
+	ConfirmDrafts bool                            `json:"confirmDrafts"` // 编译完成后是否自动确认草稿
+}
+
+// BlogPublishIngestProposalItem 提案中的单篇文章信息
+type BlogPublishIngestProposalItem struct {
+	Id               int64  `json:"id"`
+	Title            string `json:"title"`
+	Slug             string `json:"slug"`
+	Status           string `json:"status"`
+	Visibility       string `json:"visibility"`
+	AllowIngest      bool   `json:"allowIngest"`
+	WillPublish      bool   `json:"willPublish"`
+	WillEnableIngest bool   `json:"willEnableIngest"`
 }
