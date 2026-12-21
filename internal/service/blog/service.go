@@ -888,6 +888,26 @@ func (s *Service) Publish(ctx context.Context, id int64) (*vo.BlogArticleVO, err
 	return s.toDetailVO(article, true), nil
 }
 
+// SetAllowIngest 仅更新文章的「允许汇入知识库」开关，不改动正文、状态、版本等字段。
+// 供运营助手批量“发布并汇入知识库”动作在发布/汇入前开启资格，避免用全量保存接口覆盖正文。
+func (s *Service) SetAllowIngest(ctx context.Context, id int64, allow bool) error {
+	res := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).Where("id = ?", id).Update("allow_ingest", allow)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		// MySQL 在值未变化时 RowsAffected 可能为 0，需单独确认文章是否存在
+		var count int64
+		if err := s.db.WithContext(ctx).Model(&domain.BlogArticle{}).Where("id = ?", id).Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			return ErrNotFound
+		}
+	}
+	return nil
+}
+
 // Unpublish 下线文章
 func (s *Service) Unpublish(ctx context.Context, id int64) (*vo.BlogArticleVO, error) {
 	var article domain.BlogArticle

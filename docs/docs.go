@@ -4203,6 +4203,144 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/ops/blog/publish-ingest": {
+            "post": {
+                "description": "管理员在确认卡片确认后调用：逐篇开启 allow_ingest、发布未发布文章、登记 wiki source 并触发异步编译。编译完成后由前端轮询状态接口，需要时再调用确认草稿接口",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "运营助手：批量发布文章并汇入知识库",
+                "parameters": [
+                    {
+                        "description": "目标文章 ID",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OpsBlogArticleIDsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.OpsBlogExecuteVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/ops/blog/publish-ingest/confirm-drafts": {
+            "post": {
+                "description": "仅确认这些文章最新 wiki source 产出的草稿（source_refs 包含该 sourceId），不会触碰知识库内其他草稿",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "运营助手：确认文章汇入生成的知识页草稿",
+                "parameters": [
+                    {
+                        "description": "目标文章 ID",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OpsBlogArticleIDsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.OpsBlogConfirmVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/ops/blog/publish-ingest/status": {
+            "post": {
+                "description": "返回每篇文章的最新 wiki source 状态、草稿数与已发布知识页数，供确认卡片轮询编译进度",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "运营助手：查询文章汇入知识库状态",
+                "parameters": [
+                    {
+                        "description": "目标文章 ID",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OpsBlogArticleIDsReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.OpsBlogStatusVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/ops/chat/sessions/list": {
             "post": {
                 "description": "游标分页获取当前管理员的运营助手会话列表（按更新时间倒序）",
@@ -4366,7 +4504,7 @@ const docTemplate = `{
         },
         "/api/admin/ops/chat/stream": {
             "post": {
-                "description": "管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化提案，确认后才走现有管理接口入库）；会话由服务端持久化，首帧返回 sessionId。工具集按请求中的 context.page 门控",
+                "description": "管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控",
                 "consumes": [
                     "application/json"
                 ],
@@ -10037,6 +10175,9 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.OpsBlogArticleIDsReq": {
+            "type": "object"
+        },
         "dto.OpsChatAppendReq": {
             "type": "object",
             "required": [
@@ -13094,6 +13235,147 @@ const docTemplate = `{
                     "description": "用户名",
                     "type": "string",
                     "example": "zhangsan"
+                }
+            }
+        },
+        "vo.OpsBlogConfirmItemVO": {
+            "type": "object",
+            "properties": {
+                "articleId": {
+                    "type": "integer"
+                },
+                "confirmed": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "sourceId": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.OpsBlogConfirmVO": {
+            "type": "object",
+            "properties": {
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.OpsBlogConfirmItemVO"
+                    }
+                },
+                "totalConfirmed": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.OpsBlogExecuteItemVO": {
+            "type": "object",
+            "properties": {
+                "allowIngest": {
+                    "type": "boolean"
+                },
+                "articleId": {
+                    "type": "integer"
+                },
+                "articleStatus": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "publishedNow": {
+                    "type": "boolean"
+                },
+                "skipped": {
+                    "type": "boolean"
+                },
+                "sourceId": {
+                    "type": "integer"
+                },
+                "sourceStatus": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.OpsBlogExecuteVO": {
+            "type": "object",
+            "properties": {
+                "failed": {
+                    "type": "integer"
+                },
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.OpsBlogExecuteItemVO"
+                    }
+                },
+                "succeeded": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.OpsBlogStatusItemVO": {
+            "type": "object",
+            "properties": {
+                "allowIngest": {
+                    "type": "boolean"
+                },
+                "articleId": {
+                    "type": "integer"
+                },
+                "articleStatus": {
+                    "type": "string"
+                },
+                "done": {
+                    "description": "Done 当前来源编译流程是否结束（ingested / failed / 无来源）",
+                    "type": "boolean"
+                },
+                "draftCount": {
+                    "type": "integer"
+                },
+                "errorMsg": {
+                    "type": "string"
+                },
+                "failed": {
+                    "description": "Failed 流程是否失败（编译失败或无来源）",
+                    "type": "boolean"
+                },
+                "publishedPageCount": {
+                    "type": "integer"
+                },
+                "sourceId": {
+                    "type": "integer"
+                },
+                "sourceStatus": {
+                    "description": "none/pending/ingesting/ingested/failed",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.OpsBlogStatusVO": {
+            "type": "object",
+            "properties": {
+                "allDone": {
+                    "type": "boolean"
+                },
+                "allIngested": {
+                    "type": "boolean"
+                },
+                "hasFailed": {
+                    "type": "boolean"
+                },
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.OpsBlogStatusItemVO"
+                    }
                 }
             }
         },

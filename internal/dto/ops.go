@@ -38,3 +38,9 @@ type OpsChatAppendReq struct {
 	// 为 true 时 Content 可为空（不追加任何消息）
 	RewindLastRound bool `json:"rewindLastRound,omitempty"`
 }
+
+// OpsBlogArticleIDsReq 运营助手博客批量动作请求（发布并汇入、查询状态、确认草稿共用）
+type OpsBlogArticleIDsReq struct {
+	// 目标文章 ID 列表，单次 1-50 篇
+	ArticleIds []int64 `json:"articleIds" binding:"required,min=1,max=50,dive,gt=0" example:"[1,2,3]"`
+}
