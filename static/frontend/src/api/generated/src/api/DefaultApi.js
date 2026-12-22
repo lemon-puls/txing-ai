@@ -131,6 +131,7 @@ import DtoOAuthExchangeReq from '../model/DtoOAuthExchangeReq';
 import DtoOpsChatAppendReq from '../model/DtoOpsChatAppendReq';
 import DtoOpsChatSessionListReq from '../model/DtoOpsChatSessionListReq';
 import DtoOpsChatStreamReq from '../model/DtoOpsChatStreamReq';
+import DtoOpsInteractionRespondReq from '../model/DtoOpsInteractionRespondReq';
 import DtoPublishVersionReq from '../model/DtoPublishVersionReq';
 import DtoRegisterReq from '../model/DtoRegisterReq';
 import DtoResetPasswordReq from '../model/DtoResetPasswordReq';
@@ -5110,6 +5111,60 @@ export default class DefaultApi {
      */
     apiAdminModelPost(data) {
       return this.apiAdminModelPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 响应运营 Agent 统一交互
+     * 处理 Agent 生成的统一提问或确认卡片：answer 回答提问；cancel 取消；confirm 由服务端校验风险策略后执行已注册写操作。 写操作只有通过此接口并由用户确认后才会执行，模型无法绕过确认直接写库。
+     * @param {Number} id 交互ID
+     * @param {module:model/DtoOpsInteractionRespondReq} data 响应内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminOpsAgentInteractionsIdRespondPostWithHttpInfo(id, data) {
+      let postBody = data;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminOpsAgentInteractionsIdRespondPost");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminOpsAgentInteractionsIdRespondPost");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/ops/agent/interactions/{id}/respond', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 响应运营 Agent 统一交互
+     * 处理 Agent 生成的统一提问或确认卡片：answer 回答提问；cancel 取消；confirm 由服务端校验风险策略后执行已注册写操作。 写操作只有通过此接口并由用户确认后才会执行，模型无法绕过确认直接写库。
+     * @param {Number} id 交互ID
+     * @param {module:model/DtoOpsInteractionRespondReq} data 响应内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminOpsAgentInteractionsIdRespondPost(id, data) {
+      return this.apiAdminOpsAgentInteractionsIdRespondPostWithHttpInfo(id, data)
         .then(function(response_and_data) {
           return response_and_data.data;
         });

@@ -555,6 +555,14 @@ func (s *Service) UpdateDraft(ctx context.Context, id int64, req *dto.WikiUpdate
 // 同 slug 只存在已下线（archived）页时复活该行而不是新建——避免库里出现两条同 slug 记录
 // （旧 archived 行会干扰恢复补偿的「已有已发布行」判断，且页面 id 变化会断开引用）。
 func (s *Service) ConfirmDraft(ctx context.Context, id int64) error {
+	if err := s.confirmDraftCore(ctx, id); err != nil {
+		return err
+	}
+	return s.RefreshIndex(ctx)
+}
+
+// confirmDraftCore 确认单篇草稿但不刷新 index（供批量确认最后统一刷新，避免 N 次全量重建）
+func (s *Service) confirmDraftCore(ctx context.Context, id int64) error {
 	var draft domain.WikiPage
 	if err := s.scoped(ctx).Where("id = ? AND status = ?", id, domain.WikiPageStatusDraft).First(&draft).Error; err != nil {
 		return fmt.Errorf("草稿不存在")
@@ -589,7 +597,7 @@ func (s *Service) ConfirmDraft(ctx context.Context, id int64) error {
 		target = draft
 	}
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&target).Error; err != nil {
 			return err
 		}
@@ -600,13 +608,47 @@ func (s *Service) ConfirmDraft(ctx context.Context, id int64) error {
 		}
 		return rebuildLinks(tx, &target)
 	})
-	if err != nil {
-		return err
-	}
-	return s.RefreshIndex(ctx)
 }
 
-// ConfirmAllDrafts 全部确认（逐条执行，返回成功数与首个错误）
+// ConfirmDraftsBySources 仅确认与指定 sourceId 关联的草稿，所有草稿处理完后只刷新一次 index。
+// 返回确认的草稿数量；用于“批量发布并汇入”等大 batch 场景，避免逐篇重建 index 造成长耗时。
+func (s *Service) ConfirmDraftsBySources(ctx context.Context, sourceIDs []int64) (int, error) {
+	if len(sourceIDs) == 0 {
+		return 0, nil
+	}
+	sourceSet := make(map[int64]struct{}, len(sourceIDs))
+	for _, id := range sourceIDs {
+		sourceSet[id] = struct{}{}
+	}
+	var drafts []domain.WikiPage
+	if err := s.scoped(ctx).Where("status = ?", domain.WikiPageStatusDraft).Find(&drafts).Error; err != nil {
+		return 0, err
+	}
+	ids := make([]int64, 0, len(drafts))
+	for i := range drafts {
+		for _, ref := range drafts[i].SourceRefs {
+			if _, ok := sourceSet[ref.SourceId]; ok {
+				ids = append(ids, drafts[i].Id)
+				break
+			}
+		}
+	}
+	confirmed := 0
+	for _, id := range ids {
+		if err := s.confirmDraftCore(ctx, id); err != nil {
+			return confirmed, err
+		}
+		confirmed++
+	}
+	if confirmed > 0 {
+		if err := s.RefreshIndex(ctx); err != nil {
+			return confirmed, err
+		}
+	}
+	return confirmed, nil
+}
+
+// ConfirmAllDrafts 全部确认（逐条执行，最后统一刷新一次 index）
 func (s *Service) ConfirmAllDrafts(ctx context.Context) (int, error) {
 	var ids []int64
 	if err := s.scoped(ctx).Model(&domain.WikiPage{}).
@@ -616,10 +658,15 @@ func (s *Service) ConfirmAllDrafts(ctx context.Context) (int, error) {
 	}
 	confirmed := 0
 	for _, id := range ids {
-		if err := s.ConfirmDraft(ctx, id); err != nil {
+		if err := s.confirmDraftCore(ctx, id); err != nil {
 			return confirmed, err
 		}
 		confirmed++
+	}
+	if confirmed > 0 {
+		if err := s.RefreshIndex(ctx); err != nil {
+			return confirmed, err
+		}
 	}
 	return confirmed, nil
 }

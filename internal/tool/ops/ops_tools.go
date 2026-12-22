@@ -6,7 +6,6 @@ import (
 	"github.com/cloudwego/eino/components/tool"
 	toolutils "github.com/cloudwego/eino/components/tool/utils"
 
-	mytool "txing-ai/internal/tool"
 	"txing-ai/internal/utils"
 )
 
@@ -31,62 +30,24 @@ const (
 // request (not via a global registry) so each request captures its own
 // DB handle, COS client and the requesting admin's user id.
 type OpsToolDeps struct {
-	DB     *gorm.DB
-	COS    *utils.COSClient
-	UserID int64 // COS 对象路径前缀 / COS object path prefix
+	DB        *gorm.DB
+	COS       *utils.COSClient
+	UserID    int64 // 操作管理员 ID / requesting admin id
+	SessionID int64 // 当前运营助手会话 ID（用于统一交互与 skill 沉淀溯源）
 }
 
-// ProvideOpsTools 按页面构建运营助手专用工具集（只读，不含任何写库/删除操作）。
-// 每个页面只暴露该页相关的查询 + 预览校验工具；独立的综合运营助手页（ops-assistant）
-// 可使用全部工具；未知页面回退为网站工具（兼容旧会话）。
-// ProvideOpsTools builds the page-scoped ops tool set. Read-only by design:
-// the agent proposes, the admin confirms and the existing admin API writes.
+// ProvideOpsTools 构建通用 AI 运营 Agent 工具集。
+// 所有页面共享同一套能力（只读工具直接查询；写操作工具只生成统一确认交互，由服务端在用户确认后执行），
+// page 上下文仅注入提示词用于帮助模型判断当前关注对象，不再写死页面专属工具或确认卡片。
 func ProvideOpsTools(deps OpsToolDeps, page string) []tool.BaseTool {
-	var tools []tool.BaseTool
-	switch page {
-	case OpsPageModels:
-		tools = modelOpsTools(deps)
-	case OpsPageChannels:
-		tools = channelOpsTools(deps)
-	case OpsPagePresets:
-		tools = presetOpsTools(deps)
-	case OpsPageBlog:
-		tools = blogOpsTools(deps)
-	case OpsPageAssistant:
-		tools = append(tools, websiteOpsTools(deps)...)
-		tools = append(tools, modelOpsTools(deps)...)
-		tools = append(tools, channelOpsTools(deps)...)
-		tools = append(tools, presetOpsTools(deps)...)
-		tools = append(tools, blogOpsTools(deps)...)
-	default:
-		// websites / 未知页面：保持原有网站工具（兼容旧会话）
-		tools = websiteOpsTools(deps)
-	}
-	return mytool.WrapSafeTools(tools)
+	_ = page
+	return generalAgentTools(deps)
 }
 
-// PageToolNames 返回页面对应的工具名列表（供 ExecuteLLM 的 ToolNames 使用，与 ProvideOpsTools 的注册一一对应）
+// PageToolNames 返回通用 Agent 全部工具名（供 ExecuteLLM 的 ToolNames 使用，与 ProvideOpsTools 注册一一对应）
 func PageToolNames(page string) []string {
-	switch page {
-	case OpsPageModels:
-		return modelToolNames()
-	case OpsPageChannels:
-		return channelToolNames()
-	case OpsPagePresets:
-		return presetToolNames()
-	case OpsPageBlog:
-		return blogToolNames()
-	case OpsPageAssistant:
-		names := make([]string, 0, 10)
-		names = append(names, websiteToolNames()...)
-		names = append(names, modelToolNames()...)
-		names = append(names, channelToolNames()...)
-		names = append(names, presetToolNames()...)
-		names = append(names, blogToolNames()...)
-		return names
-	default:
-		return websiteToolNames()
-	}
+	_ = page
+	return generalAgentToolNames()
 }
 
 func websiteToolNames() []string {

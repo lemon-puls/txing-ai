@@ -4203,6 +4203,47 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/ops/agent/interactions/{id}/respond": {
+            "post": {
+                "description": "处理 Agent 生成的统一提问或确认卡片：answer 回答提问；cancel 取消；confirm 由服务端校验风险策略后执行已注册写操作。\n写操作只有通过此接口并由用户确认后才会执行，模型无法绕过确认直接写库。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "响应运营 Agent 统一交互",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "交互ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "响应内容",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OpsInteractionRespondReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "成功",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/ops/blog/publish-ingest": {
             "post": {
                 "description": "管理员在确认卡片确认后调用：逐篇开启 allow_ingest、发布未发布文章、登记 wiki source 并触发异步编译。编译完成后由前端轮询状态接口，需要时再调用确认草稿接口",
@@ -8933,6 +8974,13 @@ const docTemplate = `{
                 "error": {
                     "type": "string"
                 },
+                "interactions": {
+                    "description": "Interactions 本条消息携带的统一交互（通用提问 / 写操作确认卡片）",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.OpsInteraction"
+                    }
+                },
                 "interrupted": {
                     "description": "Interrupted 表示本次回复被用户主动中断（内容为已生成的部分）",
                     "type": "boolean"
@@ -8948,7 +8996,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "proposals": {
-                    "description": "Proposals 本条消息携带的全部提案卡片",
+                    "description": "Proposals 本条消息携带的全部提案卡片（旧版固定卡片，仅历史回放兼容）",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/domain.OpsChatProposalItem"
@@ -9001,6 +9049,176 @@ const docTemplate = `{
                 },
                 "status": {
                     "description": "running/completed/failed/interrupted",
+                    "type": "string"
+                }
+            }
+        },
+        "domain.OpsInteraction": {
+            "type": "object",
+            "properties": {
+                "allowCustom": {
+                    "type": "boolean"
+                },
+                "cancelLabel": {
+                    "type": "string"
+                },
+                "confirmLabel": {
+                    "type": "string"
+                },
+                "confirmTextRequired": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.OpsInteractionField"
+                    }
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "question / confirmation",
+                    "type": "string"
+                },
+                "multiSelect": {
+                    "type": "boolean"
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.OpsInteractionOption"
+                    }
+                },
+                "result": {
+                    "type": "string"
+                },
+                "riskLevel": {
+                    "type": "string"
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.OpsInteractionSection"
+                    }
+                },
+                "status": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.OpsInteractionColumn": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.OpsInteractionField": {
+            "type": "object",
+            "properties": {
+                "default": {},
+                "help": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.OpsInteractionOption"
+                    }
+                },
+                "placeholder": {
+                    "type": "string"
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "type": {
+                    "description": "text/textarea/number/switch/select/secret",
+                    "type": "string"
+                }
+            }
+        },
+        "domain.OpsInteractionKV": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.OpsInteractionOption": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.OpsInteractionSection": {
+            "type": "object",
+            "properties": {
+                "columns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.OpsInteractionColumn"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.OpsInteractionKV"
+                    }
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                    }
+                },
+                "text": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "tone": {
+                    "description": "info / warning / danger / success",
                     "type": "string"
                 }
             }
@@ -10261,6 +10479,36 @@ const docTemplate = `{
                     "description": "会话ID，0 表示新建会话",
                     "type": "integer",
                     "example": 0
+                }
+            }
+        },
+        "dto.OpsInteractionRespondReq": {
+            "type": "object",
+            "required": [
+                "decision"
+            ],
+            "properties": {
+                "answer": {
+                    "description": "提问卡片的回答（单选/多选结果或自定义文本）",
+                    "type": "string"
+                },
+                "confirmText": {
+                    "description": "高风险操作要求的确认文本（须与卡片提示一致）",
+                    "type": "string"
+                },
+                "decision": {
+                    "description": "响应动作：answer（回答提问）/ confirm（确认执行）/ cancel（取消）",
+                    "type": "string",
+                    "enum": [
+                        "confirm",
+                        "cancel",
+                        "answer"
+                    ]
+                },
+                "values": {
+                    "description": "确认卡片表单字段值（例如 confirmDrafts、secret 字段）",
+                    "type": "object",
+                    "additionalProperties": true
                 }
             }
         },

@@ -223,6 +223,7 @@ Class | Method | HTTP request | Description
 *TxingAiApi.DefaultApi* | [**apiAdminModelIdDelete**](docs/DefaultApi.md#apiAdminModelIdDelete) | **DELETE** /api/admin/model/{id} | 删除模型
 *TxingAiApi.DefaultApi* | [**apiAdminModelIdPut**](docs/DefaultApi.md#apiAdminModelIdPut) | **PUT** /api/admin/model/{id} | 更新模型
 *TxingAiApi.DefaultApi* | [**apiAdminModelPost**](docs/DefaultApi.md#apiAdminModelPost) | **POST** /api/admin/model | 创建模型
+*TxingAiApi.DefaultApi* | [**apiAdminOpsAgentInteractionsIdRespondPost**](docs/DefaultApi.md#apiAdminOpsAgentInteractionsIdRespondPost) | **POST** /api/admin/ops/agent/interactions/{id}/respond | 响应运营 Agent 统一交互
 *TxingAiApi.DefaultApi* | [**apiAdminOpsBlogPublishIngestConfirmDraftsPost**](docs/DefaultApi.md#apiAdminOpsBlogPublishIngestConfirmDraftsPost) | **POST** /api/admin/ops/blog/publish-ingest/confirm-drafts | 运营助手：确认文章汇入生成的知识页草稿
 *TxingAiApi.DefaultApi* | [**apiAdminOpsBlogPublishIngestPost**](docs/DefaultApi.md#apiAdminOpsBlogPublishIngestPost) | **POST** /api/admin/ops/blog/publish-ingest | 运营助手：批量发布文章并汇入知识库
 *TxingAiApi.DefaultApi* | [**apiAdminOpsBlogPublishIngestStatusPost**](docs/DefaultApi.md#apiAdminOpsBlogPublishIngestStatusPost) | **POST** /api/admin/ops/blog/publish-ingest/status | 运营助手：查询文章汇入知识库状态
@@ -426,6 +427,12 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.DomainOpsChatMessage](docs/DomainOpsChatMessage.md)
  - [TxingAiApi.DomainOpsChatProposalItem](docs/DomainOpsChatProposalItem.md)
  - [TxingAiApi.DomainOpsChatToolCall](docs/DomainOpsChatToolCall.md)
+ - [TxingAiApi.DomainOpsInteraction](docs/DomainOpsInteraction.md)
+ - [TxingAiApi.DomainOpsInteractionColumn](docs/DomainOpsInteractionColumn.md)
+ - [TxingAiApi.DomainOpsInteractionField](docs/DomainOpsInteractionField.md)
+ - [TxingAiApi.DomainOpsInteractionKV](docs/DomainOpsInteractionKV.md)
+ - [TxingAiApi.DomainOpsInteractionOption](docs/DomainOpsInteractionOption.md)
+ - [TxingAiApi.DomainOpsInteractionSection](docs/DomainOpsInteractionSection.md)
  - [TxingAiApi.DomainWikiPage](docs/DomainWikiPage.md)
  - [TxingAiApi.DomainWikiSource](docs/DomainWikiSource.md)
  - [TxingAiApi.DomainWikiSourceRef](docs/DomainWikiSourceRef.md)
@@ -475,6 +482,7 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.DtoOpsChatContext](docs/DtoOpsChatContext.md)
  - [TxingAiApi.DtoOpsChatSessionListReq](docs/DtoOpsChatSessionListReq.md)
  - [TxingAiApi.DtoOpsChatStreamReq](docs/DtoOpsChatStreamReq.md)
+ - [TxingAiApi.DtoOpsInteractionRespondReq](docs/DtoOpsInteractionRespondReq.md)
  - [TxingAiApi.DtoPublishVersionReq](docs/DtoPublishVersionReq.md)
  - [TxingAiApi.DtoRegisterReq](docs/DtoRegisterReq.md)
  - [TxingAiApi.DtoResetPasswordReq](docs/DtoResetPasswordReq.md)

@@ -22,6 +22,9 @@ func Register(router gin.IRouter) {
 		adminRouter.POST("/ops/blog/publish-ingest", ExecuteBlogPublishIngest)
 		adminRouter.POST("/ops/blog/publish-ingest/status", GetBlogPublishIngestStatus)
 		adminRouter.POST("/ops/blog/publish-ingest/confirm-drafts", ConfirmBlogPublishIngestDrafts)
+
+		// 通用 Agent 统一交互响应（回答提问 / 确认或取消写操作；服务端强制校验与执行）
+		adminRouter.POST("/ops/agent/interactions/:id/respond", RespondInteraction)
 	}
 
 }
