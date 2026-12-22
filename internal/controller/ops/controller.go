@@ -101,8 +101,12 @@ func ChatStream(ctx *gin.Context) {
 	}
 	history := buildOpsHistory(session.FormattedMessages[:len(session.FormattedMessages)-1])
 
-	// 页面上下文注入系统提示词
+	// 系统提示词：通用 Agent 角色 + 当前时间 + 可用 Skills 目录 + 页面上下文
 	systemPrompt := ops.OpsSystemPrompt
+	systemPrompt += "\n\n## 当前时间\n" + time.Now().Format("2006-01-02 15:04:05 MST")
+	if catalog := ops.SkillCatalogForPrompt(ctx, db, 40); catalog != "" {
+		systemPrompt += "\n\n## 可用 Skills（执行匹配任务前用 skill_read 加载完整 instructions）\n" + catalog
+	}
 	if req.Context != nil && (req.Context.Page != "" || len(req.Context.Draft) > 0) {
 		if ctxJSON, err := json.Marshal(req.Context); err == nil {
 			systemPrompt += "\n\n## 当前页面上下文\n" + string(ctxJSON)
@@ -112,12 +116,14 @@ func ChatStream(ctx *gin.Context) {
 	// 审计记录（流结束后落库）
 	startTime := time.Now()
 	var (
-		toolCallRecords   []map[string]string
-		capturedProposals []domain.OpsChatProposalItem
-		streamedContent   string
-		streamedReasoning string
-		liveToolCalls     []domain.OpsChatToolCall
-		emittedContent    bool
+		toolCallRecords      []map[string]string
+		capturedProposals    []domain.OpsChatProposalItem
+		capturedInteractions []domain.OpsInteraction
+		seenInteractions     = map[int64]bool{}
+		streamedContent      string
+		streamedReasoning    string
+		liveToolCalls        []domain.OpsChatToolCall
+		emittedContent       bool
 	)
 	opLog := domain.OpsAgentLog{
 		UserID:    userId,
@@ -182,12 +188,12 @@ func ChatStream(ctx *gin.Context) {
 	// 首帧回传会话ID，前端据此绑定后续请求
 	_ = writeFrame(map[string]interface{}{"type": "session", "sessionId": session.Id})
 
-	// 工具集按请求构造并按页面门控，捕获当前请求的 DB / COS / userId
+	// 工具集按请求构造，捕获当前请求的 DB / COS / userId / sessionId
 	pageName := ""
 	if req.Context != nil {
 		pageName = req.Context.Page
 	}
-	tools := ops.ProvideOpsTools(ops.OpsToolDeps{DB: db, COS: cosClient, UserID: userId}, pageName)
+	tools := ops.ProvideOpsTools(ops.OpsToolDeps{DB: db, COS: cosClient, UserID: userId, SessionID: session.Id}, pageName)
 	modelResolver := resolver.NewChannelModelResolver(db)
 
 	// chunk → SSE 帧分发
@@ -219,8 +225,28 @@ func ChatStream(ctx *gin.Context) {
 				return err
 			}
 
-			// 拦截预览工具提案：按注册表识别工具名，服务端解析校验后以独立帧下发
+			// 拦截工具结果：统一交互（提问/写确认）优先，兼容旧版预览提案
 			if chunk.ToolStatus == "completed" {
+				var envelope struct {
+					Status      string                 `json:"status"`
+					Message     string                 `json:"message"`
+					Interaction *domain.OpsInteraction `json:"interaction"`
+				}
+				if uerr := json.Unmarshal([]byte(chunk.ToolResult), &envelope); uerr == nil &&
+					envelope.Status == ops.AgentToolPendingStatus && envelope.Interaction != nil && envelope.Interaction.Id > 0 {
+					if !seenInteractions[envelope.Interaction.Id] {
+						seenInteractions[envelope.Interaction.Id] = true
+						if envelope.Interaction.Status == "" {
+							envelope.Interaction.Status = domain.OpsInteractionStatusPending
+						}
+						capturedInteractions = append(capturedInteractions, *envelope.Interaction)
+						if err := writeFrame(map[string]interface{}{
+							"type": "interaction", "interaction": envelope.Interaction,
+						}); err != nil {
+							return err
+						}
+					}
+				}
 				if _, isPreview := ops.PreviewToolProposalTypes[chunk.ToolName]; isPreview {
 					var previewPayload struct {
 						Status   string          `json:"status"`
@@ -254,7 +280,7 @@ func ChatStream(ctx *gin.Context) {
 			streamedContent += chunk.Content
 			streamedReasoning += chunk.ReasoningContent
 			return writeFrame(map[string]interface{}{
-				"type": "content",
+				"type":    "content",
 				"content": chunk.Content, "reasoningContent": chunk.ReasoningContent,
 			})
 		}
@@ -284,12 +310,13 @@ func ChatStream(ctx *gin.Context) {
 	// 流后组装助手消息并落库（对齐用户端 SaveResponse 时点；错误/中断路径也持久化）。
 	// 一条回复只落一条消息，批量提案以数组挂在消息上（回放时消息内部渲染多张卡片）
 	assistantMsg := domain.OpsChatMessage{
-		Role:       "assistant",
-		Content:    streamedContent,
-		Reasoning:  streamedReasoning,
-		ToolCalls:  liveToolCalls,
-		Proposals:  capturedProposals,
-		DurationMs: time.Since(startTime).Milliseconds(),
+		Role:         "assistant",
+		Content:      streamedContent,
+		Reasoning:    streamedReasoning,
+		ToolCalls:    liveToolCalls,
+		Proposals:    capturedProposals,
+		Interactions: capturedInteractions,
+		DurationMs:   time.Since(startTime).Milliseconds(),
 	}
 	if err != nil {
 		opLog.Error = err.Error()
@@ -328,8 +355,8 @@ func appendAndSaveSession(db *gorm.DB, session *domain.OpsChatSession, msg domai
 	}
 }
 
-// buildOpsHistory 将持久化消息转换为 LLM 历史窗口（跳过失败消息，纯提案消息用占位文本）。
-// toolCalls 不回喂：当前仅两个查询类工具，结果已在上一轮 assistant 正文中被模型总结。
+// buildOpsHistory 将持久化消息转换为 LLM 历史窗口（跳过失败消息，补充工具调用与统一交互摘要）。
+// 工具调用摘要用于后续追问/复盘/Skill 沉淀，避免模型丢失上一轮执行步骤与结果。
 func buildOpsHistory(messages []domain.OpsChatMessage) []*schema.Message {
 	start := 0
 	if len(messages) > opsHistoryWindow {
@@ -338,7 +365,8 @@ func buildOpsHistory(messages []domain.OpsChatMessage) []*schema.Message {
 	window := messages[start:]
 
 	history := make([]*schema.Message, 0, len(window))
-	for _, m := range window {
+	for i := range window {
+		m := &window[i]
 		if m.Role == "user" {
 			history = append(history, schema.UserMessage(m.Content))
 			continue
@@ -350,17 +378,111 @@ func buildOpsHistory(messages []domain.OpsChatMessage) []*schema.Message {
 		// 剥离历史消息开头的英文开场白：留在历史里会被当作 few-shot 模仿，导致回复继续以英文开场
 		content := strings.TrimSpace(stripLatinOpening(m.Content))
 		if content == "" {
-			if len(m.Proposals) > 0 {
+			switch {
+			case len(m.Interactions) > 0:
+				content = "（生成了统一交互请求）"
+			case len(m.Proposals) > 0:
 				content = proposalOnlyPlaceholder
-			} else if m.Content == "" {
-				continue // 无正文无提案的消息（仅工具调用）用占位保证格式
-			} else {
+			case len(m.ToolCalls) > 0:
+				content = "（已调用工具）"
+			case m.Content == "":
+				continue // 无正文无交互的消息用占位保证格式
+			default:
 				content = "（上一轮助手回复）"
 			}
+		}
+		if len(m.ToolCalls) > 0 {
+			content += "\n\n" + formatToolCallsForHistory(m.ToolCalls)
+		}
+		if len(m.Interactions) > 0 {
+			content += "\n\n" + formatInteractionsForHistory(m.Interactions)
 		}
 		history = append(history, schema.AssistantMessage(content, nil))
 	}
 	return history
+}
+
+// formatToolCallsForHistory 将一轮内的工具调用去重后压缩成历史摘要（工具名 + 参数 + 结果片段）
+func formatToolCallsForHistory(calls []domain.OpsChatToolCall) string {
+	type chosen struct {
+		name, params, result, status string
+	}
+	order := make([]string, 0, len(calls))
+	byID := map[string]*chosen{}
+	for i := range calls {
+		tc := &calls[i]
+		key := tc.Id
+		if key == "" {
+			key = fmt.Sprintf("idx-%d", i)
+		}
+		c, ok := byID[key]
+		if !ok {
+			c = &chosen{}
+			byID[key] = c
+			order = append(order, key)
+		}
+		if tc.Name != "" {
+			c.name = tc.Name
+		}
+		if tc.Params != "" {
+			c.params = tc.Params
+		}
+		if tc.Result != "" {
+			c.result = tc.Result
+		}
+		if tc.Status != "" {
+			c.status = tc.Status
+		}
+	}
+	var b strings.Builder
+	b.WriteString("（本轮工具调用摘要）")
+	for _, key := range order {
+		c := byID[key]
+		fmt.Fprintf(&b, "\n- %s", c.name)
+		if c.params != "" {
+			b.WriteString(" 参数=" + truncateHistoryText(c.params, 300))
+		}
+		if c.result != "" {
+			b.WriteString(" 结果=" + truncateHistoryText(c.result, 500))
+		}
+		if c.status != "" {
+			b.WriteString(" 状态=" + c.status)
+		}
+	}
+	return b.String()
+}
+
+// formatInteractionsForHistory 将历史消息中的统一交互摘要回喂给 LLM，
+// 让后续轮次知道之前问过什么、用户确认/取消了什么以及执行结果（不展开大段载荷）。
+func formatInteractionsForHistory(items []domain.OpsInteraction) string {
+	if len(items) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("（上一轮统一交互记录）")
+	for i := range items {
+		it := &items[i]
+		status := it.Status
+		if status == "" {
+			status = domain.OpsInteractionStatusPending
+		}
+		fmt.Fprintf(&b, "\n- [%s] %s（id=%d）状态=%s", it.Kind, it.Title, it.Id, status)
+		if it.Result != "" {
+			b.WriteString("；结果=" + truncateHistoryText(it.Result, 500))
+		}
+		if it.Error != "" {
+			b.WriteString("；错误=" + truncateHistoryText(it.Error, 300))
+		}
+	}
+	return b.String()
+}
+
+func truncateHistoryText(s string, maxRunes int) string {
+	runes := []rune(s)
+	if len(runes) <= maxRunes {
+		return s
+	}
+	return string(runes[:maxRunes]) + "…"
 }
 
 // stripLatinOpening 剥离文本开头第一个汉字之前的纯英文开场白

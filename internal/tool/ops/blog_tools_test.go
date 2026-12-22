@@ -94,37 +94,82 @@ func TestNormalizeBlogArticleIDs(t *testing.T) {
 	}
 }
 
-func TestOpsAssistantToolSetIncludesAllPages(t *testing.T) {
+func TestGeneralAgentToolSet(t *testing.T) {
 	names := PageToolNames(OpsPageAssistant)
 	want := map[string]bool{
-		WebsiteFetchToolName:         true,
-		WebsitePreviewToolName:       true,
-		ModelListToolName:            true,
-		ModelPreviewToolName:         true,
-		ChannelListToolName:          true,
-		ChannelPreviewToolName:       true,
-		PresetListToolName:           true,
-		PresetPreviewToolName:        true,
-		BlogArticleListToolName:      true,
-		BlogPublishIngestPreviewName: true,
+		AskUserQuestionToolName:       true,
+		SkillListToolName:             true,
+		SkillReadToolName:             true,
+		SkillSaveToolName:             true,
+		SkillDeleteToolName:           true,
+		BlogListArticlesToolName:      true,
+		BlogGetArticleToolName:        true,
+		BlogPublishIngestToolName:     true,
+		BlogConfirmDraftsToolName:     true,
+		BlogUnpublishArticlesToolName: true,
+		WikiStatsToolName:             true,
+		WikiListSourcesToolName:       true,
+		WikiListPagesToolName:         true,
+		WikiGetPageToolName:           true,
+		WikiOfflinePageToolName:       true,
+		OpsOverviewToolName:           true,
+		WebsiteListToolName:           true,
+		WebsiteFetchNewToolName:       true,
+		WebsiteSaveToolName:           true,
+		WebsiteDeleteToolName:         true,
+		ModelListNewToolName:          true,
+		ModelSaveToolName:             true,
+		ModelDeleteToolName:           true,
+		ChannelListNewToolName:        true,
+		ChannelSaveToolName:           true,
+		ChannelDeleteToolName:         true,
+		PresetListNewToolName:         true,
+		PresetSaveToolName:            true,
+		PresetDeleteToolName:          true,
 	}
 	if len(names) != len(want) {
-		t.Fatalf("assistant tool count = %d, want %d (%v)", len(names), len(want), names)
+		t.Fatalf("general agent tool count = %d, want %d (%v)", len(names), len(want), names)
 	}
 	for _, n := range names {
 		if !want[n] {
-			t.Fatalf("unexpected assistant tool %q", n)
+			t.Fatalf("unexpected general agent tool %q", n)
 		}
 	}
 	tools := ProvideOpsTools(OpsToolDeps{}, OpsPageAssistant)
 	if len(tools) != len(names) {
-		t.Fatalf("assistant registered tools = %d, names = %d", len(tools), len(names))
+		t.Fatalf("registered tools = %d, names = %d", len(tools), len(names))
 	}
-	blogTools := ProvideOpsTools(OpsToolDeps{}, OpsPageBlog)
-	if len(blogTools) != 2 {
-		t.Fatalf("blog page tools = %d, want 2", len(blogTools))
+	// 统一 Agent 不再按页面隔离工具
+	if got := len(ProvideOpsTools(OpsToolDeps{}, OpsPageBlog)); got != len(names) {
+		t.Fatalf("blog page tools = %d, want %d", got, len(names))
 	}
-	if _, ok := PreviewToolProposalTypes[BlogPublishIngestPreviewName]; !ok {
-		t.Fatal("blog preview tool must be registered in PreviewToolProposalTypes")
+	// 所有写操作必须已注册服务端执行器
+	for _, actionTool := range []string{
+		BlogPublishIngestToolName, BlogConfirmDraftsToolName, BlogUnpublishArticlesToolName,
+		WikiOfflinePageToolName, WebsiteSaveToolName, WebsiteDeleteToolName,
+		ModelSaveToolName, ModelDeleteToolName, ChannelSaveToolName, ChannelDeleteToolName,
+		PresetSaveToolName, PresetDeleteToolName, SkillSaveToolName, SkillDeleteToolName,
+	} {
+		if _, ok := LookupAgentAction(actionTool); !ok {
+			t.Fatalf("action executor missing for write tool %q", actionTool)
+		}
+	}
+}
+
+func TestRedactInteractionValues(t *testing.T) {
+	fields := []domain.OpsInteractionField{
+		{Key: "secret", Type: "secret"},
+		{Key: "confirmDrafts", Type: "switch"},
+	}
+	in := map[string]interface{}{"secret": "sk-super-secret", "confirmDrafts": true}
+	out := redactInteractionValues(fields, in)
+	if out["secret"] != "***" {
+		t.Fatalf("secret not redacted: %v", out)
+	}
+	if out["confirmDrafts"] != true {
+		t.Fatalf("non-secret field changed: %v", out)
+	}
+	if len(fields) == 0 {
+		t.Fatal("sanity")
 	}
 }

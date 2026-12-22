@@ -95,6 +95,12 @@ import ApiWorkflowValidatePost200Response from './model/ApiWorkflowValidatePost2
 import DomainOpsChatMessage from './model/DomainOpsChatMessage';
 import DomainOpsChatProposalItem from './model/DomainOpsChatProposalItem';
 import DomainOpsChatToolCall from './model/DomainOpsChatToolCall';
+import DomainOpsInteraction from './model/DomainOpsInteraction';
+import DomainOpsInteractionColumn from './model/DomainOpsInteractionColumn';
+import DomainOpsInteractionField from './model/DomainOpsInteractionField';
+import DomainOpsInteractionKV from './model/DomainOpsInteractionKV';
+import DomainOpsInteractionOption from './model/DomainOpsInteractionOption';
+import DomainOpsInteractionSection from './model/DomainOpsInteractionSection';
 import DomainWikiPage from './model/DomainWikiPage';
 import DomainWikiSource from './model/DomainWikiSource';
 import DomainWikiSourceRef from './model/DomainWikiSourceRef';
@@ -144,6 +150,7 @@ import DtoOpsChatAppendReq from './model/DtoOpsChatAppendReq';
 import DtoOpsChatContext from './model/DtoOpsChatContext';
 import DtoOpsChatSessionListReq from './model/DtoOpsChatSessionListReq';
 import DtoOpsChatStreamReq from './model/DtoOpsChatStreamReq';
+import DtoOpsInteractionRespondReq from './model/DtoOpsInteractionRespondReq';
 import DtoPublishVersionReq from './model/DtoPublishVersionReq';
 import DtoRegisterReq from './model/DtoRegisterReq';
 import DtoResetPasswordReq from './model/DtoResetPasswordReq';
@@ -821,6 +828,42 @@ export {
     DomainOpsChatToolCall,
 
     /**
+     * The DomainOpsInteraction model constructor.
+     * @property {module:model/DomainOpsInteraction}
+     */
+    DomainOpsInteraction,
+
+    /**
+     * The DomainOpsInteractionColumn model constructor.
+     * @property {module:model/DomainOpsInteractionColumn}
+     */
+    DomainOpsInteractionColumn,
+
+    /**
+     * The DomainOpsInteractionField model constructor.
+     * @property {module:model/DomainOpsInteractionField}
+     */
+    DomainOpsInteractionField,
+
+    /**
+     * The DomainOpsInteractionKV model constructor.
+     * @property {module:model/DomainOpsInteractionKV}
+     */
+    DomainOpsInteractionKV,
+
+    /**
+     * The DomainOpsInteractionOption model constructor.
+     * @property {module:model/DomainOpsInteractionOption}
+     */
+    DomainOpsInteractionOption,
+
+    /**
+     * The DomainOpsInteractionSection model constructor.
+     * @property {module:model/DomainOpsInteractionSection}
+     */
+    DomainOpsInteractionSection,
+
+    /**
      * The DomainWikiPage model constructor.
      * @property {module:model/DomainWikiPage}
      */
@@ -1113,6 +1156,12 @@ export {
      * @property {module:model/DtoOpsChatStreamReq}
      */
     DtoOpsChatStreamReq,
+
+    /**
+     * The DtoOpsInteractionRespondReq model constructor.
+     * @property {module:model/DtoOpsInteractionRespondReq}
+     */
+    DtoOpsInteractionRespondReq,
 
     /**
      * The DtoPublishVersionReq model constructor.

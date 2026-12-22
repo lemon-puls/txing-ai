@@ -108,6 +108,7 @@ Method | HTTP request | Description
 [**apiAdminModelIdDelete**](DefaultApi.md#apiAdminModelIdDelete) | **DELETE** /api/admin/model/{id} | 删除模型
 [**apiAdminModelIdPut**](DefaultApi.md#apiAdminModelIdPut) | **PUT** /api/admin/model/{id} | 更新模型
 [**apiAdminModelPost**](DefaultApi.md#apiAdminModelPost) | **POST** /api/admin/model | 创建模型
+[**apiAdminOpsAgentInteractionsIdRespondPost**](DefaultApi.md#apiAdminOpsAgentInteractionsIdRespondPost) | **POST** /api/admin/ops/agent/interactions/{id}/respond | 响应运营 Agent 统一交互
 [**apiAdminOpsBlogPublishIngestConfirmDraftsPost**](DefaultApi.md#apiAdminOpsBlogPublishIngestConfirmDraftsPost) | **POST** /api/admin/ops/blog/publish-ingest/confirm-drafts | 运营助手：确认文章汇入生成的知识页草稿
 [**apiAdminOpsBlogPublishIngestPost**](DefaultApi.md#apiAdminOpsBlogPublishIngestPost) | **POST** /api/admin/ops/blog/publish-ingest | 运营助手：批量发布文章并汇入知识库
 [**apiAdminOpsBlogPublishIngestStatusPost**](DefaultApi.md#apiAdminOpsBlogPublishIngestStatusPost) | **POST** /api/admin/ops/blog/publish-ingest/status | 运营助手：查询文章汇入知识库状态
@@ -4735,6 +4736,52 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**ApiAdminModelPost200Response**](ApiAdminModelPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminOpsAgentInteractionsIdRespondPost
+
+> UtilsResponse apiAdminOpsAgentInteractionsIdRespondPost(id, data)
+
+响应运营 Agent 统一交互
+
+处理 Agent 生成的统一提问或确认卡片：answer 回答提问；cancel 取消；confirm 由服务端校验风险策略后执行已注册写操作。 写操作只有通过此接口并由用户确认后才会执行，模型无法绕过确认直接写库。
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | 交互ID
+let data = new TxingAiApi.DtoOpsInteractionRespondReq(); // DtoOpsInteractionRespondReq | 响应内容
+apiInstance.apiAdminOpsAgentInteractionsIdRespondPost(id, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| 交互ID | 
+ **data** | [**DtoOpsInteractionRespondReq**](DtoOpsInteractionRespondReq.md)| 响应内容 | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
 
 ### Authorization
 

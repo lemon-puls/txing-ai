@@ -21,6 +21,7 @@ import (
 	obs "txing-ai/internal/observability"
 	"txing-ai/internal/route"
 	"txing-ai/internal/tool/mcp"
+	toolops "txing-ai/internal/tool/ops"
 	"txing-ai/internal/utils"
 	"txing-ai/internal/utils/captcha"
 
@@ -129,6 +130,11 @@ func New(ctx context.Context, appConfig *global.AppConfig) Server {
 	// 初始化种子数据（旅游攻略工作流）
 	if err := workflowservice.SeedTravelWorkflow(db); err != nil {
 		log.Error("初始化旅游攻略工作流种子数据失败", zap.Error(err))
+	}
+
+	// 初始化运营 Agent 内置 Skills
+	if err := toolops.SeedBuiltinSkills(db); err != nil {
+		log.Error("初始化运营 Agent 内置 Skills 失败", zap.Error(err))
 	}
 
 	// 初始化可观测性（构建指标实现；enabled 热生效，external 端点 startup 决策）

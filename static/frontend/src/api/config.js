@@ -3,6 +3,9 @@ import { defaultApi } from "@/api/index.js"
 import authService from './auth.js'
 
 const apiClient = new ApiClient()
+// 批量 Agent 写操作（如批量发布并汇入知识库、等待编译并确认草稿）可能超过默认 60s；
+// 统一放宽到 5 分钟，避免后端成功但前端提前 Abort 误报失败。
+apiClient.timeout = 300000
 
 // 根据环境设置基础路径
 // if (import.meta.env.MODE === 'development') {

@@ -38,18 +38,20 @@ type OpsChatProposalItem struct {
 
 // OpsChatMessage 运营助手会话消息（富结构：含工具调用与提案卡片，需在刷新后完整回放）
 type OpsChatMessage struct {
-	Role             string             `json:"role"` // user/assistant
-	Content          string             `json:"content"`
-	Reasoning        string             `json:"reasoning,omitempty"`
-	ToolCalls        []OpsChatToolCall  `json:"toolCalls,omitempty"`
+	Role      string            `json:"role"` // user/assistant
+	Content   string            `json:"content"`
+	Reasoning string            `json:"reasoning,omitempty"`
+	ToolCalls []OpsChatToolCall `json:"toolCalls,omitempty"`
 	// Proposal/ProposalStatus/ProposalMessage 为旧版单提案字段，仅用于反序列化历史数据；
 	// QueryOpsChatSessionById 加载时经 NormalizeProposals 统一并入 Proposals，保存后即落为新结构
 	Proposal        json.RawMessage `json:"proposal,omitempty" swaggertype:"object"`
 	ProposalStatus  string          `json:"proposalStatus,omitempty"`
 	ProposalMessage string          `json:"proposalMessage,omitempty"`
-	// Proposals 本条消息携带的全部提案卡片
+	// Proposals 本条消息携带的全部提案卡片（旧版固定卡片，仅历史回放兼容）
 	Proposals []OpsChatProposalItem `json:"proposals,omitempty"`
-	Error     string                `json:"error,omitempty"`
+	// Interactions 本条消息携带的统一交互（通用提问 / 写操作确认卡片）
+	Interactions []OpsInteraction `json:"interactions,omitempty"`
+	Error        string           `json:"error,omitempty"`
 	// Interrupted 表示本次回复被用户主动中断（内容为已生成的部分）
 	Interrupted bool `json:"interrupted,omitempty"`
 	// DurationMs 本次回复总耗时（毫秒），随消息持久化，回放时可展示
@@ -127,7 +129,7 @@ func (s *OpsChatSession) AppendUserMessage(content string) {
 // 内容、思考、工具调用、提案、错误全空时跳过（与用户端 AddMessageFromAssistant 一致）
 func (s *OpsChatSession) AppendAssistantMessage(msg OpsChatMessage) {
 	if msg.Content == "" && msg.Reasoning == "" && len(msg.ToolCalls) == 0 &&
-		len(msg.Proposal) == 0 && len(msg.Proposals) == 0 && msg.Error == "" {
+		len(msg.Proposal) == 0 && len(msg.Proposals) == 0 && len(msg.Interactions) == 0 && msg.Error == "" {
 		log.Error("ops assistant response is empty, skip AppendAssistantMessage")
 		return
 	}

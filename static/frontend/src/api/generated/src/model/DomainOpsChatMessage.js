@@ -14,6 +14,7 @@
 import ApiClient from '../ApiClient';
 import DomainOpsChatProposalItem from './DomainOpsChatProposalItem';
 import DomainOpsChatToolCall from './DomainOpsChatToolCall';
+import DomainOpsInteraction from './DomainOpsInteraction';
 
 /**
  * The DomainOpsChatMessage model module.
@@ -61,6 +62,9 @@ class DomainOpsChatMessage {
             if (data.hasOwnProperty('error')) {
                 obj['error'] = ApiClient.convertToType(data['error'], 'String');
             }
+            if (data.hasOwnProperty('interactions')) {
+                obj['interactions'] = ApiClient.convertToType(data['interactions'], [DomainOpsInteraction]);
+            }
             if (data.hasOwnProperty('interrupted')) {
                 obj['interrupted'] = ApiClient.convertToType(data['interrupted'], 'Boolean');
             }
@@ -102,6 +106,16 @@ class DomainOpsChatMessage {
         // ensure the json data is a string
         if (data['error'] && !(typeof data['error'] === 'string' || data['error'] instanceof String)) {
             throw new Error("Expected the field `error` to be a primitive type in the JSON string but got " + data['error']);
+        }
+        if (data['interactions']) { // data not null
+            // ensure the json data is an array
+            if (!Array.isArray(data['interactions'])) {
+                throw new Error("Expected the field `interactions` to be an array in the JSON data but got " + data['interactions']);
+            }
+            // validate the optional field `interactions` (array)
+            for (const item of data['interactions']) {
+                DomainOpsInteraction.validateJSON(item);
+            };
         }
         // ensure the json data is a string
         if (data['proposalMessage'] && !(typeof data['proposalMessage'] === 'string' || data['proposalMessage'] instanceof String)) {
@@ -171,6 +185,12 @@ DomainOpsChatMessage.prototype['durationMs'] = undefined;
 DomainOpsChatMessage.prototype['error'] = undefined;
 
 /**
+ * Interactions 本条消息携带的统一交互（通用提问 / 写操作确认卡片）
+ * @member {Array.<module:model/DomainOpsInteraction>} interactions
+ */
+DomainOpsChatMessage.prototype['interactions'] = undefined;
+
+/**
  * Interrupted 表示本次回复被用户主动中断（内容为已生成的部分）
  * @member {Boolean} interrupted
  */
@@ -193,7 +213,7 @@ DomainOpsChatMessage.prototype['proposalMessage'] = undefined;
 DomainOpsChatMessage.prototype['proposalStatus'] = undefined;
 
 /**
- * Proposals 本条消息携带的全部提案卡片
+ * Proposals 本条消息携带的全部提案卡片（旧版固定卡片，仅历史回放兼容）
  * @member {Array.<module:model/DomainOpsChatProposalItem>} proposals
  */
 DomainOpsChatMessage.prototype['proposals'] = undefined;

@@ -290,6 +290,9 @@ func ConfirmBlogPublishIngestDrafts(ctx *gin.Context) {
 	scoped := wikiSvc.WithKB(kbID)
 
 	resp := vo.OpsBlogConfirmVO{Results: make([]vo.OpsBlogConfirmItemVO, 0, len(ids))}
+	var sourceIDs []int64
+	validIndexes := map[int64]int{}
+	expectedCounts := map[int64]int{}
 	for _, id := range ids {
 		item := vo.OpsBlogConfirmItemVO{ArticleId: id}
 		var src domain.WikiSource
@@ -312,29 +315,27 @@ func ConfirmBlogPublishIngestDrafts(ctx *gin.Context) {
 			resp.Results = append(resp.Results, item)
 			continue
 		}
-		// 循环处理：每次确认后草稿会离开 draft 状态，直到该来源不再有待审核草稿
-		for round := 0; round < 20; round++ {
-			drafts, total, lerr := scoped.ListDrafts(ctx, 1, 100, "", "", src.Id)
-			if lerr != nil {
-				item.Error = "查询草稿失败: " + lerr.Error()
-				break
+		var draftCount int64
+		_ = db.WithContext(ctx).Model(&domain.WikiPage{}).
+			Where("kb_id = ? AND status = ? AND JSON_CONTAINS(source_refs, JSON_OBJECT('sourceId', ?))", kbID, domain.WikiPageStatusDraft, src.Id).
+			Count(&draftCount).Error
+		expectedCounts[id] = int(draftCount)
+		validIndexes[id] = len(resp.Results)
+		resp.Results = append(resp.Results, item)
+		sourceIDs = append(sourceIDs, src.Id)
+	}
+
+	if len(sourceIDs) > 0 {
+		if _, cerr := scoped.ConfirmDraftsBySources(ctx, sourceIDs); cerr != nil {
+			for id := range validIndexes {
+				resp.Results[validIndexes[id]].Error = "确认草稿失败: " + cerr.Error()
 			}
-			if total == 0 || len(drafts) == 0 {
-				break
-			}
-			for i := range drafts {
-				if cerr := scoped.ConfirmDraft(ctx, drafts[i].Id); cerr != nil {
-					item.Error = "确认草稿失败: " + cerr.Error()
-					break
-				}
-				item.Confirmed++
-			}
-			if item.Error != "" {
-				break
+		} else {
+			for id, idx := range validIndexes {
+				resp.Results[idx].Confirmed = expectedCounts[id]
+				resp.TotalConfirmed += expectedCounts[id]
 			}
 		}
-		resp.TotalConfirmed += item.Confirmed
-		resp.Results = append(resp.Results, item)
 	}
 
 	log.Info("ops blog drafts confirmed",

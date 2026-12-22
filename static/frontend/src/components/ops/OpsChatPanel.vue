@@ -151,7 +151,15 @@
               <ToolCallItem v-for="tc in msg.toolCalls" :key="tc.id" :tool-call="tc" />
             </div>
 
-            <!-- 结构化提案卡片（按 proposal.type 分发；一条消息可携带多张提案，批量录入时逐张渲染） -->
+            <!-- 统一交互卡片（通用提问 / 写操作确认；一个通用组件渲染，不按业务写死卡片） -->
+            <template v-for="(item, iIndex) in msg.interactions || []" :key="'interaction-' + (item.id || iIndex)">
+              <AgentInteractionCard
+                :interaction="item"
+                @resolved="handleInteractionResolved(msg, item, $event)"
+              />
+            </template>
+
+            <!-- 旧版固定提案卡片（历史会话回放兼容；新会话统一走通用交互卡片） -->
             <template v-for="(item, pIndex) in msg.proposals" :key="pIndex">
               <WebsiteProposalCard
                 v-if="item.proposal?.type === 'website'"
@@ -313,6 +321,7 @@ import { defaultApi } from '@/api'
 import { getRelativeTime } from '@/utils/timeUtils'
 import { renderMarkdown, copyText } from '@/utils/markdown'
 import ToolCallItem from '@/components/chat/ToolCallItem.vue'
+import AgentInteractionCard from './AgentInteractionCard.vue'
 import WebsiteProposalCard from './WebsiteProposalCard.vue'
 import ModelProposalCard from './ModelProposalCard.vue'
 import ChannelProposalCard from './ChannelProposalCard.vue'
@@ -330,16 +339,16 @@ const emit = defineEmits(['inserted'])
 // page 与后端 internal/tool/ops 的 OpsPage 常量对应
 const PAGE_META = {
   'ops-assistant': {
-    desc: '用自然语言下达运营任务，我会调用工具查询数据并生成执行方案；确认后才会写入数据库或触发知识库编译。',
+    desc: '通用运营 Agent：可自主规划并调用博客、知识库、网站、模型、渠道、助手与 Skills 工具；写操作和危险操作会先生成统一确认卡片，确认后由服务端执行。',
     steps: [
       { icon: Search, label: '描述任务' },
-      { icon: EditPen, label: 'AI 查询并生成提案' },
-      { icon: CircleCheck, label: '确认执行' }
+      { icon: EditPen, label: 'Agent 规划并调用工具' },
+      { icon: CircleCheck, label: '统一卡片确认执行' }
     ],
     examples: [
       '把未发布文章的前 10 篇发布并汇入知识库',
-      '收录 https://github.com/cloudwego/eino',
-      '新增一个支持联网搜索的 GLM-5 模型'
+      '巡检知识库健康状态，给出异常清单',
+      '把刚才这套发布汇入流程沉淀为 skill'
     ],
     placeholder: '直接描述运营任务，例如：把未发布文章的前 10 篇发布并汇入知识库'
   },
@@ -489,7 +498,7 @@ const handleListScroll = () => {
 
 // 消息长度变化时按需滚动（字段需判空：user 消息没有 toolCalls，读取 undefined 会中断调度队列导致渲染冻结）
 watch(
-  () => messages.value.map(m => (m.content || '').length + (m.reasoning || '').length + (m.toolCalls || []).length + (m.proposals || []).length),
+  () => messages.value.map(m => (m.content || '').length + (m.reasoning || '').length + (m.toolCalls || []).length + (m.proposals || []).length + (m.interactions || []).length),
   () => {
     if (autoFollow.value) {
       showScrollBtn.value = false
@@ -522,6 +531,7 @@ const normalizeMessage = (m) => ({
     proposalStatus: p.proposalStatus || '',
     proposalMessage: p.proposalMessage || ''
   })),
+  interactions: (m.interactions || []).map(i => ({ ...i })),
   error: m.error || '',
   interrupted: !!m.interrupted,
   confirmed: !!m.confirmed,
@@ -669,6 +679,7 @@ const currentAssistant = () => {
       reasoningAuto: false,
       toolCalls: [],
       proposals: [],
+      interactions: [],
       error: '',
       interrupted: false,
       confirmed: false,
@@ -748,6 +759,18 @@ const handleFrame = (frame) => {
       tc.status = frame.status || tc.status
       break
     }
+    case 'interaction': {
+      // 通用统一交互（提问 / 写操作确认）：追加进当前流式消息的 interactions 数组
+      const msg = currentAssistant()
+      if (frame.interaction && frame.interaction.id) {
+        if (!msg.interactions) msg.interactions = []
+        if (!msg.interactions.some(i => i.id === frame.interaction.id)) {
+          msg.interactions.push({ ...frame.interaction, status: frame.interaction.status || 'pending' })
+        }
+      }
+      waitingFirst.value = false
+      break
+    }
     case 'proposal': {
       // 批量录入：提案卡片追加进当前流式消息的 proposals 数组（一条消息渲染多张卡片，不切断消息流）
       const msg = currentAssistant()
@@ -782,8 +805,8 @@ const finalizeAssistant = () => {
   const msg = messages.value[messages.value.length - 1]
   if (msg && msg.role === 'assistant') {
     msg.streaming = false
-    // 空消息（无内容无工具无提案）直接移除
-    if (!msg.content && !msg.reasoning && !msg.toolCalls.length && !(msg.proposals && msg.proposals.length) && !msg.error && !msg.interrupted) {
+    // 空消息（无内容无工具无交互无提案）直接移除
+    if (!msg.content && !msg.reasoning && !msg.toolCalls.length && !(msg.proposals && msg.proposals.length) && !(msg.interactions && msg.interactions.length) && !msg.error && !msg.interrupted) {
       messages.value.pop()
     }
   }
@@ -823,6 +846,7 @@ const canRegenerate = (msg, index) =>
   index === messages.value.length - 1 &&
   !msg.confirmed &&
   !(msg.proposals || []).some(p => p.proposalStatus === 'confirmed') &&
+  !(msg.interactions || []).some(i => i.status && i.status !== 'pending' && i.status !== 'cancelled') &&
   messages.value.slice(0, index).some(m => m.role === 'user')
 
 // 重新生成/失败重试：服务端回退最后一轮问答（避免历史与界面出现重复轮次），再重发原问题
@@ -904,6 +928,7 @@ const createUserMessage = (text) => ({
   reasoningAuto: false,
   toolCalls: [],
   proposals: [],
+  interactions: [],
   error: '',
   interrupted: false,
   confirmed: false,
@@ -980,6 +1005,17 @@ const handleProposalConfirmed = (msg, item) => {
       })
       .catch((error) => console.warn('持久化提案确认状态失败:', error))
   }
+}
+
+// 通用交互卡片完成（回答/确认/取消）：同步本地消息中的交互快照并刷新页面数据
+const handleInteractionResolved = (msg, item, updated) => {
+  if (item && updated) {
+    Object.assign(item, updated)
+  }
+  if (updated && (updated.status === 'executed' || updated.status === 'confirmed' || updated.status === 'answered')) {
+    emit('inserted')
+  }
+  scrollToBottom()
 }
 
 onBeforeUnmount(stopStreaming)

@@ -12,6 +12,11 @@ definitions:
         type: integer
       error:
         type: string
+      interactions:
+        description: Interactions 本条消息携带的统一交互（通用提问 / 写操作确认卡片）
+        items:
+          $ref: '#/definitions/domain.OpsInteraction'
+        type: array
       interrupted:
         description: Interrupted 表示本次回复被用户主动中断（内容为已生成的部分）
         type: boolean
@@ -25,7 +30,7 @@ definitions:
       proposalStatus:
         type: string
       proposals:
-        description: Proposals 本条消息携带的全部提案卡片
+        description: Proposals 本条消息携带的全部提案卡片（旧版固定卡片，仅历史回放兼容）
         items:
           $ref: '#/definitions/domain.OpsChatProposalItem'
         type: array
@@ -65,6 +70,119 @@ definitions:
         type: string
       status:
         description: running/completed/failed/interrupted
+        type: string
+    type: object
+  domain.OpsInteraction:
+    properties:
+      allowCustom:
+        type: boolean
+      cancelLabel:
+        type: string
+      confirmLabel:
+        type: string
+      confirmTextRequired:
+        type: string
+      description:
+        type: string
+      error:
+        type: string
+      fields:
+        items:
+          $ref: '#/definitions/domain.OpsInteractionField'
+        type: array
+      id:
+        type: integer
+      kind:
+        description: question / confirmation
+        type: string
+      multiSelect:
+        type: boolean
+      options:
+        items:
+          $ref: '#/definitions/domain.OpsInteractionOption'
+        type: array
+      result:
+        type: string
+      riskLevel:
+        type: string
+      sections:
+        items:
+          $ref: '#/definitions/domain.OpsInteractionSection'
+        type: array
+      status:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+    type: object
+  domain.OpsInteractionColumn:
+    properties:
+      key:
+        type: string
+      label:
+        type: string
+    type: object
+  domain.OpsInteractionField:
+    properties:
+      default: {}
+      help:
+        type: string
+      key:
+        type: string
+      label:
+        type: string
+      options:
+        items:
+          $ref: '#/definitions/domain.OpsInteractionOption'
+        type: array
+      placeholder:
+        type: string
+      required:
+        type: boolean
+      type:
+        description: text/textarea/number/switch/select/secret
+        type: string
+    type: object
+  domain.OpsInteractionKV:
+    properties:
+      label:
+        type: string
+      value:
+        type: string
+    type: object
+  domain.OpsInteractionOption:
+    properties:
+      description:
+        type: string
+      label:
+        type: string
+      value:
+        type: string
+    type: object
+  domain.OpsInteractionSection:
+    properties:
+      columns:
+        items:
+          $ref: '#/definitions/domain.OpsInteractionColumn'
+        type: array
+      items:
+        items:
+          $ref: '#/definitions/domain.OpsInteractionKV'
+        type: array
+      kind:
+        type: string
+      rows:
+        items:
+          additionalProperties: true
+          type: object
+        type: array
+      text:
+        type: string
+      title:
+        type: string
+      tone:
+        description: info / warning / danger / success
         type: string
     type: object
   domain.WikiPage:
@@ -955,6 +1073,28 @@ definitions:
         type: integer
     required:
     - content
+    type: object
+  dto.OpsInteractionRespondReq:
+    properties:
+      answer:
+        description: 提问卡片的回答（单选/多选结果或自定义文本）
+        type: string
+      confirmText:
+        description: 高风险操作要求的确认文本（须与卡片提示一致）
+        type: string
+      decision:
+        description: 响应动作：answer（回答提问）/ confirm（确认执行）/ cancel（取消）
+        enum:
+        - confirm
+        - cancel
+        - answer
+        type: string
+      values:
+        additionalProperties: true
+        description: 确认卡片表单字段值（例如 confirmDrafts、secret 字段）
+        type: object
+    required:
+    - decision
     type: object
   dto.PublishVersionReq:
     properties:
@@ -6155,6 +6295,35 @@ paths:
       summary: 更新模型
       tags:
       - 模型管理
+  /api/admin/ops/agent/interactions/{id}/respond:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        处理 Agent 生成的统一提问或确认卡片：answer 回答提问；cancel 取消；confirm 由服务端校验风险策略后执行已注册写操作。
+        写操作只有通过此接口并由用户确认后才会执行，模型无法绕过确认直接写库。
+      parameters:
+      - description: 交互ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 响应内容
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OpsInteractionRespondReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 成功
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 响应运营 Agent 统一交互
+      tags:
+      - 运营助手
   /api/admin/ops/blog/publish-ingest:
     post:
       consumes:

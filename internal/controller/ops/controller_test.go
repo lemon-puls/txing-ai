@@ -1,6 +1,11 @@
 package ops
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"txing-ai/internal/domain"
+)
 
 // TestStripLatinOpening 历史消息英文开场白剥离矩阵：
 // 整句英文开场剥除、中文开头的模型名保持原样、纯英文消息整条剥除
@@ -52,5 +57,53 @@ func TestStripLatinOpening(t *testing.T) {
 				t.Errorf("stripLatinOpening(%q) = %q, want %q", c.in, got, c.want)
 			}
 		})
+	}
+}
+
+func TestBuildOpsHistoryIncludesInteractionsAndToolCalls(t *testing.T) {
+	msgs := []domain.OpsChatMessage{
+		{Role: "user", Content: "把未发布文章前 10 篇发布并汇入知识库"},
+		{
+			Role:    "assistant",
+			Content: "已生成确认请求，请确认。",
+			ToolCalls: []domain.OpsChatToolCall{
+				{Id: "tc1", Name: "blog_list_articles", Params: `{"status":"unpublished"}`, Status: "running"},
+				{Id: "tc1", Name: "blog_list_articles", Params: `{"status":"unpublished"}`, Result: `{"total":50}`, Status: "completed"},
+			},
+			Interactions: []domain.OpsInteraction{{
+				Id: 12, Kind: domain.OpsInteractionKindConfirmation, Title: "发布并汇入知识库（10 篇文章）",
+				Status: domain.OpsInteractionStatusExecuted, Result: "✅ 执行完成：新发布 10 篇",
+			}},
+		},
+	}
+	history := buildOpsHistory(msgs)
+	if len(history) != 2 {
+		t.Fatalf("history len = %d, want 2", len(history))
+	}
+	content := history[1].Content
+	for _, want := range []string{"blog_list_articles", "统一交互记录", "id=12", "status", "执行完成"} {
+		if want == "status" {
+			if !strings.Contains(content, "状态=executed") {
+				t.Fatalf("history missing interaction status: %s", content)
+			}
+			continue
+		}
+		if !strings.Contains(content, want) {
+			t.Fatalf("history missing %q: %s", want, content)
+		}
+	}
+}
+
+func TestFormatInteractionsTruncatesLongResult(t *testing.T) {
+	long := strings.Repeat("结果", 500)
+	out := formatInteractionsForHistory([]domain.OpsInteraction{{
+		Id: 1, Kind: domain.OpsInteractionKindQuestion, Title: "问题",
+		Status: domain.OpsInteractionStatusAnswered, Result: long,
+	}})
+	if len([]rune(out)) > 700 {
+		t.Fatalf("history interaction summary too long: %d runes", len([]rune(out)))
+	}
+	if !strings.Contains(out, "状态=answered") {
+		t.Fatalf("missing status: %s", out)
 	}
 }

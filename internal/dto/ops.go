@@ -44,3 +44,15 @@ type OpsBlogArticleIDsReq struct {
 	// 目标文章 ID 列表，单次 1-50 篇
 	ArticleIds []int64 `json:"articleIds" binding:"required,min=1,max=50,dive,gt=0" example:"[1,2,3]"`
 }
+
+// OpsInteractionRespondReq 统一交互响应请求：回答提问 / 确认或取消写操作
+type OpsInteractionRespondReq struct {
+	// 响应动作：answer（回答提问）/ confirm（确认执行）/ cancel（取消）
+	Decision string `json:"decision" binding:"required,oneof=confirm cancel answer"`
+	// 确认卡片表单字段值（例如 confirmDrafts、secret 字段）
+	Values map[string]interface{} `json:"values,omitempty"`
+	// 高风险操作要求的确认文本（须与卡片提示一致）
+	ConfirmText string `json:"confirmText,omitempty"`
+	// 提问卡片的回答（单选/多选结果或自定义文本）
+	Answer string `json:"answer,omitempty"`
+}
