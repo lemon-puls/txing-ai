@@ -6,10 +6,12 @@ import "txing-ai/internal/utils/page"
 type OpsChatStreamReq struct {
 	// 会话ID，0 表示新建会话
 	SessionId int64 `json:"sessionId" example:"0"`
-	// 本次用户输入
-	Content string `json:"content" binding:"required,max=8000" example:"收录 https://github.com/cloudwego/eino"`
+	// 本次用户输入；continueInteractionId>0 时可为空
+	Content string `json:"content" binding:"max=8000" example:"收录 https://github.com/cloudwego/eino"`
 	// 页面上下文（可选），由前端各管理页注入
 	Context *OpsChatContext `json:"context,omitempty"`
+	// 统一交互完成后自动继续 Agent 执行（不追加用户消息，基于最新交互结果继续任务）
+	ContinueInteractionId int64 `json:"continueInteractionId,omitempty" example:"0"`
 }
 
 // OpsChatContext 页面上下文

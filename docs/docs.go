@@ -10457,12 +10457,9 @@ const docTemplate = `{
         },
         "dto.OpsChatStreamReq": {
             "type": "object",
-            "required": [
-                "content"
-            ],
             "properties": {
                 "content": {
-                    "description": "本次用户输入",
+                    "description": "本次用户输入；continueInteractionId\u003e0 时可为空",
                     "type": "string",
                     "maxLength": 8000,
                     "example": "收录 https://github.com/cloudwego/eino"
@@ -10474,6 +10471,11 @@ const docTemplate = `{
                             "$ref": "#/definitions/dto.OpsChatContext"
                         }
                     ]
+                },
+                "continueInteractionId": {
+                    "description": "统一交互完成后自动继续 Agent 执行（不追加用户消息，基于最新交互结果继续任务）",
+                    "type": "integer",
+                    "example": 0
                 },
                 "sessionId": {
                     "description": "会话ID，0 表示新建会话",

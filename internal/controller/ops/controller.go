@@ -54,6 +54,11 @@ func ChatStream(ctx *gin.Context) {
 		utils.ValidateError(ctx, err)
 		return
 	}
+	hasContinue := req.ContinueInteractionId > 0
+	if !hasContinue && strings.TrimSpace(req.Content) == "" {
+		utils.ErrorWithMsg(ctx, "消息内容不能为空", nil)
+		return
+	}
 
 	db := utils.GetDBFromContext[*gorm.DB](ctx)
 	cosClient := utils.GetCosClientFromContext[*utils.COSClient](ctx)
@@ -90,16 +95,54 @@ func ChatStream(ctx *gin.Context) {
 		session = &domain.OpsChatSession{UserID: userId}
 	}
 
-	// 流前落库用户消息（对齐用户端 HandleMessage 时点），历史窗口不含本次输入
-	session.AppendUserMessage(req.Content)
-	session.Model = modelName
-	session.SetContext(req.Context)
-	if err := session.Save(db); err != nil {
-		log.Error("保存运营助手会话失败", zap.Error(err))
-		utils.ErrorWithMsg(ctx, "保存会话失败", err)
-		return
+	// 流前落库用户消息（对齐用户端 HandleMessage 时点），历史窗口不含本次输入。
+	// ContinueInteractionId>0 时由统一交互完成触发继续执行：不追加用户消息，
+	// 直接把最新交互结果（已写回会话快照）作为上下文让 Agent 自主继续/汇报。
+	var (
+		history     []*schema.Message
+		inputForLLM string
+		auditInput  = req.Content
+	)
+	if hasContinue {
+		if session.Id == 0 {
+			utils.ErrorWithMsg(ctx, "继续执行需要已有会话", nil)
+			return
+		}
+		var interaction domain.OpsAgentInteraction
+		if err := db.Where("id = ?", req.ContinueInteractionId).First(&interaction).Error; err != nil {
+			utils.ErrorWithMsg(ctx, "交互不存在", err)
+			return
+		}
+		if interaction.UserID != userId || interaction.SessionId != session.Id {
+			utils.ErrorWithCode(ctx, global.CodeNotPermission, nil)
+			return
+		}
+		if interaction.Status == domain.OpsInteractionStatusPending {
+			utils.ErrorWithMsg(ctx, "该交互尚未处理，无法继续执行", nil)
+			return
+		}
+		inputForLLM = buildContinuationInput(&interaction)
+		auditInput = fmt.Sprintf("[统一交互#%d %s 继续执行]", interaction.Id, interaction.Status)
+		session.Model = modelName
+		session.SetContext(req.Context)
+		if err := session.Save(db); err != nil {
+			log.Error("保存运营助手会话失败", zap.Error(err))
+			utils.ErrorWithMsg(ctx, "保存会话失败", err)
+			return
+		}
+		history = buildOpsHistory(session.FormattedMessages)
+	} else {
+		session.AppendUserMessage(req.Content)
+		session.Model = modelName
+		session.SetContext(req.Context)
+		if err := session.Save(db); err != nil {
+			log.Error("保存运营助手会话失败", zap.Error(err))
+			utils.ErrorWithMsg(ctx, "保存会话失败", err)
+			return
+		}
+		history = buildOpsHistory(session.FormattedMessages[:len(session.FormattedMessages)-1])
+		inputForLLM = req.Content
 	}
-	history := buildOpsHistory(session.FormattedMessages[:len(session.FormattedMessages)-1])
 
 	// 系统提示词：通用 Agent 角色 + 当前时间 + 可用 Skills 目录 + 页面上下文
 	systemPrompt := ops.OpsSystemPrompt
@@ -129,7 +172,7 @@ func ChatStream(ctx *gin.Context) {
 		UserID:    userId,
 		SessionId: session.Id,
 		Model:     modelName,
-		Input:     req.Content,
+		Input:     auditInput,
 		Status:    "running",
 	}
 	if req.Context != nil {
@@ -305,7 +348,7 @@ func ChatStream(ctx *gin.Context) {
 		MaxToolRounds:    maxRounds,
 		EmitFinalContent: true,
 		Stream:           true,
-	}, req.Content, callback)
+	}, inputForLLM, callback)
 
 	// 流后组装助手消息并落库（对齐用户端 SaveResponse 时点；错误/中断路径也持久化）。
 	// 一条回复只落一条消息，批量提案以数组挂在消息上（回放时消息内部渲染多张卡片）
@@ -450,6 +493,33 @@ func formatToolCallsForHistory(calls []domain.OpsChatToolCall) string {
 		}
 	}
 	return b.String()
+}
+
+// buildContinuationInput 构造统一交互完成后的自动继续指令（不落库为用户消息）。
+// 让 Agent 基于真实交互结果自动继续任务，而不是等待用户再手动催促。
+func buildContinuationInput(in *domain.OpsAgentInteraction) string {
+	if in == nil {
+		return "用户已完成交互，请根据当前会话上下文继续执行任务。"
+	}
+	title := in.Title
+	result := strings.TrimSpace(in.Result)
+	errMsg := strings.TrimSpace(in.Error)
+	switch in.Status {
+	case domain.OpsInteractionStatusAnswered:
+		return fmt.Sprintf("用户已回答你的提问「%s」，回答内容：%s。请基于该回答继续完成之前的任务或执行下一步；不要再次重复相同的问题。", title, result)
+	case domain.OpsInteractionStatusExecuted, domain.OpsInteractionStatusConfirmed:
+		return fmt.Sprintf("管理员已确认操作「%s」，服务端已执行完成。执行结果：\n%s\n请根据真实执行结果继续后续步骤；如任务已全部完成，请向用户简洁总结结果；如需进一步操作，请按需调用工具（写操作仍会生成新的确认卡片）。", title, result)
+	case domain.OpsInteractionStatusFailed:
+		detail := result
+		if detail == "" {
+			detail = errMsg
+		}
+		return fmt.Sprintf("管理员已确认操作「%s」，但服务端执行失败：%s。请向用户说明失败原因并给出可执行的下一步建议，不要伪造成功。", title, detail)
+	case domain.OpsInteractionStatusCancelled:
+		return fmt.Sprintf("管理员取消了操作「%s」。请根据当前任务状态确认是否需要调整方案或结束，不要继续执行该操作。", title)
+	default:
+		return fmt.Sprintf("用户已处理统一交互「%s」（状态：%s，结果：%s），请根据当前会话上下文继续。", title, in.Status, result)
+	}
 }
 
 // formatInteractionsForHistory 将历史消息中的统一交互摘要回喂给 LLM，

@@ -571,10 +571,3 @@ src/model/WikiGraphNode.js
 src/model/WikiPublicPageVO.js
 src/model/WikiRelatedPage.js
 src/model/WikiagentQAHistoryItem.js
-test/model/DomainOpsInteraction.spec.js
-test/model/DomainOpsInteractionColumn.spec.js
-test/model/DomainOpsInteractionField.spec.js
-test/model/DomainOpsInteractionKV.spec.js
-test/model/DomainOpsInteractionOption.spec.js
-test/model/DomainOpsInteractionSection.spec.js
-test/model/DtoOpsInteractionRespondReq.spec.js
