@@ -91,8 +91,8 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.OpsAgentLog{})
 	// 运营助手会话（聊天记录持久化）
 	db.AutoMigrate(&model.OpsChatSession{})
-	// 运营 Agent：统一交互（提问/确认）与 Skills
-	if err := db.AutoMigrate(&model.OpsAgentInteraction{}, &model.OpsAgentSkill{}); err != nil {
+	// 运营 Agent：统一交互（提问/确认）、Run 检查点与 Skills
+	if err := db.AutoMigrate(&model.OpsAgentInteraction{}, &model.OpsAgentRun{}, &model.OpsAgentSkill{}); err != nil {
 		log.Error("运营 Agent 数据表迁移失败", zap.Error(err))
 	}
 

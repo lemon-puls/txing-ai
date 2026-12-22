@@ -153,6 +153,15 @@ func TestGeneralAgentToolSet(t *testing.T) {
 		if _, ok := LookupAgentAction(actionTool); !ok {
 			t.Fatalf("action executor missing for write tool %q", actionTool)
 		}
+		if !IsInteractionTool(actionTool) {
+			t.Fatalf("write tool %q must trigger suspend interaction", actionTool)
+		}
+	}
+	if !IsInteractionTool(AskUserQuestionToolName) {
+		t.Fatal("ask_user_question must trigger suspend interaction")
+	}
+	if IsInteractionTool(BlogListArticlesToolName) {
+		t.Fatal("read-only tool must not trigger suspend interaction")
 	}
 }
 

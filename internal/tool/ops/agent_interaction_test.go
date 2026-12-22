@@ -46,7 +46,7 @@ func TestAgentInteractionSkillAndQuestionFlow(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	deps := OpsToolDeps{DB: db, UserID: 990001, SessionID: 990001}
+	deps := OpsToolDeps{DB: db, UserID: 990001, SessionID: 990001, RunID: 880001}
 	slug := fmt.Sprintf("test-agent-skill-%d", time.Now().UnixNano())
 	defer func() {
 		db.Unscoped().Where("slug = ?", slug).Delete(&domain.OpsAgentSkill{})
@@ -77,6 +77,9 @@ func TestAgentInteractionSkillAndQuestionFlow(t *testing.T) {
 	}
 	if row.Status != domain.OpsInteractionStatusPending || row.ToolName != SkillSaveToolName {
 		t.Fatalf("unexpected interaction row: status=%s tool=%s", row.Status, row.ToolName)
+	}
+	if row.RunId != deps.RunID {
+		t.Fatalf("interaction RunId = %d, want %d", row.RunId, deps.RunID)
 	}
 
 	// 2. 用户确认后由服务端执行，Skill 才真正写入
