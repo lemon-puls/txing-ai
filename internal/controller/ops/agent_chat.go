@@ -22,6 +22,9 @@ import (
 	"txing-ai/internal/utils"
 )
 
+// agentChatModelForTest 仅测试注入假模型使用；生产环境为 nil（按 Resolver + ModelName 创建真实模型）
+var agentChatModelForTest opsagent.ChatModel
+
 // buildOpsSystemPrompt 构建通用运营 Agent 系统提示词（角色 + 当前时间 + Skills 目录 + 页面上下文）
 func buildOpsSystemPrompt(ctx context.Context, db *gorm.DB, pageCtx *dto.OpsChatContext) string {
 	systemPrompt := toolops.OpsSystemPrompt
@@ -357,6 +360,7 @@ func ChatStream(ctx *gin.Context) {
 		ModelName:         modelName,
 		SystemPrompt:      systemPrompt,
 		Resolver:          modelResolver,
+		ChatModel:         agentChatModelForTest,
 		MaxToolRounds:     maxRounds,
 		Tools:             tools,
 		ToolNames:         toolops.PageToolNames(""),

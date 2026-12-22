@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/cloudwego/eino-ext/components/model/openai"
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/schema"
 	"go.uber.org/zap"
@@ -40,6 +41,13 @@ const (
 	skippedToolResultText = "该工具调用因等待用户统一确认而被跳过，未执行；如仍需请重新调用。"
 )
 
+// ChatModel Agent 运行所需的模型能力（openai.ChatModel 实现；单测可注入假模型）
+type ChatModel interface {
+	Generate(ctx context.Context, input []*schema.Message, opts ...model.Option) (*schema.Message, error)
+	Stream(ctx context.Context, input []*schema.Message, opts ...model.Option) (*schema.StreamReader[*schema.Message], error)
+	BindTools(tools []*schema.ToolInfo) error
+}
+
 // Config 运行配置
 type Config struct {
 	NodeID        string
@@ -47,6 +55,7 @@ type Config struct {
 	ModelName     string
 	SystemPrompt  string
 	Resolver      types.ModelResolver
+	ChatModel     ChatModel // 可选：测试注入；为空时按 Resolver + ModelName 创建
 	MaxTokens     int
 	Temperature   float32
 	MaxToolRounds int
@@ -72,75 +81,60 @@ type Outcome struct {
 
 // Run 启动一次新的 Agent Run（messages 应包含 history + 本次用户输入，不含 system）。
 func Run(ctx context.Context, cfg *Config, messages []*schema.Message) (*Outcome, error) {
-	if cfg == nil {
-		return nil, fmt.Errorf("agent 配置为空")
-	}
-	if cfg.Resolver == nil {
-		return nil, fmt.Errorf("模型解析器为空")
-	}
-	info, err := cfg.Resolver.Resolve(cfg.ModelName)
-	if err != nil {
-		return nil, fmt.Errorf("解析模型 %s 失败: %w", cfg.ModelName, err)
-	}
-	maxTokens := cfg.MaxTokens
-	if maxTokens <= 0 {
-		maxTokens = defaultMaxTokens
-	}
-	temperature := cfg.Temperature
-	if temperature <= 0 {
-		temperature = defaultTemperature
-	}
-	chatModel, err := openai.NewChatModel(ctx, &openai.ChatModelConfig{
-		BaseURL:     info.Endpoint,
-		Model:       info.Model,
-		APIKey:      info.APIKey,
-		MaxTokens:   &maxTokens,
-		Temperature: &temperature,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("创建模型失败: %w", err)
-	}
-
-	selected := selectTools(ctx, cfg)
-	toolMap := make(map[string]tool.InvokableTool, len(selected))
-	toolInfos := make([]*schema.ToolInfo, 0, len(selected))
-	for _, t := range selected {
-		info, infoErr := t.Info(ctx)
-		if infoErr != nil || info == nil {
-			continue
-		}
-		invokable, ok := t.(tool.InvokableTool)
-		if !ok {
-			return nil, fmt.Errorf("工具 %s 不支持同步调用", info.Name)
-		}
-		toolMap[info.Name] = invokable
-		toolInfos = append(toolInfos, info)
-	}
-	if len(toolInfos) > 0 {
-		if err := chatModel.BindTools(toolInfos); err != nil {
-			return nil, fmt.Errorf("绑定工具失败: %w", err)
-		}
-	}
-
-	chatFn := func(ctx context.Context, msgs []*schema.Message) (*schema.Message, error) {
-		full := msgs
-		if cfg.SystemPrompt != "" {
-			full = make([]*schema.Message, 0, len(msgs)+1)
-			full = append(full, schema.SystemMessage(cfg.SystemPrompt))
-			full = append(full, msgs...)
-		}
-		if cfg.Stream {
-			return streamChatModel(ctx, chatModel, cfg, full)
-		}
-		return chatModel.Generate(ctx, full)
-	}
-	return runLoop(ctx, cfg, chatFn, toolMap, messages, 0)
+	return execute(ctx, cfg, messages, 0)
 }
 
 // Resume 从 checkpoint 恢复同一 Run：调用方需先通过 AppendResumeToolMessages 回填工具结果。
 func Resume(ctx context.Context, cfg *Config, checkpoint []*schema.Message, initialRounds int) (*Outcome, error) {
+	return execute(ctx, cfg, checkpoint, initialRounds)
+}
+
+func execute(ctx context.Context, cfg *Config, messages []*schema.Message, initialRounds int) (*Outcome, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("agent 配置为空")
+	}
+	chatModel, err := resolveChatModel(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	selected := selectTools(ctx, cfg)
+	toolMap := make(map[string]tool.InvokableTool, len(selected))
+	toolInfos := make([]*schema.ToolInfo, 0, len(selected))
+	for _, t := range selected {
+		info, infoErr := t.Info(ctx)
+		if infoErr != nil || info == nil {
+			continue
+		}
+		invokable, ok := t.(tool.InvokableTool)
+		if !ok {
+			return nil, fmt.Errorf("工具 %s 不支持同步调用", info.Name)
+		}
+		toolMap[info.Name] = invokable
+		toolInfos = append(toolInfos, info)
+	}
+	if len(toolInfos) > 0 {
+		if err := chatModel.BindTools(toolInfos); err != nil {
+			return nil, fmt.Errorf("绑定工具失败: %w", err)
+		}
+	}
+	chat := func(ctx context.Context, msgs []*schema.Message) (*schema.Message, error) {
+		full := msgs
+		if cfg.SystemPrompt != "" {
+			full = make([]*schema.Message, 0, len(msgs)+1)
+			full = append(full, schema.SystemMessage(cfg.SystemPrompt))
+			full = append(full, msgs...)
+		}
+		if cfg.Stream {
+			return streamChatModel(ctx, chatModel, cfg, full)
+		}
+		return chatModel.Generate(ctx, full)
+	}
+	return runLoop(ctx, cfg, chat, toolMap, messages, initialRounds)
+}
+
+func resolveChatModel(ctx context.Context, cfg *Config) (ChatModel, error) {
+	if cfg.ChatModel != nil {
+		return cfg.ChatModel, nil
 	}
 	if cfg.Resolver == nil {
 		return nil, fmt.Errorf("模型解析器为空")
@@ -167,40 +161,7 @@ func Resume(ctx context.Context, cfg *Config, checkpoint []*schema.Message, init
 	if err != nil {
 		return nil, fmt.Errorf("创建模型失败: %w", err)
 	}
-
-	selected := selectTools(ctx, cfg)
-	toolMap := make(map[string]tool.InvokableTool, len(selected))
-	toolInfos := make([]*schema.ToolInfo, 0, len(selected))
-	for _, t := range selected {
-		info, infoErr := t.Info(ctx)
-		if infoErr != nil || info == nil {
-			continue
-		}
-		invokable, ok := t.(tool.InvokableTool)
-		if !ok {
-			return nil, fmt.Errorf("工具 %s 不支持同步调用", info.Name)
-		}
-		toolMap[info.Name] = invokable
-		toolInfos = append(toolInfos, info)
-	}
-	if len(toolInfos) > 0 {
-		if err := chatModel.BindTools(toolInfos); err != nil {
-			return nil, fmt.Errorf("绑定工具失败: %w", err)
-		}
-	}
-	chatFn := func(ctx context.Context, msgs []*schema.Message) (*schema.Message, error) {
-		full := msgs
-		if cfg.SystemPrompt != "" {
-			full = make([]*schema.Message, 0, len(msgs)+1)
-			full = append(full, schema.SystemMessage(cfg.SystemPrompt))
-			full = append(full, msgs...)
-		}
-		if cfg.Stream {
-			return streamChatModel(ctx, chatModel, cfg, full)
-		}
-		return chatModel.Generate(ctx, full)
-	}
-	return runLoop(ctx, cfg, chatFn, toolMap, checkpoint, initialRounds)
+	return chatModel, nil
 }
 
 // chatFn 抽象模型调用，便于单元测试注入假模型测试 Suspend/Resume 控制流
@@ -328,8 +289,8 @@ func selectTools(ctx context.Context, cfg *Config) []tool.BaseTool {
 	return out
 }
 
-func streamChatModel(ctx context.Context, model *openai.ChatModel, cfg *Config, messages []*schema.Message) (*schema.Message, error) {
-	stream, err := model.Stream(ctx, messages)
+func streamChatModel(ctx context.Context, cm ChatModel, cfg *Config, messages []*schema.Message) (*schema.Message, error) {
+	stream, err := cm.Stream(ctx, messages)
 	if err != nil {
 		return nil, err
 	}

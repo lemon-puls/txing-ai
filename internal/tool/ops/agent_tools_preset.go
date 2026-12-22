@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/cloudwego/eino/components/tool"
 	toolutils "github.com/cloudwego/eino/components/tool/utils"
@@ -40,9 +41,15 @@ func (d OpsToolDeps) agentSavePreset(ctx context.Context, req *agentPresetSaveRe
 		return AgentToolResult{Status: "error", Message: preview.Message}, nil
 	}
 	p := preview.Proposal
+	tagList := make([]string, 0, 3)
+	for _, tag := range strings.Split(p.Tags, ",") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			tagList = append(tagList, tag)
+		}
+	}
 	args := map[string]interface{}{
 		"id": p.Id, "name": p.Name, "description": p.Description, "context": p.Context,
-		"tags": p.Tags, "official": p.Official, "avatar": req.Avatar,
+		"tags": tagList, "official": p.Official, "avatar": req.Avatar,
 	}
 	title := fmt.Sprintf("录入 AI 助手：%s", p.Name)
 	if p.Id > 0 {

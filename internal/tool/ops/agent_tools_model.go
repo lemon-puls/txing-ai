@@ -59,10 +59,16 @@ func (d OpsToolDeps) agentSaveModel(ctx context.Context, req *agentModelSaveReq)
 			capability = normalizeAgentModelCapability(existing.Capability)
 		}
 	}
+	tagList := make([]string, 0, 3)
+	for _, tag := range strings.Split(p.Tags, ",") {
+		if tag = strings.TrimSpace(tag); tag != "" {
+			tagList = append(tagList, tag)
+		}
+	}
 	args := map[string]interface{}{
 		"id": req.Id, "name": p.Name, "description": p.Description,
 		"default": p.Default, "high_context": p.HighContext, "multimodal": p.Multimodal,
-		"capability": capability, "avatar": p.Avatar, "tags": p.Tags,
+		"capability": capability, "avatar": p.Avatar, "tags": tagList,
 	}
 	title := fmt.Sprintf("录入模型：%s", p.Name)
 	if req.Id > 0 {

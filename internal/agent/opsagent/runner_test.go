@@ -6,10 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/tool"
 	"github.com/cloudwego/eino/schema"
 
+	"txing-ai/internal/agent/workflow/types"
 	"txing-ai/internal/domain"
+	"txing-ai/internal/global"
 )
 
 type fakeInvokableTool struct {
@@ -213,4 +216,250 @@ func TestRunLoopContextCancel(t *testing.T) {
 	if _, err := runLoop(ctx, cfg, chat, nil, nil, 0); err == nil {
 		t.Fatal("expected context canceled error")
 	}
+}
+
+type fakeChatModel struct {
+	streamResponses []*schema.Message
+	generateResp    *schema.Message
+	streamErr       error
+	generateErr     error
+	bindErr         error
+	bindCalled      int
+	boundTools      []*schema.ToolInfo
+	streamCalls     [][]*schema.Message
+	generateCalls   [][]*schema.Message
+}
+
+func (f *fakeChatModel) BindTools(tools []*schema.ToolInfo) error {
+	f.bindCalled++
+	f.boundTools = tools
+	return f.bindErr
+}
+
+func (f *fakeChatModel) Generate(ctx context.Context, in []*schema.Message, opts ...model.Option) (*schema.Message, error) {
+	f.generateCalls = append(f.generateCalls, in)
+	if f.generateErr != nil {
+		return nil, f.generateErr
+	}
+	if f.generateResp != nil {
+		return f.generateResp, nil
+	}
+	return schema.AssistantMessage("", nil), nil
+}
+
+func (f *fakeChatModel) Stream(ctx context.Context, in []*schema.Message, opts ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	idx := len(f.streamCalls)
+	f.streamCalls = append(f.streamCalls, in)
+	if f.streamErr != nil {
+		return nil, f.streamErr
+	}
+	if idx >= len(f.streamResponses) {
+		return schema.StreamReaderFromArray([]*schema.Message{schema.AssistantMessage("fallback", nil)}), nil
+	}
+	resp := f.streamResponses[idx]
+	if resp == nil {
+		return schema.StreamReaderFromArray([]*schema.Message{}), nil
+	}
+	return schema.StreamReaderFromArray([]*schema.Message{resp}), nil
+}
+
+type fakeResolver struct {
+	info *types.ModelInfo
+	err  error
+}
+
+func (r *fakeResolver) Resolve(modelName string) (*types.ModelInfo, error) {
+	if r.err != nil {
+		return nil, r.err
+	}
+	return r.info, nil
+}
+
+func TestRunWithFakeStreamingModel(t *testing.T) {
+	dbTool := &fakeInvokableTool{name: "read_tool", fn: func(ctx context.Context, args string) (string, error) {
+		return `{"ok":true}`, nil
+	}}
+	fake := &fakeChatModel{
+		streamResponses: []*schema.Message{
+			{
+				Role: schema.Assistant,
+				ToolCalls: []schema.ToolCall{
+					{ID: "c1", Type: "function", Function: schema.FunctionCall{Name: "read_tool", Arguments: `{"x":1}`}},
+				},
+			},
+			schema.AssistantMessage("最终结果", nil),
+		},
+	}
+	var chunks []*global.Chunk
+	cfg := &Config{
+		NodeID: "n", NodeLabel: "运营助手", SystemPrompt: "SYS", ChatModel: fake,
+		Tools: []tool.BaseTool{dbTool}, Stream: true,
+		IsInteractionTool: func(string) bool { return false },
+		Callback:          func(c *global.Chunk) error { chunks = append(chunks, c); return nil },
+	}
+	out, err := Run(context.Background(), cfg, []*schema.Message{schema.UserMessage("hello")})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if out.Status != StatusCompleted || out.Result != "最终结果" || out.Rounds != 2 {
+		t.Fatalf("unexpected outcome: %+v", out)
+	}
+	if fake.bindCalled != 1 || len(fake.boundTools) != 1 || fake.boundTools[0].Name != "read_tool" {
+		t.Fatalf("tools not bound: %+v", fake.boundTools)
+	}
+	if len(fake.streamCalls) != 2 {
+		t.Fatalf("stream calls = %d, want 2", len(fake.streamCalls))
+	}
+	first := fake.streamCalls[0]
+	if len(first) != 2 || first[0].Role != schema.System || first[0].Content != "SYS" || first[1].Role != schema.User {
+		t.Fatalf("system prompt not prepended correctly: %+v", first)
+	}
+	second := fake.streamCalls[1]
+	if second[len(second)-1].Role != schema.Tool || second[len(second)-1].ToolCallID != "c1" {
+		t.Fatalf("tool result not appended before second LLM call: %+v", second)
+	}
+	sawFinal := false
+	for _, c := range chunks {
+		if c.Content == "最终结果" {
+			sawFinal = true
+		}
+	}
+	if !sawFinal {
+		t.Fatal("callback did not receive final content")
+	}
+}
+
+func TestResumeWithFakeStreamingModel(t *testing.T) {
+	checkpoint := []*schema.Message{
+		schema.UserMessage("task"),
+		{Role: schema.Assistant, ToolCalls: []schema.ToolCall{{ID: "w1", Type: "function", Function: schema.FunctionCall{Name: "write_tool", Arguments: `{}`}}}},
+	}
+	inter := &domain.OpsAgentInteraction{Kind: domain.OpsInteractionKindConfirmation, Status: domain.OpsInteractionStatusExecuted, Result: "已执行"}
+	msgs, err := AppendResumeToolMessages(checkpoint, inter, "w1")
+	if err != nil {
+		t.Fatalf("AppendResumeToolMessages: %v", err)
+	}
+	fake := &fakeChatModel{streamResponses: []*schema.Message{schema.AssistantMessage("恢复完成", nil)}}
+	cfg := &Config{NodeID: "n", NodeLabel: "n", ChatModel: fake, Stream: true, SystemPrompt: "SYS"}
+	out, err := Resume(context.Background(), cfg, msgs, 3)
+	if err != nil {
+		t.Fatalf("Resume: %v", err)
+	}
+	if out.Status != StatusCompleted || out.Result != "恢复完成" || out.Rounds != 4 {
+		t.Fatalf("unexpected resume outcome: %+v", out)
+	}
+	if fake.streamCalls[0][len(fake.streamCalls[0])-1].Content != "已执行" {
+		t.Fatalf("resume did not feed execution result")
+	}
+}
+
+func TestExecuteValidationAndModelErrors(t *testing.T) {
+	if _, err := Run(context.Background(), nil, nil); err == nil {
+		t.Fatal("nil config must fail")
+	}
+	if _, err := Run(context.Background(), &Config{}, nil); err == nil {
+		t.Fatal("nil resolver/chat model must fail")
+	}
+	if _, err := Run(context.Background(), &Config{ModelName: "m", Resolver: &fakeResolver{err: errors.New("boom")}}, nil); err == nil {
+		t.Fatal("resolver error must propagate")
+	}
+	fakeBindErr := &fakeChatModel{bindErr: errors.New("bind fail")}
+	toolA := &fakeInvokableTool{name: "a", fn: func(context.Context, string) (string, error) { return "", nil }}
+	if _, err := Run(context.Background(), &Config{ChatModel: fakeBindErr, Tools: []tool.BaseTool{toolA}}, nil); err == nil {
+		t.Fatal("BindTools error must propagate")
+	}
+	fakeStreamErr := &fakeChatModel{streamErr: errors.New("stream fail")}
+	if _, err := Run(context.Background(), &Config{ChatModel: fakeStreamErr, Stream: true}, []*schema.Message{schema.UserMessage("x")}); err == nil {
+		t.Fatal("stream error must propagate")
+	}
+}
+
+func TestSelectToolsAndNonStream(t *testing.T) {
+	ctx := context.Background()
+	toolA := &fakeInvokableTool{name: "a", fn: func(context.Context, string) (string, error) { return "A", nil }}
+	toolB := &fakeInvokableTool{name: "b", fn: func(context.Context, string) (string, error) { return "B", nil }}
+	cfg := &Config{ToolNames: []string{"b", "missing"}, Tools: []tool.BaseTool{toolA, toolB}}
+	got := selectTools(ctx, cfg)
+	if len(got) != 1 {
+		t.Fatalf("selectTools len = %d, want 1", len(got))
+	}
+	if len(selectTools(ctx, &Config{Tools: []tool.BaseTool{toolA, toolB}})) != 2 {
+		t.Fatal("empty ToolNames should return all tools")
+	}
+	fake := &fakeChatModel{generateResp: schema.AssistantMessage("non-stream", nil)}
+	out, err := Run(ctx, &Config{ChatModel: fake, Stream: false}, []*schema.Message{schema.UserMessage("x")})
+	if err != nil || out.Result != "non-stream" {
+		t.Fatalf("non-stream run failed: out=%+v err=%v", out, err)
+	}
+}
+
+func TestStreamChatModelEdgeCases(t *testing.T) {
+	cfg := &Config{NodeID: "n", NodeLabel: "n", Callback: func(*global.Chunk) error { return nil }}
+	// 空 chunks 返回空 assistant
+	emptyModel := &emptyStreamChatModel{}
+	msg, err := streamChatModel(context.Background(), emptyModel, cfg, nil)
+	if err != nil || msg == nil || msg.Role != schema.Assistant {
+		t.Fatalf("empty stream should return assistant msg: %+v err=%v", msg, err)
+	}
+	// 正常 chunk 拼接
+	chunkModel := &chunkStreamChatModel{}
+	msg, err = streamChatModel(context.Background(), chunkModel, cfg, nil)
+	if err != nil || msg.Content != "ab" {
+		t.Fatalf("chunk concat failed: %+v err=%v", msg, err)
+	}
+	// callback 返回错误应传播
+	cfg.Callback = func(*global.Chunk) error { return errors.New("client gone") }
+	if _, err := streamChatModel(context.Background(), chunkModel, cfg, nil); err == nil {
+		t.Fatal("callback error must propagate")
+	}
+}
+
+type emptyStreamChatModel struct{}
+
+func (e *emptyStreamChatModel) BindTools([]*schema.ToolInfo) error { return nil }
+func (e *emptyStreamChatModel) Generate(context.Context, []*schema.Message, ...model.Option) (*schema.Message, error) {
+	return nil, nil
+}
+func (e *emptyStreamChatModel) Stream(context.Context, []*schema.Message, ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	return schema.StreamReaderFromArray([]*schema.Message{}), nil
+}
+
+type chunkStreamChatModel struct{}
+
+func (c *chunkStreamChatModel) BindTools([]*schema.ToolInfo) error { return nil }
+func (c *chunkStreamChatModel) Generate(context.Context, []*schema.Message, ...model.Option) (*schema.Message, error) {
+	return nil, nil
+}
+func (c *chunkStreamChatModel) Stream(context.Context, []*schema.Message, ...model.Option) (*schema.StreamReader[*schema.Message], error) {
+	return schema.StreamReaderFromArray([]*schema.Message{
+		{Role: schema.Assistant, Content: "a"},
+		{Role: schema.Assistant, Content: "b", ToolCalls: []schema.ToolCall{{ID: "x", Function: schema.FunctionCall{Name: "t", Arguments: "{}"}}}},
+	}), nil
+}
+
+func TestAppendResumeToolMessagesErrorsAndHelpers(t *testing.T) {
+	if _, err := AppendResumeToolMessages(nil, nil, "x"); err == nil {
+		t.Fatal("nil interaction must fail")
+	}
+	if _, err := AppendResumeToolMessages(nil, &domain.OpsAgentInteraction{}, "x"); err == nil {
+		t.Fatal("empty pendingToolCallID must fail")
+	}
+	if _, err := AppendResumeToolMessages([]*schema.Message{schema.UserMessage("x")}, &domain.OpsAgentInteraction{}, "w1"); err == nil {
+		t.Fatal("missing pending tool call anchor must fail")
+	}
+	raw, err := MarshalMessages(nil)
+	if err != nil || raw != "[]" {
+		t.Fatalf("marshal empty: %q err=%v", raw, err)
+	}
+	if msgs, err := UnmarshalMessages(""); err != nil || len(msgs) != 0 {
+		t.Fatalf("unmarshal empty: %+v err=%v", msgs, err)
+	}
+	if _, err := UnmarshalMessages("{bad"); err == nil {
+		t.Fatal("unmarshal invalid should fail")
+	}
+	// 覆盖 ResumeToolResult 其他分支
+	_ = ResumeToolResult(&domain.OpsAgentInteraction{Kind: domain.OpsInteractionKindQuestion, Status: domain.OpsInteractionStatusCancelled})
+	_ = ResumeToolResult(&domain.OpsAgentInteraction{Kind: domain.OpsInteractionKindConfirmation, Status: domain.OpsInteractionStatusFailed})
+	_ = ResumeToolResult(&domain.OpsAgentInteraction{Kind: domain.OpsInteractionKindConfirmation, Status: domain.OpsInteractionStatusConfirmed})
+	_ = ResumeToolResult(&domain.OpsAgentInteraction{Status: "unknown", Error: "e"})
 }

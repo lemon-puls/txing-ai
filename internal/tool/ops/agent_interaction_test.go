@@ -20,6 +20,7 @@ func openOpsAgentTestDB(t *testing.T) *gorm.DB {
 	if dsn == "" {
 		t.Skip("OPS_AGENT_TEST_DSN not set; skip ops agent DB integration test")
 	}
+	t.Chdir("../../..")
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{SingularTable: true},
 	})
