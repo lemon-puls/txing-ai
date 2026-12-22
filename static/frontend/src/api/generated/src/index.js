@@ -67,6 +67,8 @@ import ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response from './model/Ap
 import ApiAdminOpsBlogPublishIngestPost200Response from './model/ApiAdminOpsBlogPublishIngestPost200Response';
 import ApiAdminOpsBlogPublishIngestStatusPost200Response from './model/ApiAdminOpsBlogPublishIngestStatusPost200Response';
 import ApiAdminOpsChatSessionsIdGet200Response from './model/ApiAdminOpsChatSessionsIdGet200Response';
+import ApiAdminOpsSkillsListGet200Response from './model/ApiAdminOpsSkillsListGet200Response';
+import ApiAdminOpsSkillsPost200Response from './model/ApiAdminOpsSkillsPost200Response';
 import ApiAdminWebsitesFaviconPost200Response from './model/ApiAdminWebsitesFaviconPost200Response';
 import ApiAdminWebsitesPost200Response from './model/ApiAdminWebsitesPost200Response';
 import ApiAuthExchangePost200Response from './model/ApiAuthExchangePost200Response';
@@ -151,6 +153,8 @@ import DtoOpsChatContext from './model/DtoOpsChatContext';
 import DtoOpsChatSessionListReq from './model/DtoOpsChatSessionListReq';
 import DtoOpsChatStreamReq from './model/DtoOpsChatStreamReq';
 import DtoOpsInteractionRespondReq from './model/DtoOpsInteractionRespondReq';
+import DtoOpsSkillSaveReq from './model/DtoOpsSkillSaveReq';
+import DtoOpsSkillStatusReq from './model/DtoOpsSkillStatusReq';
 import DtoPublishVersionReq from './model/DtoPublishVersionReq';
 import DtoRegisterReq from './model/DtoRegisterReq';
 import DtoResetPasswordReq from './model/DtoResetPasswordReq';
@@ -266,6 +270,8 @@ import VoOpsBlogExecuteVO from './model/VoOpsBlogExecuteVO';
 import VoOpsBlogStatusItemVO from './model/VoOpsBlogStatusItemVO';
 import VoOpsBlogStatusVO from './model/VoOpsBlogStatusVO';
 import VoOpsChatSessionDetailVO from './model/VoOpsChatSessionDetailVO';
+import VoOpsSkillListVO from './model/VoOpsSkillListVO';
+import VoOpsSkillVO from './model/VoOpsSkillVO';
 import VoPlatformArticleStatVO from './model/VoPlatformArticleStatVO';
 import VoPlatformDashboardVO from './model/VoPlatformDashboardVO';
 import VoPlatformSyncActivityVO from './model/VoPlatformSyncActivityVO';
@@ -658,6 +664,18 @@ export {
      * @property {module:model/ApiAdminOpsChatSessionsIdGet200Response}
      */
     ApiAdminOpsChatSessionsIdGet200Response,
+
+    /**
+     * The ApiAdminOpsSkillsListGet200Response model constructor.
+     * @property {module:model/ApiAdminOpsSkillsListGet200Response}
+     */
+    ApiAdminOpsSkillsListGet200Response,
+
+    /**
+     * The ApiAdminOpsSkillsPost200Response model constructor.
+     * @property {module:model/ApiAdminOpsSkillsPost200Response}
+     */
+    ApiAdminOpsSkillsPost200Response,
 
     /**
      * The ApiAdminWebsitesFaviconPost200Response model constructor.
@@ -1162,6 +1180,18 @@ export {
      * @property {module:model/DtoOpsInteractionRespondReq}
      */
     DtoOpsInteractionRespondReq,
+
+    /**
+     * The DtoOpsSkillSaveReq model constructor.
+     * @property {module:model/DtoOpsSkillSaveReq}
+     */
+    DtoOpsSkillSaveReq,
+
+    /**
+     * The DtoOpsSkillStatusReq model constructor.
+     * @property {module:model/DtoOpsSkillStatusReq}
+     */
+    DtoOpsSkillStatusReq,
 
     /**
      * The DtoPublishVersionReq model constructor.
@@ -1852,6 +1882,18 @@ export {
      * @property {module:model/VoOpsChatSessionDetailVO}
      */
     VoOpsChatSessionDetailVO,
+
+    /**
+     * The VoOpsSkillListVO model constructor.
+     * @property {module:model/VoOpsSkillListVO}
+     */
+    VoOpsSkillListVO,
+
+    /**
+     * The VoOpsSkillVO model constructor.
+     * @property {module:model/VoOpsSkillVO}
+     */
+    VoOpsSkillVO,
 
     /**
      * The VoPlatformArticleStatVO model constructor.

@@ -1098,6 +1098,50 @@ definitions:
     required:
     - decision
     type: object
+  dto.OpsSkillSaveReq:
+    properties:
+      description:
+        description: 技能描述（<=512 字）
+        maxLength: 512
+        type: string
+      enabled:
+        description: 是否启用；创建时不传默认启用，编辑时不传保持原值
+        type: boolean
+      instructions:
+        description: 可复用工作流说明（Markdown，<=30000 字）
+        example: 1. 查询真实数据...
+        type: string
+      name:
+        description: 技能名称（1-100 字）
+        example: 内容发布流程
+        maxLength: 100
+        type: string
+      slug:
+        description: 唯一标识（小写字母/数字/短横线，2-64 位）
+        example: blog-content-publish
+        maxLength: 64
+        type: string
+      tools:
+        description: 建议使用的工具名（逗号分隔，<=512 字）
+        maxLength: 512
+        type: string
+      triggers:
+        description: 触发词/场景（逗号分隔，<=512 字）
+        maxLength: 512
+        type: string
+    required:
+    - instructions
+    - name
+    - slug
+    type: object
+  dto.OpsSkillStatusReq:
+    properties:
+      enabled:
+        example: true
+        type: boolean
+    required:
+    - enabled
+    type: object
   dto.PublishVersionReq:
     properties:
       version:
@@ -3259,6 +3303,58 @@ definitions:
         type: string
       updateTime:
         type: string
+    type: object
+  vo.OpsSkillListVO:
+    properties:
+      availableTools:
+        items:
+          type: string
+        type: array
+      list:
+        items:
+          $ref: '#/definitions/vo.OpsSkillVO'
+        type: array
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      total:
+        type: integer
+    type: object
+  vo.OpsSkillVO:
+    properties:
+      builtin:
+        type: boolean
+      createTime:
+        type: string
+      createdBy:
+        type: integer
+      description:
+        type: string
+      enabled:
+        type: boolean
+      id:
+        type: integer
+      instructions:
+        type: string
+      lastUsedAt:
+        type: string
+      name:
+        type: string
+      slug:
+        type: string
+      sourceSessionId:
+        type: integer
+      tools:
+        type: string
+      triggers:
+        type: string
+      updateTime:
+        type: string
+      usageCount:
+        type: integer
+      version:
+        type: integer
     type: object
   vo.PlatformArticleStatVO:
     properties:
@@ -6515,8 +6611,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回
-        sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控
+      description: 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与统一交互（提问/写操作确认）。遇到写操作或提问工具会强制挂起 Run
+        并持久化检查点，用户处理后从同一 Run 恢复执行
       parameters:
       - description: 会话ID与本次输入
         in: body
@@ -6532,6 +6628,177 @@ paths:
           schema:
             type: string
       summary: 运营助手流式对话
+      tags:
+      - 运营助手
+  /api/admin/ops/skills:
+    post:
+      consumes:
+      - application/json
+      description: 创建自定义运营 Skill（slug 唯一）；保存后立即可被运营 Agent 使用
+      parameters:
+      - description: Skill 内容
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OpsSkillSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.OpsSkillVO'
+              type: object
+      summary: 新建自定义 Skill
+      tags:
+      - 运营助手
+  /api/admin/ops/skills/{id}:
+    delete:
+      description: 删除自定义 Skill（硬删除，释放 slug）；内置 Skill 禁止删除
+      parameters:
+      - description: Skill ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 成功
+          schema:
+            $ref: '#/definitions/utils.Response'
+      summary: 删除自定义 Skill
+      tags:
+      - 运营助手
+    get:
+      description: 获取指定 Skill 完整信息（含 instructions）
+      parameters:
+      - description: Skill ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.OpsSkillVO'
+              type: object
+      summary: 运营 Agent Skill 详情
+      tags:
+      - 运营助手
+    put:
+      consumes:
+      - application/json
+      description: 更新自定义 Skill 内容（内置 Skill 只读，不支持编辑）；同步更新版本号并立即生效
+      parameters:
+      - description: Skill ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Skill 内容
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OpsSkillSaveReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.OpsSkillVO'
+              type: object
+      summary: 编辑自定义 Skill
+      tags:
+      - 运营助手
+  /api/admin/ops/skills/{id}/status:
+    put:
+      consumes:
+      - application/json
+      description: 切换 Skill 启用状态；禁用后不会出现在运营 Agent 的可用 Skill 目录中，也无法被 skill_read 加载
+      parameters:
+      - description: Skill ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 启用状态
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.OpsSkillStatusReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.OpsSkillVO'
+              type: object
+      summary: 启用/禁用 Skill
+      tags:
+      - 运营助手
+  /api/admin/ops/skills/list:
+    get:
+      description: 分页查询内置与自定义 Skill，支持关键词、是否内置、是否启用筛选；返回可用工具名供表单选择
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量（最大 100）
+        in: query
+        name: pageSize
+        type: integer
+      - description: 关键词（匹配 slug/名称/描述/触发词）
+        in: query
+        name: keyword
+        type: string
+      - description: 是否内置
+        in: query
+        name: builtin
+        type: boolean
+      - description: 是否启用
+        in: query
+        name: enabled
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.OpsSkillListVO'
+              type: object
+      summary: 运营 Agent Skill 列表
       tags:
       - 运营助手
   /api/admin/user/list:

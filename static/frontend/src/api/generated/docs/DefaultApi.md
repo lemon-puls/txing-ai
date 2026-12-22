@@ -117,6 +117,12 @@ Method | HTTP request | Description
 [**apiAdminOpsChatSessionsIdGet**](DefaultApi.md#apiAdminOpsChatSessionsIdGet) | **GET** /api/admin/ops/chat/sessions/{id} | 运营助手会话详情
 [**apiAdminOpsChatSessionsListPost**](DefaultApi.md#apiAdminOpsChatSessionsListPost) | **POST** /api/admin/ops/chat/sessions/list | 运营助手会话列表
 [**apiAdminOpsChatStreamPost**](DefaultApi.md#apiAdminOpsChatStreamPost) | **POST** /api/admin/ops/chat/stream | 运营助手流式对话
+[**apiAdminOpsSkillsIdDelete**](DefaultApi.md#apiAdminOpsSkillsIdDelete) | **DELETE** /api/admin/ops/skills/{id} | 删除自定义 Skill
+[**apiAdminOpsSkillsIdGet**](DefaultApi.md#apiAdminOpsSkillsIdGet) | **GET** /api/admin/ops/skills/{id} | 运营 Agent Skill 详情
+[**apiAdminOpsSkillsIdPut**](DefaultApi.md#apiAdminOpsSkillsIdPut) | **PUT** /api/admin/ops/skills/{id} | 编辑自定义 Skill
+[**apiAdminOpsSkillsIdStatusPut**](DefaultApi.md#apiAdminOpsSkillsIdStatusPut) | **PUT** /api/admin/ops/skills/{id}/status | 启用/禁用 Skill
+[**apiAdminOpsSkillsListGet**](DefaultApi.md#apiAdminOpsSkillsListGet) | **GET** /api/admin/ops/skills/list | 运营 Agent Skill 列表
+[**apiAdminOpsSkillsPost**](DefaultApi.md#apiAdminOpsSkillsPost) | **POST** /api/admin/ops/skills | 新建自定义 Skill
 [**apiAdminUserListGet**](DefaultApi.md#apiAdminUserListGet) | **GET** /api/admin/user/list | 获取用户列表
 [**apiAdminUserStatusIdPut**](DefaultApi.md#apiAdminUserStatusIdPut) | **PUT** /api/admin/user/status/{id} | 切换用户状态
 [**apiAdminWebsitesFaviconPost**](DefaultApi.md#apiAdminWebsitesFaviconPost) | **POST** /api/admin/websites/favicon | 获取网站图标
@@ -5109,7 +5115,7 @@ No authorization required
 
 运营助手流式对话
 
-管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控
+管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与统一交互（提问/写操作确认）。遇到写操作或提问工具会强制挂起 Run 并持久化检查点，用户处理后从同一 Run 恢复执行
 
 ### Example
 
@@ -5145,6 +5151,284 @@ No authorization required
 
 - **Content-Type**: application/json
 - **Accept**: text/event-stream
+
+
+## apiAdminOpsSkillsIdDelete
+
+> UtilsResponse apiAdminOpsSkillsIdDelete(id)
+
+删除自定义 Skill
+
+删除自定义 Skill（硬删除，释放 slug）；内置 Skill 禁止删除
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | Skill ID
+apiInstance.apiAdminOpsSkillsIdDelete(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| Skill ID | 
+
+### Return type
+
+[**UtilsResponse**](UtilsResponse.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminOpsSkillsIdGet
+
+> ApiAdminOpsSkillsPost200Response apiAdminOpsSkillsIdGet(id)
+
+运营 Agent Skill 详情
+
+获取指定 Skill 完整信息（含 instructions）
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | Skill ID
+apiInstance.apiAdminOpsSkillsIdGet(id).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| Skill ID | 
+
+### Return type
+
+[**ApiAdminOpsSkillsPost200Response**](ApiAdminOpsSkillsPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminOpsSkillsIdPut
+
+> ApiAdminOpsSkillsPost200Response apiAdminOpsSkillsIdPut(id, data)
+
+编辑自定义 Skill
+
+更新自定义 Skill 内容（内置 Skill 只读，不支持编辑）；同步更新版本号并立即生效
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | Skill ID
+let data = new TxingAiApi.DtoOpsSkillSaveReq(); // DtoOpsSkillSaveReq | Skill 内容
+apiInstance.apiAdminOpsSkillsIdPut(id, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| Skill ID | 
+ **data** | [**DtoOpsSkillSaveReq**](DtoOpsSkillSaveReq.md)| Skill 内容 | 
+
+### Return type
+
+[**ApiAdminOpsSkillsPost200Response**](ApiAdminOpsSkillsPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminOpsSkillsIdStatusPut
+
+> ApiAdminOpsSkillsPost200Response apiAdminOpsSkillsIdStatusPut(id, data)
+
+启用/禁用 Skill
+
+切换 Skill 启用状态；禁用后不会出现在运营 Agent 的可用 Skill 目录中，也无法被 skill_read 加载
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let id = 56; // Number | Skill ID
+let data = new TxingAiApi.DtoOpsSkillStatusReq(); // DtoOpsSkillStatusReq | 启用状态
+apiInstance.apiAdminOpsSkillsIdStatusPut(id, data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **id** | **Number**| Skill ID | 
+ **data** | [**DtoOpsSkillStatusReq**](DtoOpsSkillStatusReq.md)| 启用状态 | 
+
+### Return type
+
+[**ApiAdminOpsSkillsPost200Response**](ApiAdminOpsSkillsPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminOpsSkillsListGet
+
+> ApiAdminOpsSkillsListGet200Response apiAdminOpsSkillsListGet(opts)
+
+运营 Agent Skill 列表
+
+分页查询内置与自定义 Skill，支持关键词、是否内置、是否启用筛选；返回可用工具名供表单选择
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let opts = {
+  'page': 56, // Number | 页码
+  'pageSize': 56, // Number | 每页数量（最大 100）
+  'keyword': "keyword_example", // String | 关键词（匹配 slug/名称/描述/触发词）
+  'builtin': true, // Boolean | 是否内置
+  'enabled': true // Boolean | 是否启用
+};
+apiInstance.apiAdminOpsSkillsListGet(opts).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **page** | **Number**| 页码 | [optional] 
+ **pageSize** | **Number**| 每页数量（最大 100） | [optional] 
+ **keyword** | **String**| 关键词（匹配 slug/名称/描述/触发词） | [optional] 
+ **builtin** | **Boolean**| 是否内置 | [optional] 
+ **enabled** | **Boolean**| 是否启用 | [optional] 
+
+### Return type
+
+[**ApiAdminOpsSkillsListGet200Response**](ApiAdminOpsSkillsListGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminOpsSkillsPost
+
+> ApiAdminOpsSkillsPost200Response apiAdminOpsSkillsPost(data)
+
+新建自定义 Skill
+
+创建自定义运营 Skill（slug 唯一）；保存后立即可被运营 Agent 使用
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoOpsSkillSaveReq(); // DtoOpsSkillSaveReq | Skill 内容
+apiInstance.apiAdminOpsSkillsPost(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoOpsSkillSaveReq**](DtoOpsSkillSaveReq.md)| Skill 内容 | 
+
+### Return type
+
+[**ApiAdminOpsSkillsPost200Response**](ApiAdminOpsSkillsPost200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
 
 
 ## apiAdminUserListGet

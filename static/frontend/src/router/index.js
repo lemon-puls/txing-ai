@@ -269,6 +269,16 @@ const router = createRouter({
           }
         },
         {
+          path: 'ops-skills',
+          name: 'OpsSkillsManage',
+          component: () => import('@/views/admin/ops/SkillsManage.vue'),
+          meta: {
+            title: 'Skills 管理',
+            icon: 'Collection',
+            roles: ['admin']
+          }
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('@/views/admin/user/UserList.vue'),

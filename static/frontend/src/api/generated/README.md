@@ -232,6 +232,12 @@ Class | Method | HTTP request | Description
 *TxingAiApi.DefaultApi* | [**apiAdminOpsChatSessionsIdGet**](docs/DefaultApi.md#apiAdminOpsChatSessionsIdGet) | **GET** /api/admin/ops/chat/sessions/{id} | 运营助手会话详情
 *TxingAiApi.DefaultApi* | [**apiAdminOpsChatSessionsListPost**](docs/DefaultApi.md#apiAdminOpsChatSessionsListPost) | **POST** /api/admin/ops/chat/sessions/list | 运营助手会话列表
 *TxingAiApi.DefaultApi* | [**apiAdminOpsChatStreamPost**](docs/DefaultApi.md#apiAdminOpsChatStreamPost) | **POST** /api/admin/ops/chat/stream | 运营助手流式对话
+*TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsIdDelete**](docs/DefaultApi.md#apiAdminOpsSkillsIdDelete) | **DELETE** /api/admin/ops/skills/{id} | 删除自定义 Skill
+*TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsIdGet**](docs/DefaultApi.md#apiAdminOpsSkillsIdGet) | **GET** /api/admin/ops/skills/{id} | 运营 Agent Skill 详情
+*TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsIdPut**](docs/DefaultApi.md#apiAdminOpsSkillsIdPut) | **PUT** /api/admin/ops/skills/{id} | 编辑自定义 Skill
+*TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsIdStatusPut**](docs/DefaultApi.md#apiAdminOpsSkillsIdStatusPut) | **PUT** /api/admin/ops/skills/{id}/status | 启用/禁用 Skill
+*TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsListGet**](docs/DefaultApi.md#apiAdminOpsSkillsListGet) | **GET** /api/admin/ops/skills/list | 运营 Agent Skill 列表
+*TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsPost**](docs/DefaultApi.md#apiAdminOpsSkillsPost) | **POST** /api/admin/ops/skills | 新建自定义 Skill
 *TxingAiApi.DefaultApi* | [**apiAdminUserListGet**](docs/DefaultApi.md#apiAdminUserListGet) | **GET** /api/admin/user/list | 获取用户列表
 *TxingAiApi.DefaultApi* | [**apiAdminUserStatusIdPut**](docs/DefaultApi.md#apiAdminUserStatusIdPut) | **PUT** /api/admin/user/status/{id} | 切换用户状态
 *TxingAiApi.DefaultApi* | [**apiAdminWebsitesFaviconPost**](docs/DefaultApi.md#apiAdminWebsitesFaviconPost) | **POST** /api/admin/websites/favicon | 获取网站图标
@@ -399,6 +405,8 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.ApiAdminOpsBlogPublishIngestPost200Response](docs/ApiAdminOpsBlogPublishIngestPost200Response.md)
  - [TxingAiApi.ApiAdminOpsBlogPublishIngestStatusPost200Response](docs/ApiAdminOpsBlogPublishIngestStatusPost200Response.md)
  - [TxingAiApi.ApiAdminOpsChatSessionsIdGet200Response](docs/ApiAdminOpsChatSessionsIdGet200Response.md)
+ - [TxingAiApi.ApiAdminOpsSkillsListGet200Response](docs/ApiAdminOpsSkillsListGet200Response.md)
+ - [TxingAiApi.ApiAdminOpsSkillsPost200Response](docs/ApiAdminOpsSkillsPost200Response.md)
  - [TxingAiApi.ApiAdminWebsitesFaviconPost200Response](docs/ApiAdminWebsitesFaviconPost200Response.md)
  - [TxingAiApi.ApiAdminWebsitesPost200Response](docs/ApiAdminWebsitesPost200Response.md)
  - [TxingAiApi.ApiAuthExchangePost200Response](docs/ApiAuthExchangePost200Response.md)
@@ -483,6 +491,8 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.DtoOpsChatSessionListReq](docs/DtoOpsChatSessionListReq.md)
  - [TxingAiApi.DtoOpsChatStreamReq](docs/DtoOpsChatStreamReq.md)
  - [TxingAiApi.DtoOpsInteractionRespondReq](docs/DtoOpsInteractionRespondReq.md)
+ - [TxingAiApi.DtoOpsSkillSaveReq](docs/DtoOpsSkillSaveReq.md)
+ - [TxingAiApi.DtoOpsSkillStatusReq](docs/DtoOpsSkillStatusReq.md)
  - [TxingAiApi.DtoPublishVersionReq](docs/DtoPublishVersionReq.md)
  - [TxingAiApi.DtoRegisterReq](docs/DtoRegisterReq.md)
  - [TxingAiApi.DtoResetPasswordReq](docs/DtoResetPasswordReq.md)
@@ -598,6 +608,8 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.VoOpsBlogStatusItemVO](docs/VoOpsBlogStatusItemVO.md)
  - [TxingAiApi.VoOpsBlogStatusVO](docs/VoOpsBlogStatusVO.md)
  - [TxingAiApi.VoOpsChatSessionDetailVO](docs/VoOpsChatSessionDetailVO.md)
+ - [TxingAiApi.VoOpsSkillListVO](docs/VoOpsSkillListVO.md)
+ - [TxingAiApi.VoOpsSkillVO](docs/VoOpsSkillVO.md)
  - [TxingAiApi.VoPlatformArticleStatVO](docs/VoPlatformArticleStatVO.md)
  - [TxingAiApi.VoPlatformDashboardVO](docs/VoPlatformDashboardVO.md)
  - [TxingAiApi.VoPlatformSyncActivityVO](docs/VoPlatformSyncActivityVO.md)

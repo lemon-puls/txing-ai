@@ -67,6 +67,8 @@ import ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response from '../model/A
 import ApiAdminOpsBlogPublishIngestPost200Response from '../model/ApiAdminOpsBlogPublishIngestPost200Response';
 import ApiAdminOpsBlogPublishIngestStatusPost200Response from '../model/ApiAdminOpsBlogPublishIngestStatusPost200Response';
 import ApiAdminOpsChatSessionsIdGet200Response from '../model/ApiAdminOpsChatSessionsIdGet200Response';
+import ApiAdminOpsSkillsListGet200Response from '../model/ApiAdminOpsSkillsListGet200Response';
+import ApiAdminOpsSkillsPost200Response from '../model/ApiAdminOpsSkillsPost200Response';
 import ApiAdminWebsitesFaviconPost200Response from '../model/ApiAdminWebsitesFaviconPost200Response';
 import ApiAdminWebsitesPost200Response from '../model/ApiAdminWebsitesPost200Response';
 import ApiAuthExchangePost200Response from '../model/ApiAuthExchangePost200Response';
@@ -132,6 +134,8 @@ import DtoOpsChatAppendReq from '../model/DtoOpsChatAppendReq';
 import DtoOpsChatSessionListReq from '../model/DtoOpsChatSessionListReq';
 import DtoOpsChatStreamReq from '../model/DtoOpsChatStreamReq';
 import DtoOpsInteractionRespondReq from '../model/DtoOpsInteractionRespondReq';
+import DtoOpsSkillSaveReq from '../model/DtoOpsSkillSaveReq';
+import DtoOpsSkillStatusReq from '../model/DtoOpsSkillStatusReq';
 import DtoPublishVersionReq from '../model/DtoPublishVersionReq';
 import DtoRegisterReq from '../model/DtoRegisterReq';
 import DtoResetPasswordReq from '../model/DtoResetPasswordReq';
@@ -5511,7 +5515,7 @@ export default class DefaultApi {
 
     /**
      * 运营助手流式对话
-     * 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控
+     * 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与统一交互（提问/写操作确认）。遇到写操作或提问工具会强制挂起 Run 并持久化检查点，用户处理后从同一 Run 恢复执行
      * @param {module:model/DtoOpsChatStreamReq} data 会话ID与本次输入
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link String} and HTTP response
      */
@@ -5544,12 +5548,322 @@ export default class DefaultApi {
 
     /**
      * 运营助手流式对话
-     * 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控
+     * 管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与统一交互（提问/写操作确认）。遇到写操作或提问工具会强制挂起 Run 并持久化检查点，用户处理后从同一 Run 恢复执行
      * @param {module:model/DtoOpsChatStreamReq} data 会话ID与本次输入
      * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link String}
      */
     apiAdminOpsChatStreamPost(data) {
       return this.apiAdminOpsChatStreamPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 删除自定义 Skill
+     * 删除自定义 Skill（硬删除，释放 slug）；内置 Skill 禁止删除
+     * @param {Number} id Skill ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/UtilsResponse} and HTTP response
+     */
+    apiAdminOpsSkillsIdDeleteWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminOpsSkillsIdDelete");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = UtilsResponse;
+      return this.apiClient.callApi(
+        '/api/admin/ops/skills/{id}', 'DELETE',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 删除自定义 Skill
+     * 删除自定义 Skill（硬删除，释放 slug）；内置 Skill 禁止删除
+     * @param {Number} id Skill ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/UtilsResponse}
+     */
+    apiAdminOpsSkillsIdDelete(id) {
+      return this.apiAdminOpsSkillsIdDeleteWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 运营 Agent Skill 详情
+     * 获取指定 Skill 完整信息（含 instructions）
+     * @param {Number} id Skill ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminOpsSkillsPost200Response} and HTTP response
+     */
+    apiAdminOpsSkillsIdGetWithHttpInfo(id) {
+      let postBody = null;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminOpsSkillsIdGet");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminOpsSkillsPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/ops/skills/{id}', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 运营 Agent Skill 详情
+     * 获取指定 Skill 完整信息（含 instructions）
+     * @param {Number} id Skill ID
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminOpsSkillsPost200Response}
+     */
+    apiAdminOpsSkillsIdGet(id) {
+      return this.apiAdminOpsSkillsIdGetWithHttpInfo(id)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 编辑自定义 Skill
+     * 更新自定义 Skill 内容（内置 Skill 只读，不支持编辑）；同步更新版本号并立即生效
+     * @param {Number} id Skill ID
+     * @param {module:model/DtoOpsSkillSaveReq} data Skill 内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminOpsSkillsPost200Response} and HTTP response
+     */
+    apiAdminOpsSkillsIdPutWithHttpInfo(id, data) {
+      let postBody = data;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminOpsSkillsIdPut");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminOpsSkillsIdPut");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminOpsSkillsPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/ops/skills/{id}', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 编辑自定义 Skill
+     * 更新自定义 Skill 内容（内置 Skill 只读，不支持编辑）；同步更新版本号并立即生效
+     * @param {Number} id Skill ID
+     * @param {module:model/DtoOpsSkillSaveReq} data Skill 内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminOpsSkillsPost200Response}
+     */
+    apiAdminOpsSkillsIdPut(id, data) {
+      return this.apiAdminOpsSkillsIdPutWithHttpInfo(id, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 启用/禁用 Skill
+     * 切换 Skill 启用状态；禁用后不会出现在运营 Agent 的可用 Skill 目录中，也无法被 skill_read 加载
+     * @param {Number} id Skill ID
+     * @param {module:model/DtoOpsSkillStatusReq} data 启用状态
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminOpsSkillsPost200Response} and HTTP response
+     */
+    apiAdminOpsSkillsIdStatusPutWithHttpInfo(id, data) {
+      let postBody = data;
+      // verify the required parameter 'id' is set
+      if (id === undefined || id === null) {
+        throw new Error("Missing the required parameter 'id' when calling apiAdminOpsSkillsIdStatusPut");
+      }
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminOpsSkillsIdStatusPut");
+      }
+
+      let pathParams = {
+        'id': id
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminOpsSkillsPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/ops/skills/{id}/status', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 启用/禁用 Skill
+     * 切换 Skill 启用状态；禁用后不会出现在运营 Agent 的可用 Skill 目录中，也无法被 skill_read 加载
+     * @param {Number} id Skill ID
+     * @param {module:model/DtoOpsSkillStatusReq} data 启用状态
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminOpsSkillsPost200Response}
+     */
+    apiAdminOpsSkillsIdStatusPut(id, data) {
+      return this.apiAdminOpsSkillsIdStatusPutWithHttpInfo(id, data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 运营 Agent Skill 列表
+     * 分页查询内置与自定义 Skill，支持关键词、是否内置、是否启用筛选；返回可用工具名供表单选择
+     * @param {Object} opts Optional parameters
+     * @param {Number} [page] 页码
+     * @param {Number} [pageSize] 每页数量（最大 100）
+     * @param {String} [keyword] 关键词（匹配 slug/名称/描述/触发词）
+     * @param {Boolean} [builtin] 是否内置
+     * @param {Boolean} [enabled] 是否启用
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminOpsSkillsListGet200Response} and HTTP response
+     */
+    apiAdminOpsSkillsListGetWithHttpInfo(opts) {
+      opts = opts || {};
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+        'page': opts['page'],
+        'pageSize': opts['pageSize'],
+        'keyword': opts['keyword'],
+        'builtin': opts['builtin'],
+        'enabled': opts['enabled']
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminOpsSkillsListGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/ops/skills/list', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 运营 Agent Skill 列表
+     * 分页查询内置与自定义 Skill，支持关键词、是否内置、是否启用筛选；返回可用工具名供表单选择
+     * @param {Object} opts Optional parameters
+     * @param {Number} opts.page 页码
+     * @param {Number} opts.pageSize 每页数量（最大 100）
+     * @param {String} opts.keyword 关键词（匹配 slug/名称/描述/触发词）
+     * @param {Boolean} opts.builtin 是否内置
+     * @param {Boolean} opts.enabled 是否启用
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminOpsSkillsListGet200Response}
+     */
+    apiAdminOpsSkillsListGet(opts) {
+      return this.apiAdminOpsSkillsListGetWithHttpInfo(opts)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 新建自定义 Skill
+     * 创建自定义运营 Skill（slug 唯一）；保存后立即可被运营 Agent 使用
+     * @param {module:model/DtoOpsSkillSaveReq} data Skill 内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminOpsSkillsPost200Response} and HTTP response
+     */
+    apiAdminOpsSkillsPostWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminOpsSkillsPost");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminOpsSkillsPost200Response;
+      return this.apiClient.callApi(
+        '/api/admin/ops/skills', 'POST',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 新建自定义 Skill
+     * 创建自定义运营 Skill（slug 唯一）；保存后立即可被运营 Agent 使用
+     * @param {module:model/DtoOpsSkillSaveReq} data Skill 内容
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminOpsSkillsPost200Response}
+     */
+    apiAdminOpsSkillsPost(data) {
+      return this.apiAdminOpsSkillsPostWithHttpInfo(data)
         .then(function(response_and_data) {
           return response_and_data.data;
         });

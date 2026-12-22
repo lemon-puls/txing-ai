@@ -57,6 +57,8 @@ docs/ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response.md
 docs/ApiAdminOpsBlogPublishIngestPost200Response.md
 docs/ApiAdminOpsBlogPublishIngestStatusPost200Response.md
 docs/ApiAdminOpsChatSessionsIdGet200Response.md
+docs/ApiAdminOpsSkillsListGet200Response.md
+docs/ApiAdminOpsSkillsPost200Response.md
 docs/ApiAdminWebsitesFaviconPost200Response.md
 docs/ApiAdminWebsitesPost200Response.md
 docs/ApiAuthExchangePost200Response.md
@@ -142,6 +144,8 @@ docs/DtoOpsChatContext.md
 docs/DtoOpsChatSessionListReq.md
 docs/DtoOpsChatStreamReq.md
 docs/DtoOpsInteractionRespondReq.md
+docs/DtoOpsSkillSaveReq.md
+docs/DtoOpsSkillStatusReq.md
 docs/DtoPublishVersionReq.md
 docs/DtoRegisterReq.md
 docs/DtoResetPasswordReq.md
@@ -257,6 +261,8 @@ docs/VoOpsBlogExecuteVO.md
 docs/VoOpsBlogStatusItemVO.md
 docs/VoOpsBlogStatusVO.md
 docs/VoOpsChatSessionDetailVO.md
+docs/VoOpsSkillListVO.md
+docs/VoOpsSkillVO.md
 docs/VoPlatformArticleStatVO.md
 docs/VoPlatformDashboardVO.md
 docs/VoPlatformSyncActivityVO.md
@@ -345,6 +351,8 @@ src/model/ApiAdminOpsBlogPublishIngestConfirmDraftsPost200Response.js
 src/model/ApiAdminOpsBlogPublishIngestPost200Response.js
 src/model/ApiAdminOpsBlogPublishIngestStatusPost200Response.js
 src/model/ApiAdminOpsChatSessionsIdGet200Response.js
+src/model/ApiAdminOpsSkillsListGet200Response.js
+src/model/ApiAdminOpsSkillsPost200Response.js
 src/model/ApiAdminWebsitesFaviconPost200Response.js
 src/model/ApiAdminWebsitesPost200Response.js
 src/model/ApiAuthExchangePost200Response.js
@@ -429,6 +437,8 @@ src/model/DtoOpsChatContext.js
 src/model/DtoOpsChatSessionListReq.js
 src/model/DtoOpsChatStreamReq.js
 src/model/DtoOpsInteractionRespondReq.js
+src/model/DtoOpsSkillSaveReq.js
+src/model/DtoOpsSkillStatusReq.js
 src/model/DtoPublishVersionReq.js
 src/model/DtoRegisterReq.js
 src/model/DtoResetPasswordReq.js
@@ -544,6 +554,8 @@ src/model/VoOpsBlogExecuteVO.js
 src/model/VoOpsBlogStatusItemVO.js
 src/model/VoOpsBlogStatusVO.js
 src/model/VoOpsChatSessionDetailVO.js
+src/model/VoOpsSkillListVO.js
+src/model/VoOpsSkillVO.js
 src/model/VoPlatformArticleStatVO.js
 src/model/VoPlatformDashboardVO.js
 src/model/VoPlatformSyncActivityVO.js
@@ -571,3 +583,9 @@ src/model/WikiGraphNode.js
 src/model/WikiPublicPageVO.js
 src/model/WikiRelatedPage.js
 src/model/WikiagentQAHistoryItem.js
+test/model/ApiAdminOpsSkillsListGet200Response.spec.js
+test/model/ApiAdminOpsSkillsPost200Response.spec.js
+test/model/DtoOpsSkillSaveReq.spec.js
+test/model/DtoOpsSkillStatusReq.spec.js
+test/model/VoOpsSkillListVO.spec.js
+test/model/VoOpsSkillVO.spec.js

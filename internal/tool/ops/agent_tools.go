@@ -36,3 +36,8 @@ func generalAgentTools(deps OpsToolDeps) []tool.BaseTool {
 	tools = append(tools, presetAgentTools(deps)...)
 	return mytool.WrapSafeTools(tools)
 }
+
+// AvailableAgentToolNames 返回通用运营 Agent 可用的全部工具名（供后台 Skill 管理界面选择建议工具）
+func AvailableAgentToolNames() []string {
+	return generalAgentToolNames()
+}
