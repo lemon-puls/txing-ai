@@ -54,6 +54,16 @@ func LookupAgentAction(toolName string) (AgentAction, bool) {
 	return action, ok
 }
 
+// IsInteractionTool 判断工具是否会产生统一交互（写操作或主动提问）。
+// Agent 运行时遇到这类工具调用会立即挂起当前 Run（不继续调用 LLM），等待用户确认/回答后恢复。
+func IsInteractionTool(toolName string) bool {
+	if toolName == AskUserQuestionToolName {
+		return true
+	}
+	_, ok := agentActionRegistry[toolName]
+	return ok
+}
+
 // newQuestionInteraction 创建统一提问交互（模型调用 ask_user_question 时使用）
 func (d OpsToolDeps) newQuestionInteraction(ctx context.Context, args interface{}, in *domain.OpsInteraction) (AgentToolResult, error) {
 	in.Kind = domain.OpsInteractionKindQuestion
@@ -112,6 +122,7 @@ func (d OpsToolDeps) persistInteraction(ctx context.Context, args interface{}, i
 	row := &domain.OpsAgentInteraction{
 		UserID:    d.UserID,
 		SessionId: d.SessionID,
+		RunId:     d.RunID,
 		Kind:      in.Kind,
 		Status:    domain.OpsInteractionStatusPending,
 		RiskLevel: riskLevel,
@@ -138,6 +149,9 @@ func (d OpsToolDeps) persistInteraction(ctx context.Context, args interface{}, i
 	}, nil
 }
 
+// interactionTTL 统一交互等待确认/回答的最长时间，超时自动失效
+const interactionTTL = 24 * time.Hour
+
 // ResolveInteractionWithDeps 使用 controller 构造的 deps 处理统一交互响应。
 // decision: confirm | cancel | answer
 func ResolveInteractionWithDeps(ctx context.Context, deps OpsToolDeps, interactionID, userID int64, decision string, values map[string]interface{}, confirmText, answer string) (*domain.OpsInteraction, *domain.OpsAgentInteraction, error) {
@@ -156,6 +170,18 @@ func ResolveInteractionWithDeps(ctx context.Context, deps OpsToolDeps, interacti
 	}
 	if row.Status != domain.OpsInteractionStatusPending {
 		return nil, &row, fmt.Errorf("该交互已处理，当前状态：%s", row.Status)
+	}
+	if !row.CreateTime.IsZero() && time.Since(row.CreateTime) > interactionTTL {
+		now := time.Now()
+		_ = deps.DB.WithContext(ctx).Model(&domain.OpsAgentInteraction{}).Where("id = ?", row.Id).Updates(map[string]interface{}{
+			"status": domain.OpsInteractionStatusFailed, "error": "交互已过期，请重新发起任务",
+			"result": "交互已过期，请重新发起任务", "resolved_at": now,
+		}).Error
+		row.Status = domain.OpsInteractionStatusFailed
+		row.Error = "交互已过期，请重新发起任务"
+		row.Result = row.Error
+		row.ResolvedAt = &now
+		return nil, &row, fmt.Errorf("交互已过期，请重新发起任务")
 	}
 	var payload domain.OpsInteraction
 	if row.Payload != "" {

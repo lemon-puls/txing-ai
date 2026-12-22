@@ -34,6 +34,7 @@ type OpsToolDeps struct {
 	COS       *utils.COSClient
 	UserID    int64 // 操作管理员 ID / requesting admin id
 	SessionID int64 // 当前运营助手会话 ID（用于统一交互与 skill 沉淀溯源）
+	RunID     int64 // 当前 Agent Run ID（交互挂起与检查点恢复关联）
 }
 
 // ProvideOpsTools 构建通用 AI 运营 Agent 工具集。

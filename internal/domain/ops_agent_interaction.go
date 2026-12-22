@@ -94,6 +94,8 @@ type OpsAgentInteraction struct {
 	BaseModel
 	UserID     int64      `gorm:"column:user_id;type:bigint;not null;index;comment:操作用户ID" json:"userId"`
 	SessionId  int64      `gorm:"column:session_id;type:bigint;not null;index;comment:会话ID" json:"sessionId"`
+	RunId      int64      `gorm:"column:run_id;type:bigint;not null;default:0;index;comment:所属 Agent Run ID" json:"runId"`
+	ToolCallId string     `gorm:"column:tool_call_id;type:varchar(128);comment:挂起时的工具调用ID" json:"toolCallId"`
 	Kind       string     `gorm:"column:kind;type:varchar(20);not null;comment:question/confirmation" json:"kind"`
 	Status     string     `gorm:"column:status;type:varchar(20);not null;default:'pending';index;comment:交互状态" json:"status"`
 	RiskLevel  string     `gorm:"column:risk_level;type:varchar(16);not null;default:'low';comment:风险等级" json:"riskLevel"`

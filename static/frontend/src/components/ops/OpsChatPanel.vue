@@ -813,6 +813,12 @@ const finalizeAssistant = () => {
   sending.value = false
   waitingFirst.value = false
   controller = null
+  if (queuedContinuationId) {
+    const nextId = queuedContinuationId
+    queuedContinuationId = 0
+    nextTick(() => startContinuation(nextId))
+    return
+  }
   // 回归输入框，方便连续追问（主流对话产品的默认行为）
   nextTick(() => inputRef.value?.focus?.())
 }
@@ -970,11 +976,58 @@ const sendMessage = async (text) => {
 }
 
 const stopStreaming = () => {
+  queuedContinuationId = 0
   if (controller) {
     controller.abort()
     controller = null
   }
   finalizeAssistant()
+}
+
+// 统一交互完成后的自动继续：不新增用户气泡，基于会话中已更新的交互结果让 Agent 继续执行
+let queuedContinuationId = 0
+const isResolvedInteraction = (item) =>
+  !!(item && item.id && ['answered', 'executed', 'failed', 'cancelled', 'confirmed'].includes(item.status))
+
+const startContinuation = async (interactionId) => {
+  if (!currentSessionId.value || !interactionId || sending.value) return
+  sending.value = true
+  waitingFirst.value = true
+  autoFollow.value = true
+  showScrollBtn.value = false
+  scrollToBottom(true)
+  controller = await fetchSSEWithAuth(
+    '/api/admin/ops/chat/stream',
+    {
+      sessionId: currentSessionId.value,
+      content: '',
+      continueInteractionId: interactionId,
+      context: props.context || undefined
+    },
+    parseFrame,
+    (error) => {
+      if (error && error.name === 'AbortError') {
+        const msg = messages.value[messages.value.length - 1]
+        if (msg && msg.role === 'assistant') msg.interrupted = true
+        finalizeAssistant()
+        return
+      }
+      const msg = currentAssistant()
+      msg.error = error?.message || '连接失败，请稍后重试'
+      finalizeAssistant()
+      console.error('运营助手自动继续失败:', error)
+    },
+    () => finalizeAssistant()
+  )
+}
+
+const resumeAfterInteraction = (item) => {
+  if (!isResolvedInteraction(item)) return
+  if (sending.value) {
+    queuedContinuationId = item.id
+    return
+  }
+  startContinuation(item.id)
 }
 
 // msg / item 由模板传入（confirm 事件所在的消息与提案项），批量提案时精确标记被确认的那张
@@ -1007,7 +1060,7 @@ const handleProposalConfirmed = (msg, item) => {
   }
 }
 
-// 通用交互卡片完成（回答/确认/取消）：同步本地消息中的交互快照并刷新页面数据
+// 通用交互卡片完成（回答/确认/取消）：同步本地消息中的交互快照并刷新页面数据，随后自动继续 Agent
 const handleInteractionResolved = (msg, item, updated) => {
   if (item && updated) {
     Object.assign(item, updated)
@@ -1016,6 +1069,7 @@ const handleInteractionResolved = (msg, item, updated) => {
     emit('inserted')
   }
   scrollToBottom()
+  resumeAfterInteraction(updated || item)
 }
 
 onBeforeUnmount(stopStreaming)

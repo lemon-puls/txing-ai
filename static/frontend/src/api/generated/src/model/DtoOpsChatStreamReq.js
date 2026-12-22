@@ -23,11 +23,10 @@ class DtoOpsChatStreamReq {
     /**
      * Constructs a new <code>DtoOpsChatStreamReq</code>.
      * @alias module:model/DtoOpsChatStreamReq
-     * @param content {String} 本次用户输入
      */
-    constructor(content) { 
+    constructor() { 
         
-        DtoOpsChatStreamReq.initialize(this, content);
+        DtoOpsChatStreamReq.initialize(this);
     }
 
     /**
@@ -35,8 +34,7 @@ class DtoOpsChatStreamReq {
      * This method is used by the constructors of any subclasses, in order to implement multiple inheritance (mix-ins).
      * Only for internal use.
      */
-    static initialize(obj, content) { 
-        obj['content'] = content;
+    static initialize(obj) { 
     }
 
     /**
@@ -56,6 +54,9 @@ class DtoOpsChatStreamReq {
             if (data.hasOwnProperty('context')) {
                 obj['context'] = ApiClient.convertToType(data['context'], DtoOpsChatContext);
             }
+            if (data.hasOwnProperty('continueInteractionId')) {
+                obj['continueInteractionId'] = ApiClient.convertToType(data['continueInteractionId'], 'Number');
+            }
             if (data.hasOwnProperty('sessionId')) {
                 obj['sessionId'] = ApiClient.convertToType(data['sessionId'], 'Number');
             }
@@ -69,12 +70,6 @@ class DtoOpsChatStreamReq {
      * @return {boolean} to indicate whether the JSON data is valid with respect to <code>DtoOpsChatStreamReq</code>.
      */
     static validateJSON(data) {
-        // check to make sure all required properties are present in the JSON string
-        for (const property of DtoOpsChatStreamReq.RequiredProperties) {
-            if (!data.hasOwnProperty(property)) {
-                throw new Error("The required field `" + property + "` is not found in the JSON data: " + JSON.stringify(data));
-            }
-        }
         // ensure the json data is a string
         if (data['content'] && !(typeof data['content'] === 'string' || data['content'] instanceof String)) {
             throw new Error("Expected the field `content` to be a primitive type in the JSON string but got " + data['content']);
@@ -90,10 +85,10 @@ class DtoOpsChatStreamReq {
 
 }
 
-DtoOpsChatStreamReq.RequiredProperties = ["content"];
+
 
 /**
- * 本次用户输入
+ * 本次用户输入；continueInteractionId>0 时可为空
  * @member {String} content
  */
 DtoOpsChatStreamReq.prototype['content'] = undefined;
@@ -103,6 +98,12 @@ DtoOpsChatStreamReq.prototype['content'] = undefined;
  * @member {module:model/DtoOpsChatContext} context
  */
 DtoOpsChatStreamReq.prototype['context'] = undefined;
+
+/**
+ * 统一交互完成后自动继续 Agent 执行（不追加用户消息，基于最新交互结果继续任务）
+ * @member {Number} continueInteractionId
+ */
+DtoOpsChatStreamReq.prototype['continueInteractionId'] = undefined;
 
 /**
  * 会话ID，0 表示新建会话

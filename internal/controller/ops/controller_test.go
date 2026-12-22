@@ -94,6 +94,45 @@ func TestBuildOpsHistoryIncludesInteractionsAndToolCalls(t *testing.T) {
 	}
 }
 
+func TestBuildContinuationInput(t *testing.T) {
+	cases := []struct {
+		name string
+		in   domain.OpsAgentInteraction
+		want []string
+	}{
+		{
+			name: "question answered",
+			in:   domain.OpsAgentInteraction{Title: "下一步", Status: domain.OpsInteractionStatusAnswered, Result: "做一次健康巡检"},
+			want: []string{"用户已回答", "做一次健康巡检", "继续"},
+		},
+		{
+			name: "confirmation executed",
+			in:   domain.OpsAgentInteraction{Title: "发布文章", Status: domain.OpsInteractionStatusExecuted, Result: "已发布 10 篇"},
+			want: []string{"已执行完成", "已发布 10 篇", "总结结果"},
+		},
+		{
+			name: "confirmation failed",
+			in:   domain.OpsAgentInteraction{Title: "发布文章", Status: domain.OpsInteractionStatusFailed, Error: "网络错误"},
+			want: []string{"执行失败", "网络错误", "不要伪造成功"},
+		},
+		{
+			name: "confirmation cancelled",
+			in:   domain.OpsAgentInteraction{Title: "删除页面", Status: domain.OpsInteractionStatusCancelled},
+			want: []string{"取消了操作", "删除页面"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := buildContinuationInput(&tc.in)
+			for _, w := range tc.want {
+				if !strings.Contains(got, w) {
+					t.Fatalf("continuation input missing %q: %s", w, got)
+				}
+			}
+		})
+	}
+}
+
 func TestFormatInteractionsTruncatesLongResult(t *testing.T) {
 	long := strings.Repeat("结果", 500)
 	out := formatInteractionsForHistory([]domain.OpsInteraction{{
