@@ -92,6 +92,12 @@ func newTestRouter(db *gorm.DB, userID int64) *gin.Engine {
 	})
 	r.POST("/chat", ChatStream)
 	r.POST("/interactions/:id/respond", RespondInteraction)
+	r.GET("/skills/list", ListOpsSkills)
+	r.GET("/skills/:id", GetOpsSkill)
+	r.POST("/skills", CreateOpsSkill)
+	r.PUT("/skills/:id", UpdateOpsSkill)
+	r.DELETE("/skills/:id", DeleteOpsSkill)
+	r.PUT("/skills/:id/status", UpdateOpsSkillStatus)
 	return r
 }
 

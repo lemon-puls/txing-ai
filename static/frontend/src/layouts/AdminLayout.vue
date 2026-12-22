@@ -219,7 +219,8 @@ const menuItems = [
       { path: '/admin/blog/sync', title: '同步平台', icon: Link }
     ]
   },
-  { path: '/admin/ops-assistant', title: '运营助手', icon: MagicStick }
+  { path: '/admin/ops-assistant', title: '运营助手', icon: MagicStick },
+  { path: '/admin/ops-skills', title: 'Skills 管理', icon: Collection }
 ]
 
 // 断点 ≤960px：侧栏收起，顶栏汉堡打开抽屉导航

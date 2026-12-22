@@ -4545,7 +4545,7 @@ const docTemplate = `{
         },
         "/api/admin/ops/chat/stream": {
             "post": {
-                "description": "管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与结构化提案（网站/模型/渠道/助手 录入或优化、博客文章批量发布并汇入知识库提案；确认后才执行写入）；会话由服务端持久化，首帧返回 sessionId。综合运营助手页可使用全部工具，其他页面按 context.page 门控",
+                "description": "管理后台运营助手，基于 SSE 流式返回内容、工具调用进度与统一交互（提问/写操作确认）。遇到写操作或提问工具会强制挂起 Run 并持久化检查点，用户处理后从同一 Run 恢复执行",
                 "consumes": [
                     "application/json"
                 ],
@@ -4572,6 +4572,288 @@ const docTemplate = `{
                         "description": "SSE stream",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/ops/skills": {
+            "post": {
+                "description": "创建自定义运营 Skill（slug 唯一）；保存后立即可被运营 Agent 使用",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "新建自定义 Skill",
+                "parameters": [
+                    {
+                        "description": "Skill 内容",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OpsSkillSaveReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.OpsSkillVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/ops/skills/list": {
+            "get": {
+                "description": "分页查询内置与自定义 Skill，支持关键词、是否内置、是否启用筛选；返回可用工具名供表单选择",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "运营 Agent Skill 列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量（最大 100）",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键词（匹配 slug/名称/描述/触发词）",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否内置",
+                        "name": "builtin",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否启用",
+                        "name": "enabled",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.OpsSkillListVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/ops/skills/{id}": {
+            "get": {
+                "description": "获取指定 Skill 完整信息（含 instructions）",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "运营 Agent Skill 详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Skill ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.OpsSkillVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "更新自定义 Skill 内容（内置 Skill 只读，不支持编辑）；同步更新版本号并立即生效",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "编辑自定义 Skill",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Skill ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Skill 内容",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OpsSkillSaveReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.OpsSkillVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "删除自定义 Skill（硬删除，释放 slug）；内置 Skill 禁止删除",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "删除自定义 Skill",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Skill ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "成功",
+                        "schema": {
+                            "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/ops/skills/{id}/status": {
+            "put": {
+                "description": "切换 Skill 启用状态；禁用后不会出现在运营 Agent 的可用 Skill 目录中，也无法被 skill_read 加载",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "运营助手"
+                ],
+                "summary": "启用/禁用 Skill",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Skill ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "启用状态",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.OpsSkillStatusReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.OpsSkillVO"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -10514,6 +10796,64 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.OpsSkillSaveReq": {
+            "type": "object",
+            "required": [
+                "instructions",
+                "name",
+                "slug"
+            ],
+            "properties": {
+                "description": {
+                    "description": "技能描述（\u003c=512 字）",
+                    "type": "string",
+                    "maxLength": 512
+                },
+                "enabled": {
+                    "description": "是否启用；创建时不传默认启用，编辑时不传保持原值",
+                    "type": "boolean"
+                },
+                "instructions": {
+                    "description": "可复用工作流说明（Markdown，\u003c=30000 字）",
+                    "type": "string",
+                    "example": "1. 查询真实数据..."
+                },
+                "name": {
+                    "description": "技能名称（1-100 字）",
+                    "type": "string",
+                    "maxLength": 100,
+                    "example": "内容发布流程"
+                },
+                "slug": {
+                    "description": "唯一标识（小写字母/数字/短横线，2-64 位）",
+                    "type": "string",
+                    "maxLength": 64,
+                    "example": "blog-content-publish"
+                },
+                "tools": {
+                    "description": "建议使用的工具名（逗号分隔，\u003c=512 字）",
+                    "type": "string",
+                    "maxLength": 512
+                },
+                "triggers": {
+                    "description": "触发词/场景（逗号分隔，\u003c=512 字）",
+                    "type": "string",
+                    "maxLength": 512
+                }
+            }
+        },
+        "dto.OpsSkillStatusReq": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "example": true
+                }
+            }
+        },
         "dto.PublishVersionReq": {
             "type": "object",
             "required": [
@@ -13652,6 +13992,85 @@ const docTemplate = `{
                 },
                 "updateTime": {
                     "type": "string"
+                }
+            }
+        },
+        "vo.OpsSkillListVO": {
+            "type": "object",
+            "properties": {
+                "availableTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "list": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.OpsSkillVO"
+                    }
+                },
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "vo.OpsSkillVO": {
+            "type": "object",
+            "properties": {
+                "builtin": {
+                    "type": "boolean"
+                },
+                "createTime": {
+                    "type": "string"
+                },
+                "createdBy": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "instructions": {
+                    "type": "string"
+                },
+                "lastUsedAt": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "sourceSessionId": {
+                    "type": "integer"
+                },
+                "tools": {
+                    "type": "string"
+                },
+                "triggers": {
+                    "type": "string"
+                },
+                "updateTime": {
+                    "type": "string"
+                },
+                "usageCount": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "integer"
                 }
             }
         },

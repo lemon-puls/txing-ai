@@ -58,3 +58,40 @@ type OpsInteractionRespondReq struct {
 	// 提问卡片的回答（单选/多选结果或自定义文本）
 	Answer string `json:"answer,omitempty"`
 }
+
+// OpsSkillListReq 运营 Agent Skill 列表请求
+type OpsSkillListReq struct {
+	// 页码，从 1 开始
+	Page int `form:"page" json:"page"`
+	// 每页数量，缺省 20，最大 100
+	PageSize int `form:"pageSize" json:"pageSize"`
+	// 关键词：匹配 slug / 名称 / 描述 / 触发词
+	Keyword string `form:"keyword" json:"keyword"`
+	// 是否内置筛选（不传=全部）
+	Builtin *bool `form:"builtin" json:"builtin,omitempty"`
+	// 是否启用筛选（不传=全部）
+	Enabled *bool `form:"enabled" json:"enabled,omitempty"`
+}
+
+// OpsSkillSaveReq 新建/编辑自定义 Skill 请求
+type OpsSkillSaveReq struct {
+	// 技能名称（1-100 字）
+	Name string `json:"name" binding:"required,max=100" example:"内容发布流程"`
+	// 唯一标识（小写字母/数字/短横线，2-64 位）
+	Slug string `json:"slug" binding:"required,max=64" example:"blog-content-publish"`
+	// 技能描述（<=512 字）
+	Description string `json:"description" binding:"omitempty,max=512"`
+	// 可复用工作流说明（Markdown，<=30000 字）
+	Instructions string `json:"instructions" binding:"required" example:"1. 查询真实数据..."`
+	// 触发词/场景（逗号分隔，<=512 字）
+	Triggers string `json:"triggers" binding:"omitempty,max=512"`
+	// 建议使用的工具名（逗号分隔，<=512 字）
+	Tools string `json:"tools" binding:"omitempty,max=512"`
+	// 是否启用；创建时不传默认启用，编辑时不传保持原值
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+// OpsSkillStatusReq 启用/禁用 Skill 请求
+type OpsSkillStatusReq struct {
+	Enabled *bool `json:"enabled" binding:"required" example:"true"`
+}

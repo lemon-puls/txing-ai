@@ -25,6 +25,14 @@ func Register(router gin.IRouter) {
 
 		// 通用 Agent 统一交互响应（回答提问 / 确认或取消写操作；服务端强制校验与执行）
 		adminRouter.POST("/ops/agent/interactions/:id/respond", RespondInteraction)
+
+		// 运营 Agent Skills 后台管理
+		adminRouter.GET("/ops/skills/list", ListOpsSkills)
+		adminRouter.GET("/ops/skills/:id", GetOpsSkill)
+		adminRouter.POST("/ops/skills", CreateOpsSkill)
+		adminRouter.PUT("/ops/skills/:id", UpdateOpsSkill)
+		adminRouter.DELETE("/ops/skills/:id", DeleteOpsSkill)
+		adminRouter.PUT("/ops/skills/:id/status", UpdateOpsSkillStatus)
 	}
 
 }

@@ -524,7 +524,7 @@ func init() {
 			if skill.Builtin {
 				return "", fmt.Errorf("内置 skill 不能删除")
 			}
-			if err := deps.DB.WithContext(ctx).Delete(&skill).Error; err != nil {
+			if err := deps.DB.WithContext(ctx).Unscoped().Delete(&skill).Error; err != nil {
 				return "", err
 			}
 			return fmt.Sprintf("✅ 已删除自定义 skill「%s」。", skill.Name), nil
