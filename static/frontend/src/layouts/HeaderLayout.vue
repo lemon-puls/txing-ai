@@ -112,10 +112,11 @@
 </template>
 
 <script setup>
-import { defineOptions, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineOptions, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 import { useThemeStore } from '@/stores/theme'
+import { useSiteFeatureStore } from '@/stores/siteFeatures'
 
 defineOptions({
   name: 'HeaderLayout'
@@ -123,6 +124,7 @@ defineOptions({
 
 const route = useRoute()
 const themeStore = useThemeStore()
+const siteFeatures = useSiteFeatureStore()
 
 // 公开站（/blog、/wiki、/about 等）没有页面级 initTheme，会在直达/刷新时丢失深色变量。
 // 在 setup 阶段同步初始化，首帧前应用已保存的主题。
@@ -131,17 +133,21 @@ themeStore.initTheme()
 
 // 导航项单一数据源：桌面与移动抽屉共用，避免两份菜单漂移
 // Single source of truth for desktop + mobile drawer navigation
-const navItems = [
+const allNavItems = [
   { label: '首页', to: '/', exact: true },
-  { label: 'AI 对话', to: '/chat' },
-  { label: 'AI 助手', to: '/assistant' },
-  { label: '网站导航', to: '/websites' },
-  { label: 'AI 应用市场', to: '/workflow' },
-  { label: '博客', to: '/blog' },
-  { label: '热点', to: '/hotspot' },
-  { label: '知识库', to: '/wiki' },
-  { label: '关于作者', to: '/about' }
+  { label: 'AI 对话', to: '/chat', feature: 'chat' },
+  { label: 'AI 助手', to: '/assistant', feature: 'assistant' },
+  { label: '网站导航', to: '/websites', feature: 'websites' },
+  { label: 'AI 应用市场', to: '/workflow', feature: 'workflow' },
+  { label: '博客', to: '/blog', feature: 'blog' },
+  { label: '热点', to: '/hotspot', feature: 'hotspot' },
+  { label: '知识库', to: '/wiki', feature: 'wiki' },
+  { label: '关于作者', to: '/about', feature: 'about' }
 ]
+// 后台关闭的功能不在前台导航露出
+const navItems = computed(() =>
+  allNavItems.filter((item) => !item.feature || siteFeatures.isEnabled(item.feature))
+)
 
 // 当前项：精确项比对 path；其余同时覆盖子路由
 // （/blog/archive、/blog/:slug、/wiki/:slug、/workflow/:id/execute）

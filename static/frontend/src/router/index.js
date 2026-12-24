@@ -2,6 +2,7 @@ import {createRouter, createWebHistory} from 'vue-router'
 import {ElMessage} from "element-plus";
 import {hasRole} from "@/utils/auth.js";
 import { useUserStore } from '@/stores/user'
+import { useSiteFeatureStore } from '@/stores/siteFeatures'
 
 // 旧 hash 链接兼容：/dash/#/about -> /dash/about
 // Legacy hash URL redirect; keep old bookmarks working after switching to history mode.
@@ -31,6 +32,7 @@ const router = createRouter({
           path: 'assistant',
           name: 'assistant',
           component: () => import('@/layouts/HeaderLayout.vue'),
+          meta: { feature: 'assistant' },
           children: [
             {
               path: '',
@@ -48,7 +50,8 @@ const router = createRouter({
           component: () => import('@/views/chat/index.vue'),
           meta: {
             title: '智能对话',
-            icon: 'chat'
+            icon: 'chat',
+            feature: 'chat'
           }
         },
         {
@@ -72,6 +75,7 @@ const router = createRouter({
           path: 'websites',
           name: 'WebsitesPage',
           component: () => import('@/layouts/HeaderLayout.vue'),
+          meta: { feature: 'websites' },
           children: [
             {
               path: '',
@@ -119,6 +123,7 @@ const router = createRouter({
           path: 'about',
           name: 'about',
           component: () => import('@/layouts/HeaderLayout.vue'),
+          meta: { feature: 'about' },
           children: [
             {
               component: () => import('@/views/about/index.vue'),
@@ -134,6 +139,7 @@ const router = createRouter({
           path: 'workflow',
           name: 'workflowMarket',
           component: () => import('@/layouts/HeaderLayout.vue'),
+          meta: { feature: 'workflow' },
           children: [
             {
               path: '',
@@ -151,12 +157,14 @@ const router = createRouter({
           component: () => import('@/views/workflow/Execute.vue'),
           meta: {
             title: 'AI 应用',
-            icon: 'Share'
+            icon: 'Share',
+            feature: 'workflow'
           }
         },
         {
           path: 'wiki',
           component: () => import('@/layouts/HeaderLayout.vue'),
+          meta: { feature: 'wiki' },
           children: [
             {
               path: '',
@@ -181,6 +189,7 @@ const router = createRouter({
         {
           path: 'hotspot',
           component: () => import('@/layouts/HeaderLayout.vue'),
+          meta: { feature: 'hotspot' },
           children: [
             {
               path: '',
@@ -195,6 +204,7 @@ const router = createRouter({
         {
           path: 'blog',
           component: () => import('@/layouts/HeaderLayout.vue'),
+          meta: { feature: 'blog' },
           children: [
             {
               path: '',
@@ -368,6 +378,16 @@ const router = createRouter({
           }
         },
         {
+          path: 'site-features',
+          name: 'AdminSiteFeatures',
+          component: () => import('@/views/admin/site/FeatureSettings.vue'),
+          meta: {
+            title: '客户端功能',
+            icon: 'Switch',
+            roles: ['admin']
+          }
+        },
+        {
           path: 'wiki',
           name: 'AdminWiki',
           component: () => import('@/views/admin/wiki/WikiAdmin.vue'),
@@ -499,6 +519,21 @@ router.beforeEach(async (to, from, next) => {
   routeLoadingTimer = setTimeout(showAppLoading, 150)
   const userStore = useUserStore()
   const isLoggedIn = userStore.isLoggedIn
+
+  // 客户端功能开关：先加载再判定，关闭的功能隐藏导航且直接访问回首页
+  // Client feature flags: load before route check; disabled pages redirect home.
+  const siteFeatureStore = useSiteFeatureStore()
+  await siteFeatureStore.load()
+  const requiredFeature = to.meta.feature
+  if (requiredFeature && !siteFeatureStore.isEnabled(requiredFeature)) {
+    ElMessage({
+      message: '该功能暂未开放',
+      type: 'warning',
+      duration: 2000
+    })
+    next('/')
+    return
+  }
 
   // 检查路由是否需要角色权限
   // Check if route requires role permission

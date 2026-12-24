@@ -178,7 +178,8 @@ import {
   Document,
   TrendCharts,
   Brush,
-  AlarmClock
+  AlarmClock,
+  Switch
 } from '@element-plus/icons-vue'
 import ThemeDrawer from '@/components/common/ThemeDrawer.vue'
 import AdminMenuItems from '@/components/admin/AdminMenuItems.vue'
@@ -205,6 +206,7 @@ const menuItems = [
   { path: '/admin/workflow', title: '工作流管理', icon: Share },
   { path: '/admin/websites', title: '网站导航管理', icon: Cpu },
   { path: '/admin/about', title: '关于我页面', icon: UserFilled },
+  { path: '/admin/site-features', title: '客户端功能', icon: Switch },
   { path: '/admin/wiki', title: '知识库管理', icon: Collection },
   {
     path: 'blog',

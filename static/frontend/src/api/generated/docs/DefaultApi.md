@@ -123,6 +123,8 @@ Method | HTTP request | Description
 [**apiAdminOpsSkillsIdStatusPut**](DefaultApi.md#apiAdminOpsSkillsIdStatusPut) | **PUT** /api/admin/ops/skills/{id}/status | 启用/禁用 Skill
 [**apiAdminOpsSkillsListGet**](DefaultApi.md#apiAdminOpsSkillsListGet) | **GET** /api/admin/ops/skills/list | 运营 Agent Skill 列表
 [**apiAdminOpsSkillsPost**](DefaultApi.md#apiAdminOpsSkillsPost) | **POST** /api/admin/ops/skills | 新建自定义 Skill
+[**apiAdminSiteFeaturesGet**](DefaultApi.md#apiAdminSiteFeaturesGet) | **GET** /api/admin/site/features | 获取客户端功能开关（管理端）
+[**apiAdminSiteFeaturesPut**](DefaultApi.md#apiAdminSiteFeaturesPut) | **PUT** /api/admin/site/features | 更新客户端功能开关（管理端）
 [**apiAdminUserListGet**](DefaultApi.md#apiAdminUserListGet) | **GET** /api/admin/user/list | 获取用户列表
 [**apiAdminUserStatusIdPut**](DefaultApi.md#apiAdminUserStatusIdPut) | **PUT** /api/admin/user/status/{id} | 切换用户状态
 [**apiAdminWebsitesFaviconPost**](DefaultApi.md#apiAdminWebsitesFaviconPost) | **POST** /api/admin/websites/favicon | 获取网站图标
@@ -190,6 +192,7 @@ Method | HTTP request | Description
 [**apiPresetIdPut**](DefaultApi.md#apiPresetIdPut) | **PUT** /api/preset/{id} | 更新预设
 [**apiPresetListGet**](DefaultApi.md#apiPresetListGet) | **GET** /api/preset/list | 获取预设列表
 [**apiPresetPost**](DefaultApi.md#apiPresetPost) | **POST** /api/preset | 创建预设
+[**apiSiteFeaturesGet**](DefaultApi.md#apiSiteFeaturesGet) | **GET** /api/site/features | 客户端功能开关（公开）
 [**apiUserForgotPasswordPost**](DefaultApi.md#apiUserForgotPasswordPost) | **POST** /api/user/forgot-password | 发送重置密码验证码
 [**apiUserInfoGet**](DefaultApi.md#apiUserInfoGet) | **GET** /api/user/info | 获取当前用户信息
 [**apiUserLoginPost**](DefaultApi.md#apiUserLoginPost) | **POST** /api/user/login | 用户登录
@@ -5431,6 +5434,90 @@ No authorization required
 - **Accept**: application/json
 
 
+## apiAdminSiteFeaturesGet
+
+> ApiAdminSiteFeaturesGet200Response apiAdminSiteFeaturesGet()
+
+获取客户端功能开关（管理端）
+
+返回全部客户端功能开关
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminSiteFeaturesGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminSiteFeaturesGet200Response**](ApiAdminSiteFeaturesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminSiteFeaturesPut
+
+> ApiAdminSiteFeaturesGet200Response apiAdminSiteFeaturesPut(data)
+
+更新客户端功能开关（管理端）
+
+仅更新传入的已知功能键，省略的键保持原值；未知键返回参数错误
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoUpdateSiteFeaturesReq(); // DtoUpdateSiteFeaturesReq | 功能开关
+apiInstance.apiAdminSiteFeaturesPut(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoUpdateSiteFeaturesReq**](DtoUpdateSiteFeaturesReq.md)| 功能开关 | 
+
+### Return type
+
+[**ApiAdminSiteFeaturesGet200Response**](ApiAdminSiteFeaturesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
 ## apiAdminUserListGet
 
 > UtilsResponse apiAdminUserListGet(page, limit, opts)
@@ -8412,6 +8499,46 @@ No authorization required
 ### HTTP request headers
 
 - **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiSiteFeaturesGet
+
+> ApiAdminSiteFeaturesGet200Response apiSiteFeaturesGet()
+
+客户端功能开关（公开）
+
+返回客户端各页面功能是否开放，前端用于隐藏导航与拦截路由
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiSiteFeaturesGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminSiteFeaturesGet200Response**](ApiAdminSiteFeaturesGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
 - **Accept**: application/json
 
 

@@ -59,6 +59,7 @@ docs/ApiAdminOpsBlogPublishIngestStatusPost200Response.md
 docs/ApiAdminOpsChatSessionsIdGet200Response.md
 docs/ApiAdminOpsSkillsListGet200Response.md
 docs/ApiAdminOpsSkillsPost200Response.md
+docs/ApiAdminSiteFeaturesGet200Response.md
 docs/ApiAdminWebsitesFaviconPost200Response.md
 docs/ApiAdminWebsitesPost200Response.md
 docs/ApiAuthExchangePost200Response.md
@@ -169,6 +170,7 @@ docs/DtoUpdateModelReq.md
 docs/DtoUpdatePasswordReq.md
 docs/DtoUpdatePresetReq.md
 docs/DtoUpdateProfileReq.md
+docs/DtoUpdateSiteFeaturesReq.md
 docs/DtoUpdateWebsiteReq.md
 docs/DtoUpdateWorkflowStatusReq.md
 docs/DtoValidateWorkflowReq.md
@@ -270,6 +272,8 @@ docs/VoPlatformTrendPointVO.md
 docs/VoPlatformUnsyncedArticleVO.md
 docs/VoPresetVO.md
 docs/VoPublishedWorkflowVO.md
+docs/VoSiteFeatureVO.md
+docs/VoSiteFeaturesVO.md
 docs/VoSyncAgentTokenVO.md
 docs/VoSyncArticleItemVO.md
 docs/VoSyncArticlePageVO.md
@@ -353,6 +357,7 @@ src/model/ApiAdminOpsBlogPublishIngestStatusPost200Response.js
 src/model/ApiAdminOpsChatSessionsIdGet200Response.js
 src/model/ApiAdminOpsSkillsListGet200Response.js
 src/model/ApiAdminOpsSkillsPost200Response.js
+src/model/ApiAdminSiteFeaturesGet200Response.js
 src/model/ApiAdminWebsitesFaviconPost200Response.js
 src/model/ApiAdminWebsitesPost200Response.js
 src/model/ApiAuthExchangePost200Response.js
@@ -462,6 +467,7 @@ src/model/DtoUpdateModelReq.js
 src/model/DtoUpdatePasswordReq.js
 src/model/DtoUpdatePresetReq.js
 src/model/DtoUpdateProfileReq.js
+src/model/DtoUpdateSiteFeaturesReq.js
 src/model/DtoUpdateWebsiteReq.js
 src/model/DtoUpdateWorkflowStatusReq.js
 src/model/DtoValidateWorkflowReq.js
@@ -563,6 +569,8 @@ src/model/VoPlatformTrendPointVO.js
 src/model/VoPlatformUnsyncedArticleVO.js
 src/model/VoPresetVO.js
 src/model/VoPublishedWorkflowVO.js
+src/model/VoSiteFeatureVO.js
+src/model/VoSiteFeaturesVO.js
 src/model/VoSyncAgentTokenVO.js
 src/model/VoSyncArticleItemVO.js
 src/model/VoSyncArticlePageVO.js
@@ -583,9 +591,7 @@ src/model/WikiGraphNode.js
 src/model/WikiPublicPageVO.js
 src/model/WikiRelatedPage.js
 src/model/WikiagentQAHistoryItem.js
-test/model/ApiAdminOpsSkillsListGet200Response.spec.js
-test/model/ApiAdminOpsSkillsPost200Response.spec.js
-test/model/DtoOpsSkillSaveReq.spec.js
-test/model/DtoOpsSkillStatusReq.spec.js
-test/model/VoOpsSkillListVO.spec.js
-test/model/VoOpsSkillVO.spec.js
+test/model/ApiAdminSiteFeaturesGet200Response.spec.js
+test/model/DtoUpdateSiteFeaturesReq.spec.js
+test/model/VoSiteFeatureVO.spec.js
+test/model/VoSiteFeaturesVO.spec.js
