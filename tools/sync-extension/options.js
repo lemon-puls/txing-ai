@@ -23,10 +23,17 @@ document.getElementById('save').addEventListener('click', async () => {
   if (backendUrl) {
     try {
       const origin = new URL(backendUrl).origin + '/*'
-      // 申请访问该服务器域名的权限（必须在用户点击手势里调用）
-      const granted = await chrome.permissions.request({ origins: [origin] })
+      // 申请访问该服务器域名 + 平台 Cookie 域名的权限（必须在用户点击手势里调用）
+      const cookieOrigins = [
+        'https://blog.csdn.net/*',
+        'https://*.csdn.net/*',
+        'https://csdn.net/*',
+        'https://juejin.cn/*',
+        'https://*.juejin.cn/*'
+      ]
+      const granted = await chrome.permissions.request({ origins: [origin, ...cookieOrigins] })
       if (!granted) {
-        document.getElementById('status').textContent = '未授权访问该服务器域名，无法同步'
+        document.getElementById('status').textContent = '未授权访问该服务器/平台域名，无法同步'
         return
       }
     } catch {
