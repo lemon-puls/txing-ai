@@ -46,7 +46,13 @@
           {{ displayedSubtitle }}
         </p>
         <div class="hero-actions animate-on-scroll delay-2">
-          <el-button type="primary" size="large" round @click="scrollToProjects" class="action-btn">
+          <el-button type="primary" size="large" round @click="openOverview" class="action-btn">
+            <span class="btn-content">
+              <el-icon><Grid /></el-icon>
+              项目总览
+            </span>
+          </el-button>
+          <el-button size="large" round @click="scrollToProjects" class="action-btn secondary">
             <span class="btn-content">
               查看我的作品
               <el-icon class="btn-arrow"><ArrowDown /></el-icon>
@@ -152,7 +158,18 @@
       <div class="section-header animate-on-scroll">
         <h2 class="section-title">精选作品</h2>
         <div class="title-underline"></div>
-        <p class="section-subtitle">点击卡片展开查看详情</p>
+        <p class="section-subtitle">点击卡片展开查看详情 · 可打开项目总览快速筛选浏览</p>
+      </div>
+
+      <!-- 项目总览入口：全屏作品集速览，方便面试官快速了解全部项目 -->
+      <!-- Project overview entry: fullscreen portfolio brief for quickly scanning every project -->
+      <div class="overview-entry animate-on-scroll">
+        <button type="button" class="overview-entry-btn" @click="openOverview">
+          <el-icon><Grid /></el-icon>
+          <span>打开项目总览</span>
+          <em>一屏纵览 {{ projects.length }} 个项目</em>
+          <el-icon class="overview-entry-arrow"><ArrowRight /></el-icon>
+        </button>
       </div>
 
       <!-- 项目类别切换器：全部 / 公司项目 / 个人项目 -->
@@ -178,6 +195,7 @@
       <div class="projects-grid">
 
         <div v-for="project in filteredProjects" :key="project.id"
+             :id="`project-card-${project.id}`"
              class="project-card"
              :class="{ 'expanded': expandedProject === project.id }">
           <div class="project-image" :class="project.gradient" @click="toggleProject(project.id)">
@@ -449,6 +467,14 @@
       </div>
     </section>
 
+    <!-- 项目总览：全屏作品集速览 -->
+    <!-- Project overview: fullscreen portfolio brief -->
+    <ProjectOverview
+      v-model:visible="overviewVisible"
+      :projects="projects"
+      @select="openProjectFromOverview"
+    />
+
     <!-- Media Preview Dialog -->
     <el-dialog v-model="mediaPreviewVisible" :title="currentMedia?.caption" width="80%" center>
       <img v-if="currentMedia?.type === 'image'" :src="currentMedia.url" style="width: 100%; border-radius: 12px;" />
@@ -509,7 +535,8 @@ import {
   ZoomOut,
   Aim,
   VideoPlay,
-  Film
+  Film,
+  Grid
 } from '@element-plus/icons-vue'
 import { defaultApi } from '@/api'
 import { resolveIcon } from '@/utils/iconResolver.js'
@@ -519,6 +546,7 @@ import CloudSky from '@/components/CloudSky.vue'
 import FlickerText from '@/components/FlickerText.vue'
 import AskPanel from '@/components/wiki/AskPanel.vue'
 import TxingPromoVideo from '@/components/TxingPromoVideo.vue'
+import ProjectOverview from '@/components/about/ProjectOverview.vue'
 
 // Github 自定义图标：render function 形式（template 字符串 runtime-only 下不编译，渲染为空）
 const Github = () =>
@@ -804,6 +832,32 @@ const loadAboutSnapshot = async () => {
   } finally {
     loading.value = false
   }
+}
+
+// 项目总览（全屏作品集速览）开关
+// Project overview (fullscreen portfolio brief) visibility
+const overviewVisible = ref(false)
+const openOverview = () => {
+  overviewVisible.value = true
+}
+
+// 从总览进入某个项目：恢复对应类别可见、展开卡片并滚动定位
+// Jump from the overview into a project: make it visible, expand it and scroll into view
+const openProjectFromOverview = async (id) => {
+  const target = projects.value.find((p) => p.id === id)
+  if (!target) return
+  if (projectFilter.value !== 'all' && target.category !== projectFilter.value) {
+    projectFilter.value = 'all'
+  }
+  expandedProject.value = id
+  openFeature.value = null
+  promoTab.value = 'concept'
+  openArch.value = id
+  await nextTick()
+  // 先滚动定位再渲染图表，避免图表懒加载拖慢跳转反馈
+  // Scroll first, then render diagrams so lazy-loading Mermaid doesn't delay the jump
+  document.getElementById(`project-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  await renderMermaidInDetail()
 }
 
 // Project expand state
@@ -2258,6 +2312,52 @@ const scrollToContact = () => {
   margin: 0 auto;
 }
 
+/* 项目总览入口按钮：渐变描边胶囊，通往全屏速览 */
+/* Project overview entry: gradient-outlined pill opening the fullscreen brief */
+.overview-entry {
+  display: flex;
+  justify-content: center;
+  margin: -26px auto 34px;
+
+  .overview-entry-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 22px;
+    border: 1px solid var(--el-color-primary-light-5);
+    border-radius: 999px;
+    background: linear-gradient(135deg, var(--el-color-primary-light-9), var(--el-bg-color));
+    color: var(--el-color-primary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(43, 94, 255, 0.12);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s, border-color 0.3s;
+
+    em {
+      font-style: normal;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--el-text-color-secondary);
+    }
+
+    .overview-entry-arrow {
+      transition: transform 0.3s;
+    }
+
+    &:hover {
+      transform: translateY(-2px);
+      border-color: var(--el-color-primary);
+      box-shadow: 0 12px 30px rgba(43, 94, 255, 0.22);
+
+      .overview-entry-arrow {
+        transform: translateX(4px);
+      }
+    }
+  }
+}
+
 /* 项目类别切换器：滑动指示的胶囊分段控件 */
 /* Project category switcher: pill segmented control with sliding thumb */
 .project-filter {
@@ -2338,6 +2438,7 @@ const scrollToContact = () => {
 }
 
 .project-card {
+  scroll-margin-top: 24px;
   background: var(--el-bg-color);
   border-radius: 24px;
   overflow: hidden;
