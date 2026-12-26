@@ -96,6 +96,11 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 		log.Error("运营 Agent 数据表迁移失败", zap.Error(err))
 	}
 
+	// 站点级配置（客户端功能开关等）
+	if err := db.AutoMigrate(&model.SiteSetting{}); err != nil {
+		log.Error("站点配置数据表迁移失败", zap.Error(err))
+	}
+
 	// 关于我页面
 	db.AutoMigrate(&model.AboutMeHero{})
 	db.AutoMigrate(&model.AboutMeFloatingIcon{})

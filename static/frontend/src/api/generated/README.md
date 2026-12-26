@@ -238,6 +238,8 @@ Class | Method | HTTP request | Description
 *TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsIdStatusPut**](docs/DefaultApi.md#apiAdminOpsSkillsIdStatusPut) | **PUT** /api/admin/ops/skills/{id}/status | 启用/禁用 Skill
 *TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsListGet**](docs/DefaultApi.md#apiAdminOpsSkillsListGet) | **GET** /api/admin/ops/skills/list | 运营 Agent Skill 列表
 *TxingAiApi.DefaultApi* | [**apiAdminOpsSkillsPost**](docs/DefaultApi.md#apiAdminOpsSkillsPost) | **POST** /api/admin/ops/skills | 新建自定义 Skill
+*TxingAiApi.DefaultApi* | [**apiAdminSiteFeaturesGet**](docs/DefaultApi.md#apiAdminSiteFeaturesGet) | **GET** /api/admin/site/features | 获取客户端功能开关（管理端）
+*TxingAiApi.DefaultApi* | [**apiAdminSiteFeaturesPut**](docs/DefaultApi.md#apiAdminSiteFeaturesPut) | **PUT** /api/admin/site/features | 更新客户端功能开关（管理端）
 *TxingAiApi.DefaultApi* | [**apiAdminUserListGet**](docs/DefaultApi.md#apiAdminUserListGet) | **GET** /api/admin/user/list | 获取用户列表
 *TxingAiApi.DefaultApi* | [**apiAdminUserStatusIdPut**](docs/DefaultApi.md#apiAdminUserStatusIdPut) | **PUT** /api/admin/user/status/{id} | 切换用户状态
 *TxingAiApi.DefaultApi* | [**apiAdminWebsitesFaviconPost**](docs/DefaultApi.md#apiAdminWebsitesFaviconPost) | **POST** /api/admin/websites/favicon | 获取网站图标
@@ -305,6 +307,7 @@ Class | Method | HTTP request | Description
 *TxingAiApi.DefaultApi* | [**apiPresetIdPut**](docs/DefaultApi.md#apiPresetIdPut) | **PUT** /api/preset/{id} | 更新预设
 *TxingAiApi.DefaultApi* | [**apiPresetListGet**](docs/DefaultApi.md#apiPresetListGet) | **GET** /api/preset/list | 获取预设列表
 *TxingAiApi.DefaultApi* | [**apiPresetPost**](docs/DefaultApi.md#apiPresetPost) | **POST** /api/preset | 创建预设
+*TxingAiApi.DefaultApi* | [**apiSiteFeaturesGet**](docs/DefaultApi.md#apiSiteFeaturesGet) | **GET** /api/site/features | 客户端功能开关（公开）
 *TxingAiApi.DefaultApi* | [**apiUserForgotPasswordPost**](docs/DefaultApi.md#apiUserForgotPasswordPost) | **POST** /api/user/forgot-password | 发送重置密码验证码
 *TxingAiApi.DefaultApi* | [**apiUserInfoGet**](docs/DefaultApi.md#apiUserInfoGet) | **GET** /api/user/info | 获取当前用户信息
 *TxingAiApi.DefaultApi* | [**apiUserLoginPost**](docs/DefaultApi.md#apiUserLoginPost) | **POST** /api/user/login | 用户登录
@@ -407,6 +410,7 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.ApiAdminOpsChatSessionsIdGet200Response](docs/ApiAdminOpsChatSessionsIdGet200Response.md)
  - [TxingAiApi.ApiAdminOpsSkillsListGet200Response](docs/ApiAdminOpsSkillsListGet200Response.md)
  - [TxingAiApi.ApiAdminOpsSkillsPost200Response](docs/ApiAdminOpsSkillsPost200Response.md)
+ - [TxingAiApi.ApiAdminSiteFeaturesGet200Response](docs/ApiAdminSiteFeaturesGet200Response.md)
  - [TxingAiApi.ApiAdminWebsitesFaviconPost200Response](docs/ApiAdminWebsitesFaviconPost200Response.md)
  - [TxingAiApi.ApiAdminWebsitesPost200Response](docs/ApiAdminWebsitesPost200Response.md)
  - [TxingAiApi.ApiAuthExchangePost200Response](docs/ApiAuthExchangePost200Response.md)
@@ -516,6 +520,7 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.DtoUpdatePasswordReq](docs/DtoUpdatePasswordReq.md)
  - [TxingAiApi.DtoUpdatePresetReq](docs/DtoUpdatePresetReq.md)
  - [TxingAiApi.DtoUpdateProfileReq](docs/DtoUpdateProfileReq.md)
+ - [TxingAiApi.DtoUpdateSiteFeaturesReq](docs/DtoUpdateSiteFeaturesReq.md)
  - [TxingAiApi.DtoUpdateWebsiteReq](docs/DtoUpdateWebsiteReq.md)
  - [TxingAiApi.DtoUpdateWorkflowStatusReq](docs/DtoUpdateWorkflowStatusReq.md)
  - [TxingAiApi.DtoValidateWorkflowReq](docs/DtoValidateWorkflowReq.md)
@@ -617,6 +622,8 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.VoPlatformUnsyncedArticleVO](docs/VoPlatformUnsyncedArticleVO.md)
  - [TxingAiApi.VoPresetVO](docs/VoPresetVO.md)
  - [TxingAiApi.VoPublishedWorkflowVO](docs/VoPublishedWorkflowVO.md)
+ - [TxingAiApi.VoSiteFeatureVO](docs/VoSiteFeatureVO.md)
+ - [TxingAiApi.VoSiteFeaturesVO](docs/VoSiteFeaturesVO.md)
  - [TxingAiApi.VoSyncAgentTokenVO](docs/VoSyncAgentTokenVO.md)
  - [TxingAiApi.VoSyncArticleItemVO](docs/VoSyncArticleItemVO.md)
  - [TxingAiApi.VoSyncArticlePageVO](docs/VoSyncArticlePageVO.md)

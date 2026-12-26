@@ -69,6 +69,7 @@ import ApiAdminOpsBlogPublishIngestStatusPost200Response from './model/ApiAdminO
 import ApiAdminOpsChatSessionsIdGet200Response from './model/ApiAdminOpsChatSessionsIdGet200Response';
 import ApiAdminOpsSkillsListGet200Response from './model/ApiAdminOpsSkillsListGet200Response';
 import ApiAdminOpsSkillsPost200Response from './model/ApiAdminOpsSkillsPost200Response';
+import ApiAdminSiteFeaturesGet200Response from './model/ApiAdminSiteFeaturesGet200Response';
 import ApiAdminWebsitesFaviconPost200Response from './model/ApiAdminWebsitesFaviconPost200Response';
 import ApiAdminWebsitesPost200Response from './model/ApiAdminWebsitesPost200Response';
 import ApiAuthExchangePost200Response from './model/ApiAuthExchangePost200Response';
@@ -178,6 +179,7 @@ import DtoUpdateModelReq from './model/DtoUpdateModelReq';
 import DtoUpdatePasswordReq from './model/DtoUpdatePasswordReq';
 import DtoUpdatePresetReq from './model/DtoUpdatePresetReq';
 import DtoUpdateProfileReq from './model/DtoUpdateProfileReq';
+import DtoUpdateSiteFeaturesReq from './model/DtoUpdateSiteFeaturesReq';
 import DtoUpdateWebsiteReq from './model/DtoUpdateWebsiteReq';
 import DtoUpdateWorkflowStatusReq from './model/DtoUpdateWorkflowStatusReq';
 import DtoValidateWorkflowReq from './model/DtoValidateWorkflowReq';
@@ -279,6 +281,8 @@ import VoPlatformTrendPointVO from './model/VoPlatformTrendPointVO';
 import VoPlatformUnsyncedArticleVO from './model/VoPlatformUnsyncedArticleVO';
 import VoPresetVO from './model/VoPresetVO';
 import VoPublishedWorkflowVO from './model/VoPublishedWorkflowVO';
+import VoSiteFeatureVO from './model/VoSiteFeatureVO';
+import VoSiteFeaturesVO from './model/VoSiteFeaturesVO';
 import VoSyncAgentTokenVO from './model/VoSyncAgentTokenVO';
 import VoSyncArticleItemVO from './model/VoSyncArticleItemVO';
 import VoSyncArticlePageVO from './model/VoSyncArticlePageVO';
@@ -676,6 +680,12 @@ export {
      * @property {module:model/ApiAdminOpsSkillsPost200Response}
      */
     ApiAdminOpsSkillsPost200Response,
+
+    /**
+     * The ApiAdminSiteFeaturesGet200Response model constructor.
+     * @property {module:model/ApiAdminSiteFeaturesGet200Response}
+     */
+    ApiAdminSiteFeaturesGet200Response,
 
     /**
      * The ApiAdminWebsitesFaviconPost200Response model constructor.
@@ -1332,6 +1342,12 @@ export {
     DtoUpdateProfileReq,
 
     /**
+     * The DtoUpdateSiteFeaturesReq model constructor.
+     * @property {module:model/DtoUpdateSiteFeaturesReq}
+     */
+    DtoUpdateSiteFeaturesReq,
+
+    /**
      * The DtoUpdateWebsiteReq model constructor.
      * @property {module:model/DtoUpdateWebsiteReq}
      */
@@ -1936,6 +1952,18 @@ export {
      * @property {module:model/VoPublishedWorkflowVO}
      */
     VoPublishedWorkflowVO,
+
+    /**
+     * The VoSiteFeatureVO model constructor.
+     * @property {module:model/VoSiteFeatureVO}
+     */
+    VoSiteFeatureVO,
+
+    /**
+     * The VoSiteFeaturesVO model constructor.
+     * @property {module:model/VoSiteFeaturesVO}
+     */
+    VoSiteFeaturesVO,
 
     /**
      * The VoSyncAgentTokenVO model constructor.

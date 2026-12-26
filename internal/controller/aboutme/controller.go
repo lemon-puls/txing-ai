@@ -1,7 +1,9 @@
 package aboutme
 
 import (
+	"regexp"
 	"sort"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -469,6 +471,58 @@ func coverMediaReqToDomain(items []dto.AboutMeCoverMediaReq) []domain.AboutMeCov
 	return out
 }
 
+// cosRefPattern 匹配 Markdown 内容中的 COS 对象引用 cos://<key>
+// Matches COS object references (cos://<key>) embedded in Markdown content.
+var cosRefPattern = regexp.MustCompile(`cos://([A-Za-z0-9._\-/]+)`)
+
+// replaceMarkdownCosRefs 将 Markdown 中的 cos://<key> 替换为签名 URL（同一 key 只签一次）
+// Rewrites cos://<key> references into signed URLs; sign returns ok=false to keep the original ref.
+func replaceMarkdownCosRefs(text string, sign func(key string) (string, bool)) string {
+	if !strings.Contains(text, "cos://") {
+		return text
+	}
+	cache := make(map[string]string)
+	return cosRefPattern.ReplaceAllStringFunc(text, func(ref string) string {
+		key := strings.TrimPrefix(ref, "cos://")
+		if u, ok := cache[key]; ok {
+			return u
+		}
+		u, ok := sign(key)
+		if !ok || u == "" {
+			return ref
+		}
+		cache[key] = u
+		return u
+	})
+}
+
+// signMarkdownCosRefs 为公开快照中的 Markdown 图片引用现签 COS 下载链接
+// Signs COS references in the public snapshot's Markdown at read time.
+func signMarkdownCosRefs(ctx *gin.Context, text string) string {
+	if !strings.Contains(text, "cos://") {
+		return text
+	}
+	client := utils.GetCosClientFromContext[*utils.COSClient](ctx)
+	if client == nil {
+		return text
+	}
+	return replaceMarkdownCosRefs(text, func(key string) (string, bool) {
+		u, err := client.GenerateDownloadPresignedURL(key)
+		return u, err == nil
+	})
+}
+
+// signProjectMarkdownCosRefs 处理项目架构与亮点详情里的图片引用
+func signProjectMarkdownCosRefs(ctx *gin.Context, p *vo.AboutMeProjectVO) {
+	if p == nil {
+		return
+	}
+	p.Architecture = signMarkdownCosRefs(ctx, p.Architecture)
+	for j := range p.Features {
+		p.Features[j].Detail = signMarkdownCosRefs(ctx, p.Features[j].Detail)
+	}
+}
+
 // signOneProjectMedia 将项目媒体/封面的 key 换成带签名的临时下载 URL
 // 兼容旧数据：历史记录里直接存了完整签名 URL（会过期），读取时提取 key 再重新签名
 // Fill signed download URLs for media/cover keys; legacy rows store full URLs — extract key and re-sign
@@ -913,12 +967,17 @@ func PublicSnapshot(ctx *gin.Context) {
 	heroVO := vo.ToAboutMeHeroVO(hero)
 	signHeroAvatar(ctx, &heroVO)
 
+	projectsVO := vo.ToAboutMeProjectVOs(projects)
+	for i := range projectsVO {
+		signProjectMarkdownCosRefs(ctx, &projectsVO[i])
+	}
+
 	snapshot := vo.AboutMeSnapshotVO{
 		Hero:         heroVO,
 		FloatingIcon: vo.ToAboutMeFloatingIconVOs(floatingIcons),
 		Reasons:      vo.ToAboutMeReasonVOs(reasons),
 		Skills:       vo.ToAboutMeSkillVOs(skills),
-		Projects:     vo.ToAboutMeProjectVOs(projects),
+		Projects:     projectsVO,
 		Timeline:     vo.ToAboutMeTimelineVOs(timelines),
 		Contact:      vo.ToAboutMeContactVO(contact),
 	}

@@ -32,7 +32,7 @@
         <p class="subtitle">智能助手，让我们都有光明的未来</p>
 
         <!-- 直接提问：回车带入新对话（chat 页读取 query.prompt 后自动发送） -->
-        <form class="prompt-box" @submit.prevent="goChat">
+        <form v-if="siteFeatures.isEnabled('chat')" class="prompt-box" @submit.prevent="goChat">
           <el-icon class="prompt-icon"><Search /></el-icon>
           <input
             v-model="prompt"
@@ -72,15 +72,17 @@
 </template>
 
 <script setup name="WelcomePage">
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ChatRound, Shop, Link, Share, Search, Promotion, User } from '@element-plus/icons-vue'
 import { useThemeStore } from '@/stores/theme'
+import { useSiteFeatureStore } from '@/stores/siteFeatures'
 import AuroraRibbons from '@/components/AuroraRibbons.vue'
 import DottedGlobe from '@/components/DottedGlobe.vue'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 
 const themeStore = useThemeStore()
+const siteFeatures = useSiteFeatureStore()
 // 欢迎页是深色系作品（流光 + 点阵星球）：锁定深色呈现，离开时恢复用户偏好；localStorage 不覆写
 // The welcome page is a dark-mode artwork (aurora + dotted globe): render locked dark and
 // restore the user's preference on leave — localStorage is never overwritten
@@ -101,13 +103,14 @@ const prompt = ref('')
 
 // 功能入口与顶部导航一一对应（同标签同去向）；首页即本页，无需入口
 // Entries mirror the top nav one-to-one (same labels, same destinations); home is this page
-const entries = [
+const allEntries = [
   { key: 'chat', label: 'AI 对话', icon: ChatRound, go: () => router.push('/chat') },
   { key: 'assistant', label: 'AI 助手', icon: Shop, go: () => router.push('/assistant') },
   { key: 'websites', label: '网站导航', icon: Link, go: () => router.push('/websites') },
   { key: 'workflow', label: 'AI 应用市场', icon: Share, go: () => router.push('/workflow') },
   { key: 'about', label: '关于作者', icon: User, go: () => router.push('/about') }
 ]
+const entries = computed(() => allEntries.filter((e) => siteFeatures.isEnabled(e.key)))
 
 // 回车/发送：非空时把输入带入新对话（对象传参由 vue-router 自动编码）
 // Enter/send: carry the text into a fresh chat (vue-router encodes object queries)

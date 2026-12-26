@@ -17,6 +17,7 @@ import (
 	"txing-ai/internal/controller/model"
 	"txing-ai/internal/controller/ops"
 	"txing-ai/internal/controller/preset"
+	"txing-ai/internal/controller/site"
 	"txing-ai/internal/controller/user"
 	"txing-ai/internal/controller/website"
 	"txing-ai/internal/controller/wiki"
@@ -71,6 +72,9 @@ func Register(router gin.IRouter, res iface.ResourceProvider) {
 
 	// 文件上传下载相关路由
 	file.Register(group)
+
+	// 客户端功能开关（公开读取 + 管理后台）
+	site.Register(group)
 
 	// 关于我页面路由（公开 + 管理后台）
 	aboutme.Register(group)

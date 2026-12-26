@@ -69,6 +69,7 @@ import ApiAdminOpsBlogPublishIngestStatusPost200Response from '../model/ApiAdmin
 import ApiAdminOpsChatSessionsIdGet200Response from '../model/ApiAdminOpsChatSessionsIdGet200Response';
 import ApiAdminOpsSkillsListGet200Response from '../model/ApiAdminOpsSkillsListGet200Response';
 import ApiAdminOpsSkillsPost200Response from '../model/ApiAdminOpsSkillsPost200Response';
+import ApiAdminSiteFeaturesGet200Response from '../model/ApiAdminSiteFeaturesGet200Response';
 import ApiAdminWebsitesFaviconPost200Response from '../model/ApiAdminWebsitesFaviconPost200Response';
 import ApiAdminWebsitesPost200Response from '../model/ApiAdminWebsitesPost200Response';
 import ApiAuthExchangePost200Response from '../model/ApiAuthExchangePost200Response';
@@ -158,6 +159,7 @@ import DtoUpdateModelReq from '../model/DtoUpdateModelReq';
 import DtoUpdatePasswordReq from '../model/DtoUpdatePasswordReq';
 import DtoUpdatePresetReq from '../model/DtoUpdatePresetReq';
 import DtoUpdateProfileReq from '../model/DtoUpdateProfileReq';
+import DtoUpdateSiteFeaturesReq from '../model/DtoUpdateSiteFeaturesReq';
 import DtoUpdateWebsiteReq from '../model/DtoUpdateWebsiteReq';
 import DtoUpdateWorkflowStatusReq from '../model/DtoUpdateWorkflowStatusReq';
 import DtoValidateWorkflowReq from '../model/DtoValidateWorkflowReq';
@@ -5871,6 +5873,94 @@ export default class DefaultApi {
 
 
     /**
+     * 获取客户端功能开关（管理端）
+     * 返回全部客户端功能开关
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminSiteFeaturesGet200Response} and HTTP response
+     */
+    apiAdminSiteFeaturesGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminSiteFeaturesGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/site/features', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 获取客户端功能开关（管理端）
+     * 返回全部客户端功能开关
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminSiteFeaturesGet200Response}
+     */
+    apiAdminSiteFeaturesGet() {
+      return this.apiAdminSiteFeaturesGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 更新客户端功能开关（管理端）
+     * 仅更新传入的已知功能键，省略的键保持原值；未知键返回参数错误
+     * @param {module:model/DtoUpdateSiteFeaturesReq} data 功能开关
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminSiteFeaturesGet200Response} and HTTP response
+     */
+    apiAdminSiteFeaturesPutWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminSiteFeaturesPut");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminSiteFeaturesGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/site/features', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 更新客户端功能开关（管理端）
+     * 仅更新传入的已知功能键，省略的键保持原值；未知键返回参数错误
+     * @param {module:model/DtoUpdateSiteFeaturesReq} data 功能开关
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminSiteFeaturesGet200Response}
+     */
+    apiAdminSiteFeaturesPut(data) {
+      return this.apiAdminSiteFeaturesPutWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
      * 获取用户列表
      * 获取用户列表，支持分页
      * @param {Number} page 页码
@@ -9139,6 +9229,47 @@ export default class DefaultApi {
      */
     apiPresetPost(data) {
       return this.apiPresetPostWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 客户端功能开关（公开）
+     * 返回客户端各页面功能是否开放，前端用于隐藏导航与拦截路由
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminSiteFeaturesGet200Response} and HTTP response
+     */
+    apiSiteFeaturesGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminSiteFeaturesGet200Response;
+      return this.apiClient.callApi(
+        '/api/site/features', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 客户端功能开关（公开）
+     * 返回客户端各页面功能是否开放，前端用于隐藏导航与拦截路由
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminSiteFeaturesGet200Response}
+     */
+    apiSiteFeaturesGet() {
+      return this.apiSiteFeaturesGetWithHttpInfo()
         .then(function(response_and_data) {
           return response_and_data.data;
         });

@@ -1595,6 +1595,13 @@ definitions:
         example: "13800138000"
         type: string
     type: object
+  dto.UpdateSiteFeaturesReq:
+    properties:
+      features:
+        additionalProperties:
+          type: boolean
+        type: object
+    type: object
   dto.UpdateWebsiteReq:
     properties:
       avatar:
@@ -3514,6 +3521,26 @@ definitions:
         type: string
       topology:
         type: string
+    type: object
+  vo.SiteFeatureVO:
+    properties:
+      description:
+        type: string
+      enabled:
+        type: boolean
+      key:
+        type: string
+      name:
+        type: string
+      path:
+        type: string
+    type: object
+  vo.SiteFeaturesVO:
+    properties:
+      features:
+        items:
+          $ref: '#/definitions/vo.SiteFeatureVO'
+        type: array
     type: object
   vo.SyncAgentTokenVO:
     properties:
@@ -6801,6 +6828,50 @@ paths:
       summary: 运营 Agent Skill 列表
       tags:
       - 运营助手
+  /api/admin/site/features:
+    get:
+      description: 返回全部客户端功能开关
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SiteFeaturesVO'
+              type: object
+      summary: 获取客户端功能开关（管理端）
+      tags:
+      - 站点设置
+    put:
+      consumes:
+      - application/json
+      description: 仅更新传入的已知功能键，省略的键保持原值；未知键返回参数错误
+      parameters:
+      - description: 功能开关
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateSiteFeaturesReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SiteFeaturesVO'
+              type: object
+      summary: 更新客户端功能开关（管理端）
+      tags:
+      - 站点设置
   /api/admin/user/list:
     get:
       consumes:
@@ -8628,6 +8699,24 @@ paths:
       summary: 获取预设列表
       tags:
       - 预设管理
+  /api/site/features:
+    get:
+      description: 返回客户端各页面功能是否开放，前端用于隐藏导航与拦截路由
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.SiteFeaturesVO'
+              type: object
+      summary: 客户端功能开关（公开）
+      tags:
+      - 站点设置
   /api/user/forgot-password:
     post:
       consumes:

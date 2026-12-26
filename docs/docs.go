@@ -4859,6 +4859,82 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/site/features": {
+            "get": {
+                "description": "返回全部客户端功能开关",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "站点设置"
+                ],
+                "summary": "获取客户端功能开关（管理端）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SiteFeaturesVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "仅更新传入的已知功能键，省略的键保持原值；未知键返回参数错误",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "站点设置"
+                ],
+                "summary": "更新客户端功能开关（管理端）",
+                "parameters": [
+                    {
+                        "description": "功能开关",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateSiteFeaturesReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SiteFeaturesVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/user/list": {
             "get": {
                 "description": "获取用户列表，支持分页",
@@ -7737,6 +7813,38 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/utils.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/site/features": {
+            "get": {
+                "description": "返回客户端各页面功能是否开放，前端用于隐藏导航与拦截路由",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "站点设置"
+                ],
+                "summary": "客户端功能开关（公开）",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.SiteFeaturesVO"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -11494,6 +11602,17 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.UpdateSiteFeaturesReq": {
+            "type": "object",
+            "properties": {
+                "features": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "boolean"
+                    }
+                }
+            }
+        },
         "dto.UpdateWebsiteReq": {
             "type": "object",
             "properties": {
@@ -14301,6 +14420,37 @@ const docTemplate = `{
                 },
                 "topology": {
                     "type": "string"
+                }
+            }
+        },
+        "vo.SiteFeatureVO": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.SiteFeaturesVO": {
+            "type": "object",
+            "properties": {
+                "features": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.SiteFeatureVO"
+                    }
                 }
             }
         },
