@@ -46,13 +46,7 @@
           {{ displayedSubtitle }}
         </p>
         <div class="hero-actions animate-on-scroll delay-2">
-          <el-button type="primary" size="large" round @click="openOverview" class="action-btn">
-            <span class="btn-content">
-              <el-icon><Grid /></el-icon>
-              项目总览
-            </span>
-          </el-button>
-          <el-button size="large" round @click="scrollToProjects" class="action-btn secondary">
+          <el-button type="primary" size="large" round @click="scrollToProjects" class="action-btn">
             <span class="btn-content">
               查看我的作品
               <el-icon class="btn-arrow"><ArrowDown /></el-icon>
@@ -158,38 +152,33 @@
       <div class="section-header animate-on-scroll">
         <h2 class="section-title">精选作品</h2>
         <div class="title-underline"></div>
-        <p class="section-subtitle">点击卡片展开查看详情 · 可打开项目总览快速筛选浏览</p>
+        <p class="section-subtitle">点击卡片展开查看详情</p>
       </div>
 
-      <!-- 项目总览入口：全屏作品集速览，方便面试官快速了解全部项目 -->
-      <!-- Project overview entry: fullscreen portfolio brief for quickly scanning every project -->
-      <div class="overview-entry animate-on-scroll">
-        <button type="button" class="overview-entry-btn" @click="openOverview">
-          <el-icon><Grid /></el-icon>
-          <span>打开项目总览</span>
-          <em>一屏纵览 {{ projects.length }} 个项目</em>
-          <el-icon class="overview-entry-arrow"><ArrowRight /></el-icon>
-        </button>
-      </div>
-
-      <!-- 项目类别切换器：全部 / 公司项目 / 个人项目 -->
-      <!-- Project category switcher: all / company / personal -->
-      <div class="project-filter animate-on-scroll" role="tablist" aria-label="项目类别切换">
-        <div class="filter-track">
-          <div class="filter-thumb" :style="{ transform: `translateX(${filterIndex * 100}%)` }"></div>
-          <button
-            v-for="opt in filterOptions"
-            :key="opt.value"
-            class="filter-btn"
-            :class="{ active: projectFilter === opt.value }"
-            role="tab"
-            :aria-selected="projectFilter === opt.value"
-            @click="switchFilter(opt.value)"
-          >
-            <span class="filter-count">{{ countByCategory(opt.value) }}</span>
-            {{ opt.label }}
-          </button>
+      <!-- 项目类别切换器 + 项目总览弹窗入口 -->
+      <!-- Project category switcher + project overview dialog entry -->
+      <div class="projects-toolbar animate-on-scroll">
+        <div class="project-filter" role="tablist" aria-label="项目类别切换">
+          <div class="filter-track">
+            <div class="filter-thumb" :style="{ transform: `translateX(${filterIndex * 100}%)` }"></div>
+            <button
+              v-for="opt in filterOptions"
+              :key="opt.value"
+              class="filter-btn"
+              :class="{ active: projectFilter === opt.value }"
+              role="tab"
+              :aria-selected="projectFilter === opt.value"
+              @click="switchFilter(opt.value)"
+            >
+              <span class="filter-count">{{ countByCategory(opt.value) }}</span>
+              {{ opt.label }}
+            </button>
+          </div>
         </div>
+        <button type="button" class="overview-trigger" title="一屏速览全部项目" @click="openOverview">
+          <el-icon><Grid /></el-icon>
+          <span>项目总览</span>
+        </button>
       </div>
 
       <div class="projects-grid">
@@ -467,8 +456,8 @@
       </div>
     </section>
 
-    <!-- 项目总览：全屏作品集速览 -->
-    <!-- Project overview: fullscreen portfolio brief -->
+    <!-- 项目总览弹窗：一屏速览全部项目 -->
+    <!-- Project overview dialog: scan every project in one view -->
     <ProjectOverview
       v-model:visible="overviewVisible"
       :projects="projects"
@@ -2312,49 +2301,51 @@ const scrollToContact = () => {
   margin: 0 auto;
 }
 
-/* 项目总览入口按钮：渐变描边胶囊，通往全屏速览 */
-/* Project overview entry: gradient-outlined pill opening the fullscreen brief */
-.overview-entry {
+/* 筛选工具条：类别切换 + 项目总览入口并排，样式与分段控件统一 */
+/* Filter toolbar: category switcher + overview entry aligned with the segmented control */
+.projects-toolbar {
   display: flex;
+  align-items: center;
   justify-content: center;
-  margin: -26px auto 34px;
+  flex-wrap: wrap;
+  gap: 14px;
+  max-width: 1080px;
+  margin: 0 auto 44px;
 
-  .overview-entry-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    padding: 12px 22px;
-    border: 1px solid var(--el-color-primary-light-5);
-    border-radius: 999px;
-    background: linear-gradient(135deg, var(--el-color-primary-light-9), var(--el-bg-color));
+  .project-filter {
+    max-width: none;
+    margin: 0;
+  }
+}
+
+.overview-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-regular);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  transition: color 0.25s, border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+
+  .el-icon {
+    font-size: 16px;
     color: var(--el-color-primary);
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: 0 8px 24px rgba(43, 94, 255, 0.12);
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s, border-color 0.3s;
+  }
 
-    em {
-      font-style: normal;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--el-text-color-secondary);
-    }
-
-    .overview-entry-arrow {
-      transition: transform 0.3s;
-    }
-
-    &:hover {
-      transform: translateY(-2px);
-      border-color: var(--el-color-primary);
-      box-shadow: 0 12px 30px rgba(43, 94, 255, 0.22);
-
-      .overview-entry-arrow {
-        transform: translateX(4px);
-      }
-    }
+  &:hover {
+    color: var(--el-color-primary);
+    border-color: var(--el-color-primary-light-5);
+    box-shadow: 0 10px 26px rgba(43, 94, 255, 0.14);
+    transform: translateY(-1px);
   }
 }
 
