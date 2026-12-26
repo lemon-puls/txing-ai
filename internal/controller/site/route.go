@@ -12,8 +12,6 @@ func Register(router gin.IRouter) {
 	router.GET("/site/features", PublicFeatures)
 
 	adminGroup := router.Group("/admin/site", middleware.AuthMiddleware())
-	{
-		adminGroup.GET("/features", AdminGetFeatures)
-		adminGroup.PUT("/features", AdminUpdateFeatures)
-	}
+	adminGroup.GET("/features", AdminGetFeatures)
+	adminGroup.PUT("/features", AdminUpdateFeatures)
 }

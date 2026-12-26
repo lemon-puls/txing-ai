@@ -178,16 +178,17 @@ func AdminUpdateFeatures(ctx *gin.Context) {
 	db := utils.GetDBFromContext[*gorm.DB](ctx)
 	var row domain.SiteSetting
 	err = db.Order("id asc").First(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
 		row = domain.SiteSetting{Features: string(raw)}
 		if err := db.Create(&row).Error; err != nil {
 			utils.ErrorWithMsg(ctx, "保存功能开关失败", err)
 			return
 		}
-	} else if err != nil {
+	case err != nil:
 		utils.ErrorWithMsg(ctx, "保存功能开关失败", err)
 		return
-	} else {
+	default:
 		row.Features = string(raw)
 		if err := db.Save(&row).Error; err != nil {
 			utils.ErrorWithMsg(ctx, "保存功能开关失败", err)
