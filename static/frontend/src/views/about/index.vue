@@ -189,6 +189,7 @@
               :interval="5000"
               arrow="hover"
               :indicator-position="'none'"
+              @click.stop
             >
               <el-carousel-item v-for="(m, mIdx) in project.coverMedia" :key="mIdx">
                 <!-- contain 完整展示 + 模糊垫底：任何比例都不裁切，留边由图片自身的模糊放大填充 -->
@@ -196,7 +197,7 @@
                 <div class="cover-media-wrap">
                   <template v-if="m.type === 'image'">
                     <img :src="m.url" class="cover-media-blur" alt="" aria-hidden="true" />
-                    <img :src="m.url" class="cover-media" alt="" />
+                    <img :src="m.url" class="cover-media" :alt="project.name" @click.stop="openCoverPreview(project, m)" />
                   </template>
                   <video
                     v-else
@@ -206,7 +207,7 @@
                     loop
                     preload="metadata"
                     playsinline
-                    @click.stop
+                    @click.stop="openCoverPreview(project, m)"
                     @mouseenter="$event.target.play()"
                     @mouseleave="$event.target.pause()"
                   />
@@ -226,7 +227,16 @@
               <el-icon><component :is="project.icon" /></el-icon>
             </div>
             <div class="project-badge">{{ project.badge }}</div>
-            <div class="expand-hint">
+            <div
+              class="expand-hint"
+              role="button"
+              tabindex="0"
+              :aria-label="expandedProject === project.id ? '收起详情' : '展开详情'"
+              :title="expandedProject === project.id ? '收起详情' : '展开详情'"
+              @click.stop="toggleProject(project.id)"
+              @keydown.enter.stop.prevent="toggleProject(project.id)"
+              @keydown.space.stop.prevent="toggleProject(project.id)"
+            >
               <el-icon class="expand-icon" :class="{ 'rotated': expandedProject === project.id }">
                 <ArrowDown />
               </el-icon>
@@ -943,6 +953,14 @@ const currentMedia = ref(null)
 const openMediaPreview = (media) => {
   currentMedia.value = media
   mediaPreviewVisible.value = true
+}
+
+// 项目封面图 / 封面视频同样支持点击放大查看
+const openCoverPreview = (project, media) => {
+  openMediaPreview({
+    ...media,
+    caption: media.caption || `${project.name} · 封面`
+  })
 }
 
 // ===== 架构图放大查看器（全屏，滚轮缩放 / 拖拽平移 / 双击适应屏幕） =====
@@ -2396,6 +2414,7 @@ const scrollToContact = () => {
         width: 100%;
         height: 100%;
         object-fit: contain;
+        cursor: zoom-in;
       }
     }
 
