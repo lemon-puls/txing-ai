@@ -149,6 +149,7 @@ const emptyForm = () =>
     techStack: [],
     features: [],
     architecture: '',
+    showPromo: false,
     sort: 0
   })
 
@@ -186,6 +187,7 @@ const openEdit = async (it) => {
       techStack: (d.techStack || []).map((t) => ({ ...t })),
       features: (d.features || []).map((f) => ({ ...f })),
       architecture: d.architecture || '',
+      showPromo: !!d.showPromo,
       sort: d.sort ?? 0
     })
     drawerVisible.value = true
@@ -215,6 +217,7 @@ const buildPayload = (f) => ({
   techStack: f.techStack || [],
   features: f.features || [],
   architecture: f.architecture || '',
+  showPromo: !!f.showPromo,
   sort: f.sort ?? 0
 })
 

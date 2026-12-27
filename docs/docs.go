@@ -129,6 +129,80 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/admin/about/film": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "关于我管理"
+                ],
+                "summary": "获取自我介绍影片配置",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.AboutMeFilmVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "关于我管理"
+                ],
+                "summary": "创建或更新自我介绍影片配置",
+                "parameters": [
+                    {
+                        "description": "影片配置",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UpdateAboutMeFilmReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/vo.AboutMeFilmVO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/about/floating-icon": {
             "post": {
                 "consumes": [
@@ -9737,6 +9811,17 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.AboutMeFilmShotReq": {
+            "type": "object",
+            "properties": {
+                "caption": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.AboutMeMediaReq": {
             "type": "object",
             "properties": {
@@ -9747,6 +9832,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.AboutMeReasonQuestionReq": {
+            "type": "object",
+            "properties": {
+                "hl": {
+                    "type": "string"
+                },
+                "post": {
+                    "type": "string"
+                },
+                "pre": {
                     "type": "string"
                 }
             }
@@ -10176,6 +10275,9 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "showPromo": {
+                    "type": "boolean"
+                },
                 "sort": {
                     "type": "integer"
                 },
@@ -10214,6 +10316,15 @@ const docTemplate = `{
                 },
                 "emoji": {
                     "type": "string"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "question": {
+                    "$ref": "#/definitions/dto.AboutMeReasonQuestionReq"
                 },
                 "sort": {
                     "type": "integer"
@@ -11153,6 +11264,24 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.UpdateAboutMeFilmReq": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "shots": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.AboutMeFilmShotReq"
+                    }
+                }
+            }
+        },
         "dto.UpdateAboutMeFloatingIconReq": {
             "type": "object",
             "properties": {
@@ -11183,6 +11312,12 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "quickQuestions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "statusText": {
                     "type": "string"
@@ -11261,6 +11396,9 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "showPromo": {
+                    "type": "boolean"
+                },
                 "sort": {
                     "type": "integer"
                 },
@@ -11294,6 +11432,15 @@ const docTemplate = `{
                 },
                 "emoji": {
                     "type": "string"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "question": {
+                    "$ref": "#/definitions/dto.AboutMeReasonQuestionReq"
                 },
                 "sort": {
                     "type": "integer"
@@ -11968,6 +12115,38 @@ const docTemplate = `{
                 }
             }
         },
+        "vo.AboutMeFilmShotVO": {
+            "type": "object",
+            "properties": {
+                "caption": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "vo.AboutMeFilmVO": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "object",
+                    "additionalProperties": true
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "shots": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/vo.AboutMeFilmShotVO"
+                    }
+                }
+            }
+        },
         "vo.AboutMeFloatingIconVO": {
             "type": "object",
             "properties": {
@@ -12006,6 +12185,12 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "quickQuestions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "statusText": {
                     "type": "string"
@@ -12093,6 +12278,9 @@ const docTemplate = `{
                 "name": {
                     "type": "string"
                 },
+                "showPromo": {
+                    "type": "boolean"
+                },
                 "sort": {
                     "type": "integer"
                 },
@@ -12110,6 +12298,20 @@ const docTemplate = `{
                 }
             }
         },
+        "vo.AboutMeReasonQuestionItem": {
+            "type": "object",
+            "properties": {
+                "hl": {
+                    "type": "string"
+                },
+                "post": {
+                    "type": "string"
+                },
+                "pre": {
+                    "type": "string"
+                }
+            }
+        },
         "vo.AboutMeReasonVO": {
             "type": "object",
             "properties": {
@@ -12121,6 +12323,15 @@ const docTemplate = `{
                 },
                 "id": {
                     "type": "integer"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "question": {
+                    "$ref": "#/definitions/vo.AboutMeReasonQuestionItem"
                 },
                 "sort": {
                     "type": "integer"
@@ -12173,6 +12384,9 @@ const docTemplate = `{
             "properties": {
                 "contact": {
                     "$ref": "#/definitions/vo.AboutMeContactVO"
+                },
+                "film": {
+                    "$ref": "#/definitions/vo.AboutMeFilmVO"
                 },
                 "floatingIcons": {
                     "type": "array",

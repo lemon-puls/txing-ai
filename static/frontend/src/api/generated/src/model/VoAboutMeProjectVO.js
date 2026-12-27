@@ -90,6 +90,9 @@ class VoAboutMeProjectVO {
             if (data.hasOwnProperty('name')) {
                 obj['name'] = ApiClient.convertToType(data['name'], 'String');
             }
+            if (data.hasOwnProperty('showPromo')) {
+                obj['showPromo'] = ApiClient.convertToType(data['showPromo'], 'Boolean');
+            }
             if (data.hasOwnProperty('sort')) {
                 obj['sort'] = ApiClient.convertToType(data['sort'], 'Number');
             }
@@ -264,6 +267,11 @@ VoAboutMeProjectVO.prototype['media'] = undefined;
  * @member {String} name
  */
 VoAboutMeProjectVO.prototype['name'] = undefined;
+
+/**
+ * @member {Boolean} showPromo
+ */
+VoAboutMeProjectVO.prototype['showPromo'] = undefined;
 
 /**
  * @member {Number} sort

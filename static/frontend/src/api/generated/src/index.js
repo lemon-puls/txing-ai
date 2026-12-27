@@ -15,6 +15,7 @@
 import ApiClient from './ApiClient';
 import ApiAboutGet200Response from './model/ApiAboutGet200Response';
 import ApiAdminAboutContactGet200Response from './model/ApiAdminAboutContactGet200Response';
+import ApiAdminAboutFilmGet200Response from './model/ApiAdminAboutFilmGet200Response';
 import ApiAdminAboutFloatingIconPost200Response from './model/ApiAdminAboutFloatingIconPost200Response';
 import ApiAdminAboutHeroGet200Response from './model/ApiAdminAboutHeroGet200Response';
 import ApiAdminAboutProjectPost200Response from './model/ApiAdminAboutProjectPost200Response';
@@ -108,7 +109,9 @@ import DomainWikiPage from './model/DomainWikiPage';
 import DomainWikiSource from './model/DomainWikiSource';
 import DomainWikiSourceRef from './model/DomainWikiSourceRef';
 import DtoAboutMeCoverMediaReq from './model/DtoAboutMeCoverMediaReq';
+import DtoAboutMeFilmShotReq from './model/DtoAboutMeFilmShotReq';
 import DtoAboutMeMediaReq from './model/DtoAboutMeMediaReq';
+import DtoAboutMeReasonQuestionReq from './model/DtoAboutMeReasonQuestionReq';
 import DtoAgentExecReq from './model/DtoAgentExecReq';
 import DtoArticleIDsReq from './model/DtoArticleIDsReq';
 import DtoBatchDeleteRequest from './model/DtoBatchDeleteRequest';
@@ -166,6 +169,7 @@ import DtoSyncImportReq from './model/DtoSyncImportReq';
 import DtoSyncPushReq from './model/DtoSyncPushReq';
 import DtoUpdateAboutMeContactReq from './model/DtoUpdateAboutMeContactReq';
 import DtoUpdateAboutMeContactReqLinksInner from './model/DtoUpdateAboutMeContactReqLinksInner';
+import DtoUpdateAboutMeFilmReq from './model/DtoUpdateAboutMeFilmReq';
 import DtoUpdateAboutMeFloatingIconReq from './model/DtoUpdateAboutMeFloatingIconReq';
 import DtoUpdateAboutMeHeroReq from './model/DtoUpdateAboutMeHeroReq';
 import DtoUpdateAboutMeProjectReq from './model/DtoUpdateAboutMeProjectReq';
@@ -197,10 +201,13 @@ import VoAboutMeContactLink from './model/VoAboutMeContactLink';
 import VoAboutMeContactVO from './model/VoAboutMeContactVO';
 import VoAboutMeCoverMediaItem from './model/VoAboutMeCoverMediaItem';
 import VoAboutMeFeatureItem from './model/VoAboutMeFeatureItem';
+import VoAboutMeFilmShotVO from './model/VoAboutMeFilmShotVO';
+import VoAboutMeFilmVO from './model/VoAboutMeFilmVO';
 import VoAboutMeFloatingIconVO from './model/VoAboutMeFloatingIconVO';
 import VoAboutMeHeroVO from './model/VoAboutMeHeroVO';
 import VoAboutMeMediaItem from './model/VoAboutMeMediaItem';
 import VoAboutMeProjectVO from './model/VoAboutMeProjectVO';
+import VoAboutMeReasonQuestionItem from './model/VoAboutMeReasonQuestionItem';
 import VoAboutMeReasonVO from './model/VoAboutMeReasonVO';
 import VoAboutMeSkillVO from './model/VoAboutMeSkillVO';
 import VoAboutMeSnapshotVO from './model/VoAboutMeSnapshotVO';
@@ -356,6 +363,12 @@ export {
      * @property {module:model/ApiAdminAboutContactGet200Response}
      */
     ApiAdminAboutContactGet200Response,
+
+    /**
+     * The ApiAdminAboutFilmGet200Response model constructor.
+     * @property {module:model/ApiAdminAboutFilmGet200Response}
+     */
+    ApiAdminAboutFilmGet200Response,
 
     /**
      * The ApiAdminAboutFloatingIconPost200Response model constructor.
@@ -916,10 +929,22 @@ export {
     DtoAboutMeCoverMediaReq,
 
     /**
+     * The DtoAboutMeFilmShotReq model constructor.
+     * @property {module:model/DtoAboutMeFilmShotReq}
+     */
+    DtoAboutMeFilmShotReq,
+
+    /**
      * The DtoAboutMeMediaReq model constructor.
      * @property {module:model/DtoAboutMeMediaReq}
      */
     DtoAboutMeMediaReq,
+
+    /**
+     * The DtoAboutMeReasonQuestionReq model constructor.
+     * @property {module:model/DtoAboutMeReasonQuestionReq}
+     */
+    DtoAboutMeReasonQuestionReq,
 
     /**
      * The DtoAgentExecReq model constructor.
@@ -1264,6 +1289,12 @@ export {
     DtoUpdateAboutMeContactReqLinksInner,
 
     /**
+     * The DtoUpdateAboutMeFilmReq model constructor.
+     * @property {module:model/DtoUpdateAboutMeFilmReq}
+     */
+    DtoUpdateAboutMeFilmReq,
+
+    /**
      * The DtoUpdateAboutMeFloatingIconReq model constructor.
      * @property {module:model/DtoUpdateAboutMeFloatingIconReq}
      */
@@ -1450,6 +1481,18 @@ export {
     VoAboutMeFeatureItem,
 
     /**
+     * The VoAboutMeFilmShotVO model constructor.
+     * @property {module:model/VoAboutMeFilmShotVO}
+     */
+    VoAboutMeFilmShotVO,
+
+    /**
+     * The VoAboutMeFilmVO model constructor.
+     * @property {module:model/VoAboutMeFilmVO}
+     */
+    VoAboutMeFilmVO,
+
+    /**
      * The VoAboutMeFloatingIconVO model constructor.
      * @property {module:model/VoAboutMeFloatingIconVO}
      */
@@ -1472,6 +1515,12 @@ export {
      * @property {module:model/VoAboutMeProjectVO}
      */
     VoAboutMeProjectVO,
+
+    /**
+     * The VoAboutMeReasonQuestionItem model constructor.
+     * @property {module:model/VoAboutMeReasonQuestionItem}
+     */
+    VoAboutMeReasonQuestionItem,
 
     /**
      * The VoAboutMeReasonVO model constructor.

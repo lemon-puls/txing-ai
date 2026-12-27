@@ -1,6 +1,7 @@
 package vo
 
 import (
+	"encoding/json"
 	"time"
 
 	"txing-ai/internal/domain"
@@ -9,8 +10,8 @@ import (
 // AboutMeHeroVO 关于我 - Hero 视图对象
 // About Me Hero view object
 type AboutMeHeroVO struct {
-	Id         int64     `json:"id"`
-	AvatarText string    `json:"avatarText"`
+	Id         int64  `json:"id"`
+	AvatarText string `json:"avatarText"`
 	// AvatarImage 头像图片的临时签名下载 URL（前端直接可用）；AvatarImageKey 为 COS 对象 key（管理端回填表单用）
 	// AvatarImage is the signed temporary download URL; AvatarImageKey is the raw COS key (admin form round-trip)
 	AvatarImage    string    `json:"avatarImage"`
@@ -18,11 +19,16 @@ type AboutMeHeroVO struct {
 	StatusText     string    `json:"statusText"`
 	Name           string    `json:"name"`
 	Subtitle       string    `json:"subtitle"`
+	QuickQuestions []string  `json:"quickQuestions"`
 	CreateAt       time.Time `json:"createAt"`
 	UpdateAt       time.Time `json:"updateAt"`
 }
 
 func ToAboutMeHeroVO(h domain.AboutMeHero) AboutMeHeroVO {
+	quick := h.QuickQuestions
+	if quick == nil {
+		quick = []string{}
+	}
 	return AboutMeHeroVO{
 		Id:             h.Id,
 		AvatarText:     h.AvatarText,
@@ -31,6 +37,7 @@ func ToAboutMeHeroVO(h domain.AboutMeHero) AboutMeHeroVO {
 		StatusText:     h.StatusText,
 		Name:           h.Name,
 		Subtitle:       h.Subtitle,
+		QuickQuestions: quick,
 		CreateAt:       h.CreateTime,
 		UpdateAt:       h.UpdateTime,
 	}
@@ -64,13 +71,21 @@ func ToAboutMeFloatingIconVOs(items []domain.AboutMeFloatingIcon) []AboutMeFloat
 
 // AboutMeReasonVO 为什么选择我视图对象
 type AboutMeReasonVO struct {
-	Id    int64             `json:"id"`
-	Emoji string            `json:"emoji"`
-	Title string            `json:"title"`
-	Desc  string            `json:"desc"`
-	Tags  []string          `json:"tags"`
-	Stats []AboutMeStatItem `json:"stats"`
-	Sort  int               `json:"sort"`
+	Id       int64                     `json:"id"`
+	Emoji    string                    `json:"emoji"`
+	Title    string                    `json:"title"`
+	Desc     string                    `json:"desc"`
+	Tags     []string                  `json:"tags"`
+	Stats    []AboutMeStatItem         `json:"stats"`
+	Question AboutMeReasonQuestionItem `json:"question"`
+	Points   []string                  `json:"points"`
+	Sort     int                       `json:"sort"`
+}
+
+type AboutMeReasonQuestionItem struct {
+	Pre  string `json:"pre"`
+	Hl   string `json:"hl"`
+	Post string `json:"post"`
 }
 
 type AboutMeStatItem struct {
@@ -87,6 +102,10 @@ func ToAboutMeReasonVO(r domain.AboutMeReason) AboutMeReasonVO {
 	if tags == nil {
 		tags = []string{}
 	}
+	points := r.Points
+	if points == nil {
+		points = []string{}
+	}
 	return AboutMeReasonVO{
 		Id:    r.Id,
 		Emoji: r.Emoji,
@@ -94,7 +113,13 @@ func ToAboutMeReasonVO(r domain.AboutMeReason) AboutMeReasonVO {
 		Desc:  r.Desc,
 		Tags:  tags,
 		Stats: stats,
-		Sort:  r.Sort,
+		Question: AboutMeReasonQuestionItem{
+			Pre:  r.Question.Pre,
+			Hl:   r.Question.Hl,
+			Post: r.Question.Post,
+		},
+		Points: points,
+		Sort:   r.Sort,
 	}
 }
 
@@ -156,6 +181,7 @@ type AboutMeProjectVO struct {
 	TechStack    []AboutMeTechItem       `json:"techStack"`
 	Architecture string                  `json:"architecture"` // 系统架构总览(Markdown,支持mermaid) / architecture overview
 	Features     []AboutMeFeatureItem    `json:"features"`
+	ShowPromo    bool                    `json:"showPromo"`
 	Sort         int                     `json:"sort"`
 }
 
@@ -226,6 +252,7 @@ func ToAboutMeProjectVO(p domain.AboutMeProject) AboutMeProjectVO {
 		TechStack:    tech,
 		Architecture: p.Architecture,
 		Features:     feats,
+		ShowPromo:    p.ShowPromo,
 		Sort:         p.Sort,
 	}
 }
@@ -308,4 +335,40 @@ type AboutMeSnapshotVO struct {
 	Projects     []AboutMeProjectVO      `json:"projects"`
 	Timeline     []AboutMeTimelineVO     `json:"timeline"`
 	Contact      AboutMeContactVO        `json:"contact"`
+	Film         *AboutMeFilmVO          `json:"film,omitempty"`
+}
+
+// AboutMeFilmShotVO 影片截图视图对象
+type AboutMeFilmShotVO struct {
+	Key     string `json:"key"`
+	URL     string `json:"url"`
+	Caption string `json:"caption"`
+}
+
+// AboutMeFilmVO 自我介绍影片视图对象（Content 原样下发 JSON 对象）
+type AboutMeFilmVO struct {
+	Enabled bool                   `json:"enabled"`
+	Content map[string]interface{} `json:"content"`
+	Shots   []AboutMeFilmShotVO    `json:"shots"`
+}
+
+func ToAboutMeFilmVO(f *domain.AboutMeFilm) AboutMeFilmVO {
+	var content map[string]interface{}
+	if f.Content != "" {
+		if err := json.Unmarshal([]byte(f.Content), &content); err != nil {
+			content = nil
+		}
+	}
+	if content == nil {
+		content = map[string]interface{}{}
+	}
+	shots := make([]AboutMeFilmShotVO, 0, len(f.Shots))
+	for _, s := range f.Shots {
+		shots = append(shots, AboutMeFilmShotVO{Key: s.Key, URL: s.URL, Caption: s.Caption})
+	}
+	return AboutMeFilmVO{
+		Enabled: f.Enabled,
+		Content: content,
+		Shots:   shots,
+	}
 }

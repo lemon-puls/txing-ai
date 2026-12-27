@@ -89,6 +89,7 @@
 
       <div class="sections">
         <HeroSection :data="hero" @changed="() => onSectionChanged('hero')" />
+        <FilmSection :data="film" @changed="() => onSectionChanged('film')" />
         <FloatingIconSection :list="lists.floating" @changed="() => onSectionChanged('floating')" />
         <ReasonSection :list="lists.reasons" @changed="() => onSectionChanged('reasons')" />
         <SkillSection :list="lists.skills" @changed="() => onSectionChanged('skills')" />
@@ -113,6 +114,7 @@ import { resolveIcon } from '@/utils/iconResolver.js'
 import { SECTIONS, SECTION_IDS, previewUrl } from './constants'
 import PreviewDrawer from './components/PreviewDrawer.vue'
 import HeroSection from './components/HeroSection.vue'
+import FilmSection from './components/FilmSection.vue'
 import FloatingIconSection from './components/FloatingIconSection.vue'
 import ReasonSection from './components/ReasonSection.vue'
 import SkillSection from './components/SkillSection.vue'
@@ -129,12 +131,17 @@ const lists = reactive({
   timeline: []
 })
 const hero = ref(null)
+const film = ref(null)
 const contact = ref(null)
 
 const loaders = {
   hero: async () => {
     const res = await defaultApi.apiAdminAboutHeroGet()
     if (res?.code === 0) hero.value = res.data || null
+  },
+  film: async () => {
+    const res = await defaultApi.apiAdminAboutFilmGet()
+    if (res?.code === 0) film.value = res.data || null
   },
   floating: async () => {
     const res = await defaultApi.apiAdminAboutFloatingIconListGet(1, 200, {})
@@ -195,8 +202,11 @@ const emptySections = computed(() => stats.value.filter((s) => s.count === 0))
 const sectionIdOf = (key) => SECTIONS.find((s) => s.key === key)?.id || ''
 // hero 是单例区块（不在 stats chips 中）：有数据即为 1，避免导航上误显示「暂无内容」警示点
 // hero is a singleton (not in stats chips): treat presence as 1 so the nav dot doesn't misfire
-const countOf = (key) =>
-  key === 'hero' ? (hero.value ? 1 : 0) : (stats.value.find((s) => s.key === key)?.count ?? null)
+const countOf = (key) => {
+  if (key === 'hero') return hero.value ? 1 : 0
+  if (key === 'film') return film.value?.content && Object.keys(film.value.content).length ? 1 : 0
+  return stats.value.find((s) => s.key === key)?.count ?? null
+}
 
 // ==================== 锚点导航 + scrollspy ====================
 // 注意：滚动容器是 el-main（AdminLayout .main），不是 window —— IntersectionObserver 必须指定 root

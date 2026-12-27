@@ -7,6 +7,7 @@
 // Section metadata shared by anchor nav / scrollspy / stats chips
 export const SECTIONS = [
   { id: 'section-hero', key: 'hero', label: 'Hero 顶部', icon: 'UserFilled' },
+  { id: 'section-film', key: 'film', label: '自我介绍影片', icon: 'VideoCamera' },
   { id: 'section-floating', key: 'floating', label: '浮动图标', icon: 'MagicStick' },
   { id: 'section-reasons', key: 'reasons', label: '为什么选择我', icon: 'Stamp' },
   { id: 'section-skills', key: 'skills', label: '核心能力', icon: 'Cpu' },
@@ -17,7 +18,7 @@ export const SECTIONS = [
 
 export const SECTION_IDS = SECTIONS.map((s) => s.id)
 
-// 项目封面渐变色板：必须与前台 .project-gradient-1..4 逐字一致（views/about/index.vue）
+// 项目封面渐变色板：必须与前台 .project-gradient-1..4 逐字一致（views/about/components/ProjectsSection.vue）
 // Project gradient palette: must match front-end .project-gradient-1..4 exactly
 export const PROJECT_GRADIENTS = [
   { value: 1, label: '紫蓝', from: '#667eea', to: '#764ba2' },

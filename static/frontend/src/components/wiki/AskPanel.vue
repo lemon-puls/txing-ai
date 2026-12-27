@@ -332,6 +332,10 @@ const stop = () => {
   }
 }
 
+// 暴露给外部入口（如关于作者首屏「快捷问 AI」）：直接发起一次提问（sending 中自动忽略）
+// Expose ask(text) so outer entry points can trigger a question (ignored while sending)
+defineExpose({ ask: sendMessage })
+
 onBeforeUnmount(stop)
 </script>
 

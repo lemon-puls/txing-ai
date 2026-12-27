@@ -10,6 +10,7 @@ Name | Type | Description | Notes
 **createAt** | **String** |  | [optional] 
 **id** | **Number** |  | [optional] 
 **name** | **String** |  | [optional] 
+**quickQuestions** | **[String]** |  | [optional] 
 **statusText** | **String** |  | [optional] 
 **subtitle** | **String** |  | [optional] 
 **updateAt** | **String** |  | [optional] 

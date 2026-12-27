@@ -269,6 +269,13 @@ definitions:
       type:
         type: string
     type: object
+  dto.AboutMeFilmShotReq:
+    properties:
+      caption:
+        type: string
+      key:
+        type: string
+    type: object
   dto.AboutMeMediaReq:
     properties:
       caption:
@@ -276,6 +283,15 @@ definitions:
       key:
         type: string
       type:
+        type: string
+    type: object
+  dto.AboutMeReasonQuestionReq:
+    properties:
+      hl:
+        type: string
+      post:
+        type: string
+      pre:
         type: string
     type: object
   dto.AgentExecReq:
@@ -567,6 +583,8 @@ definitions:
         type: array
       name:
         type: string
+      showPromo:
+        type: boolean
       sort:
         type: integer
       tags:
@@ -594,6 +612,12 @@ definitions:
         type: string
       emoji:
         type: string
+      points:
+        items:
+          type: string
+        type: array
+      question:
+        $ref: '#/definitions/dto.AboutMeReasonQuestionReq'
       sort:
         type: integer
       stats:
@@ -1280,6 +1304,18 @@ definitions:
     required:
     - title
     type: object
+  dto.UpdateAboutMeFilmReq:
+    properties:
+      content:
+        additionalProperties: true
+        type: object
+      enabled:
+        type: boolean
+      shots:
+        items:
+          $ref: '#/definitions/dto.AboutMeFilmShotReq'
+        type: array
+    type: object
   dto.UpdateAboutMeFloatingIconReq:
     properties:
       name:
@@ -1300,6 +1336,10 @@ definitions:
         type: string
       name:
         type: string
+      quickQuestions:
+        items:
+          type: string
+        type: array
       statusText:
         type: string
       subtitle:
@@ -1354,6 +1394,8 @@ definitions:
         type: array
       name:
         type: string
+      showPromo:
+        type: boolean
       sort:
         type: integer
       tags:
@@ -1376,6 +1418,12 @@ definitions:
         type: string
       emoji:
         type: string
+      points:
+        items:
+          type: string
+        type: array
+      question:
+        $ref: '#/definitions/dto.AboutMeReasonQuestionReq'
       sort:
         type: integer
       stats:
@@ -1855,6 +1903,27 @@ definitions:
       title:
         type: string
     type: object
+  vo.AboutMeFilmShotVO:
+    properties:
+      caption:
+        type: string
+      key:
+        type: string
+      url:
+        type: string
+    type: object
+  vo.AboutMeFilmVO:
+    properties:
+      content:
+        additionalProperties: true
+        type: object
+      enabled:
+        type: boolean
+      shots:
+        items:
+          $ref: '#/definitions/vo.AboutMeFilmShotVO'
+        type: array
+    type: object
   vo.AboutMeFloatingIconVO:
     properties:
       id:
@@ -1883,6 +1952,10 @@ definitions:
         type: integer
       name:
         type: string
+      quickQuestions:
+        items:
+          type: string
+        type: array
       statusText:
         type: string
       subtitle:
@@ -1941,6 +2014,8 @@ definitions:
         type: array
       name:
         type: string
+      showPromo:
+        type: boolean
       sort:
         type: integer
       tags:
@@ -1952,6 +2027,15 @@ definitions:
           $ref: '#/definitions/vo.AboutMeTechItem'
         type: array
     type: object
+  vo.AboutMeReasonQuestionItem:
+    properties:
+      hl:
+        type: string
+      post:
+        type: string
+      pre:
+        type: string
+    type: object
   vo.AboutMeReasonVO:
     properties:
       desc:
@@ -1960,6 +2044,12 @@ definitions:
         type: string
       id:
         type: integer
+      points:
+        items:
+          type: string
+        type: array
+      question:
+        $ref: '#/definitions/vo.AboutMeReasonQuestionItem'
       sort:
         type: integer
       stats:
@@ -1994,6 +2084,8 @@ definitions:
     properties:
       contact:
         $ref: '#/definitions/vo.AboutMeContactVO'
+      film:
+        $ref: '#/definitions/vo.AboutMeFilmVO'
       floatingIcons:
         items:
           $ref: '#/definitions/vo.AboutMeFloatingIconVO'
@@ -3966,6 +4058,48 @@ paths:
                   $ref: '#/definitions/vo.AboutMeContactVO'
               type: object
       summary: 创建或更新联系区配置
+      tags:
+      - 关于我管理
+  /api/admin/about/film:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.AboutMeFilmVO'
+              type: object
+      summary: 获取自我介绍影片配置
+      tags:
+      - 关于我管理
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 影片配置
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateAboutMeFilmReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/vo.AboutMeFilmVO'
+              type: object
+      summary: 创建或更新自我介绍影片配置
       tags:
       - 关于我管理
   /api/admin/about/floating-icon:

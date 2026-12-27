@@ -60,6 +60,9 @@ class DtoUpdateAboutMeHeroReq {
             if (data.hasOwnProperty('name')) {
                 obj['name'] = ApiClient.convertToType(data['name'], 'String');
             }
+            if (data.hasOwnProperty('quickQuestions')) {
+                obj['quickQuestions'] = ApiClient.convertToType(data['quickQuestions'], ['String']);
+            }
             if (data.hasOwnProperty('statusText')) {
                 obj['statusText'] = ApiClient.convertToType(data['statusText'], 'String');
             }
@@ -94,6 +97,10 @@ class DtoUpdateAboutMeHeroReq {
         if (data['name'] && !(typeof data['name'] === 'string' || data['name'] instanceof String)) {
             throw new Error("Expected the field `name` to be a primitive type in the JSON string but got " + data['name']);
         }
+        // ensure the json data is an array
+        if (!Array.isArray(data['quickQuestions'])) {
+            throw new Error("Expected the field `quickQuestions` to be an array in the JSON data but got " + data['quickQuestions']);
+        }
         // ensure the json data is a string
         if (data['statusText'] && !(typeof data['statusText'] === 'string' || data['statusText'] instanceof String)) {
             throw new Error("Expected the field `statusText` to be a primitive type in the JSON string but got " + data['statusText']);
@@ -126,6 +133,11 @@ DtoUpdateAboutMeHeroReq.prototype['avatarText'] = undefined;
  * @member {String} name
  */
 DtoUpdateAboutMeHeroReq.prototype['name'] = undefined;
+
+/**
+ * @member {Array.<String>} quickQuestions
+ */
+DtoUpdateAboutMeHeroReq.prototype['quickQuestions'] = undefined;
 
 /**
  * @member {String} statusText

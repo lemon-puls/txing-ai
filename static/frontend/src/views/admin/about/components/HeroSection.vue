@@ -36,6 +36,9 @@
         <el-form-item label="副标题">
           <el-input v-model="form.subtitle" placeholder="姓名下方打字机逐字输出的副标题" type="textarea" :rows="2" class="hero-input" />
         </el-form-item>
+        <el-form-item label="快捷提问">
+          <TagsInput v-model="form.quickQuestions" placeholder="输入问题后回车，如 他做过最有挑战的项目？" />
+        </el-form-item>
         <el-form-item>
           <el-button round type="primary" :loading="saving" @click="save">保存</el-button>
           <span class="form-tip">保存后前台立即生效</span>
@@ -76,13 +79,14 @@ import { ElMessage } from 'element-plus'
 import { defaultApi } from '@/api'
 import SectionCard from './SectionCard.vue'
 import MediaUploader from '@/components/common/MediaUploader.vue'
+import TagsInput from './editors/TagsInput.vue'
 
 const props = defineProps({
   data: { type: Object, default: null }
 })
 const emit = defineEmits(['changed'])
 
-const form = reactive({ avatarText: '', avatarImage: '', statusText: '', name: '', subtitle: '' })
+const form = reactive({ avatarText: '', avatarImage: '', statusText: '', name: '', subtitle: '', quickQuestions: [] })
 // 头像图片预览 URL（签名地址，仅展示用；落库的是 form.avatarImage 里的 COS key）
 // avatar image preview URL (signed, display only; the COS key persisted is form.avatarImage)
 const avatarPreview = ref('')
@@ -100,6 +104,7 @@ watch(
     form.statusText = v.statusText || ''
     form.name = v.name || ''
     form.subtitle = v.subtitle || ''
+    form.quickQuestions = [...(v.quickQuestions || [])]
   },
   { immediate: true }
 )
@@ -117,7 +122,8 @@ const save = async () => {
       avatarImage: form.avatarImage,
       statusText: form.statusText,
       name: form.name,
-      subtitle: form.subtitle
+      subtitle: form.subtitle,
+      quickQuestions: form.quickQuestions
     }
     const res = await defaultApi.apiAdminAboutHeroPut(payload)
     if (res?.code === 0) {

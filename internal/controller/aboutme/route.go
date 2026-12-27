@@ -25,6 +25,10 @@ func Register(router gin.IRouter) {
 		adminGroup.GET("/contact", GetContact)
 		adminGroup.PUT("/contact", UpsertContact)
 
+		// Film 单例
+		adminGroup.GET("/film", GetFilm)
+		adminGroup.PUT("/film", UpsertFilm)
+
 		// Floating Icon
 		adminGroup.GET("/floating-icon/list", ListFloatingIcons)
 		adminGroup.POST("/floating-icon", CreateFloatingIcon)

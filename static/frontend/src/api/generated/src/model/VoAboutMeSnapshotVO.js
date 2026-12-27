@@ -13,6 +13,7 @@
 
 import ApiClient from '../ApiClient';
 import VoAboutMeContactVO from './VoAboutMeContactVO';
+import VoAboutMeFilmVO from './VoAboutMeFilmVO';
 import VoAboutMeFloatingIconVO from './VoAboutMeFloatingIconVO';
 import VoAboutMeHeroVO from './VoAboutMeHeroVO';
 import VoAboutMeProjectVO from './VoAboutMeProjectVO';
@@ -57,6 +58,9 @@ class VoAboutMeSnapshotVO {
             if (data.hasOwnProperty('contact')) {
                 obj['contact'] = VoAboutMeContactVO.constructFromObject(data['contact']);
             }
+            if (data.hasOwnProperty('film')) {
+                obj['film'] = VoAboutMeFilmVO.constructFromObject(data['film']);
+            }
             if (data.hasOwnProperty('floatingIcons')) {
                 obj['floatingIcons'] = ApiClient.convertToType(data['floatingIcons'], [VoAboutMeFloatingIconVO]);
             }
@@ -88,6 +92,10 @@ class VoAboutMeSnapshotVO {
         // validate the optional field `contact`
         if (data['contact']) { // data not null
           VoAboutMeContactVO.validateJSON(data['contact']);
+        }
+        // validate the optional field `film`
+        if (data['film']) { // data not null
+          VoAboutMeFilmVO.validateJSON(data['film']);
         }
         if (data['floatingIcons']) { // data not null
             // ensure the json data is an array
@@ -156,6 +164,11 @@ class VoAboutMeSnapshotVO {
  * @member {module:model/VoAboutMeContactVO} contact
  */
 VoAboutMeSnapshotVO.prototype['contact'] = undefined;
+
+/**
+ * @member {module:model/VoAboutMeFilmVO} film
+ */
+VoAboutMeSnapshotVO.prototype['film'] = undefined;
 
 /**
  * @member {Array.<module:model/VoAboutMeFloatingIconVO>} floatingIcons

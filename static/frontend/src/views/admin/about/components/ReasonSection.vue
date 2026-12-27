@@ -3,7 +3,7 @@
     id="section-reasons"
     title="为什么选择我"
     icon="Stamp"
-    description="亮点卡片：emoji + 标题 + 描述 + 标签 + 统计数据"
+    description="亮点卡片：痛点提问 + 标题 + 描述 + 实战案例 + 标签 + 统计数据"
     :count="items.length"
   >
     <template #actions>
@@ -59,7 +59,27 @@
         <el-input v-model="form.title" maxlength="20" placeholder="如 全栈交付能力" />
       </el-form-item>
       <el-form-item label="描述">
-        <el-input v-model="form.desc" type="textarea" :rows="3" maxlength="120" show-word-limit placeholder="卡片正文描述" />
+        <el-input v-model="form.desc" type="textarea" :rows="3" maxlength="160" show-word-limit placeholder="卡片正文描述" />
+      </el-form-item>
+      <el-form-item label="痛点提问">
+        <div class="question-editor">
+          <el-input v-model="form.question.pre" placeholder="前半句，如 新业务" />
+          <el-input v-model="form.question.hl" placeholder="荧光笔高亮词，如 窗口期不等人" />
+          <el-input v-model="form.question.post" placeholder="后半句，如 ，需要一个能快速上线的人？" />
+          <div class="question-preview">
+            <span class="pain-tag">Q</span>
+            <p>{{ form.question.pre }}<span class="pain-hl">{{ form.question.hl }}</span>{{ form.question.post }}</p>
+          </div>
+        </div>
+      </el-form-item>
+      <el-form-item label="实战案例">
+        <div class="points-editor">
+          <div v-for="(pt, idx) in form.points" :key="idx" class="point-row">
+            <el-input v-model="form.points[idx]" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" placeholder="一条实战案例" />
+            <el-button text type="danger" :icon="Delete" @click="removePoint(idx)" />
+          </div>
+          <el-button round size="small" :icon="Plus" @click="addPoint">添加案例</el-button>
+        </div>
       </el-form-item>
       <el-form-item label="标签">
         <TagsInput v-model="form.tags" />
@@ -115,8 +135,19 @@ const drawerVisible = ref(false)
 const saving = ref(false)
 const form = ref({})
 
+const emptyQuestion = () => ({ pre: '', hl: '', post: '' })
 const openCreate = () => {
-  form.value = { id: 0, emoji: '', title: '', desc: '', tags: [], stats: [], sort: props.list.length }
+  form.value = {
+    id: 0,
+    emoji: '',
+    title: '',
+    desc: '',
+    tags: [],
+    stats: [],
+    question: emptyQuestion(),
+    points: [],
+    sort: props.list.length
+  }
   drawerVisible.value = true
 }
 const openEdit = (it) => {
@@ -127,10 +158,15 @@ const openEdit = (it) => {
     desc: it.desc || '',
     tags: [...(it.tags || [])],
     stats: (it.stats || []).map((s) => ({ ...s })),
+    question: { ...emptyQuestion(), ...(it.question || {}) },
+    points: [...(it.points || [])],
     sort: it.sort ?? 0
   }
   drawerVisible.value = true
 }
+
+const addPoint = () => form.value.points.push('')
+const removePoint = (idx) => form.value.points.splice(idx, 1)
 
 const buildPayload = (f) => ({
   emoji: f.emoji || '',
@@ -138,6 +174,12 @@ const buildPayload = (f) => ({
   desc: f.desc || '',
   tags: f.tags || [],
   stats: f.stats || [],
+  question: {
+    pre: f.question?.pre || '',
+    hl: f.question?.hl || '',
+    post: f.question?.post || ''
+  },
+  points: (f.points || []).map((x) => String(x).trim()).filter(Boolean),
   sort: f.sort ?? 0
 })
 
@@ -324,5 +366,58 @@ const remove = async (it) => {
 
 .emoji-input {
   width: 120px;
+}
+
+.question-editor,
+.points-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.question-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+
+  p {
+    margin: 0;
+  }
+
+  .pain-tag {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+
+  .pain-hl {
+    margin: 0 2px;
+    padding: 0 3px;
+    border-radius: 4px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    background: linear-gradient(180deg, transparent 55%, var(--el-color-warning-light-5) 55%);
+  }
+}
+
+.point-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+
+  :deep(.el-textarea) {
+    flex: 1;
+  }
 }
 </style>

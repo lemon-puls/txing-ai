@@ -15,6 +15,7 @@
 import ApiClient from "../ApiClient";
 import ApiAboutGet200Response from '../model/ApiAboutGet200Response';
 import ApiAdminAboutContactGet200Response from '../model/ApiAdminAboutContactGet200Response';
+import ApiAdminAboutFilmGet200Response from '../model/ApiAdminAboutFilmGet200Response';
 import ApiAdminAboutFloatingIconPost200Response from '../model/ApiAdminAboutFloatingIconPost200Response';
 import ApiAdminAboutHeroGet200Response from '../model/ApiAdminAboutHeroGet200Response';
 import ApiAdminAboutProjectPost200Response from '../model/ApiAdminAboutProjectPost200Response';
@@ -146,6 +147,7 @@ import DtoSyncCredentialReq from '../model/DtoSyncCredentialReq';
 import DtoSyncImportReq from '../model/DtoSyncImportReq';
 import DtoSyncPushReq from '../model/DtoSyncPushReq';
 import DtoUpdateAboutMeContactReq from '../model/DtoUpdateAboutMeContactReq';
+import DtoUpdateAboutMeFilmReq from '../model/DtoUpdateAboutMeFilmReq';
 import DtoUpdateAboutMeFloatingIconReq from '../model/DtoUpdateAboutMeFloatingIconReq';
 import DtoUpdateAboutMeHeroReq from '../model/DtoUpdateAboutMeHeroReq';
 import DtoUpdateAboutMeProjectReq from '../model/DtoUpdateAboutMeProjectReq';
@@ -310,6 +312,90 @@ export default class DefaultApi {
      */
     apiAdminAboutContactPut(data) {
       return this.apiAdminAboutContactPutWithHttpInfo(data)
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 获取自我介绍影片配置
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminAboutFilmGet200Response} and HTTP response
+     */
+    apiAdminAboutFilmGetWithHttpInfo() {
+      let postBody = null;
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = [];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminAboutFilmGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/about/film', 'GET',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 获取自我介绍影片配置
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminAboutFilmGet200Response}
+     */
+    apiAdminAboutFilmGet() {
+      return this.apiAdminAboutFilmGetWithHttpInfo()
+        .then(function(response_and_data) {
+          return response_and_data.data;
+        });
+    }
+
+
+    /**
+     * 创建或更新自我介绍影片配置
+     * @param {module:model/DtoUpdateAboutMeFilmReq} data 影片配置
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with an object containing data of type {@link module:model/ApiAdminAboutFilmGet200Response} and HTTP response
+     */
+    apiAdminAboutFilmPutWithHttpInfo(data) {
+      let postBody = data;
+      // verify the required parameter 'data' is set
+      if (data === undefined || data === null) {
+        throw new Error("Missing the required parameter 'data' when calling apiAdminAboutFilmPut");
+      }
+
+      let pathParams = {
+      };
+      let queryParams = {
+      };
+      let headerParams = {
+      };
+      let formParams = {
+      };
+
+      let authNames = [];
+      let contentTypes = ['application/json'];
+      let accepts = ['application/json'];
+      let returnType = ApiAdminAboutFilmGet200Response;
+      return this.apiClient.callApi(
+        '/api/admin/about/film', 'PUT',
+        pathParams, queryParams, headerParams, formParams, postBody,
+        authNames, contentTypes, accepts, returnType, null
+      );
+    }
+
+    /**
+     * 创建或更新自我介绍影片配置
+     * @param {module:model/DtoUpdateAboutMeFilmReq} data 影片配置
+     * @return {Promise} a {@link https://www.promisejs.org/|Promise}, with data of type {@link module:model/ApiAdminAboutFilmGet200Response}
+     */
+    apiAdminAboutFilmPut(data) {
+      return this.apiAdminAboutFilmPutWithHttpInfo(data)
         .then(function(response_and_data) {
           return response_and_data.data;
         });

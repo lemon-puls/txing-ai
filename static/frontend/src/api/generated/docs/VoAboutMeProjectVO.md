@@ -17,6 +17,7 @@ Name | Type | Description | Notes
 **link** | **String** |  | [optional] 
 **media** | [**[VoAboutMeMediaItem]**](VoAboutMeMediaItem.md) |  | [optional] 
 **name** | **String** |  | [optional] 
+**showPromo** | **Boolean** |  | [optional] 
 **sort** | **Number** |  | [optional] 
 **tags** | **[String]** |  | [optional] 
 **techStack** | [**[VoAboutMeTechItem]**](VoAboutMeTechItem.md) |  | [optional] 

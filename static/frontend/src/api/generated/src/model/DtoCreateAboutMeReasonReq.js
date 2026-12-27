@@ -12,6 +12,7 @@
  */
 
 import ApiClient from '../ApiClient';
+import DtoAboutMeReasonQuestionReq from './DtoAboutMeReasonQuestionReq';
 import DtoCreateAboutMeReasonReqStatsInner from './DtoCreateAboutMeReasonReqStatsInner';
 
 /**
@@ -60,6 +61,12 @@ class DtoCreateAboutMeReasonReq {
             if (data.hasOwnProperty('emoji')) {
                 obj['emoji'] = ApiClient.convertToType(data['emoji'], 'String');
             }
+            if (data.hasOwnProperty('points')) {
+                obj['points'] = ApiClient.convertToType(data['points'], ['String']);
+            }
+            if (data.hasOwnProperty('question')) {
+                obj['question'] = DtoAboutMeReasonQuestionReq.constructFromObject(data['question']);
+            }
             if (data.hasOwnProperty('sort')) {
                 obj['sort'] = ApiClient.convertToType(data['sort'], 'Number');
             }
@@ -95,6 +102,14 @@ class DtoCreateAboutMeReasonReq {
         // ensure the json data is a string
         if (data['emoji'] && !(typeof data['emoji'] === 'string' || data['emoji'] instanceof String)) {
             throw new Error("Expected the field `emoji` to be a primitive type in the JSON string but got " + data['emoji']);
+        }
+        // ensure the json data is an array
+        if (!Array.isArray(data['points'])) {
+            throw new Error("Expected the field `points` to be an array in the JSON data but got " + data['points']);
+        }
+        // validate the optional field `question`
+        if (data['question']) { // data not null
+          DtoAboutMeReasonQuestionReq.validateJSON(data['question']);
         }
         if (data['stats']) { // data not null
             // ensure the json data is an array
@@ -132,6 +147,16 @@ DtoCreateAboutMeReasonReq.prototype['desc'] = undefined;
  * @member {String} emoji
  */
 DtoCreateAboutMeReasonReq.prototype['emoji'] = undefined;
+
+/**
+ * @member {Array.<String>} points
+ */
+DtoCreateAboutMeReasonReq.prototype['points'] = undefined;
+
+/**
+ * @member {module:model/DtoAboutMeReasonQuestionReq} question
+ */
+DtoCreateAboutMeReasonReq.prototype['question'] = undefined;
 
 /**
  * @member {Number} sort
