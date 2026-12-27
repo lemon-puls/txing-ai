@@ -11,6 +11,17 @@ type AboutMeHero struct {
 	StatusText  string `gorm:"type:varchar(100);comment:状态徽标文字" json:"statusText"`
 	Name        string `gorm:"type:varchar(50);not null;comment:打字机显示的名字" json:"name"`
 	Subtitle    string `gorm:"type:varchar(255);comment:打字机显示的副标题" json:"subtitle"`
+	// 首屏快捷提问 chips：点击滚动到 AI 问答并自动发问
+	// Hero quick-ask chips: scroll to the AI panel and send the question
+	QuickQuestions []string `gorm:"type:json;serializer:json;comment:快捷提问" json:"quickQuestions"`
+}
+
+// AboutMeReasonQuestion 痛点提问（高亮片段用 hl 包裹）
+// Pain-point question with highlighted fragment
+type AboutMeReasonQuestion struct {
+	Pre  string `json:"pre"`
+	Hl   string `json:"hl"`
+	Post string `json:"post"`
 }
 
 // 浮动小图标
@@ -34,7 +45,26 @@ type AboutMeReason struct {
 		Value string `json:"value"`
 		Label string `json:"label"`
 	} `gorm:"type:json;serializer:json;comment:统计数据" json:"stats"`
-	Sort int `gorm:"type:int;default:0;comment:排序" json:"sort"`
+	Question AboutMeReasonQuestion `gorm:"type:json;serializer:json;comment:痛点提问" json:"question"`
+	Points   []string              `gorm:"type:json;serializer:json;comment:实战案例" json:"points"`
+	Sort     int                   `gorm:"type:int;default:0;comment:排序" json:"sort"`
+}
+
+// AboutMeFilmShot 影片中真实界面截图（落库存 COS key，读取时换签名 URL）
+// Screenshot shown in the film; only the COS key is persisted and signed on read
+type AboutMeFilmShot struct {
+	Key     string `json:"key"`
+	Caption string `json:"caption"`
+	URL     string `json:"url,omitempty"`
+}
+
+// 自我介绍影片配置（单例，内容结构见前端 AboutIntroFilm）
+// Self-intro film config (singleton; content schema matches AboutIntroFilm)
+type AboutMeFilm struct {
+	BaseModel
+	Enabled bool              `gorm:"default:true;comment:是否启用" json:"enabled"`
+	Content string            `gorm:"type:longtext;comment:影片内容(JSON)" json:"content"`
+	Shots   []AboutMeFilmShot `gorm:"type:json;serializer:json;comment:真实界面截图(COS key)" json:"shots"`
 }
 
 // 核心能力分类
@@ -97,7 +127,10 @@ type AboutMeProject struct {
 		Desc   string `json:"desc"`
 		Detail string `json:"detail"` // 详细设计（前端点击展开展示 / expanded on click in frontend）
 	} `gorm:"type:json;serializer:json;comment:工作亮点" json:"features"`
-	Sort int `gorm:"type:int;default:0;comment:排序" json:"sort"`
+	// 是否展示项目介绍影片（理念影片 + 海报封面），替代早期按项目名硬编码
+	// Whether to show the concept film & poster cover (replaces name hardcoding)
+	ShowPromo bool `gorm:"default:false;comment:是否展示介绍影片" json:"showPromo"`
+	Sort      int  `gorm:"type:int;default:0;comment:排序" json:"sort"`
 }
 
 // 成长轨迹

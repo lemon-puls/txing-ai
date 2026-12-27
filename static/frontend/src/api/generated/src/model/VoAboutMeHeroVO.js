@@ -65,6 +65,9 @@ class VoAboutMeHeroVO {
             if (data.hasOwnProperty('name')) {
                 obj['name'] = ApiClient.convertToType(data['name'], 'String');
             }
+            if (data.hasOwnProperty('quickQuestions')) {
+                obj['quickQuestions'] = ApiClient.convertToType(data['quickQuestions'], ['String']);
+            }
             if (data.hasOwnProperty('statusText')) {
                 obj['statusText'] = ApiClient.convertToType(data['statusText'], 'String');
             }
@@ -103,6 +106,10 @@ class VoAboutMeHeroVO {
         // ensure the json data is a string
         if (data['name'] && !(typeof data['name'] === 'string' || data['name'] instanceof String)) {
             throw new Error("Expected the field `name` to be a primitive type in the JSON string but got " + data['name']);
+        }
+        // ensure the json data is an array
+        if (!Array.isArray(data['quickQuestions'])) {
+            throw new Error("Expected the field `quickQuestions` to be an array in the JSON data but got " + data['quickQuestions']);
         }
         // ensure the json data is a string
         if (data['statusText'] && !(typeof data['statusText'] === 'string' || data['statusText'] instanceof String)) {
@@ -155,6 +162,11 @@ VoAboutMeHeroVO.prototype['id'] = undefined;
  * @member {String} name
  */
 VoAboutMeHeroVO.prototype['name'] = undefined;
+
+/**
+ * @member {Array.<String>} quickQuestions
+ */
+VoAboutMeHeroVO.prototype['quickQuestions'] = undefined;
 
 /**
  * @member {String} statusText

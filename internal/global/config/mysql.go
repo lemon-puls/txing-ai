@@ -109,6 +109,9 @@ func NewMysqlDB(conf *global.MysqlConfig) *gorm.DB {
 	db.AutoMigrate(&model.AboutMeProject{})
 	db.AutoMigrate(&model.AboutMeTimeline{})
 	db.AutoMigrate(&model.AboutMeContact{})
+	if err := db.AutoMigrate(&model.AboutMeFilm{}); err != nil {
+		log.Error("关于我影片数据表迁移失败", zap.Error(err))
+	}
 
 	// LLM Wiki 知识库（wiki_pages 的 FULLTEXT ngram 索引需手写迁移：sql/wiki_fulltext.sql）
 	db.AutoMigrate(&model.WikiKB{})

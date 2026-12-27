@@ -16,6 +16,7 @@ Name | Type | Description | Notes
 **link** | **String** |  | [optional] 
 **media** | [**[DtoAboutMeMediaReq]**](DtoAboutMeMediaReq.md) |  | [optional] 
 **name** | **String** |  | 
+**showPromo** | **Boolean** |  | [optional] 
 **sort** | **Number** |  | [optional] 
 **tags** | **[String]** |  | [optional] 
 **techStack** | [**[DtoCreateAboutMeProjectReqTechStackInner]**](DtoCreateAboutMeProjectReqTechStackInner.md) |  | [optional] 

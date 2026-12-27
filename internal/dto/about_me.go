@@ -1,6 +1,8 @@
 package dto
 
-import "txing-ai/internal/utils/page"
+import (
+	"txing-ai/internal/utils/page"
+)
 
 // 通用请求体包装（直接复用 domain 的 stats/media 等嵌套结构）
 
@@ -8,10 +10,11 @@ type UpdateAboutMeHeroReq struct {
 	AvatarText string `json:"avatarText" binding:"required"`
 	// 头像图片 COS key；空串表示不使用图片头像（回落到 avatarText）
 	// COS key of the avatar image; empty falls back to avatarText
-	AvatarImage string `json:"avatarImage"`
-	StatusText  string `json:"statusText"`
-	Name        string `json:"name" binding:"required"`
-	Subtitle    string `json:"subtitle"`
+	AvatarImage    string   `json:"avatarImage"`
+	StatusText     string   `json:"statusText"`
+	Name           string   `json:"name" binding:"required"`
+	Subtitle       string   `json:"subtitle"`
+	QuickQuestions []string `json:"quickQuestions"`
 }
 
 // === Floating Icon ===
@@ -34,6 +37,12 @@ type ListAboutMeFloatingIconReq struct {
 
 // === Reason ===
 
+type AboutMeReasonQuestionReq struct {
+	Pre  string `json:"pre"`
+	Hl   string `json:"hl"`
+	Post string `json:"post"`
+}
+
 type CreateAboutMeReasonReq struct {
 	Emoji string   `json:"emoji" binding:"required"`
 	Title string   `json:"title" binding:"required"`
@@ -43,7 +52,9 @@ type CreateAboutMeReasonReq struct {
 		Value string `json:"value"`
 		Label string `json:"label"`
 	} `json:"stats"`
-	Sort int `json:"sort"`
+	Question *AboutMeReasonQuestionReq `json:"question"`
+	Points   []string                  `json:"points"`
+	Sort     int                       `json:"sort"`
 }
 
 type UpdateAboutMeReasonReq struct {
@@ -55,7 +66,9 @@ type UpdateAboutMeReasonReq struct {
 		Value string `json:"value"`
 		Label string `json:"label"`
 	} `json:"stats"`
-	Sort int `json:"sort"`
+	Question *AboutMeReasonQuestionReq `json:"question"`
+	Points   []string                  `json:"points"`
+	Sort     int                       `json:"sort"`
 }
 
 type ListAboutMeReasonReq struct {
@@ -122,7 +135,8 @@ type CreateAboutMeProjectReq struct {
 		Desc   string `json:"desc"`
 		Detail string `json:"detail"`
 	} `json:"features"`
-	Sort int `json:"sort"`
+	ShowPromo bool `json:"showPromo"`
+	Sort      int  `json:"sort"`
 }
 
 type UpdateAboutMeProjectReq struct {
@@ -148,7 +162,8 @@ type UpdateAboutMeProjectReq struct {
 		Desc   string `json:"desc"`
 		Detail string `json:"detail"`
 	} `json:"features"`
-	Sort int `json:"sort"`
+	ShowPromo bool `json:"showPromo"`
+	Sort      int  `json:"sort"`
 }
 
 type ListAboutMeProjectReq struct {
@@ -187,4 +202,18 @@ type UpdateAboutMeContactReq struct {
 		Label   string `json:"label"`
 		URL     string `json:"url"`
 	} `json:"links"`
+}
+
+// === Film ===
+
+// AboutMeFilmShotReq 影片真实界面截图（只传 COS key，URL 由后端签名生成）
+type AboutMeFilmShotReq struct {
+	Key     string `json:"key"`
+	Caption string `json:"caption"`
+}
+
+type UpdateAboutMeFilmReq struct {
+	Enabled bool                   `json:"enabled"`
+	Content map[string]interface{} `json:"content"`
+	Shots   []AboutMeFilmShotReq   `json:"shots"`
 }

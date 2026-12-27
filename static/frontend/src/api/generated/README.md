@@ -122,6 +122,8 @@ Class | Method | HTTP request | Description
 *TxingAiApi.DefaultApi* | [**apiAboutGet**](docs/DefaultApi.md#apiAboutGet) | **GET** /api/about | 关于我页面聚合数据（公开）
 *TxingAiApi.DefaultApi* | [**apiAdminAboutContactGet**](docs/DefaultApi.md#apiAdminAboutContactGet) | **GET** /api/admin/about/contact | 获取联系区配置
 *TxingAiApi.DefaultApi* | [**apiAdminAboutContactPut**](docs/DefaultApi.md#apiAdminAboutContactPut) | **PUT** /api/admin/about/contact | 创建或更新联系区配置
+*TxingAiApi.DefaultApi* | [**apiAdminAboutFilmGet**](docs/DefaultApi.md#apiAdminAboutFilmGet) | **GET** /api/admin/about/film | 获取自我介绍影片配置
+*TxingAiApi.DefaultApi* | [**apiAdminAboutFilmPut**](docs/DefaultApi.md#apiAdminAboutFilmPut) | **PUT** /api/admin/about/film | 创建或更新自我介绍影片配置
 *TxingAiApi.DefaultApi* | [**apiAdminAboutFloatingIconIdDelete**](docs/DefaultApi.md#apiAdminAboutFloatingIconIdDelete) | **DELETE** /api/admin/about/floating-icon/{id} | 删除浮动图标
 *TxingAiApi.DefaultApi* | [**apiAdminAboutFloatingIconIdPut**](docs/DefaultApi.md#apiAdminAboutFloatingIconIdPut) | **PUT** /api/admin/about/floating-icon/{id} | 更新浮动图标
 *TxingAiApi.DefaultApi* | [**apiAdminAboutFloatingIconListGet**](docs/DefaultApi.md#apiAdminAboutFloatingIconListGet) | **GET** /api/admin/about/floating-icon/list | 浮动图标列表
@@ -356,6 +358,7 @@ Class | Method | HTTP request | Description
 
  - [TxingAiApi.ApiAboutGet200Response](docs/ApiAboutGet200Response.md)
  - [TxingAiApi.ApiAdminAboutContactGet200Response](docs/ApiAdminAboutContactGet200Response.md)
+ - [TxingAiApi.ApiAdminAboutFilmGet200Response](docs/ApiAdminAboutFilmGet200Response.md)
  - [TxingAiApi.ApiAdminAboutFloatingIconPost200Response](docs/ApiAdminAboutFloatingIconPost200Response.md)
  - [TxingAiApi.ApiAdminAboutHeroGet200Response](docs/ApiAdminAboutHeroGet200Response.md)
  - [TxingAiApi.ApiAdminAboutProjectPost200Response](docs/ApiAdminAboutProjectPost200Response.md)
@@ -449,7 +452,9 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.DomainWikiSource](docs/DomainWikiSource.md)
  - [TxingAiApi.DomainWikiSourceRef](docs/DomainWikiSourceRef.md)
  - [TxingAiApi.DtoAboutMeCoverMediaReq](docs/DtoAboutMeCoverMediaReq.md)
+ - [TxingAiApi.DtoAboutMeFilmShotReq](docs/DtoAboutMeFilmShotReq.md)
  - [TxingAiApi.DtoAboutMeMediaReq](docs/DtoAboutMeMediaReq.md)
+ - [TxingAiApi.DtoAboutMeReasonQuestionReq](docs/DtoAboutMeReasonQuestionReq.md)
  - [TxingAiApi.DtoAgentExecReq](docs/DtoAgentExecReq.md)
  - [TxingAiApi.DtoArticleIDsReq](docs/DtoArticleIDsReq.md)
  - [TxingAiApi.DtoBatchDeleteRequest](docs/DtoBatchDeleteRequest.md)
@@ -507,6 +512,7 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.DtoSyncPushReq](docs/DtoSyncPushReq.md)
  - [TxingAiApi.DtoUpdateAboutMeContactReq](docs/DtoUpdateAboutMeContactReq.md)
  - [TxingAiApi.DtoUpdateAboutMeContactReqLinksInner](docs/DtoUpdateAboutMeContactReqLinksInner.md)
+ - [TxingAiApi.DtoUpdateAboutMeFilmReq](docs/DtoUpdateAboutMeFilmReq.md)
  - [TxingAiApi.DtoUpdateAboutMeFloatingIconReq](docs/DtoUpdateAboutMeFloatingIconReq.md)
  - [TxingAiApi.DtoUpdateAboutMeHeroReq](docs/DtoUpdateAboutMeHeroReq.md)
  - [TxingAiApi.DtoUpdateAboutMeProjectReq](docs/DtoUpdateAboutMeProjectReq.md)
@@ -538,10 +544,13 @@ Class | Method | HTTP request | Description
  - [TxingAiApi.VoAboutMeContactVO](docs/VoAboutMeContactVO.md)
  - [TxingAiApi.VoAboutMeCoverMediaItem](docs/VoAboutMeCoverMediaItem.md)
  - [TxingAiApi.VoAboutMeFeatureItem](docs/VoAboutMeFeatureItem.md)
+ - [TxingAiApi.VoAboutMeFilmShotVO](docs/VoAboutMeFilmShotVO.md)
+ - [TxingAiApi.VoAboutMeFilmVO](docs/VoAboutMeFilmVO.md)
  - [TxingAiApi.VoAboutMeFloatingIconVO](docs/VoAboutMeFloatingIconVO.md)
  - [TxingAiApi.VoAboutMeHeroVO](docs/VoAboutMeHeroVO.md)
  - [TxingAiApi.VoAboutMeMediaItem](docs/VoAboutMeMediaItem.md)
  - [TxingAiApi.VoAboutMeProjectVO](docs/VoAboutMeProjectVO.md)
+ - [TxingAiApi.VoAboutMeReasonQuestionItem](docs/VoAboutMeReasonQuestionItem.md)
  - [TxingAiApi.VoAboutMeReasonVO](docs/VoAboutMeReasonVO.md)
  - [TxingAiApi.VoAboutMeSkillVO](docs/VoAboutMeSkillVO.md)
  - [TxingAiApi.VoAboutMeSnapshotVO](docs/VoAboutMeSnapshotVO.md)

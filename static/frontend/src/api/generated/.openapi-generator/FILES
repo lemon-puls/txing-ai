@@ -5,6 +5,7 @@ README.md
 docs/AgentApi.md
 docs/ApiAboutGet200Response.md
 docs/ApiAdminAboutContactGet200Response.md
+docs/ApiAdminAboutFilmGet200Response.md
 docs/ApiAdminAboutFloatingIconPost200Response.md
 docs/ApiAdminAboutHeroGet200Response.md
 docs/ApiAdminAboutProjectPost200Response.md
@@ -99,7 +100,9 @@ docs/DomainWikiPage.md
 docs/DomainWikiSource.md
 docs/DomainWikiSourceRef.md
 docs/DtoAboutMeCoverMediaReq.md
+docs/DtoAboutMeFilmShotReq.md
 docs/DtoAboutMeMediaReq.md
+docs/DtoAboutMeReasonQuestionReq.md
 docs/DtoAgentExecReq.md
 docs/DtoArticleIDsReq.md
 docs/DtoBatchDeleteRequest.md
@@ -157,6 +160,7 @@ docs/DtoSyncImportReq.md
 docs/DtoSyncPushReq.md
 docs/DtoUpdateAboutMeContactReq.md
 docs/DtoUpdateAboutMeContactReqLinksInner.md
+docs/DtoUpdateAboutMeFilmReq.md
 docs/DtoUpdateAboutMeFloatingIconReq.md
 docs/DtoUpdateAboutMeHeroReq.md
 docs/DtoUpdateAboutMeProjectReq.md
@@ -188,10 +192,13 @@ docs/VoAboutMeContactLink.md
 docs/VoAboutMeContactVO.md
 docs/VoAboutMeCoverMediaItem.md
 docs/VoAboutMeFeatureItem.md
+docs/VoAboutMeFilmShotVO.md
+docs/VoAboutMeFilmVO.md
 docs/VoAboutMeFloatingIconVO.md
 docs/VoAboutMeHeroVO.md
 docs/VoAboutMeMediaItem.md
 docs/VoAboutMeProjectVO.md
+docs/VoAboutMeReasonQuestionItem.md
 docs/VoAboutMeReasonVO.md
 docs/VoAboutMeSkillVO.md
 docs/VoAboutMeSnapshotVO.md
@@ -303,6 +310,7 @@ src/api/DefaultApi.js
 src/index.js
 src/model/ApiAboutGet200Response.js
 src/model/ApiAdminAboutContactGet200Response.js
+src/model/ApiAdminAboutFilmGet200Response.js
 src/model/ApiAdminAboutFloatingIconPost200Response.js
 src/model/ApiAdminAboutHeroGet200Response.js
 src/model/ApiAdminAboutProjectPost200Response.js
@@ -396,7 +404,9 @@ src/model/DomainWikiPage.js
 src/model/DomainWikiSource.js
 src/model/DomainWikiSourceRef.js
 src/model/DtoAboutMeCoverMediaReq.js
+src/model/DtoAboutMeFilmShotReq.js
 src/model/DtoAboutMeMediaReq.js
+src/model/DtoAboutMeReasonQuestionReq.js
 src/model/DtoAgentExecReq.js
 src/model/DtoArticleIDsReq.js
 src/model/DtoBatchDeleteRequest.js
@@ -454,6 +464,7 @@ src/model/DtoSyncImportReq.js
 src/model/DtoSyncPushReq.js
 src/model/DtoUpdateAboutMeContactReq.js
 src/model/DtoUpdateAboutMeContactReqLinksInner.js
+src/model/DtoUpdateAboutMeFilmReq.js
 src/model/DtoUpdateAboutMeFloatingIconReq.js
 src/model/DtoUpdateAboutMeHeroReq.js
 src/model/DtoUpdateAboutMeProjectReq.js
@@ -485,10 +496,13 @@ src/model/VoAboutMeContactLink.js
 src/model/VoAboutMeContactVO.js
 src/model/VoAboutMeCoverMediaItem.js
 src/model/VoAboutMeFeatureItem.js
+src/model/VoAboutMeFilmShotVO.js
+src/model/VoAboutMeFilmVO.js
 src/model/VoAboutMeFloatingIconVO.js
 src/model/VoAboutMeHeroVO.js
 src/model/VoAboutMeMediaItem.js
 src/model/VoAboutMeProjectVO.js
+src/model/VoAboutMeReasonQuestionItem.js
 src/model/VoAboutMeReasonVO.js
 src/model/VoAboutMeSkillVO.js
 src/model/VoAboutMeSnapshotVO.js
@@ -591,7 +605,3 @@ src/model/WikiGraphNode.js
 src/model/WikiPublicPageVO.js
 src/model/WikiRelatedPage.js
 src/model/WikiagentQAHistoryItem.js
-test/model/ApiAdminSiteFeaturesGet200Response.spec.js
-test/model/DtoUpdateSiteFeaturesReq.spec.js
-test/model/VoSiteFeatureVO.spec.js
-test/model/VoSiteFeaturesVO.spec.js

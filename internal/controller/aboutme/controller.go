@@ -1,6 +1,7 @@
 package aboutme
 
 import (
+	"encoding/json"
 	"regexp"
 	"sort"
 	"strings"
@@ -80,17 +81,21 @@ func UpsertHero(ctx *gin.Context) {
 		hero.StatusText = req.StatusText
 		hero.Name = req.Name
 		hero.Subtitle = req.Subtitle
+		if req.QuickQuestions != nil {
+			hero.QuickQuestions = req.QuickQuestions
+		}
 		if err := db.Save(&hero).Error; err != nil {
 			utils.ErrorWithMsg(ctx, "更新 Hero 失败", err)
 			return
 		}
 	} else {
 		hero = domain.AboutMeHero{
-			AvatarText:  req.AvatarText,
-			AvatarImage: req.AvatarImage,
-			StatusText:  req.StatusText,
-			Name:        req.Name,
-			Subtitle:    req.Subtitle,
+			AvatarText:     req.AvatarText,
+			AvatarImage:    req.AvatarImage,
+			StatusText:     req.StatusText,
+			Name:           req.Name,
+			Subtitle:       req.Subtitle,
+			QuickQuestions: req.QuickQuestions,
 		}
 		if err := db.Create(&hero).Error; err != nil {
 			utils.ErrorWithMsg(ctx, "创建 Hero 失败", err)
@@ -260,11 +265,15 @@ func CreateReason(ctx *gin.Context) {
 	}
 	db := utils.GetDBFromContext[*gorm.DB](ctx)
 	item := domain.AboutMeReason{
-		Emoji: req.Emoji,
-		Title: req.Title,
-		Desc:  req.Desc,
-		Tags:  req.Tags,
-		Sort:  req.Sort,
+		Emoji:  req.Emoji,
+		Title:  req.Title,
+		Desc:   req.Desc,
+		Tags:   req.Tags,
+		Points: req.Points,
+		Sort:   req.Sort,
+	}
+	if req.Question != nil {
+		item.Question = domain.AboutMeReasonQuestion{Pre: req.Question.Pre, Hl: req.Question.Hl, Post: req.Question.Post}
 	}
 	// GORM 不支持直接给嵌套结构体赋值，需要序列化到 JSON 列
 	if err := db.Create(&item).Error; err != nil {
@@ -308,6 +317,12 @@ func UpdateReason(ctx *gin.Context) {
 	item.Sort = req.Sort
 	if req.Stats != nil {
 		item.Stats = req.Stats
+	}
+	if req.Question != nil {
+		item.Question = domain.AboutMeReasonQuestion{Pre: req.Question.Pre, Hl: req.Question.Hl, Post: req.Question.Post}
+	}
+	if req.Points != nil {
+		item.Points = req.Points
 	}
 	if err := db.Save(&item).Error; err != nil {
 		utils.ErrorWithMsg(ctx, "更新失败", err)
@@ -641,6 +656,7 @@ func CreateProject(ctx *gin.Context) {
 		Highlights:   req.Highlights,
 		Category:     req.Category,
 		Architecture: req.Architecture,
+		ShowPromo:    req.ShowPromo,
 		Sort:         req.Sort,
 	}
 	if err := db.Create(&item).Error; err != nil {
@@ -731,6 +747,7 @@ func UpdateProject(ctx *gin.Context) {
 	if req.Features != nil {
 		item.Features = req.Features
 	}
+	item.ShowPromo = req.ShowPromo
 	item.Sort = req.Sort
 	if err := db.Save(&item).Error; err != nil {
 		utils.ErrorWithMsg(ctx, "更新项目失败", err)
@@ -972,6 +989,14 @@ func PublicSnapshot(ctx *gin.Context) {
 		signProjectMarkdownCosRefs(ctx, &projectsVO[i])
 	}
 
+	var filmVO *vo.AboutMeFilmVO
+	var film domain.AboutMeFilm
+	if err := db.First(&film).Error; err == nil && film.Enabled {
+		signFilmShots(ctx, &film)
+		v := vo.ToAboutMeFilmVO(&film)
+		filmVO = &v
+	}
+
 	snapshot := vo.AboutMeSnapshotVO{
 		Hero:         heroVO,
 		FloatingIcon: vo.ToAboutMeFloatingIconVOs(floatingIcons),
@@ -980,6 +1005,108 @@ func PublicSnapshot(ctx *gin.Context) {
 		Projects:     projectsVO,
 		Timeline:     vo.ToAboutMeTimelineVOs(timelines),
 		Contact:      vo.ToAboutMeContactVO(contact),
+		Film:         filmVO,
 	}
 	utils.OkWithData(ctx, snapshot)
 }
+
+// ============================================================================
+// Film 单例
+// ============================================================================
+
+// signFilmShots 将影片截图的 COS key 换成带签名的临时下载 URL
+func signFilmShots(ctx *gin.Context, film *domain.AboutMeFilm) {
+	if film == nil || len(film.Shots) == 0 {
+		return
+	}
+	client := utils.GetCosClientFromContext[*utils.COSClient](ctx)
+	if client == nil {
+		return
+	}
+	for i := range film.Shots {
+		if film.Shots[i].Key == "" {
+			continue
+		}
+		if url, err := client.GenerateDownloadPresignedURL(film.Shots[i].Key); err == nil {
+			film.Shots[i].URL = url
+		}
+	}
+}
+
+// GetFilm 获取自我介绍影片配置
+// @Summary 获取自我介绍影片配置
+// @Tags 关于我管理
+// @Produce json
+// @Success 200 {object} utils.Response{data=vo.AboutMeFilmVO}
+// @Router /api/admin/about/film [get]
+func GetFilm(ctx *gin.Context) {
+	db := utils.GetDBFromContext[*gorm.DB](ctx)
+	var film domain.AboutMeFilm
+	if err := db.First(&film).Error; err != nil {
+		utils.OkWithData(ctx, vo.ToAboutMeFilmVO(&domain.AboutMeFilm{Enabled: true}))
+		return
+	}
+	signFilmShots(ctx, &film)
+	utils.OkWithData(ctx, vo.ToAboutMeFilmVO(&film))
+}
+
+// UpsertFilm 创建或更新自我介绍影片配置
+// @Summary 创建或更新自我介绍影片配置
+// @Tags 关于我管理
+// @Accept json
+// @Produce json
+// @Param data body dto.UpdateAboutMeFilmReq true "影片配置"
+// @Success 200 {object} utils.Response{data=vo.AboutMeFilmVO}
+// @Router /api/admin/about/film [put]
+func UpsertFilm(ctx *gin.Context) {
+	var req dto.UpdateAboutMeFilmReq
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		utils.ValidateError(ctx, err)
+		return
+	}
+	if req.Content == nil {
+		utils.ValidateError(ctx, errInvalidFilmContent{})
+		return
+	}
+	contentBytes, err := json.Marshal(req.Content)
+	if err != nil {
+		utils.ErrorWithMsg(ctx, "影片内容序列化失败", err)
+		return
+	}
+	content := string(contentBytes)
+	shots := make([]domain.AboutMeFilmShot, 0, len(req.Shots))
+	for _, s := range req.Shots {
+		if s.Key == "" {
+			continue
+		}
+		shots = append(shots, domain.AboutMeFilmShot{Key: s.Key, Caption: s.Caption})
+	}
+	db := utils.GetDBFromContext[*gorm.DB](ctx)
+	var film domain.AboutMeFilm
+	err = db.First(&film).Error
+	if err == nil {
+		film.Enabled = req.Enabled
+		film.Content = content
+		film.Shots = shots
+		if err := db.Save(&film).Error; err != nil {
+			utils.ErrorWithMsg(ctx, "更新影片配置失败", err)
+			return
+		}
+	} else {
+		film = domain.AboutMeFilm{
+			Enabled: req.Enabled,
+			Content: content,
+			Shots:   shots,
+		}
+		if err := db.Create(&film).Error; err != nil {
+			utils.ErrorWithMsg(ctx, "创建影片配置失败", err)
+			return
+		}
+	}
+	signFilmShots(ctx, &film)
+	utils.OkWithData(ctx, vo.ToAboutMeFilmVO(&film))
+}
+
+type errInvalidFilmContent struct{}
+
+func (errInvalidFilmContent) Error() string { return "影片内容必须是合法 JSON 对象" }

@@ -7,6 +7,8 @@ Method | HTTP request | Description
 [**apiAboutGet**](DefaultApi.md#apiAboutGet) | **GET** /api/about | 关于我页面聚合数据（公开）
 [**apiAdminAboutContactGet**](DefaultApi.md#apiAdminAboutContactGet) | **GET** /api/admin/about/contact | 获取联系区配置
 [**apiAdminAboutContactPut**](DefaultApi.md#apiAdminAboutContactPut) | **PUT** /api/admin/about/contact | 创建或更新联系区配置
+[**apiAdminAboutFilmGet**](DefaultApi.md#apiAdminAboutFilmGet) | **GET** /api/admin/about/film | 获取自我介绍影片配置
+[**apiAdminAboutFilmPut**](DefaultApi.md#apiAdminAboutFilmPut) | **PUT** /api/admin/about/film | 创建或更新自我介绍影片配置
 [**apiAdminAboutFloatingIconIdDelete**](DefaultApi.md#apiAdminAboutFloatingIconIdDelete) | **DELETE** /api/admin/about/floating-icon/{id} | 删除浮动图标
 [**apiAdminAboutFloatingIconIdPut**](DefaultApi.md#apiAdminAboutFloatingIconIdPut) | **PUT** /api/admin/about/floating-icon/{id} | 更新浮动图标
 [**apiAdminAboutFloatingIconListGet**](DefaultApi.md#apiAdminAboutFloatingIconListGet) | **GET** /api/admin/about/floating-icon/list | 浮动图标列表
@@ -345,6 +347,86 @@ Name | Type | Description  | Notes
 ### Return type
 
 [**ApiAdminAboutContactGet200Response**](ApiAdminAboutContactGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: application/json
+- **Accept**: application/json
+
+
+## apiAdminAboutFilmGet
+
+> ApiAdminAboutFilmGet200Response apiAdminAboutFilmGet()
+
+获取自我介绍影片配置
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+apiInstance.apiAdminAboutFilmGet().then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+This endpoint does not need any parameter.
+
+### Return type
+
+[**ApiAdminAboutFilmGet200Response**](ApiAdminAboutFilmGet200Response.md)
+
+### Authorization
+
+No authorization required
+
+### HTTP request headers
+
+- **Content-Type**: Not defined
+- **Accept**: application/json
+
+
+## apiAdminAboutFilmPut
+
+> ApiAdminAboutFilmGet200Response apiAdminAboutFilmPut(data)
+
+创建或更新自我介绍影片配置
+
+### Example
+
+```javascript
+import TxingAiApi from 'txing_ai_api';
+
+let apiInstance = new TxingAiApi.DefaultApi();
+let data = new TxingAiApi.DtoUpdateAboutMeFilmReq(); // DtoUpdateAboutMeFilmReq | 影片配置
+apiInstance.apiAdminAboutFilmPut(data).then((data) => {
+  console.log('API called successfully. Returned data: ' + data);
+}, (error) => {
+  console.error(error);
+});
+
+```
+
+### Parameters
+
+
+Name | Type | Description  | Notes
+------------- | ------------- | ------------- | -------------
+ **data** | [**DtoUpdateAboutMeFilmReq**](DtoUpdateAboutMeFilmReq.md)| 影片配置 | 
+
+### Return type
+
+[**ApiAdminAboutFilmGet200Response**](ApiAdminAboutFilmGet200Response.md)
 
 ### Authorization
 

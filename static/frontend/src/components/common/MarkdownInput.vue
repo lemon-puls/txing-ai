@@ -113,7 +113,7 @@ let mermaidLoading = null
 const loadMermaid = () => {
   if (!mermaidLoading) {
     mermaidLoading = import('mermaid').then(({ default: mermaid }) => {
-      // 初始化参数与前台 views/about/index.vue loadMermaid 完全一致，保证所见即所得
+      // 初始化参数与前台 views/about/composables/useProjectDiagrams.js 完全一致，保证所见即所得
       // same initialize options as the front page for WYSIWYG consistency
       mermaid.initialize({
         startOnLoad: false,

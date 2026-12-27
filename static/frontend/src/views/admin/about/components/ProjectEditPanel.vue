@@ -26,6 +26,10 @@
       <el-form-item label="角标">
         <el-input v-model="form.badge" maxlength="10" placeholder="如 旗舰项目，展示在封面右上角" class="badge-input" />
       </el-form-item>
+      <el-form-item label="介绍影片">
+        <el-switch v-model="form.showPromo" active-text="展示" inactive-text="隐藏" />
+        <span class="promo-tip">开启后卡片显示影片海报，详情内展示理念影片</span>
+      </el-form-item>
       <el-form-item label="回退渐变">
         <GradientPicker v-model="form.gradient" />
       </el-form-item>
@@ -145,6 +149,12 @@ defineProps({
 
   .form-tip {
     margin-left: 12px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .promo-tip {
+    margin-left: 10px;
     font-size: 12px;
     color: var(--el-text-color-secondary);
   }

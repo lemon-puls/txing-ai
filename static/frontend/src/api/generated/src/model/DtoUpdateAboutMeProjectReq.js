@@ -87,6 +87,9 @@ class DtoUpdateAboutMeProjectReq {
             if (data.hasOwnProperty('name')) {
                 obj['name'] = ApiClient.convertToType(data['name'], 'String');
             }
+            if (data.hasOwnProperty('showPromo')) {
+                obj['showPromo'] = ApiClient.convertToType(data['showPromo'], 'Boolean');
+            }
             if (data.hasOwnProperty('sort')) {
                 obj['sort'] = ApiClient.convertToType(data['sort'], 'Number');
             }
@@ -254,6 +257,11 @@ DtoUpdateAboutMeProjectReq.prototype['media'] = undefined;
  * @member {String} name
  */
 DtoUpdateAboutMeProjectReq.prototype['name'] = undefined;
+
+/**
+ * @member {Boolean} showPromo
+ */
+DtoUpdateAboutMeProjectReq.prototype['showPromo'] = undefined;
 
 /**
  * @member {Number} sort

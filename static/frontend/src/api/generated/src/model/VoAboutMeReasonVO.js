@@ -12,6 +12,7 @@
  */
 
 import ApiClient from '../ApiClient';
+import VoAboutMeReasonQuestionItem from './VoAboutMeReasonQuestionItem';
 import VoAboutMeStatItem from './VoAboutMeStatItem';
 
 /**
@@ -57,6 +58,12 @@ class VoAboutMeReasonVO {
             if (data.hasOwnProperty('id')) {
                 obj['id'] = ApiClient.convertToType(data['id'], 'Number');
             }
+            if (data.hasOwnProperty('points')) {
+                obj['points'] = ApiClient.convertToType(data['points'], ['String']);
+            }
+            if (data.hasOwnProperty('question')) {
+                obj['question'] = VoAboutMeReasonQuestionItem.constructFromObject(data['question']);
+            }
             if (data.hasOwnProperty('sort')) {
                 obj['sort'] = ApiClient.convertToType(data['sort'], 'Number');
             }
@@ -86,6 +93,14 @@ class VoAboutMeReasonVO {
         // ensure the json data is a string
         if (data['emoji'] && !(typeof data['emoji'] === 'string' || data['emoji'] instanceof String)) {
             throw new Error("Expected the field `emoji` to be a primitive type in the JSON string but got " + data['emoji']);
+        }
+        // ensure the json data is an array
+        if (!Array.isArray(data['points'])) {
+            throw new Error("Expected the field `points` to be an array in the JSON data but got " + data['points']);
+        }
+        // validate the optional field `question`
+        if (data['question']) { // data not null
+          VoAboutMeReasonQuestionItem.validateJSON(data['question']);
         }
         if (data['stats']) { // data not null
             // ensure the json data is an array
@@ -128,6 +143,16 @@ VoAboutMeReasonVO.prototype['emoji'] = undefined;
  * @member {Number} id
  */
 VoAboutMeReasonVO.prototype['id'] = undefined;
+
+/**
+ * @member {Array.<String>} points
+ */
+VoAboutMeReasonVO.prototype['points'] = undefined;
+
+/**
+ * @member {module:model/VoAboutMeReasonQuestionItem} question
+ */
+VoAboutMeReasonVO.prototype['question'] = undefined;
 
 /**
  * @member {Number} sort
