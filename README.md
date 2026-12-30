@@ -1,24 +1,23 @@
 # Txing AI
 
-<div align="center"> 
+<div align="center">
 
   <h1>Txing AI</h1>
-  <p>🤖 智能对话平台 | 多模型支持 | 智能负载均衡</p>
+  <p>多模型 AI 应用平台 · Agent 工作流 · LLM Wiki 知识库 · 博客系统 · 运营助手</p>
 
   [![Go Version](https://img.shields.io/badge/Go-1.27.2%2B-blue.svg)](https://go.dev/)
-  [![Vue Version](https://img.shields.io/badge/Vue-3.x-brightgreen.svg)](https://vuejs.org/)
-  [![Element Plus](https://img.shields.io/badge/Element%20Plus-Latest-blue)](https://element-plus.org/)
+  [![Vue Version](https://img.shields.io/badge/Vue-3.5%2B-brightgreen.svg)](https://vuejs.org/)
+  [![Element Plus](https://img.shields.io/badge/Element%20Plus-2.x-blue)](https://element-plus.org/)
   [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-  [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-  [📚 文档](docs/README.md) |
-  [🚀 快速开始](#快速开始) |
-  [👥 贡献](#贡献指南) |
-  [📝 更新日志](CHANGELOG.md)
+  [🚀 快速开始](#-快速开始) |
+  [🧩 功能模块](#-功能模块) |
+  [🏗️ 系统设计](#️-系统设计) |
+  [🛠️ 开发与构建](#️-开发与构建) |
+  [🐳 部署与 CI/CD](#-部署与-cicd)
 
----
+  ---
 
-  ![Visitors](https://visitor-badge.laobi.icu/badge?page_id=txing-ai.readme)
   [![Stars](https://img.shields.io/github/stars/lemon-puls/txing-ai)](https://github.com/lemon-puls/txing-ai/stargazers)
   [![Forks](https://img.shields.io/github/forks/lemon-puls/txing-ai)](https://github.com/lemon-puls/txing-ai/network/members)
   [![Issues](https://img.shields.io/github/issues/lemon-puls/txing-ai)](https://github.com/lemon-puls/txing-ai/issues)
@@ -27,748 +26,512 @@
 
 ---
 
-Txing AI 是一个现代化的 AI 聊天平台，基于 Vue 3 和 Go 开发，支持多模型接入和智能会话管理。平台采用前后端分离架构，提供流畅的用户体验和强大的后台管理功能。
+Txing AI 是一个前后端一体的 AI 应用平台，后端基于 Go（Gin + GORM），前端基于 Vue 3（Vite + Element Plus），前端构建产物会通过 `go:embed` 内嵌进单个后端二进制中，部署时只需一个进程。
 
-**核心优势**：支持 OpenAI、火山引擎、Polo 等多个 AI 服务商统一接入，具备智能负载均衡、WebSocket 实时通信、JWT 安全认证、模块化可扩展架构等企业级特性，为用户提供高性能、安全可靠的 AI 对话服务。
+平台以**多模型统一网关**为底座，向上提供 AI 对话、可视化 Agent 工作流、LLM Wiki 知识库、博客站、运营助手、个人关于页、网站导航与可观测性控制台，并配套完整的后台管理系统。支持多渠道智能路由、WebSocket 流式对话、MCP 工具生态、腾讯云 COS 对象存储、GitHub OAuth 登录与 Prometheus 指标暴露。
 
-## 🌟 功能特点
+## 🧩 功能模块
 
-### 👥 用户端功能
+### 🤖 AI 对话与多模型网关
 
-| 功能模块 | 子功能 | 状态 | 说明 |
-|---------|--------|------|------|
-| **多模型支持** | 多种大语言模型接入 | ✅ 已实现 | 支持 DeepSeek、ChatGPT 等 |
-| | 模型市场自由选择 | ✅ 已实现 | 自由指定对话模型 |
-| | 实时对话流式响应 | ✅ 已实现 | 打字机效果，WebSocket 通信 |
-| | 智能上下文管理 | ✅ 已实现 | 支持多轮对话 |
-| | 网页搜索增强 | ✅ 已实现 | 当前仅有部分模型支持联网搜索 |
-| **预设系统** | 自定义 AI 助手角色 | ✅ 已实现 | 支持角色背景、性格特征设定 |
-| | 预设市场一键使用 | ✅ 已实现 | 支持按场景分类 |
-| | 个性化对话场景定制 | ✅ 已实现 | 完整的预设管理功能 |
-| | 预设评分和收藏系统 | 📋 待开发 | 后续版本规划 |
-| **会话管理** | 多会话并行支持 | ✅ 已实现 | 快速切换，实时保存 |
-| | 历史记录完整保存 | ✅ 已实现 | 支持查看和导出 |
-| | 会话导出备份 | ✅ 已实现 | 支持多种格式 |
+| 能力 | 说明 |
+|------|------|
+| 多供应商适配 | 内置 OpenAI 兼容、火山引擎、Polo、Eino-OpenAI 等适配器，统一流式对话接口 |
+| 渠道与模型管理 | 多渠道统一管理，支持模型映射（按请求条件动态映射目标模型）、优先级 + 权重选路、渠道级失败重试 |
+| 实时对话 | WebSocket 全双工通信，支持流式输出、多轮上下文、会话参数持久化、断线重连 |
+| AI 助手预设 | 自定义系统提示词 / 角色 / 标签，预设市场按场景选用 |
+| 对话生图 | 对话内文生图，支持今日额度校验与提示词优化 |
+| 联网搜索 | 部分模型支持网页搜索增强，支持搜索 API 与图片搜索配置 |
+| 会话管理 | 会话列表、详情、批量删除，历史记录完整保存 |
+| 认证与安全 | JWT 双令牌（access / refresh）+ 验证码 + Redis 令牌撤销与用户版本号；GitHub OAuth 登录与账号绑定 |
 
-### 👨‍💼 管理端功能
+### 🧬 Agent 与可视化工作流
 
-| 功能模块 | 子功能 | 状态 | 说明 |
-|---------|--------|------|------|
-| **渠道管理** | 多渠道统一管理 | ✅ 已实现 | 支持多个供应商 |
-| | 智能负载均衡策略 | 🔄 开发中 | 优先级控制、权重分配，当前后端还是随机选择使用 |
-| | 自动故障转移 | ✅ 已实现 | 故障自动切换 |
-| | 模型组合配置 | ✅ 已实现 | 一个渠道支持多个模型 |
-| | 实时状态监控 | ✅ 已实现 | 调用量、响应时间、错误率统计 |
-| **预设管理** | 分类标签管理系统 | ✅ 已实现 | 支持分类和标签 |
-| | 热门推荐设置 | 📋 待开发 | 后续版本规划 |
-| | 预设排行榜 | 📋 待开发 | 后续版本规划 |
-| **用户管理** | 用户权限分级控制 | ✅ 已实现 | 目前实现了简单的权限分级管理 |
-| | 使用量统计分析 | 📋 待开发 | 对话 token 消耗、调用次数、使用时长等统计，后续版本规划 |
-| | 费用统计 | 📋 待开发 | 后续版本规划 |
-| | 账户状态管理 | ✅ 已实现 | 启用/禁用用户 |
-| **模型市场** | 基础管理 | ✅ 已实现 | 基础的 CRUD |
-| | 价格策略设置 | 📋 待开发 | 按次计费、按 Token 计费 |
-| | 使用量统计 | 📋 待开发 | 基础统计功能 |
-| | 评分反馈系统 | 📋 待开发 | 后续版本规划 |
-| **控制台** | 各种数据统计和监控 | 📋 待开发 | 通过可视化仪表监控各种数据 |
+- 基于 Vue Flow 的可视化工作流编排器（节点拖拽、连线、画布执行）
+- 节点类型：开始 / 结束、LLM、Agent、条件分支、并行与汇聚、子工作流等（存量工作流兼容工具 / Code / HTTP 节点渲染）
+- 工作流引擎：条件分支求值、并行执行上下文、失败重试、执行日志、流式输出
+- 拓扑校验与结构验证（含 LLM 辅助校验）
+- 版本管理：创建版本、发布、回滚；工作流模板市场与模板克隆
+- 公开工作流市场：普通登录用户可浏览并直接运行已发布工作流（如简历优化、旅游攻略等应用）
+- MCP 工具集成：支持本地 / 远程 MCP Server 作为 Agent 工具来源
 
+### 📚 LLM Wiki 知识库
 
+- 多知识库管理（公开库 / 私有库），Raw 源支持 Markdown 与 URL 抓取
+- Ingest 流程：原始资料 → 生成草稿 → 人工审核 / 批量确认 → 发布上线
+- 公开阅读：知识库首页、页面详情、**知识图谱**（节点悬停过滤）
+- 公开 AI 问答：`POST /api/wiki/ask`，按 IP 限流 + 日配额 + 总开关，回答基于已发布知识页检索
+- 管理端：源管理、草稿审核、已发布页编辑 / 下线、图谱查看、全量 Markdown 导出
+- 与博客联动：博客文章可一键汇入 Wiki，Wiki 页面可派生出博客文章草稿
+
+### ✍️ 博客系统
+
+| 能力 | 说明 |
+|------|------|
+| 阅读体验 | 文章列表 / 详情、推荐阅读、标签、系列、归档、自定义主题、密码访问、RSS、阅读统计、沉浸式阅读与阅读搭子 |
+| 写作与发布 | Markdown 编辑器、草稿 / 发布 / 下线、版本历史与回滚、封面与媒体库、文章关系图 |
+| AI 写作助手 | 摘要、标签、标题、润色、改写、校对、从 Wiki 生成文章草稿、AI 配图规划与生图（含配额） |
+| AI 伴读问答 | 文章级 AI 问答（`/articles/:slug/qa`）、全站博客问答（`/blog/ask`）、读者提问沉淀为草稿 |
+| 多平台同步 | 支持掘金 / CSDN 凭据管理（AES-GCM 加密落库）、文章导入 / 批量推送 / 同步状态与数据看板 |
+| 凭据自动续期 | 配套浏览器扩展 `tools/sync-extension`，自动同步平台 Cookie；接入令牌可签发 / 吊销 |
+| 技术热点 | 定时聚合技术热点（GitHub 等来源），支持手动运行、运行记录、热点条目与配置 |
+| SEO | `/sitemap.xml`、`/robots.txt`、RSS 输出 |
+
+### 🧑‍💼 运营助手（管理后台 AI）
+
+- 流式对话与持久化会话管理
+- 可配置运营 Skills（增删改查、启停）
+- 内置博客运营动作：批量发布文章并汇入知识库（两步执行 + 状态轮询）
+- 统一交互协议：回答提问 / 确认或取消写操作，服务端强制校验与执行
+
+### 👤 关于作者页（/dash/about）
+
+- 编辑式个人主页：首屏天空视差 + 自我介绍影片（代码驱动动态影片，自动播放）、AI 问答面板、为什么选择我、精选作品、核心能力、成长轨迹、联系方式
+- **全数据驱动**：Hero、理由卡片（含痛点提问与实战案例）、技能、项目、时间线、联系链接、影片内容与截图均由数据库下发，后台可视化维护
+- 影片截图与项目媒体存储 COS key，读取时现签临时 URL
+- 首页快捷提问、作品宣传片开关等均可在后台配置
+
+### 🌐 其他模块
+
+- **网站导航**：公开网站导航页与后台管理
+- **客户端功能开关**：后台按模块控制前台入口（对话、助手、网站导航、关于作者、工作流、知识库、博客、热点等）
+- **文件与对象存储**：腾讯云 COS 预签名上传 / 下载、私有读签名 URL、本地临时文件兜底
+- **可观测性与控制台**：请求指标、模型 / 助手 / 渠道用量、趋势、时间序列、活动流；可选 `/metrics` 以 Prometheus 格式暴露（支持 Bearer Token 校验）
 
 ## 🏗️ 系统设计
 
-### 📐 系统架构图
+### 总体架构
 
 ```mermaid
-graph TD
-    %% 定义样式
-    classDef frontend fill:#e1f5fe,stroke:#01579b,stroke-width:2px
-    classDef gateway fill:#f3e5f5,stroke:#4a148c,stroke-width:2px
-    classDef business fill:#e8f5e8,stroke:#1b5e20,stroke-width:2px
-    classDef data fill:#fff3e0,stroke:#e65100,stroke-width:2px
-    classDef adapter fill:#fce4ec,stroke:#880e4f,stroke-width:2px
-    classDef external fill:#f1f8e9,stroke:#33691e,stroke-width:2px
-    
-    %% 1. 前端层
-    subgraph Frontend
-        A[Vue 3 Frontend App]
-    end
-    
-    %% 2. 网关层
-    subgraph Gateway
-        E[Gin Router Gateway]
-        E1[JWT Auth Middleware]
-    end
-    
-    %% 3. 业务层
-    subgraph Business
-        I[User Service]
-        P[Channel Service]
-        T[Preset Service]
-        L[Chat Service WebSocket]
+graph TB
+    subgraph Frontend["前端 Vue 3 / Vite（构建后内嵌进后端）"]
+        Pages["对话 · 工作流 · Wiki · 博客 · 运营助手 · 关于页 · 管理后台"]
     end
 
-    %% 4. 数据层
-    subgraph Data
-        CC[MySQL Database]
-        HH[Redis Cache]
+    subgraph Gateway["接入层 Gin"]
+        API["/api 路由组"]
+        Static["/dash 前端静态资源"]
+        Swagger["/swagger API 文档"]
+        Metrics["/metrics Prometheus 指标"]
+        MW["中间件：JWT 鉴权 · CORS · 日志 · 指标采集 · 限流"]
     end
-    
-    %% 5. 适配器层
-    subgraph Adapter
-        ZZ[Adapter Factory]
-        W[OpenAI Adapter]
-        Y[Volcengine Adapter]
-        AA[Polo Adapter]
+
+    subgraph Modules["业务模块"]
+        Chat["Chat 对话 / 渠道选路"]
+        Wf["Workflow 工作流引擎"]
+        Wiki["Wiki 知识库 / 检索问答"]
+        Blog["Blog 文章 / AI 写作 / 多平台同步 / 热点"]
+        Ops["Ops 运营助手 / Skills"]
+        About["AboutMe 关于页"]
+        Site["Site 功能开关 / 网站导航"]
+        Dash["Dashboard 控制台 / 可观测性"]
     end
-    
-    %% 6. 外部服务
-    subgraph External
-        X[OpenAI API]
-        Z[Volcengine API]
-        BB[Polo API]
+
+    subgraph Infra["数据与外部能力"]
+        MySQL[("MySQL")]
+        Redis[("Redis")]
+        COS[("腾讯云 COS")]
+        AI["AI Providers（OpenAI / 火山引擎 / Polo 等）"]
+        MCP["MCP Servers"]
+        OAuth["GitHub OAuth"]
     end
-    
-    %% 连接关系
-    A -->|HTTP API Request| E
-    E -->|Route| E1
-    E1 --> I
-    E1 --> P
-    E1 --> T
 
-    A -.->|WebSocket| E
-    E -.->|Upgrade| L
-    A <--> L
-    
-    I --> CC
-    I --> HH
-    L --> CC
-    L --> HH
-    P --> CC
-    T --> CC
-
-    L --> ZZ
-    ZZ --> W
-    ZZ --> Y
-    ZZ --> AA
-
-    W --> X
-    Y --> Z
-    AA --> BB
-    
-    %% 应用样式
-    class A frontend
-    class E,E1 gateway
-    class I,P,T,L business
-    class CC,HH data
-    class ZZ,W,Y,AA adapter
-    class X,Z,BB external
+    Pages --> API
+    Pages --> Static
+    API --> MW
+    MW --> Chat & Wf & Wiki & Blog & Ops & About & Site & Dash
+    Chat --> AI
+    Chat --> Redis
+    Wf --> AI
+    Wf --> MCP
+    Wiki --> AI
+    Blog --> AI
+    Ops --> AI
+    Chat & Wf & Wiki & Blog & Ops & About & Site & Dash --> MySQL
+    Chat & Wiki & About & Dash --> Redis
+    About & Blog & Chat --> COS
+    Chat & Ops --> OAuth
 ```
 
-### 🔗 核心组件关系图
-
-```mermaid
-graph LR
-    subgraph "用户端 User Side"
-        A[用户 User] --> B[会话 Conversation]
-        A --> C[预设 Preset]
-        B --> D[消息 Message]
-    end
-    
-    subgraph "管理端 Admin Side"
-        E[管理员 Admin] --> F[渠道 Channel]
-        E --> G[模型 Model]
-        E --> H[预设管理 Preset Management]
-        E --> I[用户管理 User Management]
-    end
-    
-    subgraph "系统核心 System Core"
-        F --> J[负载均衡器 Load Balancer]
-        J --> K[适配器工厂 Adapter Factory]
-        K --> L[OpenAI 适配器]
-        K --> M[火山引擎适配器]
-        K --> N[Polo 适配器]
-        K --> O[...]
-        
-        B --> P[聊天服务 Chat Service]
-        P --> J
-        P --> Q[消息限制器 Message Limiter]
-        P --> R[响应缓冲区 Response Buffer]   
-        
-        %% 新增：Channel 和 Model 的关系
-        F -.->|支持模型列表 Models| G
-        F -.->|模型映射 Mappings| G
-        G -.->|被渠道支持| F
-    end
-    
-    subgraph "外部服务 External Services"
-        L --> S[OpenAI API]
-        M --> T[火山引擎 API]
-        N --> U[Polo API]
-    end
-    
-    A --> P
-    C --> P
-    F --> P
-```
-
-### 💬 聊天请求处理流程图
+### 对话请求链路
 
 ```mermaid
 sequenceDiagram
     participant Client as 客户端
-    participant WS as WebSocket
-    participant Auth as 认证中间件
-    participant Chat as 聊天服务
-    participant Channel as 渠道管理
-    participant Adapter as 适配器层
+    participant WS as WebSocket /api/chat/ws
+    participant Auth as 鉴权中间件
+    participant Chat as Chat Service
+    participant Channel as 渠道解析 / 选路
+    participant Adapter as 模型适配器
+    participant DB as MySQL / Redis
     participant AI as AI 服务商
-    participant DB as 数据库
-    participant Redis as Redis 缓存
-    
-    Client->>WS: 建立 WebSocket 连接
-    WS->>Auth: 验证用户身份
-    Auth->>Redis: 检查 Token
-    Redis-->>Auth: Token 有效
+
+    Client->>WS: 建立 WebSocket 连接（携带 Token）
+    WS->>Auth: 校验 JWT + Redis 撤销状态
     Auth-->>WS: 认证通过
-    WS-->>Client: 连接建立成功
-    
-    Client->>WS: 发送聊天消息
-    WS->>Chat: 处理聊天请求
-    Chat->>DB: 保存用户消息
-    Chat->>Redis: 检查消息限制
-    Redis-->>Chat: 限制检查通过
-    
-    Chat->>Channel: 获取支持模型的渠道
-    Channel->>DB: 查询渠道配置
-    DB-->>Channel: 返回渠道列表
-    Channel->>Chat: 选择最优渠道
-    
-    Chat->>Adapter: 创建适配器实例
-    Adapter->>AI: 发送流式请求
-    AI-->>Adapter: 流式响应数据
-    
-    loop 流式响应处理
-        Adapter->>Chat: 发送响应块
-        Chat->>WS: 转发给客户端
-        WS->>Client: 实时显示内容
+    Client->>WS: 发送消息（可选生图 / 联网搜索 / 预设）
+    WS->>Chat: 处理请求
+    Chat->>DB: 保存消息 / 检查限流与额度
+    Chat->>Channel: 按模型解析渠道（优先级 + 权重 + 条件映射）
+    Channel-->>Chat: 选择目标渠道与映射后模型
+    Chat->>Adapter: 调用适配器发起流式请求
+    Adapter->>AI: 流式请求
+    loop 流式响应
+        AI-->>Adapter: 响应块
+        Adapter-->>Chat: 解析增量内容
+        Chat-->>WS: 推送增量 / 工具调用状态
+        WS-->>Client: 实时渲染
     end
-    
-    Chat->>DB: 保存 AI 响应
-    Chat->>Redis: 更新使用统计
-    Chat->>WS: 发送结束标志
-    WS->>Client: 完成响应
+    Chat->>DB: 保存助手消息与用量统计
+    WS-->>Client: 结束帧
 ```
 
-### 🎯 核心概念说明
+### 核心概念
 
-#### 🔗 Channel（渠道）
-- **定义**: 连接不同 AI 服务商的抽象层
-- **功能**: 
-  - 统一管理多个 AI 服务商
-  - 支持优先级和权重配置
-  - 实现智能负载均衡
-  - 提供故障转移机制
-- **配置项**:
-  - `name`: 渠道名称
-  - `type`: 渠道类型（OpenAI、火山引擎、Polo等），注意，不同的服务供应商也可以使用相同的渠道 channel 类型，例如阿里云的通义千问支持 OpenAI 访问格式，所以也可以定义为  OpenAI 类型。
-  - `priority`: 优先级（1-100）
-  - `weight`: 权重分配
-  - `models`: 支持的模型列表
-  - `mappings`: 模型映射关系
-  - `endpoint`: 服务地址
-  - `secret`: API 密钥
+#### Channel（渠道）
+- 连接不同 AI 服务商的抽象层，同一渠道类型可对接多个兼容厂商（如 OpenAI 兼容协议）
+- 配置项：`name`、`type`、`priority`、`weight`、`models`、`mappings`、`endpoint`、`secret`
+- 支持条件模型映射：按请求参数动态选择实际模型（如联网开关映射到不同模型版本）
 
-#### 🤖 Model（模型）
-- **定义**: AI 模型的具体实现
-- **功能**:
-  - 定义模型的基本信息
-  - 支持模型标签分类
-  - 配置模型特性（高上下文、默认模型等）
-- **配置项**:
-  - `name`: 模型名称
-  - `description`: 模型描述
-  - `default`: 是否为默认模型
-  - `high_context`: 是否支持高上下文
-  - `avatar`: 模型头像
-  - `tag`: 模型标签
+#### Model（模型）
+- 定义平台可用的模型及其元信息：名称、描述、标签、头像、是否默认、是否高上下文等
 
-#### 🔄 Channel-Model 关系
-- **多对多关系**: 一个渠道可以支持多个模型，一个模型可以被多个渠道支持
-- **模型映射**: 渠道可以配置模型映射规则，根据条件动态选择具体的模型版本
-- **负载均衡**: 系统根据渠道的优先级和权重，智能选择最优渠道处理请求
+#### Preset（预设）
+- 可复用的 AI 助手角色配置：名称、描述、系统提示词、标签、头像
 
-#### 🎭 Preset（预设）
-- **定义**: AI 助手的角色配置
-- **功能**:
-  - 定义 AI 助手的性格特征
-  - 设置对话上下文
-  - 提供场景化对话
-- **属性**:
-  - `name`: 预设名称
-  - `description`: 预设描述
-  - `context`: 系统提示词
-  - `avatar`: 预设头像
-  - `tags`: 标签分类
+#### Workflow（工作流）
+- 由节点与边组成的 DAG 拓扑，支持版本发布与模板复用；运行时可并行执行分支、失败重试并推送执行日志
 
-#### 💬 Conversation（会话）
-- **定义**: 用户与 AI 的对话实例
-- **功能**:
-  - 管理对话历史
-  - 保存消息记录
-  - 维护对话上下文
-- **属性**:
-  - `name`: 会话标题
-  - `model`: 使用的模型
-  - `messages`: 消息历史
-  - `presetId`: 关联的预设
+#### Wiki（知识库）
+- 以「Raw 源 → 草稿 → 发布页」为生命周期的结构化知识库，带有页面间链接形成的知识图谱，作为站内 AI 问答的检索数据源
 
-### 🔄 负载均衡策略
+#### 客户端功能开关（Site Features）
+- 站点级功能开关保存在 `site_setting`，前台路由与导航按开关动态展示
 
-#### 优先级策略
-```mermaid
-graph LR
-    A[用户请求] --> B{检查优先级}
-    B -->|优先级高| C[选择高优先级渠道]
-    B -->|优先级相同| D[权重分配]
-    D --> E[按权重随机选择]
-    C --> F[发送请求]
-    E --> F
-    F --> G{请求成功?}
-    G -->|是| H[返回响应]
-    G -->|否| I[故障转移]
-    I --> J[选择下一个渠道]
-    J --> F
-```
+### 认证与权限
 
-#### 权重分配算法
-```javascript
-// 权重分配示例
-const channels = [
-  { name: 'Channel A', weight: 60, priority: 100 },
-  { name: 'Channel B', weight: 30, priority: 100 },
-  { name: 'Channel C', weight: 10, priority: 100 }
-];
+- 访问令牌 + 刷新令牌双令牌机制，登出 / 改密通过 Redis 黑名单与用户版本号使旧令牌失效
+- 角色权限：普通用户 / 管理员，后台接口统一走 `AuthMiddleware` 校验
+- 图形验证码登录；支持 GitHub OAuth 登录与已有账号绑定 / 解绑
+- 前端提供 `v-permission` 指令按角色 / 权限点控制元素显示
 
-// 60% 的请求会路由到 Channel A
-// 30% 的请求会路由到 Channel B  
-// 10% 的请求会路由到 Channel C
-```
+### 安全与存储
 
-### 🔄 模型映射机制
+- 腾讯云 COS 预签名机制：前端上传文件到对象存储，数据库仅保存对象 key，读取时后端现签临时下载 URL
+- 博客多平台同步凭据使用 AES-GCM 加密落库，接口不回传明文；浏览器扩展使用可吊销的接入令牌
+- 支持按 IP 限流的公开 AI 入口（Wiki 问答等）与配额控制
 
-#### 模型映射流程图
-```mermaid
-sequenceDiagram
-    participant User as 用户
-    participant Chat as 聊天服务
-    participant Channel as 渠道管理
-    participant Model as 模型映射
-    participant Adapter as 适配器层
-    participant AI as AI 服务商
-    
-    User->>Chat: 发送聊天请求 (model: deepseek-r1)
-    Chat->>Channel: 查询支持 deepseek-r1 的渠道
-    Channel-->>Chat: 返回渠道列表
-    
-    Note over Chat,Model: 模型映射处理
-    Chat->>Model: 检查模型映射规则
-    Model->>Model: 根据条件映射模型
-    Note right of Model: 例如：enableWeb=true → deepseek-r1-250120<br/>enableWeb=false → deepseek-r1-250121
-    
-    Model-->>Chat: 返回映射后的模型
-    Chat->>Adapter: 使用映射后的模型发送请求
-    Adapter->>AI: 调用 AI 服务商 API
-    AI-->>Adapter: 返回响应
-    Adapter-->>Chat: 转发响应
-    Chat-->>User: 返回聊天结果
-```
+## 🛠️ 技术栈
 
-#### 模型映射配置示例
-```json
-{
-  "sourceModel": "deepseek-r1",
-  "conditions": [
-    {
-      "targetModel": "deepseek-r1-250120",
-      "conditions": {
-        "enableWeb": true
-      }
-    },
-    {
-      "targetModel": "deepseek-r1-250121", 
-      "conditions": {
-        "enableWeb": false
-      }
-    }
-  ]
-}
-```
+### 后端
 
-#### 映射规则说明
-- **源模型**: 用户请求的模型名称
-- **目标模型**: 实际发送给 AI 服务商的模型名称
-- **条件映射**: 根据请求参数动态选择目标模型
-- **默认映射**: 如果没有匹配的条件，使用源模型作为目标模型
+| 技术 | 版本 / 选型 | 说明 |
+|------|-------------|------|
+| Go | 1.27.2+ | 主语言 |
+| Gin | v1.10 | HTTP 框架与路由 |
+| GORM | v1.25 | ORM，启动时自动迁移数据表 |
+| MySQL | 5.7+（推荐 8.0） | 主业务存储 |
+| Redis | 6.0+ | 缓存、令牌状态、限流、配额 |
+| gorilla/websocket | v1.5 | 对话流式通信 |
+| golang-jwt | v4 | 访问 / 刷新令牌 |
+| CloudWeGo Eino + go-openai + MCP | - | 模型接入、Agent 与 MCP 工具生态 |
+| Swag | v1.16 | 由注释生成 Swagger / OpenAPI |
+| Zap + lumberjack | - | 结构化日志与滚动归档 |
+| Prometheus client | - | 指标采集与暴露 |
+| 腾讯云 COS SDK | - | 对象存储 |
 
-### 🛡️ 安全机制
+### 前端
 
-#### 认证授权流程
-```mermaid
-graph TD
-    A[用户登录] --> B[JWT Token 生成]
-    B --> C[Token 存储到 Redis]
-    C --> D[前端保存 Token]
-    D --> E[请求携带 Token]
-    E --> F[中间件验证 Token]
-    F --> G{Token 有效?}
-    G -->|是| H[获取用户信息]
-    G -->|否| I[返回 401 错误]
-    H --> J[权限检查]
-    J --> K{有权限?}
-    K -->|是| L[执行业务逻辑]
-    K -->|否| M[返回 403 错误]
-```
-
-#### 消息限制机制
-- **每日消息限制**: 防止滥用
-- **用户等级限制**: 不同用户等级有不同的限制
-- **实时监控**: 实时统计和告警
-- **自动恢复**: 每日零点自动重置限制
-
-## 🔧 技术架构
-
-### 🎨 前端技术栈
-
-| 技术 | 版本 | 说明 |
+| 技术 | 选型 | 说明 |
 |------|------|------|
-| **Vue.js** | 3.x | 渐进式 JavaScript 框架，使用 Composition API |
-| **Element Plus** | Latest | 基于 Vue 3 的组件库，提供美观的 UI 组件 |
-| **Vite** | Latest | 下一代前端构建工具，提供快速的开发体验 |
-| **Pinia** | Latest | Vue 3 的状态管理库，替代 Vuex |
-| **Vue Router** | 4.x | Vue.js 官方路由管理器 |
-| **Axios** | Latest | 基于 Promise 的 HTTP 客户端 |
-| **WebSocket** | Native | 实时通信协议，支持流式响应 |
-| **OpenAPI Generator** | Latest | 自动生成 TypeScript API 客户端代码 |
-
-### ⚙️ 后端技术栈
-
-| 技术 | 版本 | 说明 |
-|------|------|------|
-| **Go** | 1.27.2+ | 高性能编程语言，支持高并发处理 |
-| **Gin** | Latest | 高性能 HTTP Web 框架 |
-| **GORM** | Latest | Go 语言的 ORM 库，简化数据库操作 |
-| **Redis** | 6.0+ | 高性能缓存数据库 |
-| **MySQL** | 5.7+ | 关系型数据库，存储业务数据 |
-| **Zap** | Latest | 高性能结构化日志库 |
-| **Viper** | Latest | 配置管理库，支持多种配置格式 |
-| **Swagger** | Latest | API 文档自动生成工具 |
+| Vue | 3.5（Composition API + `<script setup>`） | 页面框架 |
+| Vite | 6.x | 开发服务器与构建（生产 base `/dash/`） |
+| Element Plus | 2.x | UI 组件库 |
+| Pinia | 2.x（持久化插件） | 状态管理 |
+| Vue Router | 4.x | 路由与权限守卫 |
+| Vue Flow | 1.x | 工作流画布 |
+| ECharts / vue-echarts | 5.x / 7.x | 控制台与统计图表 |
+| Mermaid / Markdown（bytemd、marked、highlight.js） | - | 文档渲染、架构图、编辑器 |
+| Three.js | 0.186 | 首页 / 关于页视觉特效 |
+| Superagent + OpenAPI Generator | - | 自动生成的前端 API 客户端 |
 
 ## 🚀 快速开始
 
 ### 环境要求
 
 - Go 1.27.2+
-- MySQL 5.7+
+- MySQL 5.7+（推荐 8.0，支持 JSON 列与全文索引）
 - Redis 6.0+
 - Node.js 20+
 - pnpm 10+
+- （可选）腾讯云 COS 账号：用于文件上传与项目媒体（未配置时可使用本地临时目录）
 
 ### 克隆代码
 
 ```bash
-git clone git@github.com:lemon-puls/txing-ai.git
+git clone https://github.com/lemon-puls/txing-ai.git
 cd txing-ai
 ```
 
-### 配置及启动
+### 配置
 
-1. 配置数据库
 ```bash
-# 创建配置文件
 cp config.yaml.sample runtime/config.yaml
-# 根据实际情况修改配置
 ```
 
-2. 生成 API 文档
+按需修改 `runtime/config.yaml`（不要提交真实密钥）。主要配置段：
+
+| 配置段 | 说明 |
+|--------|------|
+| `server` / `log` | 服务端口、运行环境、日志级别与文件滚动 |
+| `mysql` / `redis` | 数据库与缓存连接 |
+| `cos` | 腾讯云对象存储（access_key/secret_key、bucket、region、cdn_url 等） |
+| `local_upload` | 本地上传临时目录兜底 |
+| `searchapi` / `image_search` | 联网搜索与图片搜索 |
+| `wiki` | 知识库问答开关、模型、限流与日配额 |
+| `blog` | 博客配置（同步、热点、AI 能力等） |
+| `ops_agent` | 运营助手模型与配置 |
+| `oauth` | GitHub OAuth 应用凭据 |
+| `email` | 邮件发送（可选） |
+| `observability` | 可观测性采样、存储与 `/metrics` 暴露 |
+| `mcp_config_path` | MCP Server 配置文件路径（默认 `runtime/mcp_config.json`） |
+
+> 系统首次启动时会通过 GORM `AutoMigrate` 自动建表 / 迁移普通表结构。若需要 Wiki / 博客全文检索能力，请额外执行 `sql/wiki_fulltext.sql`、`sql/blog_fulltext.sql` 中的手动迁移脚本（MySQL ngram 全文索引）。
+
+### 初始化前端与启动
+
 ```bash
+# 1. 生成 Swagger 文档（需要 swag：“go install github.com/swaggo/swag/cmd/swag@latest”）
 go generate ./...
-```
 
-3. 前端项目初始化
-```bash
-# 进入前端目录下
+# 2. 构建前端（构建产物 static/frontend/dist 会被内嵌进 Go 二进制）
 cd static/frontend
-# 安装依赖
 pnpm install
-# 项目打包
 pnpm build
-```
-> 注意：前端部分的打包生成目录 dist 会在 GO 项目中嵌入作为静态资源对外提供服务，所以不需单独启动前端项目。
+cd ../..
 
-4. 启动服务
-   启动时会自动执行数据库迁移，生成表，无需手动创建。
-```bash
+# 3. 启动服务
 go run cmd/main.go
 ```
-5. 访问地址
 
-   项目启动后会打印出 Swagger 和网站的访问地址。
+启动后访问：
 
-## 🔨 项目构建
+- 前台：`http://localhost:8080/dash/`
+- 后台管理：`http://localhost:8080/dash/admin`
+- Swagger API 文档：`http://localhost:8080/swagger/index.html`
+- Prometheus 指标（可选启用）：`http://localhost:8080/metrics`
 
-项目使用 Makefile 管理构建流程，支持多种构建目标：
+### 前端开发模式
+
+```bash
+cd static/frontend
+pnpm dev
+```
+
+开发服务器默认代理 `/api` 到 `http://localhost:8083`，可通过环境变量覆盖：
+
+```bash
+VITE_PROXY_TARGET=http://localhost:8080 pnpm dev
+```
+
+生产构建时前端 base 为 `/dash/`，开发模式为 `/`。
+
+## 🛠️ 开发与构建
+
+### Makefile 命令
 
 | 命令 | 说明 |
 |------|------|
-| `make all` | 完整构建：生成 Swagger 文档 → 前端打包 → 后端编译 |
-| `make gen` | 生成 Swagger API 文档（`swag init` + `go generate`） |
-| `make frontend` | 前端项目安装依赖并打包（`pnpm install && pnpm build`） |
-| `make build` | 编译后端（跳过代码生成步骤，仅用于调试） |
-| `make docker` | 生成 Swagger 文档 + 编译后端（用于 Docker 构建） |
+| `make gen` | 生成 Swagger API 文档（`go generate ./...`） |
+| `make frontend` | 安装前端依赖并构建（`pnpm install && pnpm build`） |
+| `make build` | 编译后端（跳过代码生成） |
+| `make all` | 完整构建：`gen` → `frontend` → `build` |
+| `make docker` | 生成 API 文档并编译 Docker 构建用后端二进制 |
 | `make win` | 交叉编译 Windows 版本 |
 
-> 构建产物输出到 `output/` 目录，文件名格式为 `txing-ai_<git-hash>`。
+> 二进制产物输出到 `output/`，命名格式 `txing-ai_<git-short-hash>`。
 
-### 一键构建
-
-```bash
-make all
-```
-
-### 单独构建
+### 测试与代码检查
 
 ```bash
-# 仅生成 API 文档
-make gen
-
-# 仅构建前端
-make frontend
-
-# 仅编译后端（需先完成 gen 和 frontend）
-make build
-```
-
-## 🧪 测试
-
-### 运行后端测试
-
-```bash
-# 运行所有测试
+# 后端测试
 go test ./...
+go test -v ./internal/controller/aboutme/
 
-# 运行特定包的测试
-go test ./internal/tool/...
+# 后端静态检查（CI 只检查相对 master 的新增问题）
+go vet ./...
+golangci-lint run --new-from-rev=origin/master
 
-# 查看详细测试输出
-go test -v ./...
+# 前端
+cd static/frontend
+pnpm lint          # ESLint
+pnpm lint:fix      # ESLint 自动修复
+pnpm format        # Prettier 格式化
+pnpm build         # 构建校验
 ```
 
-### 前端代码检查
+### 后端接口开发规范
+
+1. 在 `internal/domain` 定义数据模型，在 `internal/dto`、`internal/vo` 定义请求体与响应视图
+2. 在 `internal/controller/<domain>` 编写控制器与路由，在 `internal/route/route.go` 注册
+3. 使用 `internal/utils/httpresp.go` 统一响应：
+   - 成功：`httpresp.Success(c, data)` / `utils.OkWithData(c, data)`
+   - 失败：`httpresp.Fail(c, code, message)` / `utils.ErrorWithMsg(c, msg, err)`
+4. 路由约定：`/api/...` 为业务接口，管理接口统一挂在 `/api/admin/...` 下
+5. 为接口补充 Swagger 注释，然后执行 `go generate ./...` 重新生成文档
+
+### 前后端 SDK 对接
+
+前端不手写接口调用，统一使用 OpenAPI Generator 生成的客户端：
 
 ```bash
+# 1. 后端接口变更后生成 Swagger 文档
+go generate ./...
+
+# 2. 生成前端 API 客户端到 src/api/generated
 cd static/frontend
-
-# ESLint 检查（只报告，不修改文件）
-pnpm lint
-
-# ESLint 自动修复
-pnpm lint:fix
-
-# Prettier 格式化
-pnpm format
+pnpm generate-api
 ```
 
-## 🐳 Docker 部署
+调用示例：
 
-项目提供多阶段 Dockerfile，将前端和后端构建整合到一个镜像中：前端构建阶段 `node:20-alpine`、后端构建阶段 `golang:1.27.2`，最终镜像基于 `node:20-bookworm-slim`。
+```js
+import { defaultApi } from '@/api'
 
-### 构建镜像
+const res = await defaultApi.apiAdminChannelListGet(1, 10, { orderBy: 'id', order: 'desc' })
+```
+
+### 前端约定
+
+- 使用 Composition API + `<script setup>`，状态使用 Pinia
+- API 请求统一通过生成的 `defaultApi` / `apiClient`，媒体上传走 `utils/ossUpload.js` 预签名流程
+- 权限指令：
+
+```vue
+<el-button v-permission:role="['admin']" />
+<el-button v-permission:perm="['create', 'edit']" />
+<el-button v-permission:role.hide="['admin']" />
+```
+
+### SVG 图标
+
+`SvgIcon` 组件支持 `icon`、`size`、`color`、`click`、`class`、`spin`、`rotate`、`hover` 属性：
+
+```vue
+<SvgIcon icon="theme" size="20" color="#1890ff" click />
+```
+
+## 📁 项目结构
+
+```text
+.
+├── cmd/                         # 程序入口与 go:generate 指令
+├── internal/
+│   ├── adapter/                 # 模型适配器（openai / volcengine / polo / eino_openai）
+│   ├── agent/                   # Agent 实现、工作流引擎（workflow/）、运营 Agent
+│   ├── controller/              # HTTP 控制器（aboutme / agent / auth / blog / captcha /
+│   │                            #   channel / chat / cos / dashboard / file / model / ops /
+│   │                            #   preset / site / user / website / wiki / workflow）
+│   ├── domain/                  # GORM 数据模型
+│   ├── dto/                     # 请求体
+│   ├── vo/                      # 响应视图对象
+│   ├── enum/                    # 常量与枚举
+│   ├── global/                  # 全局配置、日志、MySQL/Redis 初始化
+│   ├── iface/                   # 接口抽象与资源提供者
+│   ├── middleware/              # 鉴权、CORS、日志、指标、限流等中间件
+│   ├── observability/           # 指标采集、采样、存储与 Prometheus 输出
+│   ├── route/                   # 路由注册
+│   ├── service/                 # 业务层（blog / channel / chat / conversation /
+│   │                            #   imagegen / oauth / preset / stats / user / wiki / workflow）
+│   ├── tool/                    # Agent 工具（MCP、文件、网页抓取等）
+│   └── utils/                   # 工具函数（HTTP 响应、COS、JWT 等）
+├── static/
+│   ├── frontend/                # Vue 3 前端
+│   │   └── src/
+│   │       ├── api/             # 生成的 API 客户端
+│   │       ├── components/      # 通用组件（chat / workflow / wiki / blog / about / ops 等）
+│   │       ├── layouts/         # 布局
+│   │       ├── router/          # 路由与权限守卫
+│   │       ├── stores/          # Pinia Store
+│   │       └── views/           # 页面（chat / assistant / workflow / wiki / blog /
+│   │                            #   about / websites / admin/*）
+│   ├── imgs/                    # README 截图
+│   └── static.go                # go:embed 前端构建产物
+├── docs/                        # Swagger 文档（自动生成）与设计文档
+├── sql/                         # 手动 SQL 迁移（全文索引等）
+├── tools/sync-extension/        # 博客平台凭据同步浏览器扩展
+├── scripts/                     # 脚本工具
+├── runtime/                     # 运行时配置与日志（Git 忽略）
+├── Dockerfile
+├── Makefile
+└── config.yaml.sample
+```
+
+## 🐳 部署与 CI/CD
+
+### Docker 镜像
+
+多阶段构建：`node:20-alpine` 构建前端，`golang:1.27.2` 编译后端，最终基于 `node:20-bookworm-slim`（已安装中文字体、wkhtmltopdf、curl、时区等运行依赖）。
 
 ```bash
 docker build -t txing-ai .
 ```
 
-### 运行容器
+运行容器（挂载运行时配置与日志目录）：
 
 ```bash
 docker run -d \
   --name txing-ai \
   -p 8080:8080 \
   -v $(pwd)/runtime:/app/runtime \
+  --restart unless-stopped \
   txing-ai
 ```
 
-> 需要确保 `runtime/config.yaml` 配置文件已正确创建，可通过挂载卷的方式将配置文件映射到容器内。
+> 请确保 `runtime/config.yaml` 已正确配置；容器内可通过环境变量或挂载配置文件覆盖配置。
 
-### 环境变量配置（CI/CD）
+### GitHub Actions
 
-CI/CD 构建时需要配置以下前端环境变量（存储在 GitHub Secrets 中）：
+| Workflow | 触发条件 | 内容 |
+|----------|----------|------|
+| `pr-check.yml` | 向 `master` 提 PR | Go vet + golangci-lint（仅检查新增）+ go build；前端 ESLint + pnpm build |
+| `docker-build.yml` | push `master` / 推送 `v*` Tag / 手动触发 | 构建并推送 Docker 镜像到 GitHub Container Registry |
 
-| 变量名 | 说明 |
+镜像推送到 [ghcr.io/lemon-puls/txing-ai](https://github.com/lemon-puls/txing-ai/pkgs/container/txing-ai)，标签策略：
+
+- `latest`：默认分支最新构建
+- `master`：分支名标签
+- `v1.2.3` / `1.2`：语义化版本（来自 Git Tag）
+- 短提交哈希：如 `6075d51`（部署时可指定具体版本）
+
+构建前端时使用的 CI Secrets（写入 `static/frontend/.env`）：
+
+| Secret | 说明 |
 |--------|------|
-| `ANALYTICS_SCRIPT_URL` | 网站统计脚本地址 |
-| `ANALYTICS_WEBSITE_ID` | 网站统计站点 ID |
+| `ANALYTICS_SCRIPT_URL` | 前端统计脚本地址 |
+| `ANALYTICS_WEBSITE_ID` | 统计站点 ID |
 
-## 🔄 CI/CD
+## 🎉 界面展示
 
-项目使用 GitHub Actions 实现自动化检查、构建和发布，包含两个 workflow：
-
-- `.github/workflows/pr-check.yml`：PR 检查（代码质量 + 可编译）
-- `.github/workflows/docker-build.yml`：Docker 镜像构建与推送
-
-### PR 检查（pr-check.yml）
-
-向 `master` 提 PR 时自动触发，包含两个 job：
-
-| Job | 检查内容 |
-|-----|----------|
-| Go Lint & Build | `go vet ./...`、golangci-lint（仅检查相对 `master` 的新增问题）、`go build` 编译校验 |
-| Frontend Lint | `pnpm install --frozen-lockfile`、`pnpm lint`（ESLint）、`pnpm build` 构建校验 |
-
-### Docker 构建（docker-build.yml）触发条件
-
-PR 阶段不构建 Docker 镜像（由上面的 PR Check 保证可编译），仅在以下情况构建：
-
-| 事件 | 触发条件 | 行为 |
-|------|----------|------|
-| Push | `master` 分支推送 | 构建并推送镜像 |
-| Tag | `v*` 格式的标签推送 | 构建并推送带版本号的镜像 |
-| 手动触发 | `workflow_dispatch` | 手动触发构建 |
-
-### 镜像标签策略
-
-- `latest` — 默认分支最新构建
-- `master` — 分支名标签
-- `v1.2.3` — 语义化版本号（来自 git tag）
-- `1.2` — 主.次版本号
-- `abc1234` — 提交 SHA 短哈希
-
-### 镜像仓库
-
-Docker 镜像推送到 [GitHub Container Registry (ghcr.io)](https://github.com/lemon-puls/txing-ai/pkgs/container/txing-ai)。
-
-## 📚 项目结构
-
-```
-├── cmd                 # 主程序入口
-├── internal           # 内部包
-│   ├── app           # 应用生命周期
-│   ├── controller    # 控制器
-│   ├── middleware    # 中间件
-│   ├── domain        # 数据库实体
-│   ├── dto           # 数据传输对象
-│   ├── vo            # 视图对象
-│   ├── enum          # 枚举
-│   ├── global        # 公共包
-│   ├── iface         # 接口定义
-│   ├── service      # 业务服务
-│   ├── route         # 路由
-│   └── utils        # 工具函数
-├── runtime           # 运行时文件（日志、配置文件等）
-├── scripts          # 脚本工具
-└── static/frontend              # 前端项目
-    ├── src
-    │   ├── api     # API 接口
-    │   ├── assets  # 静态资源
-    │   ├── components # 组件
-    │   ├── layouts   # 布局
-    │   ├── router    # 路由
-    │   ├── stores    # 状态管理
-    │   └── views     # 页面
-    └── public      # 公共资源
-```
-
-## 开发说明
-### SVG 图标使用
-项目封装了 SvgIcon 组件，可以直接使用，主要支持配置项：
-- `icon`：图标名称，必填
-- `size`：图标大小，默认 16px
-- `color`：图标颜色
-- `click`：是否开启点击动画，默认 false
-- `class`：自定义类名
-- `spin`：是否开启旋转动画，默认 false
-- `rotate`：旋转角度（顺时针），默认 0
-- `hover`: 是否开启鼠标悬停动画，默认 false
-
-使用示例：
-```vue
-<SvgIcon icon="theme" size="20" color="#1890ff" click/>
-```
-
-### 前端权限指令使用
-
-```js
-
-// 权限指令
-// Permission directive
-
-// 使用方式 Usage:
-v-permission:role="['admin', 'editor']"  // 角色权限 Role permission
-
-v-permission:perm="['create', 'edit']"   // 操作权限 Permission-based
-
-v-permission:role.hide="['admin']"       // 无权限时隐藏元素 Hide when no permission
-
-v-permission:perm.hide="['create']"      // 无权限时隐藏元素 Hide when no permission
-```
-
-在需要进行前端权限的元素上添加 v-permission 指令即可，实例如下：
-
-```js
-<el-button v-permission:role.hide="['admin']" type="primary" circle class="new-chat-button" @click="createNewChat('')">
-    <el-icon>
-         <Plus class="icon-bounce"/>
-    </el-icon>
-</el-button>
-```
-### 前后端开发对接方式
-
-本项目接入了 OpenAPI Generator 库用于直接根据后端接口文档生成 api 客户端代码，极大程度上方便了在前端业务代码中对接口的调用。开发步骤如下：
-
-1. 后端接口完成修改后，使用 swag init 命令重新生成接口文档，然后启动后端
-
-2. 在前端运行以下命令生成 api 客户端代码，生成的代码在 src/api/generated 目录下
-
-    ```bash
-    npm run generate-api
-    ```
-
-3. 在前端业务代码中要调用后端接口只需调用上一步生成代码的对应方法即可，示例如下：
-
-   ```js
-       const response = await defaultApi.apiAdminChannelListGet(
-         currentPage.value,
-         pageSize.value,
-         {
-           orderBy: 'id',
-           order: 'desc',
-           type: searchForm.value.type || undefined,
-           name: searchForm.value.name || undefined
-         }
-       )
-   ```
-
-   ​
-
-## 🎉 展示
+> 以下为项目早期截图，实际界面以最新版本为准。
 
 ### 🏠 首页
 <div align="center">
   <img src="static/imgs/首页.png" alt="首页"/>
-  <p><em>现代化的首页设计，展示平台核心功能和特色</em></p>
+  <p><em>平台首页与核心功能入口</em></p>
 </div>
 
 ### 💬 AI 聊天功能
 <div align="center">
   <img src="static/imgs/AI聊天页.png" alt="AI聊天页" width="65%"/>
   <img src="static/imgs/AI聊天参数设置.png" alt="AI聊天参数设置" width="30%"/>
-  <p><em>智能对话界面，支持多模型切换和参数自定义</em></p>
+  <p><em>多模型切换、参数设置与流式对话</em></p>
 </div>
 
 ### 🤖 AI 助手预设
 <div align="center">
   <img src="static/imgs/AI助手页（预设）.png" alt="AI助手预设" />
-  <p><em>丰富的 AI 助手预设市场，支持角色定制和场景应用</em></p>
+  <p><em>AI 助手预设市场</em></p>
 </div>
 
 ### 👨‍💼 后台管理系统
@@ -776,47 +539,41 @@ v-permission:perm.hide="['create']"      // 无权限时隐藏元素 Hide when n
 #### 📊 控制台
 <div align="center">
   <img src="static/imgs/后台管理-控制台.png" alt="后台管理控制台"/>
-  <p><em>数据统计仪表板，实时监控平台运营状态</em></p>
+  <p><em>数据统计与运营监控仪表板</em></p>
 </div>
 
 #### 👥 用户管理
 <div align="center">
   <img src="static/imgs/后台管理-用户管理.png" alt="用户管理"/>
-  <p><em>用户权限管理，支持角色分配和状态控制</em></p>
+  <p><em>用户权限与状态管理</em></p>
 </div>
 
 #### 🔗 渠道管理
 <div align="center">
   <img src="static/imgs/后台管理-渠道管理.png" alt="渠道管理"/>
-  <p><em>多渠道配置管理，支持负载均衡和故障转移</em></p>
+  <p><em>多渠道配置、模型映射与负载均衡</em></p>
 </div>
 
 #### 🤖 模型管理
 <div align="center">
   <img src="static/imgs/后台管理-模型管理.png" alt="模型管理"/>
-  <p><em>模型市场管理，支持模型上架和价格策略配置</em></p>
+  <p><em>模型市场与模型元信息管理</em></p>
 </div>
 
 #### 🎯 AI 助手管理
 <div align="center">
   <img src="static/imgs/后台管理-AI助手管理.png" alt="AI助手管理"/>
-  <p><em>预设内容管理，支持审核发布和分类管理</em></p>
+  <p><em>预设内容管理</em></p>
 </div>
 
 ## 🤝 贡献指南
 
 1. Fork 本仓库
-2. 创建特性分支 (`git checkout -b feat/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feat/AmazingFeature`)
-5. 提交 Pull Request
+2. 创建特性分支（`git checkout -b feat/AmazingFeature`）
+3. 提交更改（`git commit -m 'feat: add some feature'`）
+4. 推送分支（`git push origin feat/AmazingFeature`）
+5. 提交 Pull Request，确保 CI 检查通过
 
 ## 📄 许可证
 
-本项目采用 MIT 许可证
-
----
-
-<div align="center">
-  <sub>Built with ❤️ by The Txing AI</sub>
-</div>
+本项目采用 [MIT](LICENSE) 许可证。
