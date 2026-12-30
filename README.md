@@ -513,58 +513,59 @@ docker run -d \
 
 ## 🎉 界面展示
 
-> 以下为项目早期截图，实际界面以最新版本为准。
+> 以下截图均在本地运行环境基于**脱敏演示数据**生成，不包含真实用户、真实关于作者页或线上配置信息。
 
 ### 🏠 首页
-<div align="center">
-  <img src="static/imgs/首页.png" alt="首页"/>
-  <p><em>平台首页与核心功能入口</em></p>
-</div>
 
-### 💬 AI 聊天功能
-<div align="center">
-  <img src="static/imgs/AI聊天页.png" alt="AI聊天页" width="65%"/>
-  <img src="static/imgs/AI聊天参数设置.png" alt="AI聊天参数设置" width="30%"/>
-  <p><em>多模型切换、参数设置与流式对话</em></p>
-</div>
+![首页](static/imgs/welcome.png)
 
-### 🤖 AI 助手预设
-<div align="center">
-  <img src="static/imgs/AI助手页（预设）.png" alt="AI助手预设" />
-  <p><em>AI 助手预设市场</em></p>
-</div>
+极光流光背景 + 点阵地球，输入问题即可直达 AI 对话，下方提供各功能模块入口。
 
-### 👨‍💼 后台管理系统
+### 💬 AI 智能对话
 
-#### 📊 控制台
-<div align="center">
-  <img src="static/imgs/后台管理-控制台.png" alt="后台管理控制台"/>
-  <p><em>数据统计与运营监控仪表板</em></p>
-</div>
+![AI 智能对话](static/imgs/chat.png)
 
-#### 👥 用户管理
-<div align="center">
-  <img src="static/imgs/后台管理-用户管理.png" alt="用户管理"/>
-  <p><em>用户权限与状态管理</em></p>
-</div>
+多模型切换、会话管理与 Markdown 流式对话，支持预设助手与对话生图。
 
-#### 🔗 渠道管理
-<div align="center">
-  <img src="static/imgs/后台管理-渠道管理.png" alt="渠道管理"/>
-  <p><em>多渠道配置、模型映射与负载均衡</em></p>
-</div>
+### 🤖 AI 助手
 
-#### 🤖 模型管理
-<div align="center">
-  <img src="static/imgs/后台管理-模型管理.png" alt="模型管理"/>
-  <p><em>模型市场与模型元信息管理</em></p>
-</div>
+![AI 助手](static/imgs/assistant.png)
 
-#### 🎯 AI 助手管理
-<div align="center">
-  <img src="static/imgs/后台管理-AI助手管理.png" alt="AI助手管理"/>
-  <p><em>预设内容管理</em></p>
-</div>
+AI 助手预设市场：按分类筛选、搜索、创建助手并直接开始对话。
+
+### 🧬 AI 应用市场（工作流）
+
+![AI 应用市场](static/imgs/workflow-market.png)
+
+可视化工作流应用市场，支持分类筛选、搜索、网格 / 列表视图切换并即点即用。
+
+### 📚 LLM Wiki 知识库
+
+![知识库](static/imgs/wiki.png)
+
+![知识图谱](static/imgs/wiki-graph.png)
+
+知识页按「概览 / 实体 / 概念」分组展示，知识图谱呈现页面之间的互链引用关系。
+
+### ✍️ 博客系统
+
+![博客](static/imgs/blog.png)
+
+精选文章、系列、标签、搜索与 AI 伴读 / 问博客入口，支持自定义主题与响应式阅读。
+
+### 👤 关于作者页（演示数据）
+
+![关于作者页](static/imgs/about-hero.png)
+
+![为什么选择我](static/imgs/about-why.png)
+
+全数据驱动的个人主页：首屏自我介绍影片、快捷提问、AI 问答、痛点问答卡片、精选作品、能力与时间线，均由管理后台配置下发。
+
+### 👨‍💼 后台管理控制台
+
+![后台管理控制台](static/imgs/admin-dashboard.png)
+
+运营统计卡片、对话趋势、模型使用占比、运行时监控与最近活动，支持 Prometheus 指标采集。
 
 ## 🤝 贡献指南
 
